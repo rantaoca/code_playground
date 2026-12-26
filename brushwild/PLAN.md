@@ -31,7 +31,7 @@ Checked on December 26, 2026 in a cloud session in Auto mode. Run every command 
 ### Stage 1
 
 - [x] Step 1: Walk around
-- [ ] Step 2: One animal
+- [x] Step 2: One animal
 - [ ] Step 3: One fight
 - [ ] Step 4: One way to survive
 - [ ] Step 5: One quest, start to finish
@@ -79,6 +79,8 @@ From step 2:
 - Code is slowest in its first second. Six boars cost the main thread about 7 ms in their first second and 5 ms after ten, with drawing calls and the slowed processor.
 - In tall grass a small boar 5 m away is mostly hidden, face included. Step 3 needs more parting of the grass, or fights in the open, for its attacks to be readable.
 - The `perf` row "with drawing calls" is close to its limit of 8 ms. Spark's sorting takes about a quarter of it, so a step that adds work for every picture has to save some elsewhere.
+- Checked by the lead: grass right in front of the camera becomes wide blurry bands on a phone and covers a boar’s face 5 m away.
+- `perf` takes longer than 2 minutes, so run it in the background.
 
 ## Decisions
 
