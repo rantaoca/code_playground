@@ -12,9 +12,9 @@
   "timing": { "parry": { "perfect": 130, "normal": 300 }, "dodge": { "perfect": 150, "normal": 360 }, "perfectAfter": 0.3, "normalAfter": 0.2, "touch": 1.2, "relaxed": 1.6 },
   "moves": { "swing": { "hit": 0.11, "next": 0.42, "length": 0.5 }, "guard": { "rest": 0.22 } },
   "fight": {
-    "knife": { "first": 1, "open": 1, "stun": 3, "glance": 0.5, "bounce": 1.6, "reach": 1.75, "body": 0.62, "arc": 0.95, "tip": 5, "step": 0.9 },
+    "knife": { "first": 1, "open": 1, "stun": 3, "glance": 0.5, "bounce": 2.2, "reach": 1.75, "body": 0.62, "arc": 0.95, "tip": 5, "step": 0.9 },
     "balance": { "parry": { "perfect": 45, "normal": 10 }, "dodge": { "perfect": 25, "normal": 0 } },
-    "feel": { "freeze": 0.09, "slow": 0.35, "slowFor": 0.3, "block": 0.3, "blockKnock": 0.35, "knock": 0.8, "stagger": 0.45, "exposed": 2, "exposedFor": 1.5, "shake": 1 },
+    "feel": { "freeze": 0.09, "slow": 0.35, "slowFor": 0.3, "block": 0.3, "blockKnock": 0.35, "knock": 0.8, "stagger": 0.45, "exposed": 2, "exposedFor": 2, "shake": 1 },
     "view": { "turn": 5.5, "most": 4.2, "wait": 0.55 }
   },
   "quality": {

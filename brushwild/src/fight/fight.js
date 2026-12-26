@@ -268,6 +268,7 @@ export class Fight {
     note.answered = true;
     if (answer.did === 'parry') { you.guard = null; you.guardAt = -9; } else you.dodgeAt = -9;
     this.judged(c, answer);
+    you.numb = you.exposed = 0; // a good answer makes up for it
     if (answer.did === 'parry') {
       this.stopped = true;
       if (perfect) { foe.play('parried'); foe.mood('alert'); time.freeze(feel.freeze); } else { this.wound(note, feel.block); this.knock(feel.blockKnock); }
@@ -341,7 +342,7 @@ export class Fight {
     this.struck = true;
     const harm = knife[how] * (this.practice && how !== 'glance' ? 0.34 : 1), { yields } = this.kind.fight, left = state.health - harm;
     if (how === 'glance') {
-      attack.next = Math.max(attack.next, knife.bounce); attack.length = Math.max(attack.length, knife.bounce); you.exposed = this.tuning.fight.feel.exposedFor;
+      attack.length = Math.max(attack.length, knife.bounce); you.numb = knife.bounce; you.exposed = this.tuning.fight.feel.exposedFor;
       if (phase === 'rest') this.until = this.clock; // and it comes for you at once
     }
     if (how === 'open') { this.left--; this.tip(knife.tip); }

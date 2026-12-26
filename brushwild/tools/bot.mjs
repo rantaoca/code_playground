@@ -1,7 +1,9 @@
-// Plays the game with real touches, keys and a controller: picks up the knife, dodges, and walks from the beach to the temple.
-// It draws nothing, so it runs fast. Options: --only touch,keys,pad   --minutes 30 (game time to keep walking, watching memory)
+// Plays the game with real touches, keys and a controller. In one page it picks up the knife, dodges, and walks from the
+// beach to the temple. In another it learns to fight in the practice, wins, and then loses a fight by only attacking.
+// It draws nothing, so it runs fast.
+// Options: --only touch,keys,pad (devices) or walk,fight   --minutes 30 (game time to keep walking, watching memory)
 import { COMPUTER, launch, PHONE } from './browser.mjs';
-import { openGame, startServer } from './game.mjs';
+import { openGame, place, startServer } from './game.mjs';
 
 const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
 
@@ -10,7 +12,7 @@ const players = {
   async touch({ page, cdp }) {
     // Test touches can't lift one finger of several, so the thumbs take turns, except in a short check that both work at once.
     const send = (type, ...points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([id, x, y]) => ({ id, x, y })) });
-    const { w, h, look } = await page.evaluate(() => ({ w: innerWidth, h: innerHeight, look: /** @type {any} */ (window).brushwild.tuning.input.touch.look }));
+    const { w, h, look, lookAfter } = await page.evaluate(() => ({ w: innerWidth, h: innerHeight, ...(/** @type {any} */ (window).brushwild.tuning.input.touch) }));
     const X = w * 0.25, Y = h * 0.75, V = w * 0.75, U = h * 0.5;
     let walking = false;
     const push = async () => { await send('touchStart', [1, X, Y]); await wait(125); await send('touchMove', [1, X, Y - 60]); };
@@ -21,17 +23,22 @@ const players = {
         const far = Math.max(-150, Math.min(150, angle / look));
         if (walking) { await wait(80); await send('touchEnd'); }
         await send('touchStart', [2, V - far / 2, U]);
+        await wait(lookAfter + 25); // a quick swipe would be an attack
         for (const t of [0.33, 0.66, 1]) await send('touchMove', [2, V - far / 2 + far * t, U]);
         await send('touchEnd');
         if (walking) await push();
       },
       async both() {
         await send('touchStart', [1, X, Y]); await wait(125); await send('touchMove', [1, X, Y - 60]);
-        await send('touchStart', [1, X, Y - 60], [2, V - 40, U]); await send('touchMove', [1, X, Y - 60], [2, V + 40, U]); await wait(300); await send('touchEnd');
+        await send('touchStart', [1, X, Y - 60], [2, V - 40, U]); await wait(lookAfter + 25); await send('touchMove', [1, X, Y - 60], [2, V + 40, U]); await wait(300); await send('touchEnd');
       },
-      // A quick flick to the left, down and up again.
-      async dodge() { await send('touchStart', [3, X, Y]); await send('touchMove', [3, X - 30, Y]); await send('touchMove', [3, X - 68, Y]); await send('touchEnd'); },
+      // A quick flick to the left, down and up again. Sent in one go: waiting for each answer would make it slow.
+      dodge: () => Promise.all([send('touchStart', [3, X, Y]), send('touchMove', [3, X - 30, Y]), send('touchMove', [3, X - 68, Y]), send('touchEnd')]),
       take: () => page.locator('#prompt').tap(),
+      async parry() { const { x, y, width, height } = await page.locator('#parry').boundingBox(); await send('touchStart', [4, x + width / 2, y + height / 2]); await wait(40); await send('touchEnd'); },
+      // Taps and swipes in turn.
+      async attack(n) { await send('touchStart', [5, V, U]); if (n % 2) { await send('touchMove', [5, V - 12, U]); await send('touchMove', [5, V - 50, U + 10]); } await send('touchEnd'); },
+      skip: () => page.locator('#skip').tap(),
     };
   },
   async keys({ page }) {
@@ -48,6 +55,9 @@ const players = {
       },
       async dodge() { await page.keyboard.down('KeyA'); await page.keyboard.press('Space'); await wait(30); await page.keyboard.up('KeyA'); },
       take: () => page.keyboard.press('KeyE'),
+      parry: () => page.mouse.click(x, 400, { button: 'right' }),
+      attack: () => page.mouse.click(x, 400),
+      skip: () => page.keyboard.press('Enter'),
     };
   },
   async pad({ page }) {
@@ -60,6 +70,7 @@ const players = {
       async turn(angle) { const push = Math.sign(angle); await set(2, push); await wait(Math.min(400, Math.abs(angle) / speed * 1000 / (await page.evaluate(() => /** @type {any} */ (window).brushwild.speed)))); await set(2, 0); },
       async dodge() { await set(0, -1); await wait(40); await press(1); await set(0, 0); },
       take: () => press(0),
+      parry: () => press(4), attack: () => press(2), skip: () => press(3),
     };
   },
 };
@@ -162,9 +173,91 @@ async function roam(page, name, minutes, say) {
   if (growth > 0.05) throw new Error(`${name}: memory keeps growing`);
 }
 
+// A whole fight with real presses, in real time. The bot sees what a player sees: the ring, the burst, the opening.
+async function fight(browser, server, name, { seed }) {
+  const game = await openGame(browser, server, `seed=${seed}`, name === 'touch' ? PHONE : COMPUTER, { pad: name === 'pad' });
+  const { page, log } = game, act = await players[name](game), started = Date.now(), say = (text) => console.log(`${name.padEnd(5)} ${((Date.now() - started) / 1000).toFixed(0).padStart(3)} s  ${text}`);
+  await place(page, { ahead: 26, across: 0, knife: true });
+  await act.begin();
+  await page.waitForFunction(() => /** @type {any} */ (window).brushwild.state.mode === 'play', null, { timeout: 5000 });
+  await page.evaluate(() => {
+    const c = /** @type {any} */ (window).brushwild, w = /** @type {any} */ (window), p = c.state.player;
+    c.shared.quality.held = true;
+    w.heard = []; w.slow = 0;
+    c.on('fight', ({ name, detail }) => w.heard.push({ name, how: detail?.how ?? detail, ask: detail?.ask, ms: detail?.ms }));
+    for (const name of ['fallen', 'wake']) c.on(name, () => w.heard.push({ name }));
+    // From the finger to the hand: the time until the game answers a press.
+    const input = c.get('input'), { press } = input, at = {};
+    input.press = (action, time, more) => { at[action] ??= time; press(action, time, more); };
+    for (const [event, action] of [['swing', 'attack'], ['guard', 'parry'], ['dodge', 'dodge']]) c.on(event, () => { if (at[action] && !p.stagger) w.slow = Math.max(w.slow, performance.now() - at[action]); at[action] = 0; });
+    w.bring = async () => {
+      const animals = c.get('animals');
+      for (const one of [...animals.list]) animals.remove(one);
+      const me = w.foe = animals.add({ kind: 'boar', seed: 6, size: 1, x: p.x - Math.sin(p.yaw) * 6, z: p.z - Math.cos(p.yaw) * 6, yaw: p.yaw, behave: false });
+      while (!me.ready) await new Promise((r) => { setTimeout(r, 20); });
+    };
+    w.see = () => {
+      const f = c.get('fight').now, { foe } = w, dx = foe.at.x - p.x, dz = foe.at.z - p.z, angle = Math.atan2(-dx, -dz) - p.yaw, note = f?.note, { knife } = c.tuning.fight;
+      return { phase: f?.phase ?? null, waits: f?.waiting?.ask ?? null, practice: Boolean(f?.practice), ask: note?.ask, id: note ? note.lands : 0, inMs: note ? c.until(note.lands) - performance.now() : 0,
+        right: -Math.atan2(Math.sin(angle), Math.cos(angle)), far: Math.hypot(dx, dz) - knife.reach - knife.body * foe.size, health: p.health, its: foe.state.health, heard: w.heard.splice(0) };
+    };
+  });
+  const see = () => page.evaluate(() => /** @type {any} */ (window).see()), told = [], answers = [];
+  // Goes on until `done` says so. Good answers come from a player who knows the rules; the other one only attacks.
+  const play = async (good, done, limit = 90000) => {
+    const until = Date.now() + limit, answered = new Set();
+    let walks = false, n = 0;
+    const walk = async (on) => { if (walks !== on) { walks = on; await act.walk(on); } };
+    for (;;) {
+      const now = await see();
+      for (const one of now.heard) { told.push(one.name); if (one.name === 'judged') answers.push(one); }
+      if (done(now)) { await walk(false); return now; }
+      if (Date.now() > until) throw new Error(`${name}: the fight never ended: ${JSON.stringify(now)} ${told.slice(-20)}`);
+      const comes = now.phase === 'pattern', open = ['open', 'stun', 'yield', 'rise', null].includes(now.phase);
+      if (good && now.waits) { await walk(false); await act[now.waits](); await wait(120); continue; }
+      if (good && comes && !now.practice && !answered.has(now.id) && now.inMs < 500) { // 25 ms before the strike, as well as it can
+        await walk(false); await wait(Math.max(0, now.inMs - 45)); answered.add(now.id); await act[now.ask](); continue;
+      }
+      if (good && (!open || now.practice && !['open', null].includes(now.phase))) { await walk(false); await wait(25); continue; }
+      if (Math.abs(now.right) > 0.25 && !now.phase) { await walk(false); await act.turn(now.right); await wait(40); continue; }
+      if (now.far > -0.15) { await walk(true); await wait(30); continue; }
+      await walk(false); await act.attack(n++); await wait(good ? 330 : 200);
+    }
+  };
+  const count = (what) => told.filter((one) => one === what).length;
+
+  await page.evaluate(() => /** @type {any} */ (window).bring());
+  await play(true, () => told.includes('practised'));
+  if (count('wait') < 2) throw new Error(`${name}: the practice did not stop at both warnings`);
+  say(`learned to parry, dodge and strike in the practice (stopped ${count('wait')} times)`);
+  told.length = answers.length = 0;
+  await page.evaluate(() => /** @type {any} */ (window).bring()); // a fresh one for the real fight
+  await wait(100); await see();
+  const won = await play(true, () => told.includes('end'));
+  if (!told.includes('beaten') || won.health <= 0) throw new Error(`${name}: did not win: ${told}`);
+  const share = answers.filter((a) => a.how === 'perfect').length;
+  say(`won with ${Math.round(won.health)} health left. ${answers.length} answers, ${share} perfect: ${answers.map((a) => `${a.ask} ${a.how} ${a.ms ?? '-'} ms`).join(', ')}`);
+  if (!share) throw new Error(`${name}: no perfect answer in a whole fight`);
+
+  told.length = answers.length = 0;
+  await page.evaluate(() => { const c = /** @type {any} */ (window).brushwild; c.state.player.health = 100; c.speed = 2; return /** @type {any} */ (window).bring(); });
+  const lost = await play(false, () => told.includes('wake') || told.includes('beaten') || told.includes('yield'));
+  if (!told.includes('fallen') || !told.includes('wake')) throw new Error(`${name}: only attacking should lose, but: ${told}`);
+  if (lost.health !== 100) throw new Error(`${name}: woke up with ${lost.health} health`);
+  say(`lost by only attacking, with ${lost.its?.toFixed(1)} of the boar's health left, and woke up on the beach`);
+  const slow = await page.evaluate(() => /** @type {any} */ (window).slow);
+  say(`every press was answered within ${slow.toFixed(0)} ms`);
+  if (slow > 100) throw new Error(`${name}: a press took ${slow.toFixed(0)} ms`);
+  if (log.problems().length || log.outside.length) throw new Error(`${name}: ${[...log.problems(), ...log.outside].join('\n')}`);
+  await game.context.close();
+}
+
 export async function bot({ options }) {
-  const names = options.only ? String(options.only).split(',') : Object.keys(players), server = await startServer(), browser = await launch();
-  const results = await Promise.allSettled(names.map((name) => play(browser, server, name, { minutes: Number(options.minutes ?? 0), seed: options.seed ?? 'bot' })));
+  const only = options.only ? String(options.only).split(',') : [], some = Object.keys(players).filter((name) => only.includes(name)), names = some.length ? some : Object.keys(players);
+  const walks = !only.includes('fight') || only.includes('walk'), fights = !only.includes('walk') || only.includes('fight'), seed = options.seed ?? 'bot', server = await startServer(), browser = await launch();
+  // Walking is quick. The fights come after it, with the processor to themselves, because they are about timing.
+  const results = walks ? await Promise.allSettled(names.map((name) => play(browser, server, name, { minutes: Number(options.minutes ?? 0), seed }))) : [];
+  if (fights) results.push(...await Promise.allSettled(names.map((name) => fight(browser, server, name, { seed }))));
   await browser.close(); await server.close();
   for (const r of results) if (r.status === 'rejected') console.error(r.reason?.message ?? r.reason);
   return results.every((r) => r.status === 'fulfilled') ? 0 : 1;

@@ -96,8 +96,8 @@ export default function touch(core, input) {
     }
   }
 
-  // A finger that rests in a fight is a tap: don't wait until it lifts.
-  function poll() { if (looks.length === 1 && fighting()) decide(looks[0], performance.now()); }
+  // A finger that rests in a fight is a tap: don't wait until it lifts. Elsewhere it is about to look.
+  function poll() { if (looks.length === 1) decide(looks[0], performance.now()); }
 
   const parry = (event) => { event.preventDefault(); input.use('touch'); if (event.type === 'touchstart') input.press('parry', event.timeStamp); button.classList.toggle('down', event.type === 'touchstart'); };
   // Nothing on the page may scroll, zoom or be selected while playing.

@@ -84,8 +84,8 @@ From step 2:
 
 Step 3 is in progress. This list goes when it is finished:
 
-- Done: the exact clock with freezes and slow motion, remembered presses, timing windows, the pattern player, the rules of a fight with their tests, the boar's pattern and new moves, the player's attack, parry and dodge, starting and ending fights, hands in a fight, warnings, bars, parry button, grass between you and the animal, `shots --only fight`, sound and music, the practice, `?test=rhythm`, timing in `?debug`, relaxed timing and mute.
-- Open: the new checks in `bot` and `perf`, and the notes in AGENTS.md.
+- Done: the exact clock with freezes and slow motion, remembered presses, timing windows, the pattern player, the rules of a fight with their tests, the boar's pattern and new moves, the player's attack, parry and dodge, starting and ending fights, hands in a fight, warnings, bars, parry button, grass between you and the animal, `shots --only fight`, sound and music, the practice, `?test=rhythm`, timing in `?debug`, relaxed timing and mute, and the fights in `bot` and `perf`.
+- Open: a last look at every picture, all checks once more, and the notes under “Decisions” and “Learned”.
 
 ## Decisions
 

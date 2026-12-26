@@ -3,10 +3,11 @@
 //   attack  { t, x, y, n, struck, length }  the swing you are in. x and y are its way on the screen
 //   guard   { from }                        the knife is up since then
 //   guardAt, dodgeAt                        when the last parry and dodge counted from, until a strike has used them
-//   stagger, exposed                        seconds left in which you can't attack, and in which hits hurt more
+//   stagger, numb, exposed                  seconds left in which you reel and can't attack, in which your hand still
+//                                           rings from a hit that bounced off, and in which hits hurt more
 export const FULL = 100;
 
-export const newMoves = () => ({ health: FULL, attack: null, guard: null, guardAt: -9, dodgeAt: -9, dodgeFrom: { x: 0, z: 0 }, stagger: 0, exposed: 0, swings: 0 });
+export const newMoves = () => ({ health: FULL, attack: null, guard: null, guardAt: -9, dodgeAt: -9, dodgeFrom: { x: 0, z: 0 }, stagger: 0, numb: 0, exposed: 0, swings: 0 });
 
 // A press counts from when it was made. If you were busy then, it counts from the moment you are free again.
 function ask(take, action, free, clock) {
@@ -20,7 +21,7 @@ function ask(take, action, free, clock) {
 // to start, if any. on.swing() is told about a new attack, on.strike() when its blade arrives.
 export function stepMoves(p, dt, clock, take, tuning, windows, on) {
   const { swing, guard, dodgeTime } = tuning;
-  p.stagger = Math.max(0, p.stagger - dt); p.exposed = Math.max(0, p.exposed - dt);
+  p.stagger = Math.max(0, p.stagger - dt); p.numb = Math.max(0, p.numb - dt); p.exposed = Math.max(0, p.exposed - dt);
   if (p.attack) { p.attack.t += dt; if (p.attack.t >= p.attack.length) p.attack = null; }
   if (p.guard && clock - p.guard.from > guard.rest - windows.parry.normal[0]) p.guard = null;
 
@@ -30,7 +31,7 @@ export function stepMoves(p, dt, clock, take, tuning, windows, on) {
   if (dodge) { p.attack = null; p.guard = null; p.dodgeAt = dodge.from; p.dodgeFrom.x = p.x; p.dodgeFrom.z = p.z; }
   const parry = ask(take, 'parry', !dodge && landed && !p.guard, clock);
   if (parry) { p.attack = null; p.guard = { from: parry.from }; p.guardAt = parry.from; on.guard?.(); }
-  const attack = ask(take, 'attack', !dodge && landed && !p.guard && !p.stagger && (!p.attack || p.attack.t >= p.attack.next), clock);
+  const attack = ask(take, 'attack', !dodge && landed && !p.guard && !p.stagger && !p.numb && (!p.attack || p.attack.t >= p.attack.next), clock);
   if (attack) {
     const n = p.swings++;
     // Without a direction, swings go back and forth.

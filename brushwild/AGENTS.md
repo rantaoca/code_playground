@@ -6,8 +6,9 @@ A first-person island survival game, painted with Gaussian splats. `PLAN.md` hol
 
 - `node brushwild/dev.mjs` runs the game with live editing, on this computer only.
 - `node brushwild/tools/run.mjs test|shots|bot|perf|live|serve` runs the checks. Pictures go to `.out/`, which git ignores.
-- `?seed=` picks the island, `?debug` shows the numbers, `?quality=1` to `9` holds a quality level, `?test=perf` is the speed test for a real phone, `?test=zoo` shows every kind of animal, and `?test=charge` sends one running at you.
-- `shots --only island` or `--only animals` takes half of the pictures, and `--only twenty,moods` takes some by name.
+- `?seed=` picks the island, `?debug` shows the numbers, `?quality=1` to `9` holds a quality level, `?test=perf` is the speed test for a real phone, `?test=zoo` shows every kind of animal, `?test=charge` sends one running at you, and `?test=rhythm` plays any attack pattern at any tempo. `?debug` also shows how many milliseconds early or late each parry and dodge was.
+- `shots --only island`, `--only animals` or `--only fight` takes a part of the pictures, and `--only twenty,moods` takes some by name.
+- `bot --only fight` or `--only walk`, and `--only touch`, `keys` or `pad`. `perf --only load`, `walk`, `animals`, `fight` or `memory`, or `speed` for the first four. Run the speed parts on their own: other work changes their result.
 
 ## Structure
 
@@ -40,6 +41,25 @@ A first-person island survival game, painted with Gaussian splats. `PLAN.md` hol
 - **The fastest pictures of a strike stretch the head** along its path, by bending the line of sight. Moving the discs apart tore it.
 - **Far animals cost less:** three levels of detail, and a new pose only every 2, 4 or 8 pictures.
 - **A beaten animal loses its colour** and stays as a line drawing.
+
+## Fights
+
+- **The rules know no browser** (`src/fight/fight.js`), so the tests can fight whole fights. Drawing, sound and the page only listen to `core.on('fight')`.
+- **Attack patterns are data in the animal's file, counted in beats** (`src/fight/score.js` explains them). That gives every kind its own rhythm, and strikes off the beat or a new tempo halfway need no new code.
+- **A press counts from the moment the finger touched,** worked out with `core.when()`. Freezes and slow motion are taken off the time that has passed, not off a picture. So an answer is judged the same at 30, 60 and 120 fps. A hit is undone if a press that was made in time arrives up to 0.12 s late.
+- **The animal arrives on the beat,** not when it happens to reach you. It speeds up or slows down so that its snout touches you exactly then.
+- **A hit at the wrong time bounces off.** It does half damage, for 2 s hits hurt you twice as much, and you can't attack for 2.2 s. A right answer clears both. Without this, attacking without looking could win.
+- **Health and balance belong to the animal, not to the fight,** so a fight can break off and be picked up again.
+- **Ring means parry, burst means dodge,** so shape says it as well as colour and sound. Both keep clear of the animal's eyes. When its head fills the screen, the burst moves up to the brow.
+- **The grass between you and the animal lies down,** and strokes close to your eyes fade, because on a phone they hid its face.
+- **Marks and bars are drawn after the paper, all in one call** (`src/look/marks.js`), so they stay sharp at every quality level.
+- **The practice is the first real fight.** Time stands still at each warning until you press the right thing. It can be skipped, and the pause menu lists the controls.
+
+## Sound
+
+- **Code makes every sound** (`src/sound/instruments.js`), in a worker, so nothing is downloaded.
+- **Sounds are planned on the sound card's clock,** 0.16 s ahead, and planned again at each freeze or change of pace. That way drums land with the strikes even when a picture is late.
+- It starts with the first touch or key, as browsers demand, and sleeps in the menus. Every fight can be won without it.
 
 ## Look
 

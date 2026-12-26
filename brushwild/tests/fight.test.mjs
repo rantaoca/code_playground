@@ -223,6 +223,22 @@ test('someone who answers well wins, someone who only attacks loses, against sma
   }
 });
 
+test('attacking in any rhythm loses, and a parry pressed in between does not shorten the recovery of a hit that bounced off', () => {
+  const left = {};
+  for (const size of [0.7, 1, 1.5]) for (const every of [90, 200, 330, 500, 800, 1200]) for (const cut of [false, true]) {
+    const a = arena({ size });
+    let next = 0, n = 0;
+    a.p.x = 0; a.p.z = -4 + 1.75 + 0.5 * size; // it starts with a hit, as in the game
+    a.run(240, () => { a.wish.z = a.fight.far > 1.6 + 0.4 * size ? 1 : 0; if (a.now >= next) { next = a.now + every / (cut ? 2 : 1); a.press(cut && n++ % 2 && !a.fight.note?.warned ? 'parry' : 'attack'); } });
+    const what = `${cut ? 'attack and parry' : 'only attack'} every ${every} ms, size ${size}`;
+    left[what] = a.foe.state.health / a.fight.full;
+    if (a.fight.over !== 'fallen') left[what] = -1;
+  }
+  const [worst, share] = Object.entries(left).sort((x, y) => x[1] - y[1])[0];
+  assert.ok(share > 0.2, `${worst}: ${Object.entries(left).filter(([, s]) => s <= 0.2).map(([name, s]) => `${name} ${s.toFixed(2)}`).join('; ')}`);
+  console.log(`# attacking in 36 ways loses, with at least ${(share * 100).toFixed(0)}% of the boar left (${worst})`);
+});
+
 test('hits at the wrong time do half damage and leave you open, hits on a stunned animal do triple', () => {
   const { knife, balance } = tuning.fight, a = arena(), { fight, foe, p } = a;
   a.until(() => fight.phase === 'pattern');
@@ -256,6 +272,17 @@ test('on its last health it gives up. Left alone it leaves, hit again it is beat
   a.until(() => a.fight.phase === 'rest'); a.fight.clock = a.core.state.clock; a.fight.stun(); a.fight.far = 1;
   Object.assign(a.p, { x: a.foe.at.x + 1.2, z: a.foe.at.z }); a.p.yaw = Math.PI / 2;
   assert.equal(a.fight.strike({ next: 0, length: 0 }), 'mercy'); assert.ok(a.foe.state.health > 0);
+});
+
+test('a fight that breaks off can be picked up again, with the health and balance that were left', () => {
+  const a = arena({ size: 1.2 });
+  a.until(() => a.fight.phase === 'pattern');
+  a.foe.state.health = 3.2; a.foe.state.balance = 40;
+  a.fight.end('away');
+  const again = new Fight({ foe: a.foe, you: a.p, kind: boar, tuning, windows: () => a.w, random: rng(1), time: a.core });
+  assert.equal(again.health, 3.2); assert.equal(a.foe.state.balance, 40); assert.ok(again.full > 6);
+  for (let i = 1; i < 400; i++) again.step(STEP, a.core.state.clock + i * STEP);
+  assert.equal(again.over, null); assert.ok(again.grid, 'and it goes on fighting'); assert.equal(again.health, 3.2);
 });
 
 test('in the practice time waits for the right answer, nothing hurts, and it ends by itself', () => {

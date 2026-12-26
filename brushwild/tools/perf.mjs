@@ -1,6 +1,8 @@
 // Checks the phone budgets that a computer without a graphics card can check: work on the main thread with the processor
 // slowed 4 times, splats, memory, download and load time. It says nothing about real frame rates.
+// Options: --only load, walk, animals, fight or memory, or speed for the first four. Each takes about a minute or less.
 import { COMPUTER, launch, PHONE, PHONE_SIDE } from './browser.mjs';
+import { stage } from './fight.mjs';
 import { openGame, place, settle, startServer } from './game.mjs';
 import { VIEWS } from './shots.mjs';
 
@@ -10,129 +12,181 @@ const LIMITS = { work: 8, splats: 500000, memory: 400e6, download: 10e6, load: 1
 // The software renderer is slow per pixel. Our own work and the number of splats don't depend on the pixels.
 const fewPixels = (page) => page.evaluate(() => { const { quality } = /** @type {any} */ (window).brushwild.shared; quality.levels = quality.levels.map((l) => ({ ...l, scale: 0.12 })); });
 
-export async function perf() {
+export async function perf({ options }) {
+  const SPEED = ['load', 'walk', 'animals', 'fight'], only = (options.only ? String(options.only).split(',') : ['speed', 'memory']).flatMap((name) => (name === 'speed' ? SPEED : [name]));
+  for (const name of only) if (name !== 'memory' && !SPEED.includes(name)) throw new Error(`perf --only doesn't know ${name}. It takes speed, memory, ${SPEED.join(', ')}.`);
   const server = await startServer(), rows = [];
   let bad = 0;
   const row = (name, value, limit, text) => { const ok = limit === null || value <= limit; if (!ok) bad++; rows.push(`${ok ? 'ok  ' : 'OVER'}  ${name.padEnd(44)} ${text}`); console.log(rows.at(-1)); };
 
   // First, one after the other, so that nothing else takes processor time.
-  let browser = await launch();
-  try {
-    {
-      // Loading on a slow connection (4G: 9 Mbit/s, 85 ms) with a slowed processor.
-      const started = Date.now();
-      const slow = async ({ page, cdp }) => {
-        await page.addInitScript(() => { /** @type {any} */ (window).brushwildQuiet = true; });
-        await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 85, downloadThroughput: 9e6 / 8, uploadThroughput: 3e6 / 8 });
-        await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-      };
-      const { page, log, context } = await openGame(browser, server, 'seed=perf', PHONE, { before: slow });
-      await page.waitForFunction(() => !(/** @type {HTMLButtonElement} */ (document.querySelector('#start')).disabled));
-      const ms = Date.now() - started;
-      row('Ready to walk, 4G and processor slowed 4x', ms, LIMITS.load, `${(ms / 1000).toFixed(1)} s without drawing`);
-      // The local server sends files as they are. GitHub Pages compresses text, so there the download is smaller.
-      row('First download', log.bytes, LIMITS.download, `${(log.bytes / 1e6).toFixed(1)} MB before compression, ${log.requests.length} files`);
-      if (log.problems().length) { bad++; console.error(log.problems()); }
-      await context.close();
-    }
-
-    // Walk to the temple with the processor slowed 4 times.
-    const { page, cdp, context } = await openGame(browser, server, 'seed=perf&quality=3', PHONE);
-    await page.evaluate(() => { const c = /** @type {any} */ (window).brushwild; c.setMode('play'); });
-    await wait(1500);
-    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-    const walk = await page.evaluate(async () => {
-      const c = /** @type {any} */ (window).brushwild, { island } = c.shared.scene, p = c.state.player, input = c.get('input');
-      const work = [], heap = [];
-      let next = 1;
-      const off = c.on('worked', (ms) => work.push(ms));
-      // Uses the real loop, so land loads while walking, as in the game.
-      c.use({ name: 'steer', order: 15, start: () => ({ step(dt) {
-        const goal = island.path[Math.min(next, island.path.length - 1)], turn = Math.atan2(-(goal.x - p.x), -(goal.z - p.z)) - p.yaw;
-        if (Math.hypot(goal.x - p.x, goal.z - p.z) < 2) next++;
-        p.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * 4 * dt; input.x = 0; input.z = 1;
-      } }) });
-      c.speed = 2;
-      const until = performance.now() + 10000;
-      while (performance.now() < until && next < island.path.length) { await new Promise((r) => { setTimeout(r, 250); }); heap.push(/** @type {any} */ (performance).memory.usedJSHeapSize); }
-      off();
-      work.sort((a, b) => a - b);
-      return { mean: work.reduce((a, b) => a + b, 0) / work.length, p95: work[Math.floor(work.length * 0.95)], worst: work.at(-1), frames: work.length, far: Math.hypot(p.x - island.start.x, p.z - island.start.z) };
-    });
-    row('Main thread per frame, processor slowed 4x', walk.mean, LIMITS.work, `${walk.mean.toFixed(1)} ms on average, 95% under ${walk.p95.toFixed(1)}, worst ${walk.worst.toFixed(1)} (${walk.frames} frames, ${walk.far.toFixed(0)} m walked)`);
-    await context.close();
-
-    // The same with drawing calls included. The software renderer runs in another process, so this is still our own work.
-    const draw = await openGame(browser, server, 'seed=perf&quality=3', PHONE);
-    await fewPixels(draw.page);
-    await place(draw.page, VIEWS.inland);
-    await settle(draw.page, { draw: 2 });
-    await draw.cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-    const calls = await draw.page.evaluate(async () => {
-      const c = /** @type {any} */ (window).brushwild, list = [];
-      let now = c.lastTime;
-      for (let i = 0; i < 40; i++) { c.state.player.yaw += 0.02; c.frame(now += 16.7); list.push(c.work); await new Promise((r) => { setTimeout(r, 30); }); }
-      return list.reduce((a, b) => a + b, 0) / list.length;
-    });
-    row('  with drawing calls', calls, LIMITS.work, `${calls.toFixed(1)} ms on average, 40 frames while turning`);
-
-    // Six fully animated boars around you in tall grass, on top of all that.
-    await draw.cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-    await place(draw.page, { ...VIEWS.inland, ahead: 44, across: -2, turn: 0 });
-    const discs = await draw.page.evaluate(async () => {
-      const c = /** @type {any} */ (window).brushwild, animals = c.get('animals'), { herd } = await import(`${location.origin}/src/ui/herd.js`);
-      for (const me of [...animals.list]) animals.remove(me);
-      const { x, z } = c.state.player, boars = herd(c, { x, z });
-      c.use({ name: 'herd', order: 34, start: () => ({ step: (dt) => boars.step(dt) }) });
-      c.setMode('play');
-      for (let i = 0; i < 2000 && !boars.ready; i++) { c.frame(c.lastTime + 16.7); await new Promise((r) => { setTimeout(r, 5); }); }
-      return animals.list.reduce((sum, me) => sum + me.figure.discs, 0);
-    });
-    await settle(draw.page, { draw: 2 });
-    await draw.cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-    const herd = await draw.page.evaluate(async () => {
-      const c = /** @type {any} */ (window).brushwild, animals = c.get('animals'), mean = (l) => l.reduce((x, y) => x + y, 0) / l.length;
-      let now = c.lastTime, spent = 0;
-      for (const name of ['step', 'frame']) { const run = animals[name]; animals[name] = function timed(...args) { const t = performance.now(); run.apply(this, args); spent += performance.now() - t; }; }
-      const watch = async (pictures, rest) => {
-        const all = [], own = [];
-        for (let i = 0; i < pictures; i++) { spent = 0; c.state.player.yaw += 0.02; c.frame(now += 16.7); all.push(c.work); own.push(spent); await new Promise((r) => { setTimeout(r, rest); }); }
-        return { all: mean(all), own: mean(own) };
-      };
-      // Code gets faster once it has run for a while, so the first second is the slowest. Ten seconds later it has settled.
-      const first = await watch(60, 30);
-      c.drawing = false; await watch(600, 1); c.drawing = true;
-      return { first, later: await watch(60, 30) };
-    });
-    const ms = ({ all, own }) => `${all.toFixed(1)} ms on average (${own.toFixed(1)} for the boars before drawing)`;
-    row('  and six boars near you in tall grass', Math.max(herd.first.all, herd.later.all), LIMITS.work, `${ms(herd.first)} in their first second, ${ms(herd.later)} ten seconds later. ${(discs / 1000).toFixed(1)}k discs`);
-    await draw.context.close();
-  } finally { await browser.close(); }
-
-  browser = await launch();
-  try {
-    await Promise.all([
-      // Splats and memory at the heaviest places, on the best quality level a phone can reach.
-      ...[['phone', PHONE, 1], ['phone on its side', PHONE_SIDE, 1], ['phone, starting level', PHONE_SIDE, 3], ['computer', COMPUTER, 1]].map(async ([name, device, level]) => {
-        const { page, context } = await openGame(browser, server, `seed=perf&quality=${level}`, device);
-        await fewPixels(page);
-        let most = 0, memory = null, held = 0;
-        for (const view of ['start', 'grass', 'temple']) {
-          await place(page, VIEWS[view]);
-          const { active } = await settle(page, { draw: 5 }); // jumping somewhere is sudden, so let the strokes settle to the limit first
-          most = Math.max(most, active);
-          held = await page.evaluate(() => { const { painter } = /** @type {any} */ (window).brushwild.shared; return Math.max(painter.splatsHeld / painter.pages / 1024, painter.full ? 2 : 0); });
-          const now = await page.evaluate(() => { /** @type {any} */ (window).gc?.(); return /** @type {any} */ (window).brushwild.shared.memory(); });
-          if (!memory || now.total > memory.total) memory = now;
-        }
-        const limit = name === 'computer' ? 1500000 : level === 3 ? 300000 : LIMITS.splats, mb = (b) => Math.round(b / 1e6);
-        row(`Most splats, ${name}`, most, limit, `${Math.round(most / 1000)}k of ${Math.round(limit / 1000)}k`);
-        row(`Room for strokes, ${name}`, held, 1, held > 1 ? 'ran out' : `${Math.round(held * 100)}% used`);
-        row(`Memory, ${name}`, memory.total, name === 'computer' ? null : LIMITS.memory, `${mb(memory.total)} MB: pictures ${mb(memory.parts.textures)}, targets ${mb(memory.parts.targets)}, buffers ${mb(memory.parts.buffers)}, scripts ${mb(memory.parts.scripts)}, workers ${mb(memory.parts.workers)}`);
+  if (only.some((name) => name !== 'memory')) {
+    const browser = await launch();
+    try {
+      if (only.includes('load')) {
+        // Loading on a slow connection (4G: 9 Mbit/s, 85 ms) with a slowed processor.
+        const started = Date.now();
+        const slow = async ({ page, cdp }) => {
+          await page.addInitScript(() => { /** @type {any} */ (window).brushwildQuiet = true; });
+          await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 85, downloadThroughput: 9e6 / 8, uploadThroughput: 3e6 / 8 });
+          await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+        };
+        const { page, log, context } = await openGame(browser, server, 'seed=perf', PHONE, { before: slow });
+        await page.waitForFunction(() => !(/** @type {HTMLButtonElement} */ (document.querySelector('#start')).disabled));
+        const ms = Date.now() - started;
+        row('Ready to walk, 4G and processor slowed 4x', ms, LIMITS.load, `${(ms / 1000).toFixed(1)} s without drawing`);
+        // The local server sends files as they are. GitHub Pages compresses text, so there the download is smaller.
+        row('First download', log.bytes, LIMITS.download, `${(log.bytes / 1e6).toFixed(1)} MB before compression, ${log.requests.length} files`);
+        if (log.problems().length) { bad++; console.error(log.problems()); }
         await context.close();
-      }),
-    ]);
-  } finally { await browser.close(); await server.close(); }
+      }
+
+      if (only.includes('walk')) {
+        // Walk to the temple with the processor slowed 4 times.
+        const { page, cdp, context } = await openGame(browser, server, 'seed=perf&quality=3', PHONE);
+        await page.evaluate(() => { const c = /** @type {any} */ (window).brushwild; c.setMode('play'); });
+        await wait(1500);
+        await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+        const walk = await page.evaluate(async () => {
+          const c = /** @type {any} */ (window).brushwild, { island } = c.shared.scene, p = c.state.player, input = c.get('input');
+          const work = [], heap = [];
+          let next = 1;
+          const off = c.on('worked', (ms) => work.push(ms));
+          // Uses the real loop, so land loads while walking, as in the game.
+          c.use({ name: 'steer', order: 15, start: () => ({ step(dt) {
+            const goal = island.path[Math.min(next, island.path.length - 1)], turn = Math.atan2(-(goal.x - p.x), -(goal.z - p.z)) - p.yaw;
+            if (Math.hypot(goal.x - p.x, goal.z - p.z) < 2) next++;
+            p.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * 4 * dt; input.x = 0; input.z = 1;
+          } }) });
+          c.speed = 2;
+          const until = performance.now() + 10000;
+          while (performance.now() < until && next < island.path.length) { await new Promise((r) => { setTimeout(r, 250); }); heap.push(/** @type {any} */ (performance).memory.usedJSHeapSize); }
+          off();
+          work.sort((a, b) => a - b);
+          return { mean: work.reduce((a, b) => a + b, 0) / work.length, p95: work[Math.floor(work.length * 0.95)], worst: work.at(-1), frames: work.length, far: Math.hypot(p.x - island.start.x, p.z - island.start.z) };
+        });
+        row('Main thread per frame, processor slowed 4x', walk.mean, LIMITS.work, `${walk.mean.toFixed(1)} ms on average, 95% under ${walk.p95.toFixed(1)}, worst ${walk.worst.toFixed(1)} (${walk.frames} frames, ${walk.far.toFixed(0)} m walked)`);
+        await context.close();
+      }
+
+      // The same with drawing calls included. The software renderer runs in another process, so this is still our own work.
+      const meadow = async (view) => {
+        const game = await openGame(browser, server, 'seed=perf&quality=3', PHONE);
+        await fewPixels(game.page); await place(game.page, view); await settle(game.page, { draw: 2 });
+        return game;
+      };
+      if (only.includes('walk')) {
+        const draw = await meadow(VIEWS.inland);
+        await draw.cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+        const calls = await draw.page.evaluate(async () => {
+          const c = /** @type {any} */ (window).brushwild, list = [];
+          let now = c.lastTime;
+          for (let i = 0; i < 40; i++) { c.state.player.yaw += 0.02; c.frame(now += 16.7); list.push(c.work); await new Promise((r) => { setTimeout(r, 30); }); }
+          return list.reduce((a, b) => a + b, 0) / list.length;
+        });
+        row('  with drawing calls', calls, LIMITS.work, `${calls.toFixed(1)} ms on average, 40 frames while turning`);
+
+        await draw.context.close();
+      }
+
+      // Six fully animated boars around you in tall grass, on top of all that.
+      if (only.includes('animals')) {
+        const draw = await meadow({ ...VIEWS.inland, ahead: 44, across: -2, turn: 0 });
+        const discs = await draw.page.evaluate(async () => {
+          const c = /** @type {any} */ (window).brushwild, animals = c.get('animals'), { herd } = await import(`${location.origin}/src/ui/herd.js`);
+          for (const me of [...animals.list]) animals.remove(me);
+          const { x, z } = c.state.player, boars = herd(c, { x, z });
+          c.use({ name: 'herd', order: 34, start: () => ({ step: (dt) => boars.step(dt) }) });
+          c.setMode('play');
+          for (let i = 0; i < 2000 && !boars.ready; i++) { c.frame(c.lastTime + 16.7); await new Promise((r) => { setTimeout(r, 5); }); }
+          return animals.list.reduce((sum, me) => sum + me.figure.discs, 0);
+        });
+        await settle(draw.page, { draw: 2 });
+        await draw.cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+        const herd = await draw.page.evaluate(async () => {
+          const c = /** @type {any} */ (window).brushwild, animals = c.get('animals'), mean = (l) => l.reduce((x, y) => x + y, 0) / l.length;
+          let now = c.lastTime, spent = 0;
+          for (const name of ['step', 'frame']) { const run = animals[name]; animals[name] = function timed(...args) { const t = performance.now(); run.apply(this, args); spent += performance.now() - t; }; }
+          const watch = async (pictures, rest) => {
+            const all = [], own = [];
+            for (let i = 0; i < pictures; i++) { spent = 0; c.state.player.yaw += 0.02; c.frame(now += 16.7); all.push(c.work); own.push(spent); await new Promise((r) => { setTimeout(r, rest); }); }
+            return { all: mean(all), own: mean(own) };
+          };
+          // Code gets faster once it has run for a while, so the first second is the slowest. Ten seconds later it has settled.
+          const first = await watch(60, 30);
+          c.drawing = false; await watch(600, 1); c.drawing = true;
+          return { first, later: await watch(60, 30) };
+        });
+        const ms = ({ all, own }) => `${all.toFixed(1)} ms on average (${own.toFixed(1)} for the boars before drawing)`;
+        row('  and six boars near you in tall grass', Math.max(herd.first.all, herd.later.all), LIMITS.work, `${ms(herd.first)} in their first second, ${ms(herd.later)} ten seconds later. ${(discs / 1000).toFixed(1)}k discs`);
+        await draw.context.close();
+      }
+
+      if (only.includes('fight')) {
+        // A fight in tall grass: two whole patterns, answered well, with the tune, the marks and the grass that lies down.
+        const duel = await openGame(browser, server, 'seed=perf&quality=3&test=fight', PHONE);
+        await fewPixels(duel.page);
+        await duel.page.locator('#start').tap(); // the sound starts with the first touch
+        await stage(duel.page, { size: 1.5 });
+        await settle(duel.page, { draw: 2 });
+        await duel.cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+        const fight = await duel.page.evaluate(async () => {
+          const c = /** @type {any} */ (window).brushwild, fights = c.get('fight'), input = c.get('input'), done = new Set(), plain = [], drawn = [];
+          let now = c.lastTime, strikes = 0;
+          c.now = () => c.lastTime; // the clock here is made up
+          c.drawing = false;
+          while (!(/** @type {any} */ (window).foe.ready)) { c.frame(now += 16.7); await new Promise((r) => { setTimeout(r, 5); }); }
+          const off = c.on('fight', ({ name }) => { if (name === 'strike') strikes++; });
+          fights.begin(/** @type {any} */ (window).foe, { gentle: true });
+          for (let i = 0; strikes < 4 && i < 3000; i++) {
+            const note = fights.now?.note;
+            if (note && !done.has(note) && c.until(note.lands) - 30 <= now) { done.add(note); input.press(note.ask, now, { x: 1, z: 0 }); }
+            if (fights.now?.phase === 'open' && i % 30 === 0) input.press('attack', now, null);
+            c.drawing = i % 12 === 0;
+            c.frame(now += 16.7);
+            (c.drawing ? drawn : plain).push(c.work);
+            await new Promise((r) => { setTimeout(r, c.drawing ? 20 : 1); });
+          }
+          off(); c.drawing = true;
+          const mean = (l) => l.reduce((x, y) => x + y, 0) / l.length;
+          return { plain: mean(plain), drawn: mean(drawn), worst: Math.max(...drawn), frames: plain.length + drawn.length, strikes, sound: c.get('sound').running, sounds: c.shared.memory().parts.sounds };
+        });
+        row('A fight in tall grass', fight.plain, LIMITS.work, `${fight.plain.toFixed(1)} ms on average (${fight.frames} frames, ${fight.strikes} strikes, sound ${fight.sound ? 'on' : 'off'})`);
+        row('  with drawing calls', fight.drawn, LIMITS.work, `${fight.drawn.toFixed(1)} ms on average, worst ${fight.worst.toFixed(1)}`);
+        if (fight.strikes < 4 || !fight.sound) { bad++; console.error('The fight did not run as it should.', fight); }
+        if (duel.log.problems().length) { bad++; console.error(duel.log.problems()); }
+        await duel.context.close();
+      }
+    } finally { await browser.close(); }
+  }
+
+  if (only.includes('memory')) {
+    const browser = await launch();
+    try {
+      await Promise.all([
+        // Splats and memory at the heaviest places, on the best quality level a phone can reach.
+        ...[['phone', PHONE, 1], ['phone on its side', PHONE_SIDE, 1], ['phone, starting level', PHONE_SIDE, 3], ['computer', COMPUTER, 1]].map(async ([name, device, level]) => {
+          const { page, context } = await openGame(browser, server, `seed=perf&quality=${level}`, device);
+          await fewPixels(page);
+          let most = 0, memory = null, held = 0;
+          for (const view of ['start', 'grass', 'temple']) {
+            await place(page, VIEWS[view]);
+            const { active } = await settle(page, { draw: 5 }); // jumping somewhere is sudden, so let the strokes settle to the limit first
+            most = Math.max(most, active);
+            held = await page.evaluate(() => { const { painter } = /** @type {any} */ (window).brushwild.shared; return Math.max(painter.splatsHeld / painter.pages / 1024, painter.full ? 2 : 0); });
+            const now = await page.evaluate(() => { /** @type {any} */ (window).gc?.(); return /** @type {any} */ (window).brushwild.shared.memory(); });
+            if (!memory || now.total > memory.total) memory = now;
+          }
+          const limit = name === 'computer' ? 1500000 : level === 3 ? 300000 : LIMITS.splats, mb = (b) => Math.round(b / 1e6);
+          row(`Most splats, ${name}`, most, limit, `${Math.round(most / 1000)}k of ${Math.round(limit / 1000)}k`);
+          row(`Room for strokes, ${name}`, held, 1, held > 1 ? 'ran out' : `${Math.round(held * 100)}% used`);
+          row(`Memory, ${name}`, memory.total, name === 'computer' ? null : LIMITS.memory, `${mb(memory.total)} MB: pictures ${mb(memory.parts.textures)}, targets ${mb(memory.parts.targets)}, buffers ${mb(memory.parts.buffers)}, scripts ${mb(memory.parts.scripts)}, workers ${mb(memory.parts.workers)}`);
+          await context.close();
+        }),
+      ]);
+    } finally { await browser.close(); }
+  }
+  await server.close();
   console.log('Real speed on a phone is untested here: open ?test=perf on one.');
   return bad ? 1 : 0;
 }
