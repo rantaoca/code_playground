@@ -226,8 +226,7 @@ async function elevenLabs(path, options) {
 
 async function listVoices() {
   const { voices } = await (await elevenLabs('voices')).json();
-  const japanese = (v) => Boolean(v.labels && v.labels.language === 'ja');
-  return voices.sort((a, b) => japanese(b) - japanese(a)).map((v) => ({ id: v.voice_id, name: v.name }));
+  return voices.map((v) => ({ id: v.voice_id, name: v.name }));
 }
 
 // Reads the original Japanese, never the furigana.
@@ -320,7 +319,7 @@ async function saveMade(kind, pass, { cards: sent }) {
   if (jobs.some((job) => job.field !== 'image')) {
     try {
       if (!env.ELEVENLABS_API_KEY) throw new Refused(400, "ElevenLabs isn't connected yet.");
-      voice = chosen || (await listVoices())[0].id;
+      voice = chosen || (await listVoices())[0].id; // A standard voice comes first. Those work on every plan, others only on a paid one.
     } catch (e) {
       problems.push(`No recordings. ${e.message}`);
     }

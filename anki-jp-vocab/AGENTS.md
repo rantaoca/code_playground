@@ -23,7 +23,7 @@ A card moves through four queues: Needs review, Needs edit, Being edited (Claude
 - **The key goes in `X-Api-Key`,** not `Authorization`, because a cloud environment adds it to every request there, and the routine runs in the same environment with a key of its own.
 - **Claude's cards arrive with a picture and both recordings,** so there's little left to do on the phone. Claude picks the picture, because it has to be looked at. The server makes the recordings, so none are forgotten and Claude needs no ElevenLabs key. If one fails, the card is saved without it.
 - **Fixing a card doesn't bring back a recording you removed.** It only replaces one that its new text made wrong.
-- **The chosen voice is kept in the database,** so Claude's cards use it too.
+- **The chosen voice is kept in the database,** so Claude's cards use it too. Without a choice it's ElevenLabs' first one, because its free plan refuses the voices added from its library, the Japanese ones included.
 - **Changing a card's Japanese drops its recording,** so the audio never says something else.
 - **A recording can be removed,** because the phone's own voice often reads a short word better. Anki uses that voice when the field is empty.
 - **Audio is made from the text without furigana.** The server takes it from the database with `Cards.spoken()`, not from the page.

@@ -38,7 +38,7 @@ globalThis.fetch = async (address, { method = 'GET', headers = {}, body } = {}) 
   if (url.host === 'claude.test') return claude();
   if (url.host === 'files.test' && method === 'GET') return new Response(`<Key>${ID}/a.png</Key><Key>${ID}/b.mp3</Key>`);
   if (url.host === 'pixabay.com') return Response.json({ hits: [{ tags: 'dog', webformatURL: 'https://cdn.pixabay.com/a.jpg' }] });
-  if (url.pathname === '/v1/voices') return Response.json({ voices: [{ voice_id: 'english123', name: 'A' }, { voice_id: 'japanese12', name: 'B', labels: { language: 'ja' } }] });
+  if (url.pathname === '/v1/voices') return Response.json({ voices: [{ voice_id: 'standard12', name: 'A' }, { voice_id: 'library123', name: 'B' }] });
   if (url.host.endsWith('.neon.tech')) {
     const { query } = JSON.parse(body);
     if (/save_/.test(query) && broken === 'save') return Response.json({ message: 'no' }, { status: 400 });
@@ -144,10 +144,10 @@ const saved = () => {
 };
 const read = () => calls.filter((c) => c.path.startsWith('/v1/text-to-speech/')).map((c) => [c.path.split('/').at(-1), JSON.parse(c.body).text]);
 
-test("a new card gets its picture and both recordings, in the person's voice or a Japanese one", async () => {
+test("a new card gets its picture and both recordings, in the chosen voice or the first one", async () => {
   const { body } = await ask('POST /cards', { pass: null, key: KEY, body: { cards: [{ ...made, picture: 'https://cdn.pixabay.com/a.jpg' }] } });
   assert.deepEqual(body, { saved: 1, problems: [] });
-  assert.deepEqual(read(), [['japanese12', '傘'], ['japanese12', '傘を持つ。']]);
+  assert.deepEqual(read(), [['standard12', '傘'], ['standard12', '傘を持つ。']]);
   const { query, key, added: [card], changed } = saved();
   assert.match(query, /save_cards/);
   assert.equal(key, KEY);
