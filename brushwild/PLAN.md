@@ -77,6 +77,7 @@ From step 2:
 - To look at a pose closely, call `core.get('zoo').pose([{ seed, yaw, mood, play, played }], { far, yaw, pitch, aim })` on `?test=zoo`.
 - A picture with the island visible takes the headless browser far longer than one on a plain background. Take pictures of animals on plain ones where you can.
 - Code is slowest in its first second. Six boars cost the main thread about 7 ms in their first second and 5 ms after ten, with drawing calls and the slowed processor.
+- In tall grass a small boar 5 m away is mostly hidden, face included. Step 3 needs more parting of the grass, or fights in the open, for its attacks to be readable.
 - The `perf` row "with drawing calls" is close to its limit of 8 ms. Spark's sorting takes about a quarter of it, so a step that adds work for every picture has to save some elsewhere.
 
 ## Decisions
