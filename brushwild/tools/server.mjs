@@ -14,20 +14,20 @@ const TYPES = {
 
 // routes: { '/path': (req, res) => ... } for anything that isn't a plain file.
 // transform(file, text) can return a changed text for a script, or null to send it as it is.
-export function startServer({ port = 0, routes = {}, transform = null } = {}) {
+export function startServer({ port = 0, root = ROOT, routes = {}, transform = null } = {}) {
   const server = http.createServer((req, res) => {
     let pathname;
     try { pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname); }
     catch { res.writeHead(400).end(); return; }
     if (routes[pathname]) { routes[pathname](req, res); return; }
-    let file = path.join(ROOT, pathname);
-    if (file !== ROOT && !file.startsWith(ROOT + path.sep)) { res.writeHead(403).end(); return; }
+    let file = path.join(root, pathname);
+    if (file !== root && !file.startsWith(root + path.sep)) { res.writeHead(403).end(); return; }
     let stat;
     try {
       stat = statSync(file);
       if (stat.isDirectory()) { file = path.join(file, 'index.html'); stat = statSync(file); }
     } catch { res.writeHead(404).end('Not found'); return; }
-    const changed = transform && /\.js$/.test(file) ? transform(path.relative(ROOT, file).split(path.sep).join('/'), readFileSync(file, 'utf8')) : null;
+    const changed = transform && /\.js$/.test(file) ? transform(path.relative(root, file).split(path.sep).join('/'), readFileSync(file, 'utf8')) : null;
     if (changed !== null) { res.writeHead(200, { 'Content-Type': TYPES['.js'], 'Cache-Control': 'no-store' }).end(changed); return; }
     res.writeHead(200, {
       'Content-Type': TYPES[path.extname(file)] ?? 'application/octet-stream',

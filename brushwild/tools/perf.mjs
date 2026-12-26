@@ -12,9 +12,28 @@ export async function perf({ options }) {
   let bad = 0;
   const row = (name, value, limit, text) => { const ok = limit === null || value <= limit; if (!ok) bad++; rows.push(`${ok ? 'ok  ' : 'OVER'}  ${name.padEnd(44)} ${text}`); console.log(rows.at(-1)); };
 
-  // First, alone, so that nothing else takes processor time: walk to the temple with the processor slowed 4 times.
+  // First, one after the other, so that nothing else takes processor time.
   let browser = await launch();
   try {
+    {
+      // Loading on a slow connection (4G: 9 Mbit/s, 85 ms) with a slowed processor.
+      const started = Date.now();
+      const slow = async ({ page, cdp }) => {
+        await page.addInitScript(() => { /** @type {any} */ (window).brushwildQuiet = true; });
+        await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 85, downloadThroughput: 9e6 / 8, uploadThroughput: 3e6 / 8 });
+        await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+      };
+      const { page, log, context } = await openGame(browser, server, 'seed=perf', PHONE, { before: slow });
+      await page.waitForFunction(() => !(/** @type {HTMLButtonElement} */ (document.querySelector('#start')).disabled));
+      const ms = Date.now() - started;
+      row('Ready to walk, 4G and processor slowed 4x', ms, LIMITS.load, `${(ms / 1000).toFixed(1)} s without drawing`);
+      // The local server sends files as they are. GitHub Pages compresses text, so there the download is smaller.
+      row('First download', log.bytes, LIMITS.download, `${(log.bytes / 1e6).toFixed(1)} MB before compression, ${log.requests.length} files`);
+      if (log.problems().length) { bad++; console.error(log.problems()); }
+      await context.close();
+    }
+
+    // Walk to the temple with the processor slowed 4 times.
     const { page, cdp, context } = await openGame(browser, server, 'seed=perf&quality=3', PHONE);
     await page.evaluate(() => { const c = /** @type {any} */ (window).brushwild; c.setMode('play'); });
     await wait(1500);
@@ -30,8 +49,8 @@ export async function perf({ options }) {
         if (Math.hypot(goal.x - p.x, goal.z - p.z) < 2) next++;
         p.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * 4 * dt; input.x = 0; input.z = 1;
       } }) });
-      c.speed = 1.6;
-      const until = performance.now() + 14000;
+      c.speed = 2;
+      const until = performance.now() + 10000;
       while (performance.now() < until && next < island.path.length) { await new Promise((r) => { setTimeout(r, 250); }); heap.push(/** @type {any} */ (performance).memory.usedJSHeapSize); }
       off();
       work.sort((a, b) => a - b);
@@ -59,23 +78,6 @@ export async function perf({ options }) {
   browser = await launch();
   try {
     await Promise.all([
-      // Loading on a slow connection (4G: 9 Mbit/s, 85 ms) with a slowed processor.
-      (async () => {
-        const started = Date.now();
-        const slow = async ({ page, cdp }) => {
-          await page.addInitScript(() => { /** @type {any} */ (window).brushwildQuiet = true; });
-          await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 85, downloadThroughput: 9e6 / 8, uploadThroughput: 3e6 / 8 });
-          await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-        };
-        const { page, log, context } = await openGame(browser, server, 'seed=perf', PHONE, { before: slow });
-        await page.waitForFunction(() => !(/** @type {HTMLButtonElement} */ (document.querySelector('#start')).disabled));
-        const ms = Date.now() - started;
-        row('Ready to walk, 4G and processor slowed 4x', ms, LIMITS.load, `${(ms / 1000).toFixed(1)} s without drawing`);
-        // The local server sends files as they are. GitHub Pages compresses text, so there the download is smaller.
-        row('First download', log.bytes, LIMITS.download, `${(log.bytes / 1e6).toFixed(1)} MB before compression, ${log.requests.length} files`);
-        if (log.problems().length) { bad++; console.error(log.problems()); }
-        await context.close();
-      })(),
       // Splats and memory at the heaviest places, on the best quality level a phone can reach.
       ...[['phone', PHONE, 1], ['phone on its side', PHONE_SIDE, 1], ['phone, starting level', PHONE_SIDE, 3], ['computer', COMPUTER, 1]].map(async ([name, device, level]) => {
         const { page, context } = await openGame(browser, server, `seed=perf&quality=${level}`, device);

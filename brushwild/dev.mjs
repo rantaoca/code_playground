@@ -12,9 +12,9 @@ import { ROOT, startServer } from './tools/server.mjs';
 
 const LINK = /(from\s*|import\s*\(?\s*|new URL\(\s*)(['"])(\.{1,2}\/[^'"]+\.js)\2/g;
 
-export async function startDev({ port = 0 } = {}) {
+export async function startDev({ port = 0, root = ROOT } = {}) {
   const versions = new Map(), listeners = new Set(), seen = new Map();
-  const read = (file) => { try { return readFileSync(path.join(ROOT, file), 'utf8'); } catch { return null; } };
+  const read = (file) => { try { return readFileSync(path.join(root, file), 'utf8'); } catch { return null; } };
   const links = (file) => [...(read(file) ?? '').matchAll(LINK)].map((m) => path.posix.join(path.posix.dirname(file), m[3]));
   // Every game file that main.js leads to, and what each one imports.
   const graph = () => {
@@ -52,7 +52,7 @@ export async function startDev({ port = 0 } = {}) {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }).end(html);
   };
   const server = await startServer({
-    port,
+    port, root,
     routes: {
       '/': page, '/index.html': page,
       '/dev-client.js': (req, res) => res.writeHead(200, { 'Content-Type': 'text/javascript' }).end(`(${client})();`),
@@ -68,10 +68,10 @@ export async function startDev({ port = 0 } = {}) {
   });
 
   const pending = new Map();
-  const watcher = watch(ROOT, { recursive: true }, (event, name) => {
+  const watcher = watch(root, { recursive: true }, (event, name) => {
     if (!name) return;
     const file = name.split(path.sep).join('/');
-    if (/^(node_modules|\.out|\.undo|tests|tools)\//.test(file) || !existsSync(path.join(ROOT, file)) || statSync(path.join(ROOT, file)).isDirectory()) return;
+    if (/^(node_modules|\.out|\.undo|tests|tools)\//.test(file) || !existsSync(path.join(root, file)) || statSync(path.join(root, file)).isDirectory()) return;
     clearTimeout(pending.get(file));
     pending.set(file, setTimeout(() => { pending.delete(file); change(file); }, 40));
   });
