@@ -1,6 +1,6 @@
 // Takes an animal where it wants to go: speeds up and slows down, turns no faster than its size allows, and keeps out of
 // water, trunks and the temple. No drawing, so the tests can let animals roam.
-import { clamp, ease, turnTo } from '../lib/math.js';
+import { clamp, ease, span, turnTo } from '../lib/math.js';
 
 const WAYS = [0, 0.45, -0.45, 0.9, -0.9, 1.4, -1.4, 2, -2];
 
@@ -13,7 +13,7 @@ export function makeMover(scene) {
     const { u, v } = temple.local(x, z);
     if (Math.max(Math.abs(u), Math.abs(v)) < temple.foot + 1 + room) return false;
     let clear = true;
-    scene.near(x, z, 3 + room, (plant) => { if (plant.rule.solid && Math.hypot(plant.x - x, plant.z - z) < plant.rule.solid * plant.size + room) clear = false; });
+    scene.solids(x, z, 3 + room, (plant, wide) => { if (span(plant.x - x, plant.z - z) < wide + room) clear = false; });
     return clear;
   };
 
@@ -37,7 +37,7 @@ export function makeMover(scene) {
       let left = 0, speed = 0, turn = 0;
       if (want) {
         const dx = want.x - at.x, dz = want.z - at.z;
-        left = Math.hypot(dx, dz);
+        left = span(dx, dz);
         // Look ahead for something in the way, a few times a second, and go around it.
         at.look = (at.look ?? 0) - dt;
         if (at.look <= 0) {
@@ -66,14 +66,13 @@ export function makeMover(scene) {
     // Slides out of trunks and rocks, and out of others of its kind.
     push(at, size, others) {
       const room = 0.3 * size;
-      if (at.speed) scene.near(at.x, at.z, 3, (plant) => {
-        if (!plant.rule.solid) return;
-        const r = plant.rule.solid * plant.size + room, dx = at.x - plant.x, dz = at.z - plant.z, d = Math.hypot(dx, dz);
+      if (at.speed) scene.solids(at.x, at.z, 3, (plant, wide) => {
+        const r = wide + room, dx = at.x - plant.x, dz = at.z - plant.z, d = span(dx, dz);
         if (d < r && d > 1e-4) { at.x = plant.x + dx / d * r; at.z = plant.z + dz / d * r; }
       });
       for (const other of others) {
         if (other.at === at) continue;
-        const r = 0.45 * (size + other.size), dx = at.x - other.at.x, dz = at.z - other.at.z, d = Math.hypot(dx, dz);
+        const r = 0.45 * (size + other.size), dx = at.x - other.at.x, dz = at.z - other.at.z, d = span(dx, dz);
         if (d < r && d > 1e-4) { at.x += dx / d * (r - d) * 0.1; at.z += dz / d * (r - d) * 0.1; }
       }
     },

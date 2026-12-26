@@ -48,10 +48,11 @@ export function makeScene(seed, spec, zones) {
 
   const cells = new Map();
   const plantsIn = (cx, cz) => {
-    const key = `${cx},${cz}`;
+    const key = cx * 65536 + cz;
     const known = cells.get(key);
     if (known) return known;
-    const list = [], x0 = cx * PLANT_CELL, z0 = cz * PLANT_CELL, x1 = x0 + PLANT_CELL, z1 = z0 + PLANT_CELL;
+    /** @type {any[] & { solid?: any[] }} */ const list = [];
+    const x0 = cx * PLANT_CELL, z0 = cz * PLANT_CELL, x1 = x0 + PLANT_CELL, z1 = z0 + PLANT_CELL;
     for (const rule of rules) {
       const s = rule.spacing;
       for (let i = Math.floor(x0 / s) - 1; i <= x1 / s; i++) for (let j = Math.floor(z0 / s) - 1; j <= z1 / s; j++) {
@@ -69,6 +70,7 @@ export function makeScene(seed, spec, zones) {
       list.push(make(rule, hash(seed, 77, n), at.x, at.z, { ...piece, yaw: piece.yaw === undefined ? undefined : island.yaw + piece.yaw * side }));
     });
     if (cells.size > 900) cells.clear();
+    list.solid = list.filter((plant) => plant.rule.solid);
     cells.set(key, list);
     return list;
   };
@@ -77,6 +79,15 @@ export function makeScene(seed, spec, zones) {
     const c = PLANT_CELL;
     for (let i = Math.floor((x - radius) / c); i <= (x + radius) / c; i++) for (let j = Math.floor((z - radius) / c); j <= (z + radius) / c; j++) {
       for (const plant of plantsIn(i, j)) visit(plant);
+    }
+  };
+
+  // The same for trunks and rocks alone. There are few of those, so this is quick enough to ask at every step.
+  const solids = (x, z, radius, visit) => {
+    const c = PLANT_CELL;
+    for (let i = Math.floor((x - radius) / c); i <= (x + radius) / c; i++) for (let j = Math.floor((z - radius) / c); j <= (z + radius) / c; j++) {
+      const { solid } = plantsIn(i, j);
+      for (let k = 0; k < solid.length; k++) visit(solid[k], solid[k].rule.solid * solid[k].size);
     }
   };
 
@@ -102,5 +113,5 @@ export function makeScene(seed, spec, zones) {
     return clamp(dark);
   };
 
-  return { island, zone, palette, plantsIn, near, shade };
+  return { island, zone, palette, plantsIn, near, solids, shade };
 }

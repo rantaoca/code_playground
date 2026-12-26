@@ -2,6 +2,8 @@
 export const TAU = Math.PI * 2;
 export const clamp = (x, lo = 0, hi = 1) => (x < lo ? lo : x > hi ? hi : x);
 export const mix = (a, b, t) => a + (b - a) * t;
+// Much faster than Math.hypot, for what runs in every picture.
+export const span = (x, y, z = 0) => Math.sqrt(x * x + y * y + z * z);
 export const smooth = (lo, hi, x) => { const t = clamp((x - lo) / (hi - lo)); return t * t * (3 - 2 * t); };
 // Moves towards a target at the same speed at any frame rate.
 export const ease = (from, to, perSecond, dt) => to + (from - to) * Math.exp(-perSecond * dt);

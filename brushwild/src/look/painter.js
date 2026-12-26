@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { dyno, SplatGenerator } from '@sparkjsdev/spark';
 
 const PAGE = 1024, WIDTH = 2048, BLOCK = 64, COPY_FLOATS = 16;
+const AGAIN = Math.cos(4 * Math.PI / 180); // choose again after turning this far, about half of what is chosen beyond the edges
 const KIND = { still: 0, plant: 1, water: 2, foam: 3, solid: 4 };
 
 export class Painter {
@@ -180,7 +181,7 @@ export class Painter {
   choose(camera, detail, turning) {
     const e = camera.matrixWorld.elements, s = this.seen, x = e[12], y = e[13], z = e[14], fx = -e[8], fy = -e[9], fz = -e[10];
     const moved = (x - s.x) ** 2 + (y - s.y) ** 2 + (z - s.z) ** 2;
-    if (!this.changed && moved < 0.09 && fx * s.fx + fy * s.fy + fz * s.fz > 0.9988 && Math.abs(detail - s.detail) < 0.01) return false;
+    if (!this.changed && moved < 0.09 && fx * s.fx + fy * s.fy + fz * s.fz > AGAIN && Math.abs(detail - s.detail) < 0.01) return false;
     s.x = x; s.y = y; s.z = z; s.fx = fx; s.fy = fy; s.fz = fz; s.detail = detail;
     this.changed = false;
 

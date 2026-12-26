@@ -75,6 +75,37 @@ export async function perf() {
       return list.reduce((a, b) => a + b, 0) / list.length;
     });
     row('  with drawing calls', calls, LIMITS.work, `${calls.toFixed(1)} ms on average, 40 frames while turning`);
+
+    // Six fully animated boars around you in tall grass, on top of all that.
+    await draw.cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+    await place(draw.page, { ...VIEWS.inland, ahead: 44, across: -2, turn: 0 });
+    const discs = await draw.page.evaluate(async () => {
+      const c = /** @type {any} */ (window).brushwild, animals = c.get('animals'), { herd } = await import(`${location.origin}/src/ui/herd.js`);
+      for (const me of [...animals.list]) animals.remove(me);
+      const { x, z } = c.state.player, boars = herd(c, { x, z });
+      c.use({ name: 'herd', order: 34, start: () => ({ step: (dt) => boars.step(dt) }) });
+      c.setMode('play');
+      for (let i = 0; i < 2000 && !boars.ready; i++) { c.frame(c.lastTime + 16.7); await new Promise((r) => { setTimeout(r, 5); }); }
+      return animals.list.reduce((sum, me) => sum + me.figure.discs, 0);
+    });
+    await settle(draw.page, { draw: 2 });
+    await draw.cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+    const herd = await draw.page.evaluate(async () => {
+      const c = /** @type {any} */ (window).brushwild, animals = c.get('animals'), mean = (l) => l.reduce((x, y) => x + y, 0) / l.length;
+      let now = c.lastTime, spent = 0;
+      for (const name of ['step', 'frame']) { const run = animals[name]; animals[name] = function timed(...args) { const t = performance.now(); run.apply(this, args); spent += performance.now() - t; }; }
+      const watch = async (pictures, rest) => {
+        const all = [], own = [];
+        for (let i = 0; i < pictures; i++) { spent = 0; c.state.player.yaw += 0.02; c.frame(now += 16.7); all.push(c.work); own.push(spent); await new Promise((r) => { setTimeout(r, rest); }); }
+        return { all: mean(all), own: mean(own) };
+      };
+      // Code gets faster once it has run for a while, so the first second is the slowest. Ten seconds later it has settled.
+      const first = await watch(60, 30);
+      c.drawing = false; await watch(600, 1); c.drawing = true;
+      return { first, later: await watch(60, 30) };
+    });
+    const ms = ({ all, own }) => `${all.toFixed(1)} ms on average (${own.toFixed(1)} for the boars before drawing)`;
+    row('  and six boars near you in tall grass', Math.max(herd.first.all, herd.later.all), LIMITS.work, `${ms(herd.first)} in their first second, ${ms(herd.later)} ten seconds later. ${(discs / 1000).toFixed(1)}k discs`);
     await draw.context.close();
   } finally { await browser.close(); }
 

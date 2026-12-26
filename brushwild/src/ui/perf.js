@@ -1,5 +1,6 @@
 // ?test=perf: a speed test for a real phone. One tap walks through the island and ends with a pass or a fail.
 // It sends nothing anywhere.
+import { herd } from './herd.js';
 import { judge } from './judge.js';
 
 const section = /** @type {HTMLElement} */ (document.getElementById('perf'));
@@ -8,7 +9,7 @@ const AGAIN = '<button data-seconds="60">Run for 60 seconds</button><button data
 export default {
   name: 'perf',
   order: 15, // after the input, before the player
-  after: ['player'],
+  after: ['player', 'animals'],
   start(core) {
     const { shared, state } = core;
     let run = null;
@@ -20,7 +21,9 @@ export default {
       const { island } = shared.scene, { temple } = island, laps = [];
       // Along the path, once around the temple, and back.
       for (let a = 0; a <= 8; a++) laps.push(temple.world(Math.sin(a / 8 * Math.PI * 2) * 60, Math.cos(a / 8 * Math.PI * 2) * 60));
-      run = { seconds, t: 0, route: [...island.path, ...laps, ...[...island.path].reverse()], next: 0, times: [], freeze: 0, splats: 0, memoryStart: 0, warm: 0, clock: 0 };
+      run = { seconds, t: 0, route: [...island.path, ...laps, ...[...island.path].reverse()], next: 0, times: [], freeze: 0, splats: 0, memoryStart: 0, warm: 0, clock: 0, there: false, grass: island.place(44, -island.side * 2), boars: null };
+      // They wait where the run ends, so they are made by then.
+      if (seconds < 100) run.boars = herd(core, run.grass);
     };
 
     const finish = () => {
@@ -40,6 +43,7 @@ export default {
         button.textContent = 'Copied';
       };
       shared.perfResult = { ...result, text };
+      run.boars?.remove();
       run = null;
     };
 
@@ -64,9 +68,12 @@ export default {
         run.t += dt / core.speed;
         if (!run.memoryStart && run.t > 5) run.memoryStart = shared.memory().total;
         const p = state.player, { island } = shared.scene, input = core.get('input');
-        // The heaviest view for the last quarter: standing in the tall grass, turning slowly.
+        // The heaviest view for the last quarter: standing in the tall grass, turning slowly, with six boars
+        // running around you.
         if (run.seconds < 100 && run.t > run.seconds * 0.75) {
-          if (!run.grass) { run.grass = true; const at = island.place(44, -island.side * 2); p.x = at.x; p.z = at.z; p.y = island.floor(at.x, at.z); }
+          p.x = run.grass.x; p.z = run.grass.z;
+          if (!run.there) { run.there = true; p.y = island.floor(p.x, p.z); }
+          run.boars.step(dt);
           p.yaw += dt * 0.42; input.x = input.z = 0;
           return;
         }
@@ -78,7 +85,7 @@ export default {
         input.x = 0; input.z = Math.max(0.2, Math.cos(turn));
       },
       frame() { if (run && run.t >= run.seconds) finish(); },
-      stop() { section.removeEventListener('click', click); off(); section.hidden = true; },
+      stop() { run?.boars?.remove(); section.removeEventListener('click', click); off(); section.hidden = true; },
     };
   },
 };

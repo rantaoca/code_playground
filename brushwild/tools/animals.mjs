@@ -8,8 +8,8 @@ import { openGame, OUT, settle } from './game.mjs';
 const WIDE = { viewport: { width: 1500, height: 1000 }, deviceScaleFactor: 1 }, SIDE = Math.PI / 2;
 // Rows of animals on a plain background, seen from one side. Each has { seed, yaw, ... }, see pose().
 const rows = (list, { columns, gap = 2.05, tall = 1.65, zoom = 1, ...view }) => {
-  const lines = Math.ceil(list.length / columns), lens = 0.35, far = Math.max((columns * gap + 0.4) / 1.73, (lines * tall + 0.35) / 1.15) * zoom / 0.33;
-  return { list: list.map((one, i) => ({ right: ((columns - 1) / 2 - i % columns) * gap, up: (lines - 1 - Math.floor(i / columns)) * tall, ...one })), view: { far, lens, yaw: 0, pitch: 0.0001, aim: [-0.12, (lines - 1) * tall / 2 + 0.68, 0], ...view } };
+  const lines = Math.ceil(list.length / columns), lens = 0.35, far = Math.max((columns * gap + 0.6) / 1.73, (lines * tall + 0.5) / 1.15) * zoom / 0.33;
+  return { list: list.map((one, i) => ({ right: ((columns - 1) / 2 - i % columns) * gap, up: (lines - 1 - Math.floor(i / columns)) * tall, ...one })), view: { far, lens, yaw: 0, pitch: 0.0001, aim: [-0.22, (lines - 1) * tall / 2 + 0.68, 0], ...view } };
 };
 const seeds = (n) => Array.from({ length: n }, (_, i) => i + 1);
 const strip = (speed, stride, seed) => Array.from({ length: 12 }, (_, i) => ({ seed, size: 1, yaw: SIDE, speed, at: 1.5 + i * stride / 12 }));
@@ -17,16 +17,16 @@ const attack = { hit: 0.95, strike: 0.13, after: 0.75 };
 
 export const PLAIN = {
   // Every seed different, and clearly the same kind of animal, from every side.
-  twenty: () => rows(seeds(20).map((seed) => ({ seed, yaw: 0.9 })), { columns: 5 }),
-  twentyback: () => rows(seeds(20).map((seed) => ({ seed, yaw: 2.5 })), { columns: 5 }),
+  twenty: () => rows(seeds(20).map((seed) => ({ seed, yaw: 0.9 })), { columns: 5, gap: 2.2, tall: 2.05 }),
+  twentyback: () => rows(seeds(20).map((seed) => ({ seed, yaw: 2.5 })), { columns: 5, gap: 2.2, tall: 2.05 }),
   around: () => rows([0, 0.8, SIDE, 2.4, Math.PI, -0.8].map((yaw) => ({ seed: 7, size: 1.1, yaw })), { columns: 3 }),
-  moods: () => rows([0.55, 0.05].flatMap((yaw) => ['calm', 'alert', 'angry', 'stunned', 'friendly'].map((mood) => ({ seed: 11, size: 1, yaw, mood, play: mood === 'stunned' ? 'stunned' : undefined }))), { columns: 5, gap: 1.62, tall: 1.6, pitch: 0.3 }),
+  moods: () => rows([0.55, 0.05].flatMap((yaw) => ['calm', 'alert', 'angry', 'stunned', 'friendly'].map((mood) => ({ seed: 11, size: 1, yaw, mood, play: mood === 'stunned' ? 'stunned' : undefined }))), { columns: 5, gap: 1.75, tall: 1.6, pitch: 0.3 }),
   walk: () => rows(strip(1.05, 0.95, 7), { columns: 4 }),
   run: () => rows(strip(6.4, 0.42, 7), { columns: 4 }),
   moves: () => rows([
     ...[0.4, 0.8, 0.9, 0.96, 1.3].map((played) => ({ play: 'swipe', how: attack, mood: 'angry', played })), ...[0.5, 1.2, 1.9, 2.2, 2.4].map((played) => ({ play: 'charge', how: { hit: 2.25, strike: 0.95, after: 0.7 }, mood: 'angry', played })),
     ...[['parried', 0.12], ['parried', 0.4], ['hurt', 0.12], ['stunned', 1], ['beaten', 2]].map(([play, played]) => ({ play, played, mood: 'angry' })),
-  ].map((one) => ({ seed: 3, size: 1, yaw: 0.95, at: 3, ...one })), { columns: 5 }),
+  ].map((one) => ({ seed: 3, size: 1, yaw: 0.95, at: 3, ...one })), { columns: 5, gap: 2.15 }),
 };
 
 // Poses animals and takes the picture.

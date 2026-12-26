@@ -5,7 +5,7 @@
 // - Moves such as an attack are data in the animal's file: poses at set moments, laid over the gait.
 // - Head, ears, tail and bristles hang on springs, so they follow through by themselves.
 // Lengths are in metres of an animal of normal size, in its own space: x right, y up, -z ahead.
-import { clamp, ease, mix, smooth, TAU, turnTo } from '../lib/math.js';
+import { clamp, ease, mix, smooth, span, TAU, turnTo } from '../lib/math.js';
 import { hash, rng } from '../lib/random.js';
 
 // What a pose can change. Metres and radians, 0 is at rest. hop lifts everything, front the front hooves, paw the right
@@ -58,7 +58,9 @@ export class Rig {
     this.gaze = { yaw: 0, pitch: 0, x: 0, y: 0, next: 0, toYaw: 0, toPitch: 0 };
     this.blink = { next: 1 + this.random() * 3, t: 1 }; this.glint = this.pale = 0; this.clock = this.random() * 100;
     this.springs = Object.fromEntries(['head', 'headTurn', 'ears', 'tail1', 'tail2', 'tail3', 'wag1', 'wag2', 'wag3', 'mane', 'lean'].map((name) => [name, new Spring()]));
-    this.smear = [0, 0, 0]; /** @type {number[] | null} */ this.headAt = null; this.lifted = 0; this.breath = 0;
+    // The way the head is stretched on the fastest pictures and by how much, and the middle of the head.
+    this.smear = [0, 0, 0]; this.smearAt = [0, 0, 0]; this.skull = animal.face ? [0, animal.face.eye[1], animal.face.eye[2]] : bones[this.index.head].at;
+    /** @type {number[] | null} */ this.headAt = null; this.lifted = 0; this.breath = 0;
     this.going = 0; this.lastX = this.lastZ = 0;
     this.hx = this.hz = this.jx = this.jy = this.jz = this.tx = this.ty = this.tz = 0; // results of #home and #aim
   }
@@ -182,7 +184,7 @@ export class Rig {
     for (const leg of legs) {
       if (!leg.down) { busy = leg; count++; continue; }
       this.#home(leg, at, 0);
-      leg.away = Math.hypot(leg.x - this.hx, leg.z - this.hz) / h + Math.abs(turnTo(leg.yaw, at.yaw)) * 0.12;
+      leg.away = span(leg.x - this.hx, leg.z - this.hz) / h + Math.abs(turnTo(leg.yaw, at.yaw)) * 0.12;
       if (!worst || leg.away > worst.away) worst = leg;
     }
     const time = 0.25 * Math.sqrt(size), across = busy && worst && busy.front !== worst.front && busy.side !== worst.side;
@@ -204,7 +206,7 @@ export class Rig {
     if (this.watch) {
       const { x, y, z } = this.watch, dx = x - this.x, dz = z - this.z;
       gaze.toYaw = clamp(turnTo(this.yaw, Math.atan2(-dx, -dz)), -1.25, 1.25);
-      gaze.toPitch = clamp(Math.atan2(y - this.y - 0.75 * this.size, Math.max(0.3, Math.hypot(dx, dz))), -0.5, 0.6);
+      gaze.toPitch = clamp(Math.atan2(y - this.y - 0.75 * this.size, Math.max(0.3, span(dx, dz))), -0.5, 0.6);
     } else if ((gaze.next -= dt) < 0) {
       const calm = this.going > 0.5 ? 0.35 : 1;
       gaze.next = 1.2 + this.random() * 2.8; gaze.toYaw = this.random.bell() * 0.75 * calm; gaze.toPitch = this.random.bell() * 0.22 * calm - 0.04;
@@ -272,7 +274,7 @@ export class Rig {
     for (const leg of this.legs) {
       this.#aim(leg);
       if (!leg.down || p('loose') > 0.02 || p('front') > 0.01) continue;
-      const far = Math.hypot(this.tx - this.jx, this.tz - this.jz), reach = leg.all * 0.997, need = far < reach ? this.jy - this.ty - Math.sqrt(reach * reach - far * far) : 0.3;
+      const far = span(this.tx - this.jx, this.tz - this.jz), reach = leg.all * 0.997, need = far < reach ? this.jy - this.ty - Math.sqrt(reach * reach - far * far) : 0.3;
       sag = Math.max(sag, Math.min(need, 0.14));
       if (need > 0.125) this.#lift(leg);
     }
@@ -304,7 +306,11 @@ export class Rig {
     this.lifted = p('hop') * size;
     // On the fastest part of a strike, the side that is left behind stretches out.
     const i = index.head * 3, wx = this.x + c * at[i] + s * at[i + 2], wy = this.y + this.lifted + at[i + 1] * size, wz = this.z - s * at[i] + c * at[i + 2], fast = act?.move.attack && act.u > 1 && act.u < 2.25 && dt > 0 && this.headAt;
-    if (fast) { const k = -0.03 / dt, d = [(wx - this.headAt[0] - (this.x - this.lastX)) * k, (wy - this.headAt[1]) * k, (wz - this.headAt[2] - (this.z - this.lastZ)) * k], l = Math.hypot(...d), m = l > 0.06 ? Math.min(1, 0.26 * size / l) : 0; for (let j = 0; j < 3; j++) this.smear[j] = d[j] * m; } else if (dt > 0) this.smear.fill(0);
+    if (fast) {
+      const k = -0.03 / dt, dx = (wx - this.headAt[0] - (this.x - this.lastX)) * k, dy = (wy - this.headAt[1]) * k, dz = (wz - this.headAt[2] - (this.z - this.lastZ)) * k, l = span(dx, dy, dz), m = l > 0.06 ? Math.min(0.9, l / (0.3 * size)) / l : 0;
+      this.smear[0] = dx * m; this.smear[1] = dy * m; this.smear[2] = dz * m;
+      this.smearAt = this.point(index.head, this.skull);
+    } else if (dt > 0) this.smear.fill(0);
     this.headAt = [wx, wy, wz]; this.lastX = this.x; this.lastZ = this.z;
   }
 
@@ -341,28 +347,28 @@ export class Rig {
     // The plane the leg bends in: side, up and ahead.
     const fx = -turn[f + 2], fy = -turn[f + 5], fz = -turn[f + 8];
     let sx = ly * fz - lz * fy, sy = lz * fx - lx * fz, sz = lx * fy - ly * fx;
-    const l = Math.hypot(sx, sy, sz) || 1; sx /= l; sy /= l; sz /= l;
+    const l = span(sx, sy, sz) || 1; sx /= l; sy /= l; sz /= l;
     const ux = sy * fz - sz * fy, uy = sz * fx - sx * fz, uz = sx * fy - sy * fx, ahead = lx * fx + ly * fy + lz * fz, up = lx * ux + ly * uy + lz * uz;
     const lean = Math.atan2(ahead, -up), wanted = leg.cannon + (lean - leg.lean) * (leg.front ? 0.8 : 0.5) - leg.fold, reach = (a + b) * 0.999;
     // The lower leg straightens when the foot is far.
     let cannon = wanted, ka = 0, ku = 0, d = 0;
-    const set = (angle) => { cannon = angle; ka = ahead - c * Math.sin(angle); ku = up + c * Math.cos(angle); d = Math.hypot(ka, ku); return d <= reach; };
+    const set = (angle) => { cannon = angle; ka = ahead - c * Math.sin(angle); ku = up + c * Math.cos(angle); d = span(ka, ku); return d <= reach; };
     if (!set(wanted)) { let low = 0, high = 1; for (let i = 0; i < 9; i++) { const t = (low + high) / 2; if (set(mix(wanted, lean, t))) high = t; else low = t; } set(mix(wanted, lean, high)); }
     d = clamp(d, Math.abs(a - b) + 0.004, reach);
     let line = Math.atan2(ka, -ku), corner = Math.acos(clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1)), upper = line + (leg.front ? -corner : corner);
     let ea = a * Math.sin(upper), eu = -a * Math.cos(upper), lower = Math.atan2(ka - ea, eu - ku);
     if (leg.front ? cannon > lower : cannon < lower) { // A front knee or a heel can go straight, not past it: then both lower bones make one line.
       const e = b + c;
-      d = clamp(Math.hypot(ahead, up), Math.abs(a - e) + 0.004, (a + e) * 0.999); line = Math.atan2(ahead, -up); corner = Math.acos(clamp((a * a + d * d - e * e) / (2 * a * d), -1, 1)); upper = line + (leg.front ? -corner : corner);
+      d = clamp(span(ahead, up), Math.abs(a - e) + 0.004, (a + e) * 0.999); line = Math.atan2(ahead, -up); corner = Math.acos(clamp((a * a + d * d - e * e) / (2 * a * d), -1, 1)); upper = line + (leg.front ? -corner : corner);
       ea = a * Math.sin(upper); eu = -a * Math.cos(upper); lower = cannon = Math.atan2(ahead - ea, eu - up); ka = ea + b * Math.sin(lower); ku = eu - b * Math.cos(lower);
     }
     leg.bend = corner;
-    [upper, lower, cannon].forEach((angle, k) => {
-      const sa = Math.sin(angle), ca = -Math.cos(angle), o = (first + k) * 9, r = leg.rests[k];
+    for (let k = 0; k < 3; k++) {
+      const angle = k === 0 ? upper : k === 1 ? lower : cannon, sa = Math.sin(angle), ca = -Math.cos(angle), o = (first + k) * 9, r = leg.rests[k];
       // Down the bone, turned from how it lies in the rest pose. Columns: side, back along the bone, and across both.
       const yx = -(fx * sa + ux * ca), yy = -(fy * sa + uy * ca), yz = -(fz * sa + uz * ca), zx = sy * yz - sz * yy, zy = sz * yx - sx * yz, zz = sx * yy - sy * yx;
       for (let j = 0; j < 3; j++) { turn[o + j] = sx * r[j] + yx * r[3 + j] + zx * r[6 + j]; turn[o + 3 + j] = sy * r[j] + yy * r[3 + j] + zy * r[6 + j]; turn[o + 6 + j] = sz * r[j] + yz * r[3 + j] + zz * r[6 + j]; }
-    });
+    }
     const put = (i, x, y, z) => { at[i * 3] = x; at[i * 3 + 1] = y; at[i * 3 + 2] = z; };
     put(first, jx, jy, jz); put(first + 1, jx + fx * ea + ux * eu, jy + fy * ea + uy * eu, jz + fz * ea + uz * eu); put(first + 2, jx + fx * ka + ux * ku, jy + fy * ka + uy * ku, jz + fz * ka + uz * ku); put(first + 3, this.tx, this.ty, this.tz);
     turn.set(leg.hoof, (first + 3) * 9);

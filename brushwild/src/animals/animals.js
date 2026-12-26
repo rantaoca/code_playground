@@ -4,7 +4,7 @@
 // Others can use core.get('animals'): add(), remove(), list, and each animal's go(), stop(), face(), watch(), play(), mood().
 import * as THREE from 'three';
 import { STEP } from '../core.js';
-import { mix, turnTo } from '../lib/math.js';
+import { mix, span, turnTo } from '../lib/math.js';
 import { hash, hashText, rng } from '../lib/random.js';
 import boar from './behave/boar.js';
 import { AnimalFigure } from './figure.js';
@@ -54,7 +54,7 @@ export default {
       get paces() { return this.entry.kind.paces; }
 
       // Walks, trots or runs there. blind goes straight on without looking.
-      go(x, z, pace = 'walk', { blind = false, speed = 0 } = {}) { this.want = { x, z, pace, blind, speed }; this.facing = null; this.left = Math.hypot(x - this.at.x, z - this.at.z); }
+      go(x, z, pace = 'walk', { blind = false, speed = 0 } = {}) { this.want = { x, z, pace, blind, speed }; this.facing = null; this.left = span(x - this.at.x, z - this.at.z); }
       stop() { this.want = null; }
       face(yaw) { this.facing = yaw; }
       watch(point) { if (this.rig) this.rig.watch = point || null; }
@@ -96,7 +96,7 @@ export default {
       draw(dt, blend, turn, lens) {
         this.waited += dt;
         if (!this.wake()) return;
-        const { figure, rig, at, old, size } = this, x = mix(old.x, at.x, blend), z = mix(old.z, at.z, blend), far = this.far = Math.hypot(x - eye.x, z - eye.z);
+        const { figure, rig, at, old, size } = this, x = mix(old.x, at.x, blend), z = mix(old.z, at.z, blend), far = this.far = span(x - eye.x, z - eye.z);
         sphere.center.set(x, rig.y + 0.6 * size, z); sphere.radius = 1.3 * size;
         this.seen = far < GONE && frustum.intersectsSphere(sphere);
         figure.object.visible = this.seen;
@@ -144,7 +144,7 @@ export default {
         // You can't walk through them.
         const p = state.player;
         if (p && state.mode === 'play') for (const me of list) {
-          const r = 0.42 * me.size + 0.3, dx = p.x - me.at.x, dz = p.z - me.at.z, d = Math.hypot(dx, dz);
+          const r = 0.42 * me.size + 0.3, dx = p.x - me.at.x, dz = p.z - me.at.z, d = span(dx, dz);
           if (d < r && d > 1e-4 && me.rig) { p.x += dx / d * (r - d) * 0.3; p.z += dz / d * (r - d) * 0.3; }
         }
       },

@@ -1,6 +1,6 @@
 // How a body moves over the island: walking, wading, swimming, dodging, sliding along walls.
 // No drawing and no input devices, so tests can walk the island without a browser.
-import { clamp, mix, smooth } from '../lib/math.js';
+import { clamp, mix, smooth, span } from '../lib/math.js';
 
 const ANGLES = [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.4, -1.4];
 
@@ -23,9 +23,8 @@ export function makeWalker(scene, tuning) {
   const push = (x, z) => {
     const { radius } = tuning().body;
     pushed.x = x; pushed.z = z;
-    scene.near(x, z, 4, (plant) => {
-      if (!plant.rule.solid) return;
-      const r = plant.rule.solid * plant.size + radius, dx = pushed.x - plant.x, dz = pushed.z - plant.z, d = Math.hypot(dx, dz);
+    scene.solids(x, z, 4, (plant, wide) => {
+      const r = wide + radius, dx = pushed.x - plant.x, dz = pushed.z - plant.z, d = span(dx, dz);
       if (d < r && d > 1e-4) { pushed.x = plant.x + dx / d * r; pushed.z = plant.z + dz / d * r; }
     });
     return pushed;
@@ -39,7 +38,7 @@ export function makeWalker(scene, tuning) {
       const toWorld = (right, ahead) => ({ x: right * cos - ahead * sin, z: -right * sin - ahead * cos });
       let used = false;
       if (dodge && !p.dodge) {
-        const l = Math.hypot(dodge.x, dodge.z), way = l > 0.1 ? toWorld(dodge.x / l, dodge.z / l) : toWorld(0, -1); // No direction: step back.
+        const l = span(dodge.x, dodge.z), way = l > 0.1 ? toWorld(dodge.x / l, dodge.z / l) : toWorld(0, -1); // No direction: step back.
         p.dodge = { t: 0, x: way.x, z: way.z };
         used = true;
       }
@@ -70,7 +69,7 @@ export function makeWalker(scene, tuning) {
           break;
         }
       }
-      p.speed = Math.hypot(p.x - x0, p.z - z0) / dt;
+      p.speed = span(p.x - x0, p.z - z0) / dt;
 
       const floor = island.floor(p.x, p.z), water = waterAt(p.x, p.z), { swimDepth } = tuning().body;
       p.depth = Math.max(0, water - floor);
@@ -83,7 +82,7 @@ export function makeWalker(scene, tuning) {
       const mist = smooth(mistStart, mistEnd, out);
       p.veil = Math.max(mist, p.veil - dt / 2.2);
       if (mist >= 1) {
-        const r = Math.hypot(p.x, p.z), ux = p.x / r, uz = p.z / r, back = island.coast(ux, uz) + mistStart * 0.8;
+        const r = span(p.x, p.z), ux = p.x / r, uz = p.z / r, back = island.coast(ux, uz) + mistStart * 0.8;
         p.x = ux * back; p.z = uz * back; p.vx = p.vz = 0;
         p.yaw = Math.atan2(ux, uz);
         p.pitch = 0; p.dodge = null;
