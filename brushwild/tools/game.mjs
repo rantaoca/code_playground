@@ -25,7 +25,9 @@ export const settle = (page, { draw = 3 } = {}) => page.evaluate(async (draw) =>
   const world = () => core.get('world'), painter = () => core.shared.painter;
   core.drawing = false;
   const until = performance.now() + 60000;
-  do { core.frame(now += 16.7); await wait(); } while ((world().pending || painter().uniforms.painted.value < 1) && performance.now() < until);
+  let quiet = 0;
+  // At least two seconds of game time, so that hands, borders and the paint-in have come to rest.
+  do { core.frame(now += 16.7); quiet++; if (quiet % 4 === 0) await wait(); } while ((quiet < 130 || world().pending || painter().uniforms.painted.value < 1) && performance.now() < until);
   core.drawing = true;
   const { spark } = core.shared;
   for (let i = 0; i < draw; i++) {
@@ -43,6 +45,7 @@ export const place = (page, view) => page.evaluate((v) => {
   const at = v.temple ? temple.world(v.across ?? 0, v.temple) : island.place(v.ahead ?? 0, (v.across ?? 0) * island.side);
   const yaw = (v.temple ? Math.atan2(temple.front.x, temple.front.z) : island.yaw) - (v.turn ?? 0) * island.side;
   Object.assign(p, { x: at.x, z: at.z, y: island.floor(at.x, at.z), yaw, pitch: v.pitch ?? 0, vx: 0, vz: 0, dodge: null });
+  core.state.awake = true; // already standing
   if (v.mode) core.setMode(v.mode);
   if (v.knife !== undefined) { core.state.things.knife.taken = v.knife; core.state.hands.right = v.knife ? 'knife' : null; }
 }, view);

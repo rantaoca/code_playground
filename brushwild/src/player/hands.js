@@ -48,7 +48,7 @@ function knifeShape(shape, bone) {
   shape.limb(bone, [0, 0.056, 0.02], [0, 0.056, -0.022], 0.0065, 0.0065, BRASS, { detail: 1.1 });
   // A leaf-shaped blade from many flat discs on two faces that meet at the edge.
   for (let i = 0; i <= 34; i++) {
-    const t = i / 34, y = 0.062 + t * 0.172, half = 0.0158 * (t < 0.55 ? 0.8 + 0.2 * Math.sin(t / 0.55 * Math.PI / 2) : Math.cos((t - 0.55) / 0.45 * Math.PI / 2) ** 0.75) + 0.0006, r = 0.005;
+    const t = i / 34, y = 0.062 + t * 0.172, half = 0.0142 * (t < 0.55 ? 0.8 + 0.2 * Math.sin(t / 0.55 * Math.PI / 2) : Math.cos((t - 0.55) / 0.45 * Math.PI / 2) ** 1.05) + 0.0004, r = 0.0046;
     for (const side of [-1, 1]) for (let z = -half; z <= half + 1e-6; z += Math.max(0.0016, half / 3)) {
       const k = z / half, thick = 0.0032 * (1 - k * k);
       shape.disc(bone, side * thick, y, z - 0.004 * t * t, side * 0.96, 0, k * 0.28, Math.min(r, half * 0.55 + 0.001), k < -0.55 ? EDGE : k > 0.45 ? mixColour(STEEL, [0.62, 0.68, 0.78], 0.55) : STEEL, { along: [0, 1, 0] });

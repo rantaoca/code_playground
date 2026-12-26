@@ -33,7 +33,7 @@ export class FigureShape {
         const w = (j + (i % 2) * 0.5) / around * TAU, cu = Math.cos(w), cv = Math.sin(w);
         n.copy(u).multiplyScalar(cu).addScaledVector(v, cv / flat).normalize().addScaledVector(axis, lean).normalize();
         p.fromArray(a).addScaledVector(axis, s).addScaledVector(u, cu * r).addScaledVector(v, cv * r * flat);
-        this.disc(bone, p.x, p.y, p.z, n.x, n.y, n.z, size * 1.12, colour(t, w), { along: [axis.x, axis.y, axis.z], round: Math.min(1 / Math.max(r, size * 0.5), 0.9 / size) });
+        this.disc(bone, p.x, p.y, p.z, n.x, n.y, n.z, size * 1.12, colour(t, w), { along: [axis.x, axis.y, axis.z], round: Math.min(flat / (Math.max(r, size * 0.5) * (cv * cv + flat * flat * cu * cu) ** 1.5), 0.9 / size) });
       }
     }
     return this;

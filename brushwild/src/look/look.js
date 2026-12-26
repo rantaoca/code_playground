@@ -127,6 +127,8 @@ export default {
         u.farPlants.value = quality.now.far ? 1 : 0.62;
         u.painted.value = Math.min(1, u.painted.value + (core.ready || u.painted.value > 0 ? dt / 1.8 : 0));
         painter.object.updateVersion();
+        const p = paper.material.uniforms;
+        p.frame.value += ((state.mode === 'title' ? 1 : 0.1) - p.frame.value) * (1 - Math.exp(-3 * dt));
         if (!core.drawing) return;
 
         const share = Math.min(1, quality.now.scale / shared.pixels.ratio), w = Math.round(width * share), h = Math.round(height * share);
@@ -142,11 +144,9 @@ export default {
         renderer.clear(true, true, false);
         renderer.render(scene, camera);
         renderer.setRenderTarget(null);
-        const p = paper.material.uniforms;
         p.part.value.set(w / width, h / height);
         p.size.value.set(width, height);
         p.pixel.value = shared.pixels.ratio;
-        p.frame.value += ((state.mode === 'play' ? 0.1 : 1) - p.frame.value) * Math.min(1, dt * 1.5);
         p.veil.value = shared.veil ?? 0;
         renderer.render(paperScene, camera);
 

@@ -106,8 +106,11 @@ export function templeSource(scene, tiers) {
               const at = u + random.bell() * 1.2, pick = random();
               if (pick < 0.3) { stone(brush, light - 0.35, at, y1, i, -0.12); onWall(piece.f, at, y1 - 1.5, half + 0.48, 0.05, 1, 2.6, 0.4, 0.7); } // rain stains
               else if (pick < 0.5) { // creepers hanging over the edge
-                brush.colour(mixColour(light > 0 ? c.grass : c.grassCool, c.grassDeep, random())).shift(random.bell() * 0.04, 0.01);
-                onWall(piece.f, at, y1 - 0.5 - random() * 0.5, half + 0.52, 0.12, 1, 1.5 + random() * 1.4, 0.5, 1.25);
+                for (let k = -1; k <= 1; k++) {
+                  const long = (k ? 0.9 : 1.7) + random() * 1.1;
+                  brush.colour(mixColour(light > 0 ? c.grass : c.grassCool, c.grassDeep, random())).shift(random.bell() * 0.04, 0.01);
+                  onWall(piece.f, at + k * 0.55 + random.bell() * 0.2, y1 - long * 0.38, half + 0.52, random.bell() * 0.2, 1, long, 0.6, 1.3);
+                }
               }
             }
           }
@@ -137,8 +140,8 @@ export function templeSource(scene, tiers) {
             // Tread and riser: a light line over a darker one.
             stone(brush, light + 0.25, x, y, z, 0.12);
             brush.block(x - ox, y - oy, z - oz, s.x, 0, s.z, n.x * flat, up, n.z * flat, long * 1.02, rise * 1.05, 1.5);
-            stone(brush, light - 0.45, x, y, z, -0.12);
-            brush.block(x + n.x * 0.05 - ox, y - rise * 0.34 - oy, z + n.z * 0.05 - oz, s.x, 0, s.z, n.x * flat, up, n.z * flat, long * 1.02, rise * 0.34, 1.3);
+            stone(brush, light - 0.55, x, y, z, -0.14);
+            brush.block(x + n.x * (flat * 0.4) - ox, y + up * 0.4 - rise * 0.34 - oy, z + n.z * (flat * 0.4) - oz, s.x, 0, s.z, n.x * flat, up, n.z * flat, long * 1.02, rise * 0.3, 1.35);
           }
           if (detail) continue;
           for (const edge of [-1, 1]) {
@@ -157,8 +160,8 @@ export function templeSource(scene, tiers) {
       if (piece.kind === 'porch') {
         const { half, out, tall, doorHalf, doorTall } = t.porch, y0 = t.base;
         const place = (u, y, v) => [t.along.x * u + t.front.x * v - ox, y - oy, t.along.z * u + t.front.z * v - oz];
-        // The doorway narrows step by step towards the top, as in a corbelled arch.
-        const opening = (y) => (y > doorTall ? 0 : y < doorTall * 0.62 ? doorHalf : doorHalf * clamp((doorTall - y) / (doorTall * 0.38) + 0.2, 0, 1));
+        // The doorway leans in a little towards the top, under one heavy flat stone.
+        const opening = (y) => (y > doorTall ? 0 : doorHalf * mix(1, 0.76, y / doorTall));
         const rows = Math.round(tall / Math.min(H, 0.8)), high = tall / rows;
         for (let row = 0; row < rows; row++) for (const edge of [-1, 1]) {
           const y = high * (row + 0.5), gap = opening(y), count = Math.max(1, Math.round((half - gap) / Math.min(L, 1.7))), long = (half - gap) / count;

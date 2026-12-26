@@ -1,5 +1,5 @@
 // Pictures of the places that matter, at three sizes, plus a check that nothing shimmers.
-// Options: --only start,pond   --size phone,side,computer   --seed 7   --quality 3
+// Options: --only start,pond (or steady)   --size phone,side,computer   --seed 7   --quality 3
 import path from 'node:path';
 import { COMPUTER, launch, PHONE, PHONE_SIDE } from './browser.mjs';
 import { openGame, OUT, place, settle, startServer } from './game.mjs';
@@ -9,7 +9,7 @@ const SIZES = { phone: PHONE, side: PHONE_SIDE, computer: COMPUTER };
 // ahead and across are metres from where you wake, across towards the pond. temple is metres in front of the temple.
 export const VIEWS = {
   title: { mode: 'title' },
-  start: { mode: 'play' },
+  start: { mode: 'play', knife: false },
   sea: { mode: 'play', turn: 2.6, pitch: -0.05, knife: true },
   along: { mode: 'play', turn: -1.35, knife: true },
   pond: { mode: 'play', ahead: 14, across: 6, turn: 0.1, pitch: -0.08, knife: true },
@@ -19,23 +19,25 @@ export const VIEWS = {
   door: { mode: 'play', temple: 47, pitch: 0.05, knife: true },
 };
 
+// Every view on an upright phone, and the ones that differ most at the other sizes.
+const USUAL = { phone: Object.keys(VIEWS), side: ['title', 'start', 'pond'], computer: ['title', 'start', 'sea', 'inland'] };
+
 export async function shots({ options }) {
-  const names = options.only ? String(options.only).split(',') : Object.keys(VIEWS), sizes = options.size ? String(options.size).split(',') : Object.keys(SIZES);
+  const only = options.only ? String(options.only).split(',') : null, sizes = options.size ? String(options.size).split(',') : Object.keys(SIZES);
   const query = `seed=${options.seed ?? 'shots'}&quality=${options.quality ?? 3}`;
   const server = await startServer(), browser = await launch(), started = Date.now();
   let bad = 0;
   try {
-    await Promise.all(sizes.map(async (size) => {
+    await Promise.all((only?.[0] === 'steady' ? [] : sizes).map(async (size) => {
       const { page, log } = await openGame(browser, server, query, SIZES[size]);
-      for (const name of names) {
+      for (const name of only ?? USUAL[size]) {
         await place(page, VIEWS[name]);
         const { active } = await settle(page);
         await page.screenshot({ path: path.join(OUT, `${size}-${name}.png`), timeout: 90000 });
         console.log(`${size}-${name}.png  ${Math.round(active / 1000)}k splats  ${((Date.now() - started) / 1000).toFixed(0)} s`);
       }
-      if (size === 'phone' && !options.only) await steady(page);
       if (log.problems().length) { bad++; console.error(size, log.problems()); }
-    }));
+    }).concat(only && only[0] !== 'steady' ? [] : openGame(browser, server, query, PHONE).then(({ page }) => steady(page))));
   } finally { await browser.close(); await server.close(); }
   return bad ? 1 : 0;
 

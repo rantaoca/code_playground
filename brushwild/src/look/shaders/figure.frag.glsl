@@ -13,7 +13,8 @@ void main() {
   // The disc stands for a round piece of limb, so light falls on it as if it were curved. This keeps the shade line smooth.
   vec3 n = normalize(facingWorld + side * at.y * curve);
   float light = dot(n, sun) - dark;
-  vec3 shade = colour * vec3(0.66, 0.62, 0.80), low = colour * vec3(0.86, 0.80, 0.90);
+  float metal = step(0.5, shine);
+  vec3 shade = colour * mix(vec3(0.66, 0.62, 0.80), vec3(0.62, 0.69, 0.80), metal), low = colour * mix(vec3(0.86, 0.80, 0.90), vec3(0.80, 0.86, 0.94), metal);
   vec3 c = light > 0.30 ? colour : light > 0.02 ? low : shade;
   if (light > 0.965) c = mix(colour, vec3(1.0), shine);
   result = vec4(c, 1.0);
