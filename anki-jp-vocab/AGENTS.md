@@ -20,4 +20,5 @@ Design decisions:
 
 - **Card data goes after the `#`**, so it never reaches the server.
 - **The note type and deck are fixed in the page**, so a link can't redirect elsewhere or write to another deck. They match `DECK_NAME` and `MODEL_NAME` in `app.py`, so phone and desktop cards end up together. Change both places at once.
+- **Anki returns to this page after adding a card.** The page passes its own address as `x-success`, with `added=1`, which shows the card as added and sends nothing. The address is always this page, never one from the link. Anki doesn't return if the add fails, such as for a duplicate.
 - **Anki opens by itself only once per visit**, so reloading or going back doesn't add the card twice.
