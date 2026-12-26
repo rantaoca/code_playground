@@ -111,7 +111,7 @@ From step 3:
 - Step 2: `?test=perf` ends with six boars running around you in the tall grass, in place of the heaviest fight, which doesn't exist yet.
 - Step 2: drink, eat, sleep and flee animations are left out, since this step doesn't list them.
 - Step 3: when your health runs out, the picture fades and you wake on the beach with full health, the knife still in your hand. Nothing else can heal you yet. Steps 4 and 5 replace this.
-- Step 3: a boar fights if you hit it, or if you keep following it after it has warned you. Only one fights at a time. One you have let go is never angry by itself again.
+- Step 3: a boar fights if you hit it, or if you keep following it after it has warned you. Before you hold the knife, none of them does. Only one fights at a time. One you have let go is never angry by itself again.
 - Step 3: a beaten boar fades, and another one wanders in after about 150 s, once you are more than 40 m away. One that got away keeps the health it had left.
 - Step 3: a parry counts within 300 ms and is perfect within 130 ms, a dodge within 360 and 150 ms. Touch gets 1.2 times as much, relaxed timing 1.6 times. Most of each window lies before the strike.
 - Step 3: a hit at the wrong time also keeps you from attacking for 2.2 s, unless you answer a strike. The plan asks only for half damage and being exposed, but then attacking without looking won some fights.

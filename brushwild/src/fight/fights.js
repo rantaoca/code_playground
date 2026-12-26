@@ -64,7 +64,9 @@ export default {
       }
       if (best && begin(best)) fight.strike(attack); else core.emit('swish');
     };
-    const undo = [core.on('strike', strike), core.on('provoke', (me) => begin(me)), core.on('press', (action) => fight?.pressed(action)),
+    const undo = [core.on('strike', strike),
+      core.on('provoke', (me) => { if (state.hands.right === 'knife') begin(me); }), // nobody attacks you before you can defend yourself
+      core.on('press', (action) => fight?.pressed(action)),
       core.on('skip', () => { fight?.endPractice(); state.settings.practised = true; core.emit('settings'); }),
       core.on('fight', ({ name }) => { if (name === 'practised') { state.settings.practised = true; core.emit('settings'); } })];
 

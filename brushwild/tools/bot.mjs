@@ -38,7 +38,10 @@ const players = {
       async parry() { const { x, y, width, height } = await page.locator('#parry').boundingBox(); await send('touchStart', [4, x + width / 2, y + height / 2]); await wait(40); await send('touchEnd'); },
       // Taps and swipes in turn.
       async attack(n) { await send('touchStart', [5, V, U]); if (n % 2) { await send('touchMove', [5, V - 12, U]); await send('touchMove', [5, V - 50, U + 10]); } await send('touchEnd'); },
-      skip: () => page.locator('#skip').tap(),
+      skip: () => page.locator('#skip').tap(), mute: () => page.locator('#mute').tap(),
+      pause: () => page.locator('#menu').tap(), resume: () => page.locator('#resume').tap(),
+      // Two fingers look around, also in a fight.
+      async look2() { await send('touchStart', [6, V - 50, U]); await send('touchStart', [6, V - 50, U], [7, V - 50, U + 90]); await wait(40); for (const d of [20, 45, 70]) { await send('touchMove', [6, V - 50 + d, U], [7, V - 50 + d, U + 90]); await wait(16); } await send('touchEnd'); },
     };
   },
   async keys({ page }) {
@@ -57,7 +60,8 @@ const players = {
       take: () => page.keyboard.press('KeyE'),
       parry: () => page.mouse.click(x, 400, { button: 'right' }),
       attack: () => page.mouse.click(x, 400),
-      skip: () => page.keyboard.press('Enter'),
+      skip: () => page.keyboard.press('Enter'), mute: () => page.keyboard.press('KeyM'),
+      pause: () => page.keyboard.press('KeyP'), resume: () => page.locator('#resume').click(),
     };
   },
   async pad({ page }) {
@@ -71,6 +75,8 @@ const players = {
       async dodge() { await set(0, -1); await wait(40); await press(1); await set(0, 0); },
       take: () => press(0),
       parry: () => press(4), attack: () => press(2), skip: () => press(3),
+      async mute() { await press(9); await wait(80); await press(3); await wait(80); await press(0); },
+      pause: () => press(9), resume: () => press(0),
     };
   },
 };
@@ -245,6 +251,31 @@ async function fight(browser, server, name, { seed }) {
   if (!told.includes('fallen') || !told.includes('wake')) throw new Error(`${name}: only attacking should lose, but: ${told}`);
   if (lost.health !== 100) throw new Error(`${name}: woke up with ${lost.health} health`);
   say(`lost by only attacking, with ${lost.its?.toFixed(1)} of the boar's health left, and woke up on the beach`);
+
+  // Whoever doesn't want the practice skips it, and the fight goes on. Pausing in the middle of a strike loses nothing.
+  await page.evaluate(() => { const c = /** @type {any} */ (window).brushwild; c.speed = 1; c.state.settings.practised = false; return /** @type {any} */ (window).bring(); });
+  await see();
+  await play(true, (now) => now.waits);
+  const state = () => page.evaluate(() => { const c = /** @type {any} */ (window).brushwild, f = c.get('fight').now; return { mode: c.state.mode, clock: c.state.clock, still: c.frozen > 0, lesson: !document.getElementById('lesson').hidden, practice: Boolean(f?.practice), phase: f?.phase ?? null, sound: c.state.settings.sound, saved: JSON.parse(localStorage.getItem('brushwild:settings') ?? '{}') }; });
+  const must = (yes, what, facts) => { if (!yes) throw new Error(`${name}: ${what}: ${JSON.stringify(facts)}`); };
+  let now = await state();
+  must(now.still && now.lesson && now.practice, 'time should stand still in the practice', now);
+  await act.pause(); await wait(150); now = await state();
+  must(now.mode === 'pause' && !now.lesson, 'pausing in the practice', now);
+  await act.resume(); await wait(150); now = await state();
+  must(now.mode === 'play' && now.lesson && now.still, 'the lesson should be back after a pause', now);
+  await act.skip(); await wait(250); now = await state();
+  must(!now.practice && !now.lesson && !now.still && now.phase && now.saved.practised, 'the practice should be over', now);
+  const before = now.sound;
+  await act.mute(); await wait(150); now = await state();
+  must(now.sound !== before && now.saved.sound === now.sound && now.mode === 'play', 'mute', now);
+  if (act.look2) {
+    const view = () => page.evaluate(() => { const c = /** @type {any} */ (window).brushwild; return { yaw: c.state.player.yaw, swings: c.state.player.swings }; });
+    const a = await view(); await act.look2(); const b = await view();
+    must(b.swings === a.swings, 'two fingers should look, not attack', b);
+    must(Math.abs(b.yaw - a.yaw) > 0.1, 'two fingers should turn the view in a fight', { a, b });
+  }
+  say(`paused, skipped the practice${act.look2 ? ', looked with two fingers' : ''} and muted in the middle of a fight`);
   const slow = await page.evaluate(() => /** @type {any} */ (window).slow);
   say(`every press was answered within ${slow.toFixed(0)} ms`);
   if (slow > 100) throw new Error(`${name}: a press took ${slow.toFixed(0)} ms`);
