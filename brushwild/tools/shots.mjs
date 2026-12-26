@@ -1,8 +1,10 @@
 // Pictures of the places that matter, at three sizes, plus a check that nothing shimmers.
-// Options: --only start,pond (or steady)   --size phone,side,computer   --seed 7   --quality 3
+// --only card retakes screenshot.png, the picture on the home page.
+// Options: --only start,pond (or steady, or card)   --size phone,side,computer   --seed 7   --quality 3
 import path from 'node:path';
 import { COMPUTER, launch, PHONE, PHONE_SIDE } from './browser.mjs';
 import { openGame, OUT, place, settle, startServer } from './game.mjs';
+import { ROOT } from './server.mjs';
 import { difference } from './pictures.mjs';
 
 const SIZES = { phone: PHONE, side: PHONE_SIDE, computer: COMPUTER };
@@ -27,6 +29,15 @@ export async function shots({ options }) {
   const query = `seed=${options.seed ?? 'shots'}&quality=${options.quality ?? 3}`;
   const server = await startServer(), browser = await launch(), started = Date.now();
   let bad = 0;
+  if (only?.[0] === 'card') {
+    try {
+      const { page } = await openGame(browser, server, `seed=${options.seed ?? 'shots'}&quality=1`, { viewport: { width: 800, height: 500 }, deviceScaleFactor: 2, colorScheme: 'dark' });
+      await place(page, VIEWS.title);
+      await settle(page);
+      await page.screenshot({ path: path.join(ROOT, 'screenshot.png'), timeout: 90000 });
+    } finally { await browser.close(); await server.close(); }
+    return 0;
+  }
   try {
     await Promise.all((only?.[0] === 'steady' ? [] : sizes).map(async (size) => {
       const { page, log } = await openGame(browser, server, query, SIZES[size]);
