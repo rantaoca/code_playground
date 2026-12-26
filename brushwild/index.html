@@ -2,19 +2,10 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light dark">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Brushwild</title>
-  <style>
-    :root { color-scheme: light dark; }
-    body { margin: 0; padding: 24px; font: 18px/1.5 -apple-system, "Segoe UI", Roboto, sans-serif; background: light-dark(#fff, #0e0e0e); color: light-dark(#0a0a0a, #f2f2f2); }
-    a { color: inherit; }
-    span { color: #ea580c; }
-  </style>
+  <style>html,body{margin:0;height:100%;overflow:hidden}canvas{position:fixed;inset:0;width:100%;height:100%}</style>
+  <script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js","three/addons/":"./vendor/three/addons/","@sparkjsdev/spark":"./vendor/spark/spark.module.min.js"}}</script>
 </head>
-<body>
-  <a href="../">← Coding playground</a>
-  <h1>Brushwild<span>.</span></h1>
-  <p>An island game, still being built.</p>
-</body>
+<body><canvas></canvas><script type="module" src="src/main.js"></script></body>
 </html>

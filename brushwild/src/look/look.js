@@ -1,0 +1,179 @@
+// Draws the picture: the sky, the solid figures, the splats, and last the paper it is all painted on.
+// One canvas and one graphics context for the whole game. The canvas never changes size for quality:
+// the picture is drawn into part of a fixed buffer and stretched over the canvas.
+import * as THREE from 'three';
+import { SparkRenderer } from '@sparkjsdev/spark';
+import { hex } from '../lib/math.js';
+import { noise } from '../lib/random.js';
+import { Painter } from './painter.js';
+
+const SHADERS = 'src/look/shaders/';
+
+export default {
+  name: 'look',
+  start(core) {
+    const { files, shared } = core, device = shared.device;
+    const canvas = /** @type {HTMLCanvasElement} */ (document.querySelector('canvas'));
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
+    THREE.ColorManagement.enabled = false;
+    renderer.setPixelRatio(1);
+    renderer.autoClear = false;
+    renderer.info.autoReset = false;
+    const camera = new THREE.PerspectiveCamera(65, 1, 0.05, 1200);
+    const scene = new THREE.Scene();
+    shared.renderer = renderer; shared.camera = camera; shared.world = scene;
+
+    const painter = new Painter(renderer, device.memory);
+    painter.setShader(files[`${SHADERS}paint.glsl`]);
+    shared.painter = painter;
+    const spark = new SparkRenderer({
+      renderer, fragmentShader: files[`${SHADERS}splat.frag.glsl`],
+      maxStdDev: device.phone ? Math.sqrt(5) : Math.sqrt(6.5), minAlpha: 2.5 / 255, maxPixelRadius: 420, clipXY: 1.25,
+      accumExtSplats: !device.phone, enableLod: false, lodRaycast: 0,
+    });
+    shared.spark = spark;
+    scene.add(spark, painter.object);
+
+    // The picture is drawn here first. Its size only changes with the window.
+    const target = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: true, stencilBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+    target.scissorTest = true;
+    const grain = makeGrain();
+    const full = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
+    const pass = (name, uniforms) => {
+      const material = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: files[`${SHADERS}screen.vert.glsl`], fragmentShader: files[`${SHADERS}${name}.glsl`], uniforms, depthTest: false, depthWrite: false });
+      const mesh = new THREE.Mesh(full, material);
+      mesh.frustumCulled = false;
+      return mesh;
+    };
+    const mist = new THREE.Color();
+    const sky = pass('sky', { grain: { value: grain }, turn: { value: new THREE.Matrix4() }, lens: { value: new THREE.Vector2() }, mistColour: { value: mist }, warm: { value: new THREE.Color() }, sun: { value: new THREE.Vector3(0, 1, 0) }, zenith: { value: new THREE.Color() }, middle: { value: new THREE.Color() }, clock: { value: 0 } });
+    sky.renderOrder = -10;
+    scene.add(sky);
+    const paper = pass('paper', { picture: { value: target.texture }, grain: { value: grain }, part: { value: new THREE.Vector2(1, 1) }, size: { value: new THREE.Vector2(1, 1) }, pixel: { value: 1 }, frame: { value: 1 } });
+    const paperScene = new THREE.Scene();
+    paperScene.add(paper);
+
+    const readColours = () => {
+      const { sky: s } = core.tuning, set = (c, text) => { const [r, g, b] = hex(text); c.setRGB(r, g, b); };
+      set(mist, s.mist); set(sky.material.uniforms.warm.value, s.warm); set(sky.material.uniforms.zenith.value, s.zenith); set(sky.material.uniforms.middle.value, s.middle);
+      set(painter.uniforms.mistColour.value, s.mist);
+      painter.uniforms.mistReach.value = s.mistReach;
+    };
+    readColours();
+
+    // If an edited shader doesn't compile, go back to the one that did.
+    const good = new Map();
+    let broken = null;
+    renderer.debug.onShaderError = (gl, program, vs, fs) => {
+      const text = [vs, fs].map((s) => gl.getShaderInfoLog(s)).filter(Boolean).join('\n') || gl.getProgramInfoLog(program);
+      broken = text.trim().split('\n').slice(0, 4).join('\n');
+    };
+    const setShader = (path, text) => {
+      if (path.endsWith('paint.glsl')) painter.setShader(text);
+      const material = path.endsWith('sky.glsl') ? sky.material : path.endsWith('paper.glsl') ? paper.material : path.endsWith('splat.frag.glsl') ? spark.material : null;
+      if (material) { material.fragmentShader = text; material.needsUpdate = true; }
+    };
+    let trying = null;
+
+    let width = 1, height = 1;
+    const size = new THREE.Vector2();
+    const resize = () => {
+      const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight);
+      // The canvas and the buffer have the sharpest size this device uses. Quality only changes how much of the buffer is filled.
+      const ratio = Math.min(device.phone ? 1.5 : Math.max(1, devicePixelRatio), device.maxRatio);
+      width = Math.round(w * ratio); height = Math.round(h * ratio);
+      renderer.setSize(width, height, false);
+      target.setSize(width, height);
+      camera.aspect = w / h;
+      size.set(w, h);
+      shared.pixels = { width, height, ratio };
+    };
+    resize();
+
+    return {
+      resize,
+      file(path, value) {
+        if (path === 'tuning.json') readColours();
+        else if (path.startsWith(SHADERS)) { trying = path; setShader(path, value); }
+      },
+      get spark() { return spark; },
+      frame(dt) {
+        const { state } = core, quality = shared.quality, u = painter.uniforms;
+        const wide = camera.aspect;
+        // Upright phones see more up and down, wide screens more to the sides.
+        const view = (wide < 1 ? 70 : 60 - Math.max(0, wide - 1.6) * 4) * state.settings.view;
+        if (camera.fov !== view || camera.userData.aspect !== wide) { camera.fov = view; camera.userData.aspect = wide; camera.updateProjectionMatrix(); }
+        camera.updateMatrixWorld();
+
+        painter.upload(device.phone ? 24 : 64);
+        const { turning = 0 } = shared;
+        painter.choose(camera, shared.detail, turning);
+        u.eye.value.setFromMatrixPosition(camera.matrixWorld);
+        u.clock.value = state.clock;
+        u.wind.value = shared.stillness ? 0 : 1;
+        u.detail.value = shared.detail;
+        u.painted.value = Math.min(1, u.painted.value + (core.get('world')?.pending < 30 || u.painted.value > 0 ? dt / 1.8 : 0));
+        painter.object.updateVersion();
+        if (!core.drawing) return;
+
+        const { scale } = quality, w = Math.round(width * scale), h = Math.round(height * scale);
+        target.viewport.set(0, 0, w, h);
+        target.scissor.set(0, 0, w, h);
+        const sun = shared.scene.island.sun;
+        sky.material.uniforms.sun.value.set(sun.x, sun.y, sun.z);
+        sky.material.uniforms.turn.value.copy(camera.matrixWorld);
+        sky.material.uniforms.lens.value.set(1 / camera.projectionMatrix.elements[0], 1 / camera.projectionMatrix.elements[5]);
+        sky.material.uniforms.clock.value = state.clock;
+        renderer.info.reset();
+        renderer.setRenderTarget(target);
+        renderer.clear(true, true, false);
+        renderer.render(scene, camera);
+        renderer.setRenderTarget(null);
+        const p = paper.material.uniforms;
+        p.part.value.set(w / width, h / height);
+        p.size.value.set(width, height);
+        p.pixel.value = shared.pixels.ratio;
+        p.frame.value += ((state.mode === 'play' ? 0.28 : 1) - p.frame.value) * Math.min(1, dt * 1.5);
+        renderer.render(paperScene, camera);
+
+        if (broken) {
+          core.onError(new Error(broken), trying ?? 'shader');
+          if (trying && good.has(trying)) { files[trying] = good.get(trying); setShader(trying, good.get(trying)); }
+          broken = null; trying = null;
+        } else if (trying) { good.set(trying, files[trying]); trying = null; } else if (!good.size) {
+          for (const path in files) if (path.startsWith(SHADERS)) good.set(path, files[path]);
+        }
+      },
+    };
+  },
+};
+
+// A small repeating texture: soft clouds of pigment, paper tooth and fibres, two sizes of each.
+function makeGrain() {
+  const n = 256, data = new Uint8Array(n * n * 4);
+  const layers = [[3, 11], [23, 12], [61, 13], [7, 14]].map(([cells, seed]) => tiling(noise(seed), n, cells));
+  for (let i = 0; i < n * n; i++) {
+    const speck = ((Math.imul(i, 2654435761) >>> 24) / 255 - 0.5) * 0.5;
+    data[i * 4] = 128 + 127 * Math.max(-1, Math.min(1, layers[0][i]));
+    data[i * 4 + 1] = 128 + 127 * Math.max(-1, Math.min(1, layers[1][i] * 0.7 + speck));
+    data[i * 4 + 2] = 128 + 127 * Math.max(-1, Math.min(1, layers[2][i] * 0.8 + speck * 0.6));
+    data[i * 4 + 3] = 128 + 127 * Math.max(-1, Math.min(1, layers[3][i]));
+  }
+  const t = new THREE.DataTexture(data, n, n, THREE.RGBAFormat, THREE.UnsignedByteType);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
+  t.generateMipmaps = true;
+  t.needsUpdate = true;
+  return t;
+}
+
+function tiling(make, n, cells) {
+  const out = new Float32Array(n * n), at = (x, y) => make(x, y);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const u = x / n, v = y / n, a = u * cells, b = v * cells;
+    // Blend four copies, so that the edges meet.
+    out[y * n + x] = (at(a, b) * (1 - u) * (1 - v) + at(a - cells, b) * u * (1 - v) + at(a, b - cells) * (1 - u) * v + at(a - cells, b - cells) * u * v)
+      / Math.sqrt(((1 - u) ** 2 + u * u) * ((1 - v) ** 2 + v * v));
+  }
+  return out;
+}

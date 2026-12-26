@@ -1,0 +1,118 @@
+// Owns all game state and the main loop. Everything else is a module that plugs in here and can be
+// replaced while the game runs.
+//
+// A module is an object: { name, start(core) } and start returns any of these:
+//   step(dt)          game rules, always run in equal steps of 1/120 s, only while playing
+//   frame(dt, blend)  once per picture. blend says how far we are between the last two steps
+//   file(path, value) a data file or shader it may care about has changed
+//   resize(w, h)      the window changed size
+//   stop()            clean up: the module is being replaced
+// Anything else it returns is its public side, reached with core.get(name).
+// Lasting facts belong in core.state, so a replaced module carries on where the old one was.
+
+export const STEP = 1 / 120;
+
+export function newState(seed) {
+  return {
+    seed,
+    mode: 'title', // title, play or pause
+    clock: 0, // seconds of game time
+    player: null, // set by the player module: position, view and movement
+    hands: { right: null, left: null },
+    things: {}, // things lying in the world, by name
+    settings: { view: 1, bob: true },
+  };
+}
+
+export class Core {
+  constructor({ files, state, onError = console.error }) {
+    this.files = files; // every data file and shader, by path
+    this.state = state;
+    this.onError = onError;
+    this.modules = new Map(); // name -> { module, live, last, strikes }
+    this.listeners = new Map();
+    this.speed = 1; // tests can speed up game time
+    this.drawing = true; // tests can leave out the drawing
+    this.shared = {}; // services that are not saved: the scene, the renderer
+    this.work = 0; // milliseconds of our own work in the last frame
+    this.lag = 0;
+    this.lastTime = 0;
+    this.lastDrawn = 0;
+    this.rest = 1; // draw every frame (1) or every second one (2)
+    this.beat = 0;
+  }
+
+  get tuning() { return this.files['tuning.json']; }
+  get(name) { return this.modules.get(name)?.live; }
+
+  on(event, listener) {
+    if (!this.listeners.has(event)) this.listeners.set(event, new Set());
+    this.listeners.get(event).add(listener);
+    return () => this.listeners.get(event).delete(listener);
+  }
+
+  emit(event, detail) { this.listeners.get(event)?.forEach((listener) => listener(detail)); }
+
+  // Plugs a module in, or swaps it for a new version. If the new one fails to start, the old one comes back.
+  use(module) {
+    const { name } = module, old = this.modules.get(name);
+    try { old?.live.stop?.(); } catch (error) { this.onError(error, name); }
+    try {
+      this.modules.set(name, { module, live: module.start(this) ?? {}, last: old?.module ?? null, strikes: 0 });
+      return true;
+    } catch (error) {
+      this.onError(error, name);
+      if (old) this.modules.set(name, { ...old, live: old.module.start(this) ?? {} });
+      return false;
+    }
+  }
+
+  // Calls one function of every module. A module that breaks while running is swapped back to its last good version.
+  each(method, a, b) {
+    for (const [name, entry] of this.modules) {
+      const run = entry.live[method];
+      if (!run) continue;
+      try { run.call(entry.live, a, b); } catch (error) {
+        if (entry.strikes++ === 0) this.onError(error, name);
+        if (entry.last) { const back = entry.last; entry.last = null; this.use(back); }
+      }
+    }
+  }
+
+  // A file changed on disk (only happens with the local dev server).
+  setFile(path, value) {
+    this.files[path] = value;
+    this.each('file', path, value);
+  }
+
+  setMode(mode) {
+    if (this.state.mode === mode) return;
+    this.state.mode = mode;
+    this.emit('mode', mode);
+  }
+
+  frame(now) {
+    const since = this.lastTime ? now - this.lastTime : 16;
+    this.lastTime = now;
+    this.emit('beat', since);
+    // At 30 fps, skip every second turn of the screen.
+    if (++this.beat % this.rest) return;
+    const started = performance.now();
+    const real = this.lastDrawn ? Math.min(0.1, (now - this.lastDrawn) / 1000) : 1 / 60, dt = real * this.speed;
+    this.lastDrawn = now;
+    if (this.state.mode === 'play') {
+      this.lag += dt;
+      while (this.lag >= STEP) { this.lag -= STEP; this.state.clock += STEP; this.each('step', STEP); }
+    } else if (this.state.mode === 'title') this.state.clock += dt;
+    this.each('frame', dt, this.lag / STEP);
+    this.work = performance.now() - started;
+    this.emit('worked', this.work);
+  }
+
+  run() {
+    const turn = (now) => { this.next = requestAnimationFrame(turn); this.frame(now); };
+    this.next = requestAnimationFrame(turn);
+  }
+
+  halt() { cancelAnimationFrame(this.next); }
+}
