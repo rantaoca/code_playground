@@ -21,7 +21,7 @@ Checked on December 26, 2026 in a cloud session in Auto mode. Run every command 
 | Long jobs | Any command in the background, 3 minutes tried | works |
 | Browser | `/usr/bin/google-chrome` through `playwright-core`, with the flags in `brushwild/tools/browser.mjs`. Splats, WebAssembly, workers, storage, sound, touch, mouse and keys | works |
 | Controller | Headless Chrome has none, so `openPage(…, { pad: true })` puts a stand-in behind `navigator.getGamepads()` | fallback |
-| Subagent | One at a time, with a follow-up message | being checked |
+| Subagent | One at a time, with a follow-up message | works |
 
 ## Progress
 
