@@ -51,3 +51,20 @@ export function noise(seed) {
     return (top + (low - top) * v) * 1.5;
   };
 }
+
+// Smooth noise in space, from about -1 to 1.
+export function noise3(seed) {
+  const corner = (ix, iy, iz, x, y, z) => {
+    let h = Math.imul(ix, 0x27d4eb2d) ^ Math.imul(iy, 0x165667b1) ^ Math.imul(iz, 0x5bd1e995) ^ seed;
+    h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
+    h ^= h >>> 13;
+    return (h & 1 ? x : -x) + (h & 2 ? y : -y) + (h & 4 ? z : -z);
+  };
+  const fade = (t) => t * t * t * (t * (t * 6 - 15) + 10);
+  return (x, y, z) => {
+    const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z), fx = x - ix, fy = y - iy, fz = z - iz, u = fade(fx), v = fade(fy), w = fade(fz);
+    const edge = (j, k) => { const a = corner(ix, iy + j, iz + k, fx, fy - j, fz - k); return a + (corner(ix + 1, iy + j, iz + k, fx - 1, fy - j, fz - k) - a) * u; };
+    const a = edge(0, 0), b = edge(0, 1), low = a + (edge(1, 0) - a) * v, high = b + (edge(1, 1) - b) * v;
+    return low + (high - low) * w;
+  };
+}
