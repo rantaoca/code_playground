@@ -92,21 +92,9 @@
     <p class="note" id="reason"></p>
   </main>
 
+  <script src="../cards.js"></script>
   <script>
-    const NOTE_TYPE = 'Japanese Vocab AI Gen';
-    const DECK = '1 Japanese::Japanese Vocab AI Gen';
-
-    // Key in this page's link -> parameter AnkiMobile expects (case-sensitive).
-    const FIELDS = {
-      expression: 'fldExpression',
-      meaning: 'fldMeaning',
-      exampleJpn: 'fldExampleJpn',
-      example: 'fldExample',
-      image: 'fldImage',
-      audioWord: 'fldAudioWord',
-      audioSentence: 'fldAudioSentence',
-      tags: 'tags',
-    };
+    const { DECK, FIELDS, query, ankiUrl } = Cards; // from ../cards.js
 
     // These hold links to files, which AnkiMobile downloads into the card.
     const MEDIA = ['image', 'audioWord', 'audioSentence'];
@@ -121,22 +109,9 @@
       }));
     }
 
-    // encodeURIComponent, not URLSearchParams: Anki needs spaces as %20, not +.
-    const query = (params) =>
-      params.map(([name, value]) => `${name}=${encodeURIComponent(value)}`).join('&');
-
-    function ankiUrl(card) {
-      const filled = Object.keys(FIELDS).filter((key) => card[key]);
-      // Anki opens this after adding the note: the same card, marked as added.
-      const back = location.origin + location.pathname + '#' +
-        query([...filled.map((key) => [key, card[key]]), ['added', '1']]);
-      return 'anki://x-callback-url/addnote?' + query([
-        ['type', NOTE_TYPE],
-        ['deck', DECK],
-        ...filled.map((key) => [FIELDS[key], card[key]]),
-        ['x-success', back],
-      ]);
-    }
+    // Anki opens this after adding the note: the same card, marked as added.
+    const backLink = (card) => location.origin + location.pathname + '#' +
+      query([...Object.keys(FIELDS).filter((key) => card[key]).map((key) => [key, card[key]]), ['added', '1']]);
 
     function show() {
       const card = readCard();
@@ -168,7 +143,7 @@
       $('send').hidden = added;
       if (added) return;
 
-      const url = ankiUrl(card);
+      const url = ankiUrl(card, { back: backLink(card) });
       $('add').href = url;
 
       // Open Anki once per visit. history.state survives reload and Back, so

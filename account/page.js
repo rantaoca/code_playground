@@ -4,8 +4,8 @@
 
   const $ = (id) => document.getElementById(id);
   const here = new URL(location.href);
-  // Only a plain folder name, so a link can't send anyone to another site.
-  const from = /^[a-z0-9_-]+$/i.test(here.searchParams.get('from') || '') ? here.searchParams.get('from') : null;
+  // Only a plain folder path, so a link can't send anyone to another site.
+  const from = /^[a-z0-9_-]+(\/[a-z0-9_-]+)*$/i.test(here.searchParams.get('from') || '') ? here.searchParams.get('from') : null;
   const token = here.searchParams.get('token');
   const badLink = here.searchParams.has('error');
 

@@ -6,10 +6,12 @@ const Account = (function () {
   const LIVE = {
     auth: 'https://ep-proud-water-borhwyrp.neonauth.c-11.us-east-2.aws.neon.tech/neondb/auth',
     data: 'https://ep-proud-water-borhwyrp.apirest.c-11.us-east-2.aws.neon.tech/neondb/rest/v1',
+    server: 'https://br-late-cell-boz9w5tv-NAME.compute.c-11.us-east-2.aws.neon.tech',
   };
   const TEST = {
     auth: 'https://ep-wandering-credit-bohoic6j.neonauth.c-11.us-east-2.aws.neon.tech/neondb/auth',
     data: 'https://ep-wandering-credit-bohoic6j.apirest.c-11.us-east-2.aws.neon.tech/neondb/rest/v1',
+    server: 'https://br-mute-bar-boyp085h-NAME.compute.c-11.us-east-2.aws.neon.tech',
   };
   const db = location.protocol === 'file:' ? null : location.hostname === 'rantaoca.github.io' ? LIVE : TEST;
 
@@ -47,6 +49,7 @@ const Account = (function () {
     const body = await res.json().catch(() => null);
     if (res.ok) return { res, body };
     const code = (body && body.code) || String(res.status);
+    if (code === 'REFUSED') throw new AccountError(code, body.message); // Worded for people by a project's server.
     if (code === 'INVALID_EMAIL_OR_PASSWORD') throw new AccountError(code, 'Wrong email or password.');
     if (code === 'INVALID_TOKEN') throw new AccountError(code, 'That link has expired. Ask for a new one.');
     if (res.status === 429) throw new AccountError('TOO_MANY', 'Too many tries. Wait a minute, then try again.');
@@ -104,6 +107,19 @@ const Account = (function () {
       if (method !== 'GET') Object.assign(headers, { 'Content-Type': 'application/json', 'Content-Profile': schema });
       if (prefer) headers.Prefer = prefer;
       return (await request(`${db.data}/${path}`, { method, headers, body: body && JSON.stringify(body) })).body;
+    },
+
+    // One request to a project's server function, as the signed-in user. A body makes it a POST: a file as it is, anything else as JSON.
+    async server(name, path, body) {
+      const s = await session();
+      if (!s) throw new AccountError('SIGNED_OUT', 'Sign in again.');
+      const headers = { Authorization: `Bearer ${s.jwt}` };
+      if (body && !(body instanceof Blob)) headers['Content-Type'] = 'application/json';
+      return (await request(`${db.server.replace('NAME', name)}/${path}`, {
+        method: body ? 'POST' : 'GET',
+        headers,
+        body: body && !(body instanceof Blob) ? JSON.stringify(body) : body,
+      })).body;
     },
   };
 })();

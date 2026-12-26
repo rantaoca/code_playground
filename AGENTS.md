@@ -20,7 +20,7 @@ These apply to every project page. Older projects may not follow them yet: updat
 
 ## Database
 
-Projects work signed out and save in the browser. Signing in is optional and syncs to one Neon project shared by all of them.
+Projects work signed out and save in the browser, unless their `AGENTS.md` says why not. Signing in is optional and syncs to one Neon project shared by all of them.
 
 - **Each project has its own Postgres schema,** named after its folder. Every table has row-level security, so users reach only their own rows.
 - **Never commit database passwords or API keys.** The repo is public. The Neon addresses in `account/account.js` are meant to be public.
@@ -29,6 +29,15 @@ Projects work signed out and save in the browser. Signing in is optional and syn
 - **In a PR,** run the new file on `test` by hand, so the preview works. Say in the PR what changes in the database, above all if it deletes or rewrites data.
 - **Merging runs it on `production`.** `.github/workflows/database.yml` runs each new file once and records it in `playground.migrations`. If a file fails, nothing in it is applied. It uses the `NEON_API_KEY` repository secret, a key limited to this one Neon project.
 - **The page and the database update at slightly different times,** so a change must work with the old page too. Add things first, and remove old ones in a later PR.
+
+## Server functions and files
+
+For what a static page can't do, such as using a paid service's key.
+
+- **One Neon function per project,** in its `server/` folder. It checks the user's sign-in on every request, and accepts only this site's addresses.
+- **`.github/workflows/server.yml` puts it on Neon:** the `test` branch from a pull request, `production` after a merge.
+- **Keys are GitHub repository secrets,** given only to the live function. Previews run without them, so a page must work when a service isn't connected.
+- **Files go in Neon's storage,** in a bucket named after the project. Only the function writes to it.
 
 ## Design decisions
 
