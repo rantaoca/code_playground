@@ -103,6 +103,7 @@ Step 3 is in progress. This list goes when it is finished:
 - Step 2: `?test=charge` starts by itself, repeats, and shows the slowest picture and pictures per second of each run. The boar stops 2 m in front of you, since there is no fight yet.
 - Step 2: `?test=perf` ends with six boars running around you in the tall grass, in place of the heaviest fight, which doesn't exist yet.
 - Step 2: drink, eat, sleep and flee animations are left out, since this step doesn't list them.
+- Asked for by the user: food can be made into bait. The design is in “Bait”, under “Survival and hands”. Calls made by the lead: only the four temple animals have a bait, since the temple never asks for the others. Dropping bait is how you lay it, so there is one new button and not two. Each bait’s food grows in its animal’s own zone, so a half-finished island always works.
 
 ## Problems left open
 
@@ -191,7 +192,7 @@ Each zone has two kinds of animal that live nowhere else, and one totem. No kind
 
 ### Left hand: one thing at a time
 
-- The left hand is the whole inventory. It holds exactly one thing: a piece of leather, the map, a piece of meat, one food, or one machine part. Nothing stacks, and nothing can be carried any other way.
+- The left hand is the whole inventory. It holds exactly one thing: a piece of leather, the map, a piece of meat, one food, one bait, or one machine part. Nothing stacks, and nothing can be carried any other way.
 - There is no inventory screen, icon or picture. You see your hand physically holding the thing in 3D, drawn in the same solid anime style as the animals.
 - To pick up anything else, you must first drop what you hold. If the hand is full, say so: “Hand full. Drop the leather first.”
 - Food follows the same rule. To eat, drop what you hold, pick the food, eat it, then go back and pick up what you dropped.
@@ -252,6 +253,32 @@ Healing and water are shares of a full bar. All numbers are starting guesses for
 | Volcano | Striped melon | 12% | +10% | One melon holds three bites, each worth this much |
 | Volcano | Ash truffle | 10% | -25% | **Strong:** your hits do 25% more damage |
 
+### Bait
+
+Added by the user on December 26, 2026, while step 3 was being built. In their words: “food can be eaten but also made into bait. Each type of bait lures one specific animal otherwise they run away. Only the boar doesnt need bait (but one exists which makes them not run away). The type of bait you need is discovered in the temple when needing to look for that animal.”
+
+The rest of this section is the lead’s design for it. Where an older line in this plan says something else, this section wins.
+
+- **Making it:** hold a food in the left hand and use “Make bait”. The knife cuts it up in about 1.5 seconds, with your guard down. The bait takes the food’s place in your hand, and it can’t be eaten any more. Every food can be cut, so the button gives nothing away.
+- **Laying it:** drop it, like anything else. It can be picked up again, and it is saved like every dropped thing.
+- **The right bait:** an animal of its kind within about 60 m comes within about 30 seconds and eats. It lets you come close, and it never runs from the fight that follows. One bait holds one animal. If you do nothing, it wanders off about a minute after eating and is shy again.
+- **The wrong bait:** the animal lifts its head, sniffs, turns away and leaves. Bait that no animal wants just lies there.
+- **No bait:** deer, toads and lizards get away as soon as they notice you, always faster than you, even with Flame fruit. Deer run, toads dive, lizards burrow. They leave a trail, so you can find where they settled and lay bait there.
+- **Boars** can be fought without bait. Then they break off once, below half health, and run up to about 40 m with a trail. With their bait they stay.
+- **Neighbour animals** have no bait and behave as described above. The temple never asks for them.
+
+| Animal | Its bait is made from | Why it’s a real choice |
+| --- | --- | --- |
+| Boar | Coconut | The best drink you can carry |
+| Deer | Night fig | The only way to see in the dark and mist |
+| Giant toad | Mooncap, whose glow draws moths | The most healing of any food |
+| Monitor lizard | Ash truffle, which it smells from far away | The only food that makes you hit harder |
+
+- **Finding out:** the temple shows each bait at the moment it asks for that animal, carved next to the offering: the food, and the animal bending over it, with one short line. The boar’s is in the entrance hall by the altar, once the map lies on it. The deer’s, toad’s and lizard’s are beside the walls of floors 1, 2 and 3. Don’t change the wall texts in “The story”.
+- **The game never says it earlier,** not in hints, food descriptions or the practice. After you have read the carving, the `?` adds it to the objective, such as “Bait: night fig.”, so nobody gets stuck by forgetting.
+- **Never stuck:** each bait’s food grows in its animal’s own zone and grows back. If no animal of that kind is near the bait, one wanders in within a minute.
+- Which food lures which animal, and all distances and times, are data: a `bait` line in the animal’s file, and named numbers in `tuning.json`.
+
 ### Thirst
 
 - A thirst meter sits beside the health bar and drains all the time, faster when you run or fight. Starting guess: full to empty in 8 minutes of walking.
@@ -294,7 +321,7 @@ Winning comes from reading a pattern and answering it in time, not from attackin
 
 ### Running away
 
-- Some animals break off and run partway through the fight, and you have to follow.
+- Some animals break off and run partway through the fight, and you have to follow. (changed for bait) Baited animals never do. See “Bait”.
 - They leave a trail: prints, bent grass, ripples, disturbed ash and drifting dabs of their own colour. It stays until you find them.
 - They go no further than about 150 m, get slower the more they are hurt, and never go anywhere you can’t reach.
 - Animals don’t heal by themselves either, so a wounded one is always worth following.
@@ -306,7 +333,7 @@ Each temple floor asks for a harder animal than the one before: more health, lon
 | Floor | Animal | Health in hits | Beats per minute | Pattern length | What’s new |
 | --- | --- | --- | --- | --- | --- |
 | 1 | Boar | 6 | 70 | 2 to 3 | Teaches parry, dodge and opening |
-| 2 | Deer | 8 | 85 | 2 to 3 | Runs when it notices you, up to three times, and kicks when cornered |
+| 2 | Deer | 8 | 85 | 2 to 3 | Runs whenever it notices you, unless baited (changed for bait). Kicks when cornered |
 | 3 | Giant toad | 14 | 80, then 110 | 3 to 4 | First to change halfway. Held beats, and it dives and comes up in another pool |
 | 4 | Monitor lizard | 24 | 110, then 130 | 5 to 6 | Changes halfway into the most aggressive set in the game. Off-beat strikes and long fake-outs, and it burrows into the ash and ambushes whoever follows |
 
@@ -324,6 +351,7 @@ The pause between patterns shrinks from about 2.5 seconds on floor 1 to under 1 
 | Pick up, drink, touch | Button that appears when close | E | A |
 | Use what you hold: eat, make, raise the map | Button by the left hand | F | D-pad up |
 | Drop | Hold the button by the left hand | Q | D-pad down |
+| Make bait, while holding a food | Second button by the left hand | R | D-pad left |
 | Switch target | Tap an animal | Tab | Click right stick |
 | Show objective | Tap the `?` | H | View button |
 
@@ -375,8 +403,8 @@ The game has one quest, on rails: a single line of objectives in a fixed order, 
 | Make a map from the leather. | You hold the use button, and the knife scores the leather into a map |
 | Carry the map and find the four totems. | All four letters are on the map |
 | Take the map to the temple. | The map lies on the altar |
-| Bring boar meat to the altar: 1 of 3. | Floor 1 opens |
-| Go down and read the wall on floor 1. | You read it. The offering for the next floor is carved beside it |
+| Bring boar meat to the altar: 1 of 3. | Floor 1 opens. The boar’s bait shows beside the altar from the start of this objective |
+| Go down and read the wall on floor 1. | You read it. The offering for the next floor and the bait for its animal are carved beside it |
 | The same two objectives for floors 2 to 4 | Floor 4, the bottom floor, opens and is read |
 | Mend the machine. Parts: 2 of 4. | All four parts sit in the right sockets |
 
@@ -546,14 +574,16 @@ Build small first, then widen. Stage 1 makes one plain, working version of every
 - The left hand, which holds one thing, and dropping and picking up.
 - One food, the coconut, with healing and water. No natural healing, the thirst meter, drinking at the pond, and dying.
 - Beaten boars leave leather and meat.
+- Bait, in its first version: cutting a coconut up, laying it, a boar that comes to it and stays, and a boar without bait that breaks off once. Build it for reuse, because three more kinds need it.
 - Saving in the browser as a seed plus what has changed.
 
-**Done when:** health never rises without food, the hand never holds more than one thing, food can’t be picked with a full hand, a dropped thing is still there after a reload, and a tester bot can stay alive for 20 minutes.
+**Done when:** health never rises without food, the hand never holds more than one thing, food can’t be picked with a full hand, a dropped thing is still there after a reload, a boar comes to coconut bait and never runs from that fight, a boar without bait breaks off once and can always be found, and a tester bot can stay alive for 20 minutes.
 
 #### Step 5: One quest, start to finish
 
 - The `?` button and the objectives in order.
 - Leather into a map, one totem with one letter, the altar, 3 boar meat, and one temple floor with its wall text.
+- The boar’s bait, carved by the altar once the map lies on it, and shown by the `?` after it has been read. No other text gives it away.
 - One machine part from the boar, with its odds, its niche, the machine with one socket, and the placeholder ending.
 - `?test=quest` jumps to any objective, on localhost only.
 
@@ -584,7 +614,7 @@ Each step finishes one whole zone before the next begins. Two finished zones are
 | Step | Zone | Temple animal | Neighbour | New system built here |
 | --- | --- | --- | --- | --- |
 | 8 | Shore, completed | Boar, all its patterns | Sea turtle | Food effects, gentle animals, blended zone borders |
-| 9 | Jungle | Deer | Panther | Running away and following a trail |
+| 9 | Jungle | Deer | Panther | Running away without bait, and following a trail |
 | 10 | Marsh | Giant toad | Crane | Changing halfway, mud and water movement, flying |
 | 11 | Volcano | Monitor lizard | Vulture | Burrowing and ambushes, heat, drifting ash, the hardest patterns |
 
@@ -594,12 +624,13 @@ Every step from 8 to 11 delivers the same list for its zone:
 - The temple animal, with all its animations, and the health, tempo, patterns and tricks from its row in “Harder with every floor”.
 - The neighbour animal, and how the two react to each other.
 - Its three foods, with their looks and effects.
+- The bait for its temple animal, how that animal gets away without it, and the carving that shows it one floor earlier.
 - Its totem and letter.
-- Its temple floor, with its look, offering and wall text.
+- Its temple floor, with its look, offering, wall text, and the bait carving for the next animal.
 - Its machine part, niche and socket.
 - Its animals on the zoo page, then the zone added to the list of finished zones.
 
-**Done when, for each of these steps:** everything on the list works, screenshots show a place clearly different from the zones before it, every pattern can be answered without taking damage, a bot of steady skill finds the new temple animal harder than the last one, no animal leaves its zone, anything that runs can be found by its trail, the phone budgets still hold at the zone’s busiest spot, and the bot plays the longer quest from waking up to the end on three seeds.
+**Done when, for each of these steps:** everything on the list works, screenshots show a place clearly different from the zones before it, every pattern can be answered without taking damage, a bot of steady skill finds the new temple animal harder than the last one, no animal leaves its zone, anything that runs can be found by its trail, deer, toads and lizards can’t be fought without the right bait and always can with it, the phone budgets still hold at the zone’s busiest spot, and the bot plays the longer quest from waking up to the end on three seeds.
 
 ### Stage 3: The ending and the polish
 
