@@ -2,287 +2,266 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#333">
-  <meta name="description" content="Simple PWA timer with notifications">
-  <link rel="manifest" href="data:application/manifest+json,{%22name%22:%22Timer%22,%22short_name%22:%22Timer%22,%22description%22:%22PWA Timer with notifications%22,%22start_url%22:%22/%22,%22display%22:%22standalone%22,%22theme_color%22:%22%23333%22,%22background_color%22:%22%23fff%22,%22icons%22:[{%22src%22:%22data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 192 192%27%3E%3Crect fill=%27%23333%27 width=%27192%27 height=%27192%27/%3E%3Ctext x=%2796%27 y=%27130%27 font-size=%27120%27 text-anchor=%27middle%27 fill=%27%23fff%27%3E⏱%3C/text%3E%3C/svg%3E%22,%22sizes%22:%22192x192%22,%22type%22:%22image/svg+xml%22},{%22src%22:%22data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 512 512%27%3E%3Crect fill=%27%23333%27 width=%27512%27 height=%27512%27/%3E%3Ctext x=%27256%27 y=%27380%27 font-size=%27320%27 text-anchor=%27middle%27 fill=%27%23fff%27%3E⏱%3C/text%3E%3C/svg%3E%22,%22sizes%22:%22512x512%22,%22type%22:%22image/svg+xml%22}]}">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0e0e0e" media="(prefers-color-scheme: dark)">
+  <meta name="description" content="A simple countdown timer with notifications.">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-192.png">
   <title>Timer</title>
   <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      color-scheme: light dark;
+      --bg: light-dark(#fff, #0e0e0e);
+      --ink: light-dark(#0a0a0a, #f2f2f2);
+      --ink-2: light-dark(#555, #b0b0b0);
+      --line-strong: light-dark(#8c8c8c, #767676);
+      --wash: light-dark(#f6f6f6, #1c1c1c);
+      --accent: #ea580c;
+      --accent-hover: #f97316;
+      --on-accent: #0a0a0a; /* white on this orange is too hard to read */
     }
+
     body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      background: #f5f5f5;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      min-height: 100vh;
-      padding: 20px;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
     }
-    .container {
-      background: white;
-      padding: 40px;
-      border-radius: 12px;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-      text-align: center;
-      max-width: 400px;
-    }
-    h1 {
-      font-size: 24px;
-      margin-bottom: 30px;
-      color: #333;
-    }
+
+    main { max-width: 560px; margin: 0 auto; padding: 32px 24px 48px; }
+    a { color: inherit; text-underline-offset: 3px; }
+    :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+    .back { display: inline-block; margin-bottom: 24px; padding: 6px 0; font-size: 0.9375rem; color: var(--ink-2); }
+    h1 { font-size: clamp(1.75rem, 5vw, 2.5rem); font-weight: 700; line-height: 1.12; letter-spacing: -0.03em; }
+    .dot { color: var(--accent); }
+
     #display {
-      font-size: 72px;
-      font-weight: bold;
-      color: #333;
-      margin: 20px 0;
-      font-family: 'Courier New', monospace;
-      letter-spacing: 2px;
+      margin-top: 12px;
+      font-size: clamp(5rem, 26vw, 8.5rem);
+      font-weight: 700;
+      line-height: 1.1;
+      letter-spacing: -0.045em;
+      font-variant-numeric: tabular-nums;
     }
-    .input-group {
-      margin: 20px 0;
-    }
+    #display.long { font-size: clamp(3.5rem, 18vw, 7rem); }
+    #status { min-height: 1.5em; font-weight: 600; }
+
+    .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 12px; margin-top: 12px; }
+    label { display: grid; gap: 6px; font-size: 0.875rem; font-weight: 600; }
     input {
-      width: 100%;
-      padding: 12px;
-      font-size: 16px;
-      border: 1px solid #ddd;
-      border-radius: 6px;
-      margin-bottom: 20px;
-    }
-    .button-group {
-      display: flex;
-      gap: 10px;
-      justify-content: center;
-      flex-wrap: wrap;
+      width: 100%; min-height: 44px; padding: 8px 12px;
+      font: inherit; font-size: 1rem; font-weight: 400; color: var(--ink); background: var(--bg);
+      border: 1px solid var(--line-strong); border-radius: 8px;
     }
     button {
-      padding: 12px 24px;
-      font-size: 16px;
-      border: none;
-      border-radius: 6px;
-      cursor: pointer;
-      font-weight: 600;
-      transition: opacity 0.2s;
+      min-height: 48px; padding: 0 18px;
+      font: inherit; font-weight: 600; color: var(--ink); background: var(--bg);
+      border: 1px solid var(--line-strong); border-radius: 8px; cursor: pointer;
     }
-    #start {
-      background: #4CAF50;
-      color: white;
-    }
-    #pause {
-      background: #FF9800;
-      color: white;
-    }
-    #reset {
-      background: #f44336;
-      color: white;
-    }
-    button:active {
-      opacity: 0.8;
-    }
-    button:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-    }
+    button:hover { border-color: var(--ink); background: var(--wash); }
+    button.primary { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
+    button.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+    input:disabled, button:disabled { opacity: 0.5; cursor: default; }
+
+    .note { margin-top: 28px; font-size: 0.875rem; color: var(--ink-2); }
   </style>
 </head>
 <body>
-  <div class="container">
-    <h1>⏱ Timer</h1>
-    <div id="display">0:00</div>
-    <div class="input-group">
-      <input type="number" id="duration" placeholder="Seconds" min="1">
-    </div>
-    <div class="button-group">
-      <button id="start">Start</button>
-      <button id="pause" disabled>Pause</button>
-      <button id="reset">Reset</button>
-    </div>
-  </div>
+  <main>
+    <a class="back" href="../">← Coding playground</a>
+    <h1>Timer<span class="dot">.</span></h1>
+    <p id="display" role="timer">5:00</p>
+    <p id="status" role="status"></p>
+    <form id="form" class="controls">
+      <label>Minutes <input id="minutes" type="number" inputmode="numeric" min="0" max="999" value="5"></label>
+      <label>Seconds <input id="seconds" type="number" inputmode="numeric" min="0" max="999" value="0"></label>
+      <button id="go" class="primary">Start</button>
+      <button id="reset" type="button" disabled>Reset</button>
+    </form>
+    <p id="note" class="note">Keep this page open while the timer runs. A locked phone can’t ring, so the screen stays on.</p>
+  </main>
+  <noscript>This timer needs JavaScript.</noscript>
 
   <script>
-    const durationInput = document.getElementById('duration');
-    const display = document.getElementById('display');
-    const startBtn = document.getElementById('start');
-    const pauseBtn = document.getElementById('pause');
-    const resetBtn = document.getElementById('reset');
+    const $ = (id) => document.getElementById(id);
+    const KEY = 'pwa_timer_app';
 
-    let timerInterval = null;
-    let remainingMs = 0;
-    let targetTime = 0;
-    let isPaused = false;
-    let swPort = null;
+    // state is 'idle', 'running', 'paused' or 'done'. All times are in milliseconds.
+    // While running, `end` is the clock time it finishes. While paused, `left` is what remains.
+    let timer = { state: 'idle', total: 5 * 60e3, left: 0, end: 0 };
+    let alarm, ticking;
 
-    // Format milliseconds to MM:SS
-    function formatTime(ms) {
-      const totalSeconds = Math.floor(ms / 1000);
-      const minutes = Math.floor(totalSeconds / 60);
-      const seconds = totalSeconds % 60;
-      return `${minutes}:${seconds.toString().padStart(2, '0')}`;
+    /* ---------- Screen ---------- */
+
+    function format(ms) {
+      const s = Math.ceil(ms / 1000), pad = (n) => String(n).padStart(2, '0');
+      const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
+      return (h ? `${h}:${pad(m)}` : m) + ':' + pad(s % 60);
     }
 
-    function updateDisplay() {
-      display.textContent = formatTime(remainingMs);
+    function draw() {
+      const { state, total, left, end } = timer, busy = state === 'running' || state === 'paused';
+      const text = format({ idle: total, running: Math.max(0, end - Date.now()), paused: left, done: 0 }[state]);
+      $('display').textContent = text;
+      $('display').classList.toggle('long', text.length > 5);
+      $('go').textContent = { running: 'Pause', paused: 'Resume' }[state] || 'Start';
+      $('reset').disabled = state === 'idle';
+      $('minutes').disabled = $('seconds').disabled = busy;
+      document.title = busy ? `${text} Timer` : 'Timer';
     }
 
-    function playBeep() {
+    /* ---------- Running ---------- */
+
+    // Call after every change to `timer`.
+    function apply(message = '') {
+      $('status').textContent = message;
+      // A finished timer isn't kept: the next visit starts fresh.
+      localStorage.setItem(KEY, JSON.stringify({ ...timer, state: timer.state === 'done' ? 'idle' : timer.state }));
+      schedule();
+      timer.state === 'running' ? keepAwake() : letSleep();
+      draw();
+    }
+
+    function schedule() {
+      clearTimeout(alarm);
+      clearInterval(ticking);
+      if (timer.state !== 'running') return;
+      // The alarm is one long wait, not a repeating tick, because browsers slow repeating ones down in hidden tabs.
+      alarm = setTimeout(check, Math.max(0, timer.end - Date.now()));
+      ticking = setInterval(check, 200);
+    }
+
+    function check() {
+      if (timer.state !== 'running') return;
+      const late = Date.now() - timer.end;
+      if (late < 0) return draw();
+      timer.state = 'done';
+      apply(late < 5000 ? 'Time’s up' : `Finished at ${when(timer.end)}`);
+      ring();
+      notify();
+    }
+
+    function when(time) {
+      const day = new Date(time).toDateString() === new Date().toDateString() ? {} : { weekday: 'long' };
+      return new Date(time).toLocaleString([], { ...day, hour: 'numeric', minute: '2-digit' });
+    }
+
+    function readFields() {
+      const value = (id) => Math.max(0, Math.floor($(id).valueAsNumber || 0));
+      timer.total = (value('minutes') * 60 + value('seconds')) * 1000;
+    }
+
+    $('form').onsubmit = (e) => {
+      e.preventDefault();
+      hush();
+      if (timer.state === 'running') {
+        timer = { ...timer, state: 'paused', left: Math.max(0, timer.end - Date.now()) };
+        return apply('Paused');
+      }
+      if (timer.state !== 'paused') {
+        readFields();
+        if (!timer.total) { $('status').textContent = 'Enter a time first.'; return $('minutes').focus(); }
+        timer.left = timer.total;
+      }
+      // Browsers only allow sound and the notification question after a tap, so both happen here.
+      unlockSound();
+      if (window.Notification?.permission === 'default') Promise.resolve(Notification.requestPermission()).catch(() => {});
+      timer = { ...timer, state: 'running', end: Date.now() + timer.left };
+      apply();
+    };
+
+    $('reset').onclick = () => { hush(); timer.state = 'idle'; apply(); };
+    $('form').oninput = () => { hush(); readFields(); timer.state = 'idle'; apply(); };
+
+    /* ---------- Sound, notification and screen ---------- */
+
+    let sound, beeps = [];
+
+    function unlockSound() {
       try {
-        const ctx = new (window.AudioContext || window.webkitAudioContext)();
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.frequency.value = 800;
-        gain.gain.setValueAtTime(0.3, ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.5);
-        osc.start(ctx.currentTime);
-        osc.stop(ctx.currentTime + 0.5);
-      } catch (e) {
-        console.log('Audio not available');
+        sound ??= new (window.AudioContext || window.webkitAudioContext)();
+        sound.resume();
+      } catch { /* no sound on this browser: the page still shows the timer finished */ }
+    }
+
+    async function ring() {
+      if (!sound) return;
+      const asked = Date.now();
+      try { await sound.resume(); } catch { return; }
+      if (timer.state !== 'done' || Date.now() - asked > 5000) return; // it can wait for a tap, by when it's no use
+      for (let i = 0; i < 15; i++) { // three beeps, five times
+        const at = sound.currentTime + Math.floor(i / 3) * 1.6 + (i % 3) * 0.25;
+        const beep = sound.createOscillator(), volume = sound.createGain();
+        beep.connect(volume).connect(sound.destination);
+        beep.frequency.value = 880;
+        volume.gain.setValueAtTime(0.4, at);
+        volume.gain.exponentialRampToValueAtTime(0.01, at + 0.18);
+        beep.start(at);
+        beep.stop(at + 0.2);
+        beeps.push(beep);
       }
     }
 
-    function showNotification() {
-      if ('Notification' in window && Notification.permission === 'granted') {
-        new Notification('Timer Complete', {
-          body: 'Your timer has finished!',
-          icon: 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 192 192%22%3E%3Crect fill=%22%23333%22 width=%22192%22 height=%22192%22/%3E%3Ctext x=%2296%22 y=%22130%22 font-size=%22120%22 text-anchor=%22middle%22 fill=%22%23fff%22%3E⏱%3C/text%3E%3C/svg%3E'
-        });
-      }
-      if ('setAppBadge' in navigator) {
-        navigator.setAppBadge(1);
-      }
+    function hush() {
+      beeps.forEach((beep) => beep.stop());
+      beeps = [];
     }
 
-    function clearBadge() {
-      if ('clearAppBadge' in navigator) {
-        navigator.clearAppBadge();
-      }
+    async function notify() {
+      if (document.hasFocus() && !document.hidden) return;
+      navigator.setAppBadge?.(1).catch(() => {});
+      if (window.Notification?.permission !== 'granted') return;
+      // Phones only allow notifications through the service worker.
+      const worker = await navigator.serviceWorker?.getRegistration();
+      worker?.showNotification('Time’s up', { body: `Your ${format(timer.total)} timer has finished.`, icon: 'icon-192.png', tag: KEY }).catch(() => {});
     }
 
-    function startTimer() {
-      const seconds = parseInt(durationInput.value);
-      if (!seconds || seconds < 1) return;
+    let lock;
 
-      targetTime = Date.now() + (seconds * 1000);
-      remainingMs = seconds * 1000;
-      isPaused = false;
-
-      startBtn.disabled = true;
-      pauseBtn.disabled = false;
-      durationInput.disabled = true;
-
-      // Send to service worker for background timer
-      if (swPort) {
-        swPort.postMessage({ type: 'START_TIMER', targetTime });
-      }
-
-      timerInterval = setInterval(() => {
-        remainingMs = targetTime - Date.now();
-        if (remainingMs <= 0) {
-          clearInterval(timerInterval);
-          remainingMs = 0;
-          updateDisplay();
-          playBeep();
-          showNotification();
-          resetBtn.click();
-        } else {
-          updateDisplay();
-        }
-      }, 100);
+    async function keepAwake() {
+      if (document.hidden || (lock && !lock.released)) return;
+      try { lock = await navigator.wakeLock?.request('screen'); } catch { return; } // refused, such as on low battery
+      if (timer.state !== 'running') letSleep();
     }
 
-    function pauseTimer() {
-      if (timerInterval) {
-        clearInterval(timerInterval);
-        timerInterval = null;
-        isPaused = true;
-        pauseBtn.disabled = true;
-        startBtn.disabled = false;
-      }
+    function letSleep() {
+      lock?.release().catch(() => {});
+      lock = null;
     }
 
-    function resetTimer() {
-      if (timerInterval) clearInterval(timerInterval);
-      timerInterval = null;
-      remainingMs = 0;
-      targetTime = 0;
-      isPaused = false;
-      updateDisplay();
-      startBtn.disabled = false;
-      pauseBtn.disabled = true;
-      durationInput.disabled = false;
-      durationInput.value = '';
-      clearBadge();
+    /* ---------- Opening and coming back ---------- */
+
+    function load() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(KEY));
+        if (saved && ['idle', 'running', 'paused'].includes(saved.state) && [saved.total, saved.left, saved.end].every(Number.isFinite)) timer = saved;
+      } catch { /* unreadable: keep the default */ }
+      const seconds = Math.round(timer.total / 1000);
+      $('minutes').value = Math.min(999, Math.floor(seconds / 60));
+      $('seconds').value = seconds - $('minutes').value * 60;
+      apply(timer.state === 'paused' ? 'Paused' : '');
+      check();
     }
 
-    startBtn.addEventListener('click', startTimer);
-    pauseBtn.addEventListener('click', pauseTimer);
-    resetBtn.addEventListener('click', resetTimer);
-
-    // Request notification permission
-    if ('Notification' in window && Notification.permission === 'default') {
-      Notification.requestPermission();
+    function back() {
+      if (document.hidden) return;
+      navigator.clearAppBadge?.().catch(() => {});
+      check();
+      if (timer.state === 'running') keepAwake(); // the browser lets the screen sleep again when the page is hidden
     }
 
-    // Service Worker registration
-    if ('serviceWorker' in navigator) {
-      const swCode = `
-        let activeTimer = null;
-
-        self.addEventListener('message', (e) => {
-          if (e.data.type === 'START_TIMER') {
-            const targetTime = e.data.targetTime;
-
-            if (activeTimer) clearInterval(activeTimer);
-
-            activeTimer = setInterval(() => {
-              if (Date.now() >= targetTime) {
-                self.registration.showNotification('Timer Complete', {
-                  body: 'Your timer has finished!',
-                  icon: 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 192 192%22%3E%3Crect fill=%22%23333%22 width=%22192%22 height=%22192%22/%3E%3Ctext x=%2296%22 y=%22130%22 font-size=%22120%22 text-anchor=%22middle%22 fill=%22%23fff%22%3E⏱%3C/text%3E%3C/svg%3E'
-                });
-                if ('setAppBadge' in self) {
-                  self.setAppBadge(1);
-                }
-                clearInterval(activeTimer);
-                activeTimer = null;
-              }
-            }, 1000);
-          }
-        });
-
-        self.addEventListener('notificationclick', (e) => {
-          e.notification.close();
-          e.waitUntil(clients.matchAll({type: 'window'}).then(clientList => {
-            if (clientList.length > 0) {
-              return clientList[0].focus();
-            }
-            return clients.openWindow('/');
-          }));
-        });
-      `;
-
-      const blob = new Blob([swCode], { type: 'application/javascript' });
-      const swUrl = URL.createObjectURL(blob);
-
-      navigator.serviceWorker.register(swUrl).then(reg => {
-        const worker = reg.active || reg.installing || reg.waiting;
-        if (worker) {
-          swPort = worker;
-        }
-        reg.onupdatefound = () => {
-          const newWorker = reg.installing;
-          newWorker.onactivate = () => {
-            swPort = newWorker;
-          };
-        };
-      }).catch(e => console.log('SW registration failed:', e));
-    }
+    if (!navigator.wakeLock) $('note').textContent = 'Keep this page open and the screen on while the timer runs. A locked phone can’t ring.';
+    document.addEventListener('visibilitychange', back);
+    load();
+    back();
+    navigator.serviceWorker?.register('sw.js').catch((e) => console.warn('No notifications or offline use:', e));
   </script>
 </body>
 </html>
