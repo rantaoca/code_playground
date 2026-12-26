@@ -8,14 +8,14 @@ A test environment for experimental projects.
 - The one shared folder is `account/`, the sign-in page and database access that any project can use.
 - Keep the root clean. It holds only the project folders, `account/`, the landing page that lists them (`index.html`), `README.md`, this file, and repo config such as `.gitignore`, `.github/`, and `.claude/`.
 - When you add a project, add a card for it to `index.html`.
-- Keep each card's screenshot current. When you update a project, retake the screenshot of its first screen in the same PR, or add one if its card has none. Save it as `screenshot.png` in the project's folder: an 800×500 window at 2x, in light mode.
+- Keep each card's screenshot current. When you update a project, retake the screenshot of its first screen in the same PR, or add one if its card has none. Save it as `screenshot.png` in the project's folder: an 800×500 window at 2x, in dark mode to match the home page.
 
 ## Look and feel
 
 These apply to every project page. Older projects may not follow them yet: update one only when asked.
 
 - **Black and white, with orange (`#ea580c`) as the only accent.** Use it for the main button on a screen, the line under a section heading, the title's full stop, and the one item that matters most. Everything else stays black and white. Text on an orange button is near-black (`#0a0a0a`), since white is hard to read on it. For the same reason, don't use orange for small text.
-- **Light and dark mode.** Follow the device's setting with `color-scheme: light dark` and `light-dark()` colors. No switch needed.
+- **Light and dark mode.** Follow the device's setting with `color-scheme: light dark` and `light-dark()` colors. No switch needed. The home page is the exception: it's always dark.
 - **A way home.** Each project's first screen has a "← Coding playground" link at the top left that goes to the home page. Screens deeper in a project link back one level.
 
 ## Database
