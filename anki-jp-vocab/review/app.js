@@ -679,6 +679,8 @@
     scrollTo(0, 0);
   });
   document.addEventListener('visibilitychange', async () => {
+    // Anki's confirmation opens in a tab of its own, which may still be saving.
+    if (sent.get()) await new Promise((done) => setTimeout(done, 1500));
     if (document.hidden) return;
     await catchUp();
     askWhatHappened();
