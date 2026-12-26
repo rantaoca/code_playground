@@ -8,20 +8,21 @@ const SKIN = hex('#dba884'), NAIL = mixColour(SKIN, [1, 0.93, 0.9], 0.6), LINEN 
 const VERT = 'src/look/shaders/figure.vert.glsl', FRAG = 'src/look/shaders/figure.frag.glsl', STAR = 'src/look/shaders/star.glsl';
 
 // One hand: forearm, palm, then three bones for each finger, thumb first. In its own space the fingers point to -z,
-// the back of the hand faces +y, and the thumb of the right hand is on the -x side.
+// the back of the hand faces +y, and the thumb of the right hand is on the -x side. out spreads a finger sideways.
 const PER_HAND = 17;
 const FINGERS = [
-  { at: [-0.034, -0.008, -0.022], long: [0.036, 0.03, 0.024], wide: 0.0118, out: 0.75 },
+  { at: [-0.034, -0.008, -0.022], long: [0.036, 0.03, 0.024], wide: 0.0118 },
   { at: [-0.0295, 0.003, -0.086], long: [0.041, 0.025, 0.021], wide: 0.0098, out: 0.07 },
   { at: [-0.01, 0.005, -0.091], long: [0.045, 0.029, 0.022], wide: 0.0102, out: 0.01 },
   { at: [0.0098, 0.004, -0.087], long: [0.041, 0.027, 0.021], wide: 0.0096, out: -0.05 },
   { at: [0.0285, 0.0, -0.078], long: [0.033, 0.02, 0.018], wide: 0.0086, out: -0.13 },
 ];
-// How far each joint bends, in radians. out spreads the finger sideways, roll turns the thumb against the others.
+// How far each joint bends, in radians. The thumb has five numbers: its base goes down, out to the side and rolls, then
+// its two joints bend. In a grip it wraps around the handle, below the guard, and rests on the first finger.
 const POSES = {
-  rest: { thumb: [0.35, 0.3, 0.25], fingers: [[0.35, 0.45, 0.3], [0.45, 0.55, 0.35], [0.52, 0.62, 0.4], [0.6, 0.66, 0.4]] },
-  grip: { thumb: [0.75, 0.55, 0.5], fingers: [[1.15, 1.25, 0.7], [1.22, 1.35, 0.75], [1.28, 1.38, 0.75], [1.32, 1.35, 0.7]] },
-  reach: { thumb: [0.1, 0.2, 0.1], fingers: [[0.15, 0.3, 0.2], [0.18, 0.32, 0.2], [0.22, 0.34, 0.2], [0.3, 0.36, 0.2]] },
+  rest: { thumb: [0.16, 0.53, -1.1, 0.3, 0.25], fingers: [[0.35, 0.45, 0.3], [0.45, 0.55, 0.35], [0.52, 0.62, 0.4], [0.6, 0.66, 0.4]] },
+  grip: { thumb: [1, -0.32, -2, 0.75, 0.9], fingers: [[1.15, 1.25, 0.7], [1.22, 1.35, 0.75], [1.28, 1.38, 0.75], [1.32, 1.35, 0.7]] },
+  reach: { thumb: [0.05, 0.69, -1.1, 0.2, 0.1], fingers: [[0.15, 0.3, 0.2], [0.18, 0.32, 0.2], [0.22, 0.34, 0.2], [0.3, 0.36, 0.2]] },
 };
 
 function handShape(shape, first, mirror) {
@@ -85,14 +86,17 @@ export default {
 
     const root = new THREE.Matrix4(), m = new THREE.Matrix4(), e = new THREE.Euler(), q = new THREE.Quaternion(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
     const make = (out, x, y, z, rx, ry, rz, order = 'YXZ', size = 1) => out.compose(v.set(x, y, z), q.setFromEuler(e.set(rx, ry, rz, /** @type {any} */ (order))), one.setScalar(size));
-    const bend = [0, 1].map(() => ({ thumb: [0.3, 0.3, 0.2], fingers: FINGERS.slice(1).map(() => [0.4, 0.5, 0.3]) }));
+    const bend = [0, 1].map(() => ({ thumb: [0.15, 0.5, -1.1, 0.3, 0.2], fingers: FINGERS.slice(1).map(() => [0.4, 0.5, 0.3]) }));
     const lag = { x: 0, y: 0 };
     // In a fight a hand moves freely: what it aims for, where it is shown, and how far the forearm bends away from the
     // hand (0 in line with it, 1 towards the elbow).
     const arms = [0, 1].map(() => ({ to: new THREE.Vector3(), turn: new THREE.Quaternion(), at: new THREE.Vector3(), now: new THREE.Quaternion(), free: 0, calm: 9 }));
     const T = new THREE.Vector3(), E = new THREE.Vector3(), N = new THREE.Vector3(), basis = new THREE.Matrix4(), fore = new THREE.Matrix4(), q2 = new THREE.Quaternion();
-    // The blade and its edge as they lie in the hand, the other way round: turns a hand so that they point along T and E.
-    const HELD = new THREE.Matrix4().makeBasis(new THREE.Vector3(-0.938, -0.056, 0.342), new THREE.Vector3(-0.343, 0, -0.939), new THREE.Vector3().crossVectors(new THREE.Vector3(-0.938, -0.056, 0.342), new THREE.Vector3(-0.343, 0, -0.939)).normalize()).transpose();
+    // How the knife lies in the hand: across the palm, under the bent fingers and the thumb, its tip leaning away from you.
+    const held = make(new THREE.Matrix4(), 0, -0.0265, -0.083, 0.175, 0, Math.PI / 2 + 0.06, 'ZXY');
+    // The other way round: turns a hand so that the blade points along T and its edge along E.
+    held.extractBasis(N, T, E); E.negate();
+    const HELD = new THREE.Matrix4().makeBasis(T, E, N.crossVectors(T, E)).transpose();
     const aim = (arm, tx, ty, tz, ex, ey, ez) => {
       T.set(tx, ty, tz).normalize(); E.set(ex, ey, ez).addScaledVector(T, -T.dot(E.set(ex, ey, ez))).normalize(); N.crossVectors(T, E);
       arm.turn.setFromRotationMatrix(basis.makeBasis(T, E, N).multiply(HELD));
@@ -118,11 +122,11 @@ export default {
       }
       FINGERS.forEach(({ at, long, out }, f) => {
         const from = f ? goal.fingers[f - 1] : goal.thumb, to = f ? now.fingers[f - 1] : now.thumb;
+        for (let j = 0; j < to.length; j++) to[j] += (from[j] - to[j]) * k;
         for (let j = 0; j < 3; j++) {
-          to[j] += (from[j] - to[j]) * k;
           const bone = bones[first + 2 + f * 3 + j];
-          if (j === 0) make(m, at[0] * mirror, at[1], at[2], -to[0] * (f ? 1 : 0.45), out * mirror * (f ? 1 : 1 - to[0] * 0.85), f ? 0 : -1.1 * mirror);
-          else make(m, 0, 0, -long[j - 1], -to[j], 0, 0);
+          if (j === 0) make(m, at[0] * mirror, at[1], at[2], -to[0], (f ? out : to[1]) * mirror, f ? 0 : to[2] * mirror);
+          else make(m, 0, 0, -long[j - 1], -to[f ? j : j + 2], 0, 0);
           bone.multiplyMatrices(j === 0 ? root : bones[first + 1 + f * 3 + j], m);
         }
       });
@@ -170,9 +174,7 @@ export default {
           root.multiplyMatrices(camera.matrixWorld, m.compose(arm.at, arm.now, one.setScalar(1)));
           pose(hand, grips ? 'grip' : r > 0.05 || (guarding && hand === 1) ? 'reach' : 'rest', 16, dt);
           if (hand === 0 && holds) {
-            // The handle lies across the palm, under the bent fingers, and the blade comes out beside the thumb.
-            make(m, 0.0, -0.0265, -0.083, 0.35, 0, Math.PI / 2 + 0.06, 'ZXY');
-            knife.bones[0].multiplyMatrices(root, m);
+            knife.bones[0].multiplyMatrices(root, held);
           }
         }
         const { knife: lying } = state.things;

@@ -90,6 +90,7 @@ Step 3 is in progress. This list goes when it is finished:
 ## Decisions
 
 - Asked for by the user: push to the pull request after every step, and keep the home page card linking to the game.
+- Asked for by the user in step 3: the knife's blade cut through the thumb, 8 mm deep. Of the two fixes they suggested, both are used. The tip leans 10° further away from you, and the thumb turns wider at its base. Opening the thumb alone made it stick out in the air, so it now also wraps around the handle below the guard. The blade stays 5.6 mm away from it in every pose, which `tests/hands.test.mjs` measures.
 - Step 1: our own level of detail instead of Spark's, which this plan asks for. Strokes fade in by distance in the shader that places them (`src/look/shaders/paint.glsl`). Reasons: land arrives in pieces, plants share their splats and sway, and Spark needs a prepared tree for each model, which took about 1 second for 230,000 to 510,000 splats here. A small test with the same strokes did not show Spark's to be worse: both were steady (0.00% of the picture changed per 2 cm step with Spark's, 0.06% with ours). That test lost some strokes in the conversion, so it can't settle which looks better. Try Spark's again if ours is too slow on the real phone.
 - Step 1: the island is the same in light and dark mode. Only the menus follow the setting.
 - Step 1: the knife lies about 5 m ahead of where you wake, on the way inland, with a small glint so it can be found.
