@@ -1,22 +1,96 @@
 // Starts the game: loads the data files and shaders, sets up the core and plugs in the modules.
 import { Core, newState } from './core.js';
+import input from './input/input.js';
 import look from './look/look.js';
+import { countMemory } from './memory.js';
+import hands from './player/hands.js';
+import player from './player/player.js';
+import { Quality } from './quality.js';
+import ui from './ui/ui.js';
 import world from './world/world.js';
 
-const FILES = ['tuning.json', 'data/zones.json', 'src/look/shaders/paint.glsl', 'src/look/shaders/splat.frag.glsl', 'src/look/shaders/screen.vert.glsl', 'src/look/shaders/sky.glsl', 'src/look/shaders/paper.glsl'];
-const load = async (path) => { const r = await fetch(path); if (!r.ok) throw new Error(`${path}: ${r.status}`); return path.endsWith('.json') ? r.json() : r.text(); };
-const files = Object.fromEntries(await Promise.all(FILES.map(async (path) => [path, await load(path)])));
-await Promise.all(files['data/zones.json'].map(async (name) => { files[`data/zones/${name}.json`] = await load(`data/zones/${name}.json`); }));
-const q = new URLSearchParams(location.search);
-const phone = matchMedia('(pointer: coarse)').matches;
-const core = new Core({ files, state: newState(q.get('seed') ?? 'brushwild') });
-core.shared.device = { phone, maxRatio: 1.5, memory: { capacity: phone ? 1.3e6 : 3e6, drawn: phone ? 7e5 : 2.2e6, copies: 16384 } };
-core.shared.quality = { scale: Number(q.get('scale') ?? 1) };
-core.shared.detail = Number(q.get('detail') ?? 1);
-globalThis.core = core;
-core.use(look);
-core.use(world);
-const cam = core.shared.camera, { island } = core.shared.scene;
-globalThis.goto = (x, z, yaw, pitch = 0, up = 1.62) => { core.state.player = { x, z }; cam.position.set(x, island.floor(x, z) + up, z); cam.rotation.set(pitch, yaw, 0, 'YXZ'); };
-goto(island.start.x, island.start.z, island.yaw);
-core.run();
+const SHADERS = ['paint', 'splat.frag', 'screen.vert', 'sky', 'paper', 'figure.vert', 'figure.frag', 'star'].map((name) => `src/look/shaders/${name}.glsl`);
+
+const query = new URLSearchParams(location.search), oops = document.getElementById('oops');
+const store = {
+  get(name) { try { return JSON.parse(localStorage.getItem(`brushwild:${name}`)); } catch { return null; } },
+  set(name, value) { try { localStorage.setItem(`brushwild:${name}`, JSON.stringify(value)); } catch { /* Private mode: play without saving. */ } },
+};
+
+let shown = 0;
+function showError(error, where = '') {
+  console.error(where, error);
+  if (shown++ > 5) return;
+  oops.hidden = false;
+  oops.textContent = `Something broke${where ? ` in ${where}` : ''}. The last working version keeps running.\n${error?.message ?? error}`;
+}
+
+async function load(path) {
+  const answer = await fetch(new URL(`../${path}`, import.meta.url));
+  if (!answer.ok) throw new Error(`${path} could not be loaded (${answer.status})`);
+  return path.endsWith('.json') ? answer.json() : answer.text();
+}
+
+async function begin() {
+  const files = Object.fromEntries(await Promise.all(['tuning.json', 'data/zones.json', ...SHADERS].map(async (path) => [path, await load(path)])));
+  await Promise.all(files['data/zones.json'].map(async (name) => { files[`data/zones/${name}.json`] = await load(`data/zones/${name}.json`); }));
+
+  // The local dev server can hand over the place you were in before the page reloaded.
+  const kept = /** @type {any} */ (globalThis).brushwildPlace, seed = query.get('seed') ?? store.get('seed') ?? String(Math.floor(Math.random() * 1e6));
+  const state = kept ?? newState(seed);
+  if (!kept) Object.assign(state.settings, store.get('settings'));
+  store.set('seed', state.seed);
+  const core = new Core({ files, state, onError: showError }), { shared } = core, { tuning } = core;
+  Object.assign(globalThis, { brushwild: core });
+
+  const phone = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches || Math.min(screen.width, screen.height) < 500;
+  const plan = tuning.quality[phone ? 'phone' : 'computer'], ratio = Math.min(devicePixelRatio || 1, plan.levels[0].scale);
+  shared.device = { phone, maxRatio: ratio, memory: phone ? { capacity: 1.4e6, drawn: 700000, copies: 16384 } : { capacity: 3.2e6, drawn: 2.1e6, copies: 24576 } };
+
+  // If the last visit ended without closing properly, the page probably ran out of memory: start one level lower.
+  const last = store.get('quality'), crashed = store.get('open') === true;
+  const quality = shared.quality = new Quality({ ...plan, start: (last ?? plan.start) + (crashed ? 1 : 0), patience: tuning.quality.patience });
+  if (query.has('quality')) { quality.level = Math.min(plan.levels.length, Math.max(1, Number(query.get('quality')))) - 1; quality.held = true; }
+  quality.detail = Math.min(1, Math.sqrt(quality.now.splats / 300000));
+  shared.detail = quality.detail;
+  shared.memory = () => countMemory({ gl: shared.renderer.getContext(), workers: core.get('world')?.workers ?? 0 });
+  core.on('beat', (ms) => {
+    if (state.mode !== 'play' || !quality.beat(ms)) return;
+    core.rest = quality.rest;
+    store.set('quality', quality.level);
+  });
+  shared.work = 0;
+  core.on('worked', (ms) => { shared.work += (ms - shared.work) * 0.05; });
+
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  shared.stillness = motion.matches;
+  motion.addEventListener('change', () => { shared.stillness = motion.matches; });
+  core.on('settings', () => store.set('settings', state.settings));
+
+  for (const module of [look, input, world, player, hands, ui]) core.use(module);
+  if (query.has('debug')) core.use((await import('./ui/debug.js')).default);
+  if (query.get('test') === 'perf') core.use((await import('./ui/perf.js')).default);
+
+  addEventListener('resize', () => core.each('resize'));
+  // Out of sight: stop everything, and come back to the pause menu.
+  const hide = () => { store.set('open', false); if (state.mode === 'play') core.setMode('pause'); core.halt(); };
+  const back = () => { store.set('open', true); core.halt(); core.lastTime = core.lastDrawn = 0; core.run(); };
+  document.addEventListener('visibilitychange', () => (document.hidden ? hide() : back()));
+  addEventListener('pagehide', hide);
+  addEventListener('pageshow', (event) => { if (event.persisted) back(); });
+
+  // If the phone takes the graphics card away, build everything again and carry on from the same place.
+  const canvas = document.querySelector('canvas');
+  canvas.addEventListener('webglcontextlost', (event) => { event.preventDefault(); if (state.mode === 'play') core.setMode('pause'); core.halt(); });
+  canvas.addEventListener('webglcontextrestored', () => { core.use(core.modules.get('look').module); core.halt(); core.run(); });
+
+  addEventListener('error', (event) => { if (event.error) showError(event.error); });
+  addEventListener('unhandledrejection', (event) => showError(event.reason));
+  store.set('open', true);
+  if (!document.hidden) core.run();
+}
+
+begin().catch((error) => {
+  showError(error);
+  if (!document.createElement('canvas').getContext('webgl2')) oops.textContent = 'This browser can’t draw the island: it needs WebGL 2. Try a newer browser.';
+});

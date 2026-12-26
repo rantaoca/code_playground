@@ -25,7 +25,7 @@ export function landSource(scene, tiers) {
     name: 'land',
     tiers: tiers.map((t) => ({ ...t, keys: cellKeys(t.cell, (x, z, r) => island.inland(x, z) > -r - 6 && Math.hypot(x, z) > temple.wide * 0.6 - r) })),
     paint(brush, tier, { i, j, x: ox, z: oz }) {
-      const { cell, stroke: size, cover } = tiers[tier], width = size * 0.34, normal = { x: 0, y: 1, z: 0 };
+      const { cell, stroke: size, cover, blades } = tiers[tier], width = size * 0.34, normal = { x: 0, y: 1, z: 0 };
       const oy = island.height(ox, oz), random = brush.random;
       spread(brush, cell, Math.round(cover * cell * cell / (size * width)), (px, pz) => {
         const x = i * cell + px, z = j * cell + pz, d = island.inland(x, z);
@@ -51,6 +51,7 @@ export function landSource(scene, tiers) {
         [dx, dz] = [dx * cw - dz * sw, dx * sw + dz * cw];
         const X = x - ox, Y = y - oy, Z = z - oz, long = size * (0.8 + 0.45 * random());
 
+        if (blades && (rocky > 0.4 || random() > grass || path > 0.3)) return;
         if (random() < rocky) {
           const tone = mixColour(light > 0.02 ? c.rockSun : c.rock, c.rockShade, clamp(0.25 - light * 1.6 + fine * 0.3));
           brush.colour(random() < 0.16 ? mixColour(tone, c.moss, 0.55) : tone).shift(random.bell() * 0.05, random.bell() * 0.02);
@@ -66,16 +67,8 @@ export function landSource(scene, tiers) {
           else if (mood > 0.86) tone = mixColour(tone, c.grassCool, 0.6);
           tone = mixColour(tone, c.shadowGreen, dark * 0.62);
           brush.colour(tone).shift(light * 0.5 + random.bell() * 0.05, random.bell() * 0.025 + 0.01 * (1 - dark));
-          if (size > 3 || random() < 0.42) {
-            brush.stroke(X, Y, Z, dx, 0, dz, n.x, n.y, n.z, long, width * 1.15, 1.3);
-          } else {
-            // Blades: strokes that stand up and lean a little, all roughly the same way, as if in a breeze.
-            const face = random() * 6.283, fx = Math.cos(face), fz = Math.sin(face);
-            const tall = size > 1.5 ? size * 0.42 : size * (0.55 + 0.35 * random());
-            const wide = size > 1.5 ? size * 0.7 : size * 0.42;
-            brush.shift(0.035, 0.01);
-            brush.stroke(X, Y + tall * 0.42, Z, fz * 0.25 + 0.22, 1, -fx * 0.25 + 0.1, fx, 0, fz, tall, wide, 1.15);
-          }
+          if (blades) brush.tuft(X, Y, Z, blades * (0.7 + 0.6 * random()), width, size * 0.5);
+          else brush.stroke(X, Y, Z, dx, 0, dz, n.x, n.y, n.z, long, width * 1.15, 1.3);
           return;
         }
         let tone;

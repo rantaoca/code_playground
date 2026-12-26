@@ -138,9 +138,9 @@ function rock(random, layer, variant) {
       brush.stroke(n[0] * f.k * sx, n[1] * f.k * sy + sy * 0.25, n[2] * f.k * sz, ...d, ...f.n, size * (1 + random() * 0.6), size * (detail ? 0.3 : 0.75), alpha);
     }
   };
-  paint(far, 16, sx * 0.62, 1.5, false);
-  paint(mid, 44, sx * 0.34, 1.2, false);
-  paint(near, 60, sx * 0.16, 1, true);
+  paint(far, 18, sx * 0.58, 1.6, false);
+  paint(mid, 60, sx * 0.3, 1.45, false);
+  paint(near, 80, sx * 0.15, 1.3, true);
 }
 
 function log(random, layer, variant) {
@@ -170,17 +170,17 @@ function blades(brush, random, count, tall, wide, fan, foot, tip, spread = 0.12)
 
 function grass(random, layer, variant) {
   const [foot, tip] = [[C.leafMid, C.leafSun], [C.leafDeep, C.leaf], [C.leaf, C.straw], [C.leafCool, C.leafMid]][variant];
-  blades(layer(6, { reach: 30, sway: 0.09 }), random, 4, 0.46, 0.2, 0.42, foot, tip);
-  blades(layer(3, { reach: 11, sway: 0.09 }), random, 12, 0.52, 0.032, 0.6, foot, tip);
+  blades(layer(5, { reach: 30, inner: 5, sway: 0.09 }), random, 4, 0.46, 0.17, 0.42, foot, tip);
+  blades(layer(3, { reach: 12, sway: 0.09 }), random, 16, 0.52, 0.034, 0.6, foot, tip);
 }
 
 function tallgrass(random, layer, variant) {
   const [foot, tip] = [[C.leafMid, C.straw], [C.leaf, C.leafSun], [C.leafDeep, C.straw]][variant];
-  blades(layer(6, { reach: 38, sway: 0.08 }), random, 5, 1.0, 0.3, 0.3, foot, tip, 0.25);
-  const near = layer(3, { reach: 14, sway: 0.08 });
-  blades(near, random, 13, 1.2, 0.036, 0.42, foot, tip, 0.25);
+  blades(layer(5, { reach: 38, inner: 7, sway: 0.08 }), random, 5, 0.95, 0.2, 0.3, foot, tip, 0.25);
+  const near = layer(3, { reach: 15, sway: 0.08 });
+  blades(near, random, 20, 1.05, 0.036, 0.42, foot, tip, 0.28);
   for (let i = 0; i < 4; i++) { // Seed heads.
-    const a = random() * 6.28, r = 0.1 + random() * 0.3, h = 1.1 + random() * 0.25;
+    const a = random() * 6.28, r = 0.1 + random() * 0.3, h = 0.95 + random() * 0.25;
     near.colour(mixColour(C.straw, C.cream, random())).stroke(Math.cos(a) * r + 0.12, h, Math.sin(a) * r, 0.35, 1, 0.1, -Math.sin(a), 0, Math.cos(a), 0.24, 0.05, 1.2);
   }
 }

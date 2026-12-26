@@ -1,0 +1,95 @@
+// How a body moves over the island: walking, wading, swimming, dodging, sliding along walls.
+// No drawing and no input devices, so tests can walk the island without a browser.
+import { clamp, mix, smooth } from '../lib/math.js';
+
+const ANGLES = [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.4, -1.4];
+
+export function newPlayer(island) {
+  const { x, z } = island.start;
+  return { x, z, y: island.floor(x, z), yaw: island.yaw, pitch: 0, vx: 0, vz: 0, vy: 0, dodge: null, depth: 0, speed: 0, stride: 0, veil: 0 };
+}
+
+export function makeWalker(scene, tuning) {
+  const { island } = scene, { pond } = island;
+  const waterAt = (x, z) => (island.inland(x, z) < 6 ? 0 : island.pondEdge(x, z) < 1 ? pond.level : -100);
+
+  // Can the body stand at (x, z), coming from height y? (fx, fz) is the way it is heading.
+  const open = (x, z, y, fx, fz) => {
+    const { reach, climb, step } = tuning().body;
+    return island.floor(x + fx * reach, z + fz * reach) - y < reach * climb + step;
+  };
+  // Trunks and rocks are round pillars: get pushed out of them.
+  const pushed = { x: 0, z: 0 };
+  const push = (x, z) => {
+    const { radius } = tuning().body;
+    pushed.x = x; pushed.z = z;
+    scene.near(x, z, 4, (plant) => {
+      if (!plant.rule.solid) return;
+      const r = plant.rule.solid * plant.size + radius, dx = pushed.x - plant.x, dz = pushed.z - plant.z, d = Math.hypot(dx, dz);
+      if (d < r && d > 1e-4) { pushed.x = plant.x + dx / d * r; pushed.z = plant.z + dz / d * r; }
+    });
+    return pushed;
+  };
+
+  return {
+    // wish: where to go, right and ahead, -1 to 1. dodge: a direction, right and ahead, or null.
+    step(p, dt, wish, dodge) {
+      const { run, swim, wade, grip, dodgeFar, dodgeTime, dodgeRest } = tuning().walk;
+      const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
+      const toWorld = (right, ahead) => ({ x: right * cos - ahead * sin, z: -right * sin - ahead * cos });
+      let used = false;
+      if (dodge && !p.dodge) {
+        const l = Math.hypot(dodge.x, dodge.z), way = l > 0.1 ? toWorld(dodge.x / l, dodge.z / l) : toWorld(0, -1); // No direction: step back.
+        p.dodge = { t: 0, x: way.x, z: way.z };
+        used = true;
+      }
+
+      const swims = p.depth > tuning().body.swimDepth, slow = mix(1, wade, smooth(0.25, 1, p.depth)), top = swims ? swim : run * slow;
+      const go = toWorld(wish.x, wish.z);
+      const hold = 1 - Math.exp(-grip * dt);
+      p.vx += (go.x * top - p.vx) * hold; p.vz += (go.z * top - p.vz) * hold;
+      let dx = p.vx * dt, dz = p.vz * dt;
+      if (p.dodge) {
+        // Fast at first, then easing out.
+        const d = p.dodge, before = clamp(d.t / dodgeTime);
+        d.t += dt;
+        const after = clamp(d.t / dodgeTime), ease = (t) => 1 - (1 - t) ** 3, far = (ease(after) - ease(before)) * dodgeFar * (swims ? 0.4 : slow);
+        dx = dx * 0.25 + d.x * far; dz = dz * 0.25 + d.z * far;
+        if (d.t > dodgeTime + dodgeRest) p.dodge = null;
+      }
+
+      const long = Math.hypot(dx, dz), x0 = p.x, z0 = p.z;
+      if (long > 1e-6) {
+        const fx = dx / long, fz = dz / long;
+        // If the way is blocked, slide along it: try turning a little to either side.
+        for (const angle of ANGLES) {
+          const c = Math.cos(angle), s = Math.sin(angle), ux = fx * c - fz * s, uz = fx * s + fz * c, far = long * c;
+          if (!open(p.x + ux * far, p.z + uz * far, p.y, ux, uz)) continue;
+          const to = push(p.x + ux * far, p.z + uz * far);
+          if (open(to.x, to.z, p.y, 0, 0)) { p.x = to.x; p.z = to.z; }
+          break;
+        }
+      }
+      p.speed = Math.hypot(p.x - x0, p.z - z0) / dt;
+
+      const floor = island.floor(p.x, p.z), water = waterAt(p.x, p.z), { swimDepth } = tuning().body;
+      p.depth = Math.max(0, water - floor);
+      const rest = p.depth > swimDepth ? water - swimDepth : floor;
+      if (p.y > rest + 0.55) { p.vy -= 18 * dt; p.y = Math.max(rest, p.y + p.vy * dt); } else { p.vy = 0; p.y += (rest - p.y) * (1 - Math.exp(-16 * dt)); }
+      p.stride += p.speed * dt;
+
+      // Far out the mist closes in. When everything is white, you are facing the shore again.
+      const { mistStart, mistEnd } = tuning().walk, out = -island.inland(p.x, p.z);
+      const mist = smooth(mistStart, mistEnd, out);
+      p.veil = Math.max(mist, p.veil - dt / 2.2);
+      if (mist >= 1) {
+        const r = Math.hypot(p.x, p.z), ux = p.x / r, uz = p.z / r, back = island.coast(ux, uz) + mistStart * 0.8;
+        p.x = ux * back; p.z = uz * back; p.vx = p.vz = 0;
+        p.yaw = Math.atan2(ux, uz);
+        p.pitch = 0; p.dodge = null;
+        p.turned = (p.turned ?? 0) + 1;
+      }
+      return used;
+    },
+  };
+}

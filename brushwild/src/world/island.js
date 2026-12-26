@@ -31,7 +31,7 @@ export function makeIsland(seed, spec) {
   };
 
   const startShore = coast(out.x, out.z);
-  const start = { x: out.x * (startShore - 19), z: out.z * (startShore - 19) };
+  const start = { x: out.x * (startShore - 13), z: out.z * (startShore - 13) };
   const place = (ahead, across) => ({ x: start.x - out.x * ahead + right.x * across, z: start.z - out.z * ahead + right.z * across });
 
   // The sun stands behind you and to one side, so the temple's front is lit and one flank is in shade.
@@ -46,7 +46,9 @@ export function makeIsland(seed, spec) {
   const cliff = { x: Math.cos(cliffAngle), z: Math.sin(cliffAngle) };
   const cliffAt = (x, z) => { const r = Math.sqrt(x * x + z * z) || 1; return smooth(0.55, 0.8, (x * cliff.x + z * cliff.z) / r); };
 
-  const pondAt = place(37, side * 11.5);
+  // The knife lies in the sand, straight ahead of where you wake.
+  const knifeAt = place(4.6, side * 0.35);
+  const pondAt = place(29, side * 9.5);
   const pond = { x: pondAt.x, z: pondAt.z, radius: 9.5, level: 0.95 };
   // Distance from the pond's edge: negative inside. The edge wobbles.
   const pondEdge = (x, z) => {
@@ -55,13 +57,20 @@ export function makeIsland(seed, spec) {
     return d - pond.radius * (1 + 0.2 * fine(x * 0.11 + 40, z * 0.11));
   };
 
+  // The open strip between where you wake and the pond, so its water shows from there.
+  const toPond = (x, z) => {
+    const ax = pond.x - start.x, az = pond.z - start.z, l = Math.hypot(ax, az), t = ((x - start.x) * ax + (z - start.z) * az) / (l * l);
+    if (t < 0 || t > 1) return 99;
+    return Math.hypot(x - start.x - ax * t, z - start.z - az * t) - 1.5 - 7 * t;
+  };
+
   // The temple is turned a little, so you always see two of its sides at once.
   const turn = Math.atan2(out.z, out.x) + side * 0.3;
   const temple = makeTemple(spec, turn);
 
   // The path: from the beach, around the open side of the pond, to the foot of the temple's front stairs.
   const door = { x: temple.front.x * (temple.foot + 5), z: temple.front.z * (temple.foot + 5) };
-  const bends = [place(5, 0), place(20, -side * 3.5), place(38, -side * 6.5), place(56, side * 2 + random.range(-3, 3)), { x: mix(place(66, 0).x, door.x, 0.6), z: mix(place(66, 0).z, door.z, 0.6) }, door];
+  const bends = [place(5, 0), place(15, -side * 2.5), place(30, -side * 5.5), place(50, side * 1 + random.range(-3, 3)), { x: mix(place(66, 0).x, door.x, 0.6), z: mix(place(66, 0).z, door.z, 0.6) }, door];
   const path = curve(bends, 9);
   const pathGap = (x, z) => {
     let best = 1e9;
@@ -78,7 +87,7 @@ export function makeIsland(seed, spec) {
     const d = inland(x, z);
     if (d < -60) return -5;
     // Beach: under water, then a wet slope, then a low dune.
-    let y = d < 0 ? Math.max(-5, d * 0.075) : 1.75 * smooth(-3, 17, d) - 0.2 * (1 - smooth(0, 3, d));
+    let y = d < 0 ? Math.max(-5, d * 0.075) : 2.3 * smooth(-3, 17, d) - 0.2 * (1 - smooth(0, 3, d));
     if (d > 8) {
       y += smooth(10, 24, d) * (0.45 * fine(x * 0.12, z * 0.12) + 0.25 * fine(x * 0.31, z * 0.31));
       y += smooth(24, 70, d) * (3.1 + 3.4 * hillNoise(x * 0.021, z * 0.021) + 1.1 * hillNoise(x * 0.06, z * 0.06 + 9));
@@ -113,8 +122,9 @@ export function makeIsland(seed, spec) {
 
   return {
     seed, spec, half, start, out, right, side, sun, pond, temple, path, place, spot,
-    coast, inland, height, floor, normal, pondEdge, pathGap, cliffAt, patchNoise, fine,
+    coast, inland, height, floor, normal, pondEdge, toPond, pathGap, cliffAt, patchNoise, fine,
     yaw: Math.atan2(out.x, out.z), // looking inland from the start
+    knife: { ...knifeAt, y: height(knifeAt.x, knifeAt.z), yaw: angle + 0.7 },
   };
 }
 

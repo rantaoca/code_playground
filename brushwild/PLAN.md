@@ -54,6 +54,8 @@ Checked on December 26, 2026 in a cloud session in Auto mode. Run every command 
 
 ## Decisions
 
+- Asked for by the user: push to the pull request after every step, and keep the home page card linking to the game.
+
 ## Problems left open
 
 ### Running without me

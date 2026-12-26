@@ -5,7 +5,7 @@ uniform highp usampler2D blocks;    // what to draw: 64 splats per entry
 uniform highp sampler2D copies;     // where each patch or plant stands, 4 texels each
 uniform vec3 eye;
 uniform vec3 mistColour;
-uniform float detail, clock, wind, mistReach, painted;
+uniform float detail, clock, wind, mistReach, painted, farPlants;
 
 // Splats are drawn from far to near. This moves one splat back in that order: washes go under the strokes on top of them.
 float sortBias = 0.0;
@@ -55,6 +55,7 @@ void paint(int index, out Gsplat splat) {
   }
 
   float far = distance(world, eye), reach = turn.z * detail, inner = turn.w * detail;
+  if (kind == 1 && reach < 200.0) reach *= farPlants;
   // Strokes join one by one as you come closer: first in the list, first to appear.
   float rank = float(local / each * each) / float(count);
   float grown = clamp((reach - far) / (0.32 * reach) * 1.3 - rank, 0.0, 0.3) / 0.3;

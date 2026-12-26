@@ -97,6 +97,42 @@ export class Brush {
     this.stroke(x, y, z, dx, dy, dz, nx, ny, nz, size * long, size, alpha);
   }
 
+  // A tuft of grass: every splat is one blade, thin and leaning a little with the breeze.
+  tuft(x, y, z, tall, wide, spread) {
+    const random = this.random, { r, g, b } = this;
+    for (let i = 0; i < this.perStroke; i++) {
+      const h = tall * (0.6 + 0.6 * random()), face = random() * 6.283, lean = 0.3 * (random() - 0.35), fx = Math.cos(face), fz = Math.sin(face);
+      const dx = lean + 0.18, dz = (random() - 0.5) * 0.5, l = 1 / Math.sqrt(dx * dx + 1 + dz * dz);
+      // Sideways, at right angles to the blade.
+      const along = (fx * dx + fz * dz) * l;
+      let sx = fx - dx * l * along, sy = -l * along, sz = fz - dz * l * along;
+      const sl = 1 / Math.sqrt(sx * sx + sy * sy + sz * sz); sx *= sl; sy *= sl; sz *= sl;
+      const light = (random() - 0.4) * 0.16, px = (random() - 0.5) * spread * 2, pz = (random() - 0.5) * spread * 2;
+      this.r = r + light * 1.1; this.g = g + light; this.b = b + light * 0.6;
+      this.splat(x + px + dx * h * 0.45, y + h * 0.42, z + pz + dz * h * 0.45, dx * l, l, dz * l, sx, sy, sz, h * 0.33, wide * 0.09, 0.004, 0, 1.25);
+    }
+    this.r = r; this.g = g; this.b = b;
+  }
+
+  // A stroke with square ends and crisp edges, for cut stone. It fills its rectangle evenly.
+  block(x, y, z, dx, dy, dz, nx, ny, nz, length, width, alpha = 1.75) {
+    const dn = dx * nx + dy * ny + dz * nz;
+    dx -= nx * dn; dy -= ny * dn; dz -= nz * dn;
+    const dl = 1 / Math.sqrt(dx * dx + dy * dy + dz * dz);
+    dx *= dl; dy *= dl; dz *= dl;
+    const sx = ny * dz - nz * dy, sy = nz * dx - nx * dz, sz = nx * dy - ny * dx, n = this.perStroke;
+    const columns = Math.min(n, Math.max(1, Math.round(Math.sqrt(n * length / width) * 0.9))), rows = Math.floor(n / columns);
+    for (let i = 0; i < n; i++) {
+      const row = i < rows * columns ? Math.floor(i / columns) : Math.floor(this.random() * rows), column = i < rows * columns ? i % columns : this.random() * columns - 0.5;
+      const along = ((column + 0.5) / columns - 0.5) * length, across = ((row + 0.5) / rows - 0.5) * width;
+      this.splat(
+        x + dx * along + sx * across, y + dy * along + sy * across, z + dz * along + sz * across,
+        dx, dy, dz, sx, sy, sz, length / columns * 0.36, width / rows * 0.34, Math.min(width, length) * 0.04 + 0.002,
+        (this.random() - 0.5) * 1.6 * this.vary, alpha,
+      );
+    }
+  }
+
   finish() {
     return { words: this.words.slice(0, this.count * 4), count: this.count, perStroke: this.perStroke, radius: this.radius };
   }

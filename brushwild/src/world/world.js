@@ -8,6 +8,8 @@ const PLANTS_FAR = 64; // Tall plants load in big cells, for the whole island. S
 
 export default {
   name: 'world',
+  order: 40,
+  after: ['look'],
   start(core) {
     const { files, state } = core, { layers } = core.tuning;
     const zones = files['data/zones.json'].map((name) => files[`data/zones/${name}.json`]);
@@ -95,7 +97,7 @@ export default {
           for (const layer of templates.get(plant.kind + plant.variant)) {
             if (!layer.held) continue;
             painter.addCopy(group, layer.held, {
-              ...plant, reach: Math.min(layer.reach, plant.near || 1e4), sway: layer.sway ?? 0, kind: layer.still ? 'solid' : 'plant',
+              ...plant, reach: Math.min(layer.reach, plant.near || 1e4), inner: layer.inner ?? 0, sway: layer.sway ?? 0, kind: layer.still ? 'solid' : 'plant',
             });
           }
         }
@@ -120,8 +122,12 @@ export default {
       wanted = list.filter((item) => !loaded.has(item.id)).sort((a, b) => b.order - a.order);
     };
 
+    // The part of the data files this module was built from.
+    const recipe = () => JSON.stringify([core.tuning.island, core.tuning.layers, files['data/zones.json'].map((name) => files[`data/zones/${name}.json`])]), built = recipe();
+
     return {
-      scene,
+      scene, workers: count,
+      file() { if (recipe() !== built) core.use(core.modules.get('world').module); },
       get pending() { return wanted.length + waiting.size + kinds.length + painter.uploads.length; },
       frame() {
         while (kinds.length) {
@@ -132,7 +138,7 @@ export default {
           })) break;
           kinds.pop();
         }
-        const at = state.player ?? island.start, detail = core.shared.detail ?? 1;
+        const at = state.player ?? island.start, detail = Math.max(core.shared.detail ?? 1, 0.8);
         if (Math.hypot(at.x - checked.x, at.z - checked.z) > 2.5 || Math.abs(detail - checked.detail) > 0.06) {
           checked = { x: at.x, z: at.z, detail };
           plan(at.x, at.z, detail);
@@ -147,6 +153,7 @@ export default {
           wanted.splice(wanted.indexOf(item), 1);
           loaded.set(item.id, { group: null, ready: false });
         }
+        if (!core.ready && !kinds.length && wanted.length + waiting.size < 40) core.ready = true;
       },
       stop() {
         stopped = true;

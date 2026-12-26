@@ -1,7 +1,9 @@
 // Owns all game state and the main loop. Everything else is a module that plugs in here and can be
 // replaced while the game runs.
 //
-// A module is an object: { name, start(core) } and start returns any of these:
+// A module is an object: { name, order, after, start(core) }. Lower orders run first in every step and frame.
+// after names the modules it builds on: when one of those is replaced, this one starts again too.
+// start returns any of these:
 //   step(dt)          game rules, always run in equal steps of 1/120 s, only while playing
 //   frame(dt, blend)  once per picture. blend says how far we are between the last two steps
 //   file(path, value) a data file or shader it may care about has changed
@@ -15,9 +17,9 @@ export const STEP = 1 / 120;
 export function newState(seed) {
   return {
     seed,
-    mode: 'title', // title, play or pause
+    mode: 'title', // title, play, pause, or hidden while nobody can see the page
     clock: 0, // seconds of game time
-    player: null, // set by the player module: position, view and movement
+    player: null, // where you are and how you move. Set by the player module.
     hands: { right: null, left: null },
     things: {}, // things lying in the world, by name
     settings: { view: 1, bob: true },
@@ -29,7 +31,7 @@ export class Core {
     this.files = files; // every data file and shader, by path
     this.state = state;
     this.onError = onError;
-    this.modules = new Map(); // name -> { module, live, last, strikes }
+    this.modules = new Map(); // name -> { module, live, last, strikes }, in the order they run
     this.listeners = new Map();
     this.speed = 1; // tests can speed up game time
     this.drawing = true; // tests can leave out the drawing
@@ -40,6 +42,9 @@ export class Core {
     this.lastDrawn = 0;
     this.rest = 1; // draw every frame (1) or every second one (2)
     this.beat = 0;
+    this.ready = false; // true once the land around you has loaded
+    this.next = 0;
+    this.slow = 0; // tests can add this many milliseconds to every frame
   }
 
   get tuning() { return this.files['tuning.json']; }
@@ -56,15 +61,19 @@ export class Core {
   // Plugs a module in, or swaps it for a new version. If the new one fails to start, the old one comes back.
   use(module) {
     const { name } = module, old = this.modules.get(name);
-    try { old?.live.stop?.(); } catch (error) { this.onError(error, name); }
+    const built = [...this.modules.values()].filter((entry) => entry.module.after?.includes(name));
+    for (const entry of [...built, old]) try { entry?.live.stop?.(); } catch (error) { this.onError(error, name); }
+    let worked = true;
     try {
       this.modules.set(name, { module, live: module.start(this) ?? {}, last: old?.module ?? null, strikes: 0 });
-      return true;
     } catch (error) {
       this.onError(error, name);
+      worked = false;
       if (old) this.modules.set(name, { ...old, live: old.module.start(this) ?? {} });
-      return false;
     }
+    for (const entry of built) entry.live = entry.module.start(this) ?? {};
+    this.modules = new Map([...this.modules].sort((a, b) => (a[1].module.order ?? 50) - (b[1].module.order ?? 50)));
+    return worked;
   }
 
   // Calls one function of every module. A module that breaks while running is swapped back to its last good version.
@@ -95,9 +104,11 @@ export class Core {
     const since = this.lastTime ? now - this.lastTime : 16;
     this.lastTime = now;
     this.emit('beat', since);
+    if (this.state.mode === 'hidden') return;
     // At 30 fps, skip every second turn of the screen.
     if (++this.beat % this.rest) return;
     const started = performance.now();
+    if (this.slow) while (performance.now() - started < this.slow);
     const real = this.lastDrawn ? Math.min(0.1, (now - this.lastDrawn) / 1000) : 1 / 60, dt = real * this.speed;
     this.lastDrawn = now;
     if (this.state.mode === 'play') {

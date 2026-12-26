@@ -30,6 +30,7 @@ export function makeScene(seed, spec, zones) {
     if (!rule.path && island.pathGap(x, z) < (rule.pathGap ?? 1.4)) return 0;
     if (Math.max(Math.abs(temple.local(x, z).u), Math.abs(temple.local(x, z).v)) < temple.foot + (rule.templeGap ?? 2)) return 0;
     if (rule.tall && inView(x, z)) return 0;
+    if (rule.hides && island.toPond(x, z) < 0) return 0;
     if (rule.cliff !== undefined) chance *= rule.cliff ? smooth(0.3, 0.7, island.cliffAt(x, z)) : 1 - smooth(0.2, 0.5, island.cliffAt(x, z));
     return chance;
   };

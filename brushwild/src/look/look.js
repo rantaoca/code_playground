@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { SparkRenderer } from '@sparkjsdev/spark';
 import { hex } from '../lib/math.js';
+import { countGraphics } from '../memory.js';
 import { noise } from '../lib/random.js';
 import { Painter } from './painter.js';
 
@@ -11,11 +12,16 @@ const SHADERS = 'src/look/shaders/';
 
 export default {
   name: 'look',
+  order: 90, // last, once everything has moved
   start(core) {
     const { files, shared } = core, device = shared.device;
     const canvas = /** @type {HTMLCanvasElement} */ (document.querySelector('canvas'));
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
+    // Ask for the context first, so that everything it reserves is counted from the start.
+    const context = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
+    countGraphics(context);
+    const renderer = new THREE.WebGLRenderer({ canvas, context, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
     THREE.ColorManagement.enabled = false;
+    renderer.resetState();
     renderer.setPixelRatio(1);
     renderer.autoClear = false;
     renderer.info.autoReset = false;
@@ -25,10 +31,11 @@ export default {
 
     const painter = new Painter(renderer, device.memory);
     painter.setShader(files[`${SHADERS}paint.glsl`]);
+    painter.uniforms.painted.value = shared.painter ? 1 : 0; // Paint the island in only the first time.
     shared.painter = painter;
     const spark = new SparkRenderer({
       renderer, fragmentShader: files[`${SHADERS}splat.frag.glsl`],
-      maxStdDev: device.phone ? Math.sqrt(5) : Math.sqrt(6.5), minAlpha: 2.5 / 255, maxPixelRadius: 420, clipXY: 1.25,
+      maxStdDev: device.phone ? Math.sqrt(5) : Math.sqrt(6.5), minAlpha: 2.5 / 255, maxPixelRadius: 420, minSortIntervalMs: device.phone ? 30 : 0, clipXY: 1.25,
       accumExtSplats: !device.phone, enableLod: false, lodRaycast: 0,
     });
     shared.spark = spark;
@@ -49,7 +56,7 @@ export default {
     const sky = pass('sky', { grain: { value: grain }, turn: { value: new THREE.Matrix4() }, lens: { value: new THREE.Vector2() }, mistColour: { value: mist }, warm: { value: new THREE.Color() }, sun: { value: new THREE.Vector3(0, 1, 0) }, zenith: { value: new THREE.Color() }, middle: { value: new THREE.Color() }, clock: { value: 0 } });
     sky.renderOrder = -10;
     scene.add(sky);
-    const paper = pass('paper', { picture: { value: target.texture }, grain: { value: grain }, part: { value: new THREE.Vector2(1, 1) }, size: { value: new THREE.Vector2(1, 1) }, pixel: { value: 1 }, frame: { value: 1 } });
+    const paper = pass('paper', { picture: { value: target.texture }, grain: { value: grain }, part: { value: new THREE.Vector2(1, 1) }, size: { value: new THREE.Vector2(1, 1) }, pixel: { value: 1 }, frame: { value: core.state.mode === 'play' ? 0.28 : 1 }, veil: { value: 0 } });
     const paperScene = new THREE.Scene();
     paperScene.add(paper);
 
@@ -80,7 +87,7 @@ export default {
     const resize = () => {
       const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight);
       // The canvas and the buffer have the sharpest size this device uses. Quality only changes how much of the buffer is filled.
-      const ratio = Math.min(device.phone ? 1.5 : Math.max(1, devicePixelRatio), device.maxRatio);
+      const ratio = device.maxRatio;
       width = Math.round(w * ratio); height = Math.round(h * ratio);
       renderer.setSize(width, height, false);
       target.setSize(width, height);
@@ -96,15 +103,20 @@ export default {
         if (path === 'tuning.json') readColours();
         else if (path.startsWith(SHADERS)) { trying = path; setShader(path, value); }
       },
-      get spark() { return spark; },
+      stop() {
+        spark.removeFromParent(); spark.dispose(); painter.dispose(); target.dispose(); grain.dispose(); full.dispose();
+        sky.material.dispose(); paper.material.dispose();
+        renderer.renderLists.dispose(); renderer.properties.dispose();
+      },
       frame(dt) {
-        const { state } = core, quality = shared.quality, u = painter.uniforms;
+        const { state } = core, { quality } = shared, u = painter.uniforms;
         const wide = camera.aspect;
         // Upright phones see more up and down, wide screens more to the sides.
         const view = (wide < 1 ? 70 : 60 - Math.max(0, wide - 1.6) * 4) * state.settings.view;
         if (camera.fov !== view || camera.userData.aspect !== wide) { camera.fov = view; camera.userData.aspect = wide; camera.updateProjectionMatrix(); }
         camera.updateMatrixWorld();
 
+        shared.detail = quality.held ? quality.fit(0, 10) : quality.fit(spark.activeSplats, dt);
         painter.upload(device.phone ? 24 : 64);
         const { turning = 0 } = shared;
         painter.choose(camera, shared.detail, turning);
@@ -112,11 +124,12 @@ export default {
         u.clock.value = state.clock;
         u.wind.value = shared.stillness ? 0 : 1;
         u.detail.value = shared.detail;
-        u.painted.value = Math.min(1, u.painted.value + (core.get('world')?.pending < 30 || u.painted.value > 0 ? dt / 1.8 : 0));
+        u.farPlants.value = quality.now.far ? 1 : 0.62;
+        u.painted.value = Math.min(1, u.painted.value + (core.ready || u.painted.value > 0 ? dt / 1.8 : 0));
         painter.object.updateVersion();
         if (!core.drawing) return;
 
-        const { scale } = quality, w = Math.round(width * scale), h = Math.round(height * scale);
+        const share = Math.min(1, quality.now.scale / shared.pixels.ratio), w = Math.round(width * share), h = Math.round(height * share);
         target.viewport.set(0, 0, w, h);
         target.scissor.set(0, 0, w, h);
         const sun = shared.scene.island.sun;
@@ -134,6 +147,7 @@ export default {
         p.size.value.set(width, height);
         p.pixel.value = shared.pixels.ratio;
         p.frame.value += ((state.mode === 'play' ? 0.28 : 1) - p.frame.value) * Math.min(1, dt * 1.5);
+        p.veil.value = shared.veil ?? 0;
         renderer.render(paperScene, camera);
 
         if (broken) {
@@ -154,7 +168,7 @@ function makeGrain() {
   const layers = [[3, 11], [23, 12], [61, 13], [7, 14]].map(([cells, seed]) => tiling(noise(seed), n, cells));
   for (let i = 0; i < n * n; i++) {
     const speck = ((Math.imul(i, 2654435761) >>> 24) / 255 - 0.5) * 0.5;
-    data[i * 4] = 128 + 127 * Math.max(-1, Math.min(1, layers[0][i]));
+    data[i * 4] = 128 + 127 * Math.max(-1, Math.min(1, layers[0][i] * 0.8 + layers[3][i] * 0.2));
     data[i * 4 + 1] = 128 + 127 * Math.max(-1, Math.min(1, layers[1][i] * 0.7 + speck));
     data[i * 4 + 2] = 128 + 127 * Math.max(-1, Math.min(1, layers[2][i] * 0.8 + speck * 0.6));
     data[i * 4 + 3] = 128 + 127 * Math.max(-1, Math.min(1, layers[3][i]));

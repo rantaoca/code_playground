@@ -13,7 +13,7 @@ float puffs(float round, float high) {
   return textureLod(grain, vec2(round * 2.0, high * 0.62 + 0.13), 0.0).r * 0.46
     + textureLod(grain, vec2(round * 5.0, high * 1.7 + 0.4), 0.0).r * 0.3
     + textureLod(grain, vec2(round * 7.0, high * 2.4 + 0.7), 0.0).a * 0.17
-    + textureLod(grain, vec2(round * 9.0, high * 3.1), 0.0).g * 0.07;
+    + textureLod(grain, vec2(round * 13.0, high * 4.3), 0.0).r * 0.07;
 }
 
 void main() {
@@ -26,7 +26,6 @@ void main() {
   float h = high + bloom * 0.16 + run * 0.05;
   vec3 c = mix(warm, middle, smoothstep(0.03, 0.34, h));
   c = mix(c, zenith, smoothstep(0.26, 1.15, h));
-  c *= 1.0 - 0.05 * smoothstep(0.03, 0.0, abs(bloom + 0.08)) * smoothstep(0.2, 0.5, high); // where a wash dried
 
   // Clouds: crisp on the sunlit top, melting away below.
   float drift = round + clock * 0.00002;

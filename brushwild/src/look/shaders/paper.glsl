@@ -4,6 +4,7 @@ uniform sampler2D picture, grain;
 uniform vec2 part, size;   // how much of the buffer is filled, and the canvas size in pixels
 uniform float pixel;       // canvas pixels per CSS pixel
 uniform float frame;       // how far the unpainted border reaches in, 0 to 1
+uniform float veil;        // white mist over everything, 0 to 1
 in vec2 uv;
 out vec4 colour;
 
@@ -29,6 +30,8 @@ void main() {
   c += dip * mix(0.11, 0.028, smoothstep(0.25, 0.95, light));
   c = mix(c, c * c * (3.0 - 2.0 * c), 0.1);
   c *= mix(vec3(1.0), PAPER, 0.6);
+
+  c = mix(c, PAPER + dip * 0.05, smoothstep(0.35, 1.0, veil + (wide.r - 0.5) * 0.35 * veil));
 
   // The unpainted edge, ragged like a brush that ran dry.
   vec2 border = min(at, size / pixel - at);
