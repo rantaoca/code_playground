@@ -31,9 +31,10 @@ input {
 }
 button {
   min-height: 48px; padding: 0 20px; font: inherit; font-size: 0.9375rem; font-weight: 600;
-  color: var(--bg); background: var(--ink); border: 1px solid var(--ink); border-radius: 8px; cursor: pointer;
+  color: #0a0a0a; background: #ea580c; border: 1px solid #ea580c; border-radius: 8px; cursor: pointer;
 }
+button:hover { background: #f97316; border-color: #f97316; }
 button:disabled { opacity: 0.5; cursor: default; }
-button.plain { padding: 0 8px; color: var(--ink); background: none; border-color: transparent; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+button.plain, button.plain:hover { padding: 0 8px; color: var(--ink); background: none; border-color: transparent; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
 #signed-in .plain { margin-left: -8px; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }

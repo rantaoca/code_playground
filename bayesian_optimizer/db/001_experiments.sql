@@ -1,5 +1,5 @@
 -- The optimizer's table. Turn on the branch's Data API first (it adds auth.user_id()).
--- Afterwards, add bayesian_optimizer to the Data API's exposed schemas.
+-- The Data API must also expose the schema. On the live branch, the workflow does that.
 
 CREATE SCHEMA bayesian_optimizer;
 

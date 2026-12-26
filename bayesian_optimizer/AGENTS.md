@@ -20,7 +20,7 @@ A static web app that suggests which settings to try next, learns from each resu
 - **Comparisons are always against the best run so far,** so each answer needs only one new run and one thing to remember. The best run is the latest winner, which matches what the user just said, even if the model disagrees.
 - **Comparison model: a preferential Gaussian process.** Probit likelihood on the gap between two runs, Laplace approximation, and "about the same" counted as half a win each way. The next run maximizes expected improvement over the best run, using the uncertainty of the gap itself.
 - **Comparison mode explores less than scoring:** 3 warm-up runs, half the uncertainty, and more expected noise. All three were picked by benchmark on Branin, Hartmann 3, coffee, and a mixed log-scale and choice problem.
-- **Orange means "best":** the best run's tick, dot, and tag, and the predicted best on each chart. The only other uses are the title's full stop and the outline on a field that needs fixing.
+- **In charts, sliders, and tables, orange means "best":** the best run's tick, dot, and tag, and the predicted best. Chart lines stay black so it stands out. Elsewhere it follows the site's look, plus the outline of the next run's panel and of a field that needs fixing.
 - **The browser's copy (`localStorage`) comes first.** The app works signed out and offline. Signing in syncs that copy to Neon, and signing out leaves it in place.
 - **Sync never loses a run.** If two devices changed the same experiment, both versions are kept, one as "(other version)". An edit beats a delete.
 - **Each experiment is one row,** stored as JSON, since the app always loads whole experiments. A version number stops a device from overwriting a change it hasn't seen.

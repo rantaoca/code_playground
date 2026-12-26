@@ -11,7 +11,9 @@
   --wash: light-dark(#f6f6f6, #1c1c1c);
   --muted-dot: light-dark(#9a9a9a, #8a8a8a);
   --grid: light-dark(#ececec, #262626);
-  --accent: #ea580c; /* only for "best" and for a field that needs fixing */
+  --accent: #ea580c;
+  --accent-hover: #f97316;
+  --on-accent: #0a0a0a; /* white on this orange is too hard to read */
 }
 
 body {
@@ -46,8 +48,8 @@ button, .button {
   border: 1px solid var(--line-strong); border-radius: 8px; cursor: pointer;
 }
 button:hover, .button:hover { border-color: var(--ink); background: var(--wash); }
-button.primary, .button.primary { color: var(--bg); background: var(--ink); border-color: var(--ink); }
-button.primary:hover, .button.primary:hover { background: light-dark(#333, #d0d0d0); }
+button.primary, .button.primary { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
+button.primary:hover, .button.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
 button.plain { min-height: 40px; padding: 0 8px; border-color: transparent; background: none; text-decoration: underline; text-underline-offset: 3px; font-weight: 500; }
 button.plain:hover { background: var(--wash); }
 button:disabled { opacity: 0.5; cursor: default; }
@@ -82,14 +84,14 @@ fieldset { border: 0; min-width: 0; }
 .page-head { display: flex; flex-wrap: wrap; gap: 16px 24px; justify-content: space-between; align-items: end; }
 .page-head p { margin-top: 8px; }
 section { margin-top: 48px; }
-.section-head { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; justify-content: space-between; padding-bottom: 12px; border-bottom: 1px solid var(--ink); margin-bottom: 20px; }
+.section-head { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; justify-content: space-between; padding-bottom: 12px; border-bottom: 2px solid var(--accent); margin-bottom: 20px; }
 .notice { margin-top: 24px; padding: 12px 16px; background: var(--wash); border-radius: 8px; font-size: 0.9375rem; max-width: none; }
 
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 20px; list-style: none; }
 .card { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 24px; border: 1px solid var(--line); border-radius: 12px; }
 .card .actions { margin-top: auto; padding-top: 16px; }
 a.card { text-decoration: none; }
-a.card:hover { border-color: var(--ink); }
+a.card:hover { border-color: var(--accent); }
 
 .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 20px 32px; list-style: none; }
 .steps strong { display: block; }
@@ -98,7 +100,7 @@ a.card:hover { border-color: var(--ink); }
 
 .bench { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 24px; margin-top: 32px; align-items: start; }
 .panel { min-width: 0; padding: 24px; border: 1px solid var(--line); border-radius: 12px; }
-.panel.next { border-color: var(--ink); }
+.panel.next { border-color: var(--accent); }
 .panel > p { margin-top: 6px; }
 
 .dials { margin: 20px 0 24px; border-top: 1px solid var(--line); }
