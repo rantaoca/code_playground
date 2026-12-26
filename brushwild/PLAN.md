@@ -62,10 +62,22 @@ From step 1:
 - About 60,000 to 130,000 splats are always drawn, whatever the quality: the temple, the horizon, the sea and distant trees. Every new zone adds to this. If it nears 150,000, the lowest quality level stops working.
 - After changing how the first screen looks: `node brushwild/tools/run.mjs shots --only card` retakes `screenshot.png`. Reducing it to 256 colours with Python's Pillow makes it a third of the size.
 - Chrome's touch simulation can't lift one finger while another stays down. The bot's thumbs take turns, and one separate check uses both at once.
-- To add an animal: build it from `FigureShape.limb()`, make a `Figure`, and add its `object` to `core.shared.figures`, not to the world. It then gets its outline by itself. A radius of 0 ends a limb in a clean point, and `bevel` makes a blade, claw or tooth with flat sides.
+- To add a solid thing you hold: build it from `FigureShape.limb()`, make a `Figure`, and add its `object` to `core.shared.figures`, not to the world. It then gets its outline by itself. A radius of 0 ends a limb in a clean point, and `bevel` makes a blade with flat sides. Animals are made another way, see step 2.
 - `shots` hides the HTML for its two shimmer pictures, because hints come and go by the clock. Its exit code counts, so don't cut off its output.
 - Any plant can come from a `.spz` file. Tried with a simple made-up one, not with an AI-made model.
 - The splat count printed by `shots` can differ between runs, because checks hold the quality level and the detail then jumps at once instead of slowly. With quality running freely, as in play, two places visited three times each gave the same count every time.
+
+From step 2:
+
+- To add a kind: copy `data/animals/boar.json`, add its behaviour to `BEHAVE` in `src/animals/animals.js`, and list it under `animals` in its zone's file. The tests, the zoo and `shots` ask for `boar` by name, so add the new kind there too. The skeleton and gaits only know four legs. Wings, and bodies that are long or squat, need their own part of `rig.js`.
+- `core.get('animals')` gives `list`, `add()` and `remove()`. Each animal has `go()`, `stop()`, `face()`, `watch()`, `mood()` and `play()`. For an attack, call `play('swipe', { hit, strike, after })`, in seconds. Its `said` is `'hit'` in the one step it lands, `'done'` in the one it ends, and otherwise `null`, so read it from a module with an order above 35. `play('parried')` interrupts it.
+- The boar's moves are `look`, `sniff`, `shake`, `notice`, `greet`, `swipe`, `charge`, `brake`, `parried`, `hurt`, `stunned` and `beaten`. They are poses in its data file.
+- `rig.point(bone, [x, y, z])` tells where a spot on the body is in the world, for hits and warnings.
+- When you change how skin is made, run `shots --only holes`. It paints the inside of the skin magenta and counts what shows.
+- To look at a pose closely, call `core.get('zoo').pose([{ seed, yaw, mood, play, played }], { far, yaw, pitch, aim })` on `?test=zoo`.
+- A picture with the island visible takes the headless browser far longer than one on a plain background. Take pictures of animals on plain ones where you can.
+- Code is slowest in its first second. Six boars cost the main thread about 7 ms in their first second and 5 ms after ten, with drawing calls and the slowed processor.
+- The `perf` row "with drawing calls" is close to its limit of 8 ms. Spark's sorting takes about a quarter of it, so a step that adds work for every picture has to save some elsewhere.
 
 ## Decisions
 
@@ -76,6 +88,12 @@ From step 1:
 - Step 1: the main thread is measured without drawing calls, on a walk, and again with them while turning. The budget of 8 ms applies to both averages. Single frames go over it while land loads.
 - Step 1: the splat limit is held for the busiest direction around you, not only for what you see. So strokes don't come and go as you turn. A very fast half turn can still go over the starting level's 300,000 for a moment.
 - Step 1: no sound yet, since the step doesn't ask for it.
+- Step 2: animals don't use the hands' way of drawing. Limbs with straight sides looked like a toy, so animals got a skin that is bent like the body under it.
+- Step 2: three boars live on the shore. They stand, look around, sniff, walk and trot near their home, watch you from 10 m, and walk away when you come closer than about 4 m. They don't fight yet.
+- Step 2: sizes come out between 0.7 and 1.5, most of them near 1.
+- Step 2: `?test=charge` starts by itself, repeats, and shows the slowest picture and pictures per second of each run. The boar stops 2 m in front of you, since there is no fight yet.
+- Step 2: `?test=perf` ends with six boars running around you in the tall grass, in place of the heaviest fight, which doesn't exist yet.
+- Step 2: drink, eat, sleep and flee animations are left out, since this step doesn't list them.
 
 ## Problems left open
 

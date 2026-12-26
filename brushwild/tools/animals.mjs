@@ -74,7 +74,7 @@ export const animalJobs = (browser, server, { only, sizes, devices, query, say }
     if (!wanted('hidden') || (size === 'side' && !only)) return;
     // In tall grass, some of it in front of the boar and some behind.
     await page.evaluate(() => /** @type {any} */ (window).brushwild.get('zoo').move(46, -9));
-    await take(page, `${size}-hidden`, { list: [{ seed: 7, size: 1.2, yaw: 0.6 }, { seed: 6, size: 0.9, yaw: -0.7, ahead: -3, right: 1.6 }], view: { plain: false, yaw: 0.3, far: 4.6, pitch: 0.2 } });
+    await take(page, `${size}-hidden`, { list: [{ seed: 7, size: 1.2, yaw: 0.6 }, { seed: 6, size: 0.9, yaw: -0.7, ahead: -3, right: -1.3 }], view: { plain: false, yaw: 0.3, far: 4.6, pitch: 0.2 } });
     say(`${size}-hidden.png`);
   });
   return jobs;

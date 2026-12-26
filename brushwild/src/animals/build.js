@@ -92,7 +92,7 @@ export function buildAnimal(kind, seed) {
   const smears = (b) => (b === head || b === jawBone || bones[b].parent === head ? 1 : b === index.get('neck') ? 0.35 : 0);
 
   // Bristles are rooted under the skin, deep enough that no root shows when they stand up.
-  for (const { points: [root] } of spikes) for (let i = 0; i < 20 && body.distance(root[0], root[1], root[2]) > -0.05; i++) { root[0] *= 0.92; root[1] -= 0.01; }
+  for (const { r, points: [root] } of spikes) for (let i = 0; i < 30 && body.distance(root[0], root[1], root[2]) > -Math.max(0.05, r); i++) { root[0] *= 0.92; root[1] -= 0.01; }
 
   // The flat nose sits just in front of the flesh of the snout, however short that is.
   const nose = kind.nose && (() => {

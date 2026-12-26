@@ -70,7 +70,7 @@ export default {
         this.behave?.(this, { you: state.player, mover, random, dt });
         this.left = mover.step(at, dt, { want: this.want, face: this.facing }, this.paces, this.size);
         mover.push(at, this.size, list);
-        this.said = rig.step(dt) ?? this.said; // 'hit' or 'done', for whoever asks
+        this.said = rig.step(dt); // 'hit' in the step an attack lands, 'done' in the one a move ends, otherwise null
         Object.assign(this.state, { x: at.x, z: at.z, yaw: at.yaw });
       }
 
