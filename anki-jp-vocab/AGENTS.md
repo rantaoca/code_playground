@@ -3,7 +3,8 @@
 - `review/`: the page for reviewing cards on a phone and adding them to Anki.
 - `server/`: the Neon function `ankijpvocab`, which holds the keys and does what the page can't.
 - `db/`: the tables behind both.
-- `routine.md`: what Claude's routine does with a batch.
+- `api.md`: how any Claude session makes cards. The skill `anki-cards` points to it.
+- `routine.md`: what Claude's routine does with a batch, on top of `api.md`.
 - `cards.js`: the rules for furigana, spoken text and the AnkiMobile link, shared by all of them.
 - `add/`: adds one card from a link.
 - `app.py` and `index.html`: the older desktop pipeline. It doesn't share cards with the review page.
@@ -18,6 +19,11 @@ A card moves through four queues: Needs review, Needs edit, Being edited (Claude
 - **Claude works in batches,** because a routine can only be started about 30 times an hour. It uses the Claude plan, not the paid API.
 - **A batch is a row in `batches` that exists only while Claude works.** Deleting it, for any reason, returns its unfixed cards to Needs edit with their notes. That makes cancelling, failing and taking back the same thing.
 - **Claude gets a one-time key, not a sign-in.** It opens one batch for 3 hours, and only its hash is stored. A card taken back is no longer in the batch, so Claude can't overwrite it.
+- **Any Claude session can work on the cards through the API,** with a key made on the page. It reaches one person's waiting cards, can't delete, and isn't a sign-in, so sessions need neither a password nor the database. Making a new key turns off the old one.
+- **The key goes in `X-Api-Key`,** not `Authorization`, because a cloud environment adds it to every request there, and the routine runs in the same environment with a key of its own.
+- **Claude's cards arrive with a picture and both recordings,** so there's little left to do on the phone. Claude picks the picture, because it has to be looked at. The server makes the recordings, so none are forgotten and Claude needs no ElevenLabs key. If one fails, the card is saved without it.
+- **Fixing a card doesn't bring back a recording you removed.** It only replaces one that its new text made wrong.
+- **The chosen voice is kept in the database,** so Claude's cards use it too.
 - **Changing a card's Japanese drops its recording,** so the audio never says something else.
 - **A recording can be removed,** because the phone's own voice often reads a short word better. Anki uses that voice when the field is empty.
 - **Audio is made from the text without furigana.** The server takes it from the database with `Cards.spoken()`, not from the page.
@@ -25,7 +31,7 @@ A card moves through four queues: Needs review, Needs edit, Being edited (Claude
 - **Anki doesn't say when it refuses a card,** such as a word it already has. So if you come back without Anki's confirmation, the page asks what happened.
 - **No AI-made pictures.** They come from Twemoji, Irasutoya, Wikipedia, Pixabay, the clipboard or an upload.
 - **Emoji come first,** because one often fits a simple noun and they share a style. The page searches them itself in `emoji.json`, by the Japanese word and then the meaning. `emoji.build.mjs` makes that file.
-- **Irasutoya and Pixabay go through the server,** since they don't let a page read their pictures. For everything else the page redraws the picture and uploads it, which shrinks it and removes a photo's location.
+- **Irasutoya and Pixabay go through the server** (for Claude, Wikipedia too), since they don't let a page read their pictures. For everything else the page redraws the picture and uploads it, which shrinks it and removes a photo's location.
 - **Links can carry cards:** `review/#cards=` and a percent-encoded JSON list of `{expression, meaning, exampleJpn, example}`. The page asks before saving them.
 
 ## Keys

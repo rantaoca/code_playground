@@ -33,6 +33,14 @@ CREATE TABLE anki_jp_vocab.cards (
 CREATE INDEX ON anki_jp_vocab.cards (user_id, status, moved_at, seq);
 CREATE INDEX ON anki_jp_vocab.cards (batch_id);
 
+-- One row per person, once they've chosen something.
+CREATE TABLE anki_jp_vocab.settings (
+  user_id text PRIMARY KEY,
+  voice text CHECK (voice ~ '^[A-Za-z0-9]{8,40}$'), -- ElevenLabs' id for it
+  key_hash bytea UNIQUE, -- of the key that lets any Claude session work on their cards
+  key_made_at timestamptz
+);
+
 CREATE FUNCTION anki_jp_vocab.card_changed() RETURNS trigger
 LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
@@ -44,11 +52,13 @@ BEGIN
       NEW.batch_id := NULL; -- so Claude can't overwrite a card that was taken back
     END IF;
   END IF;
-  -- A recording of the old words would be wrong. New furigana alone doesn't change the sound.
-  IF regexp_replace(NEW.expression, unspoken, '', 'g') <> regexp_replace(OLD.expression, unspoken, '', 'g') THEN
+  -- A recording of the old words would be wrong, unless a new one came with them. New furigana alone doesn't change the sound.
+  IF regexp_replace(NEW.expression, unspoken, '', 'g') <> regexp_replace(OLD.expression, unspoken, '', 'g')
+    AND NEW.audio_word_url IS NOT DISTINCT FROM OLD.audio_word_url THEN
     NEW.audio_word_url := NULL;
   END IF;
-  IF regexp_replace(NEW.example_jpn, unspoken, '', 'g') <> regexp_replace(OLD.example_jpn, unspoken, '', 'g') THEN
+  IF regexp_replace(NEW.example_jpn, unspoken, '', 'g') <> regexp_replace(OLD.example_jpn, unspoken, '', 'g')
+    AND NEW.audio_sentence_url IS NOT DISTINCT FROM OLD.audio_sentence_url THEN
     NEW.audio_sentence_url := NULL;
   END IF;
   RETURN NEW;
@@ -93,22 +103,77 @@ BEGIN
   RETURN jsonb_build_object('id', batch, 'key', key);
 END $$;
 
--- The next two are for the server, on behalf of whoever holds the batch's key. A key lasts 3 hours.
+CREATE FUNCTION anki_jp_vocab.choose_voice(new_voice text) RETURNS void
+LANGUAGE sql SECURITY DEFINER SET search_path = '' AS $$
+  INSERT INTO anki_jp_vocab.settings (user_id, voice) VALUES (auth.user_id(), new_voice)
+  ON CONFLICT (user_id) DO UPDATE SET voice = excluded.voice
+$$;
+
+-- A key for any Claude session. It reaches this person's cards only, and replaces their last one. Just its hash is kept.
+CREATE FUNCTION anki_jp_vocab.make_key() RETURNS text
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  key text := 'anki_' || replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '');
+BEGIN
+  INSERT INTO anki_jp_vocab.settings (user_id, key_hash, key_made_at)
+  VALUES (auth.user_id(), sha256(convert_to(key, 'UTF8')), now())
+  ON CONFLICT (user_id) DO UPDATE SET key_hash = excluded.key_hash, key_made_at = excluded.key_made_at;
+  RETURN key;
+END $$;
+
+-- The rest is for the server, on behalf of whoever holds a key: a batch's, which lasts 3 hours, or a person's.
+CREATE FUNCTION anki_jp_vocab.for_claude(c anki_jp_vocab.cards) RETURNS jsonb
+LANGUAGE sql STABLE SET search_path = '' AS $$
+  SELECT jsonb_build_object(
+    'id', c.id, 'status', c.status, 'expression', c.expression, 'meaning', c.meaning,
+    'exampleJpn', c.example_jpn, 'example', c.example, 'note', c.note,
+    'image', c.image_url, 'audioWord', c.audio_word_url, 'audioSentence', c.audio_sentence_url)
+$$;
+
 CREATE FUNCTION anki_jp_vocab.open_batch(key text) RETURNS jsonb
 LANGUAGE sql STABLE SET search_path = '' AS $$
-  SELECT jsonb_build_object('words', b.words, 'cards', (
-    SELECT coalesce(jsonb_agg(jsonb_build_object(
-      'id', c.id, 'expression', c.expression, 'meaning', c.meaning,
-      'exampleJpn', c.example_jpn, 'example', c.example, 'note', c.note
-    ) ORDER BY c.moved_at, c.seq), '[]')
-    FROM anki_jp_vocab.cards c WHERE c.batch_id = b.id
-  ))
+  SELECT jsonb_build_object(
+    'words', b.words,
+    'voice', (SELECT s.voice FROM anki_jp_vocab.settings s WHERE s.user_id = b.user_id),
+    'cards', (SELECT coalesce(jsonb_agg(anki_jp_vocab.for_claude(c) ORDER BY c.moved_at, c.seq), '[]')
+      FROM anki_jp_vocab.cards c WHERE c.batch_id = b.id))
   FROM anki_jp_vocab.batches b
   WHERE b.key_hash = sha256(convert_to(key, 'UTF8')) AND b.started_at > now() - interval '3 hours'
 $$;
 
+CREATE FUNCTION anki_jp_vocab.read_cards(key text) RETURNS jsonb
+LANGUAGE sql STABLE SET search_path = '' AS $$
+  SELECT jsonb_build_object(
+    'voice', s.voice,
+    'cards', (SELECT coalesce(jsonb_agg(anki_jp_vocab.for_claude(c) ORDER BY c.moved_at, c.seq), '[]')
+      FROM anki_jp_vocab.cards c WHERE c.user_id = s.user_id AND c.status IN ('review', 'needs_edit')))
+  FROM anki_jp_vocab.settings s
+  WHERE s.key_hash = sha256(convert_to(key, 'UTF8'))
+$$;
+
+-- Saves new cards and changes to old ones, which go to Needs review. A batch reaches only its own cards.
+CREATE FUNCTION anki_jp_vocab.put_cards(owner text, batch uuid, added jsonb, changed jsonb) RETURNS integer
+LANGUAGE plpgsql SET search_path = '' AS $$
+DECLARE
+  new_ones integer;
+  old_ones integer;
+BEGIN
+  INSERT INTO anki_jp_vocab.cards (id, user_id, expression, meaning, example_jpn, example, image_url, audio_word_url, audio_sentence_url)
+  SELECT r.id, owner, r.expression, r.meaning, r."exampleJpn", r.example, r.image, r."audioWord", r."audioSentence"
+  FROM jsonb_to_recordset(added) AS r (id uuid, expression text, meaning text, "exampleJpn" text, example text, image text, "audioWord" text, "audioSentence" text);
+  GET DIAGNOSTICS new_ones = ROW_COUNT;
+
+  UPDATE anki_jp_vocab.cards c
+  SET status = 'review', expression = r.expression, meaning = r.meaning, example_jpn = r."exampleJpn", example = r.example,
+      image_url = r.image, audio_word_url = r."audioWord", audio_sentence_url = r."audioSentence"
+  FROM jsonb_to_recordset(changed) AS r (id uuid, expression text, meaning text, "exampleJpn" text, example text, image text, "audioWord" text, "audioSentence" text)
+  WHERE c.id = r.id AND c.user_id = owner AND c.batch_id IS NOT DISTINCT FROM batch AND c.status <> 'added';
+  GET DIAGNOSTICS old_ones = ROW_COUNT;
+  RETURN new_ones + old_ones;
+END $$;
+
 -- Saves Claude's cards and ends the batch, all or nothing.
-CREATE FUNCTION anki_jp_vocab.save_batch(key text, results jsonb) RETURNS jsonb
+CREATE FUNCTION anki_jp_vocab.save_batch(key text, added jsonb, changed jsonb) RETURNS jsonb
 LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
   b anki_jp_vocab.batches;
@@ -120,31 +185,22 @@ BEGIN
   IF NOT FOUND THEN
     RETURN NULL;
   END IF;
-
-  IF b.words IS NULL THEN
-    UPDATE anki_jp_vocab.cards c
-    SET status = 'review', expression = r.expression, meaning = r.meaning,
-        example_jpn = coalesce(r."exampleJpn", ''), example = coalesce(r.example, '')
-    FROM jsonb_to_recordset(results) AS r (id uuid, expression text, meaning text, "exampleJpn" text, example text)
-    WHERE c.id = r.id AND c.batch_id = b.id;
-    GET DIAGNOSTICS saved = ROW_COUNT;
-  ELSE
-    INSERT INTO anki_jp_vocab.cards (user_id, expression, meaning, example_jpn, example)
-    SELECT b.user_id, r.expression, r.meaning, coalesce(r."exampleJpn", ''), coalesce(r.example, '')
-    FROM jsonb_to_recordset(results) AS r (expression text, meaning text, "exampleJpn" text, example text);
-    GET DIAGNOSTICS saved = ROW_COUNT;
-    IF saved = 0 THEN
-      RAISE EXCEPTION 'Send at least one card.';
-    END IF;
-  END IF;
-
+  saved := anki_jp_vocab.put_cards(b.user_id, b.id, added, changed);
   DELETE FROM anki_jp_vocab.batches WHERE id = b.id;
   RETURN jsonb_build_object('saved', saved);
 END $$;
 
+CREATE FUNCTION anki_jp_vocab.save_cards(key text, added jsonb, changed jsonb) RETURNS jsonb
+LANGUAGE sql SET search_path = '' AS $$
+  SELECT jsonb_build_object('saved', anki_jp_vocab.put_cards(s.user_id, NULL, added, changed))
+  FROM anki_jp_vocab.settings s
+  WHERE s.key_hash = sha256(convert_to(key, 'UTF8'))
+$$;
+
 -- Signed-in users reach only their own rows. Signed-out visitors get nothing.
 ALTER TABLE anki_jp_vocab.cards ENABLE ROW LEVEL SECURITY;
 ALTER TABLE anki_jp_vocab.batches ENABLE ROW LEVEL SECURITY;
+ALTER TABLE anki_jp_vocab.settings ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY own_rows ON anki_jp_vocab.cards FOR ALL TO authenticated
 USING ((SELECT auth.user_id()) = user_id)
@@ -154,6 +210,9 @@ CREATE POLICY own_rows ON anki_jp_vocab.batches FOR ALL TO authenticated
 USING ((SELECT auth.user_id()) = user_id)
 WITH CHECK ((SELECT auth.user_id()) = user_id);
 
+CREATE POLICY own_row ON anki_jp_vocab.settings FOR SELECT TO authenticated
+USING ((SELECT auth.user_id()) = user_id);
+
 GRANT USAGE ON SCHEMA anki_jp_vocab TO authenticated;
 GRANT SELECT, DELETE,
   INSERT (expression, meaning, example_jpn, example),
@@ -161,6 +220,7 @@ GRANT SELECT, DELETE,
   ON anki_jp_vocab.cards TO authenticated;
 GRANT SELECT (id, words, session_url, started_at), UPDATE (session_url), DELETE
   ON anki_jp_vocab.batches TO authenticated;
+GRANT SELECT (voice, key_made_at) ON anki_jp_vocab.settings TO authenticated;
 
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA anki_jp_vocab FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION anki_jp_vocab.start_batch(text) TO authenticated;
+GRANT EXECUTE ON FUNCTION anki_jp_vocab.start_batch(text), anki_jp_vocab.choose_voice(text), anki_jp_vocab.make_key() TO authenticated;

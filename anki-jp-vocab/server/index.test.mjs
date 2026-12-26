@@ -21,11 +21,14 @@ const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
 let calls; // every request the server made, in order
 let card;
 let claude; // how Claude's routine answers
+let opened; // what a key opens in the database, or null for a wrong key
+let broken; // a host that's down
 
 // Stands in for Neon, ElevenLabs, Pixabay, Irasutoya and Claude.
 globalThis.fetch = async (address, { method = 'GET', headers = {}, body } = {}) => {
   const url = new URL(address);
   calls.push({ host: url.host, path: url.pathname, query: url.searchParams, method, headers, body });
+  if (url.host === broken) return Response.json({ detail: { message: 'quota exceeded' } }, { status: 401 });
   if (url.host === 'data.test') {
     if (headers.Authorization !== 'Bearer good') return Response.json({ message: 'bad token' }, { status: 401 });
     if (url.pathname === '/rpc/start_batch') return Response.json({ id: ID, key: 'batch-key' });
@@ -35,19 +38,27 @@ globalThis.fetch = async (address, { method = 'GET', headers = {}, body } = {}) 
   if (url.host === 'claude.test') return claude();
   if (url.host === 'files.test' && method === 'GET') return new Response(`<Key>${ID}/a.png</Key><Key>${ID}/b.mp3</Key>`);
   if (url.host === 'pixabay.com') return Response.json({ hits: [{ tags: 'dog', webformatURL: 'https://cdn.pixabay.com/a.jpg' }] });
-  return new Response(url.host.endsWith('.neon.tech') ? JSON.stringify({ rows: [['{"saved": 1}']] }) : PNG);
+  if (url.pathname === '/v1/voices') return Response.json({ voices: [{ voice_id: 'english123', name: 'A' }, { voice_id: 'japanese12', name: 'B', labels: { language: 'ja' } }] });
+  if (url.host.endsWith('.neon.tech')) {
+    const { query } = JSON.parse(body);
+    if (/save_/.test(query) && broken === 'save') return Response.json({ message: 'no' }, { status: 400 });
+    return Response.json({ rows: [[opened && JSON.stringify(/save_/.test(query) ? { saved: 1 } : opened)]] });
+  }
+  return new Response(PNG);
 };
 beforeEach(() => {
   calls = [];
   card = { id: ID, expression: '漬物[つけもの]', example_jpn: '漬物[つけもの]はご 飯[はん]に 合[あ]います。' };
+  opened = { words: null, voice: null, cards: [] };
+  broken = null;
   claude = () => Response.json({ claude_code_session_url: 'https://claude.ai/code/session_1' });
 });
 
-const ask = async (route, { pass = 'good', body, origin = 'https://rantaoca.github.io' } = {}) => {
+const ask = async (route, { pass = 'good', key, body, origin = 'https://rantaoca.github.io' } = {}) => {
   const [method, path] = route.split(' ');
   const res = await server.fetch(new Request(`https://server.test${path}`, {
     method,
-    headers: { origin, ...(pass && { authorization: `Bearer ${pass}` }) },
+    headers: { origin, ...(pass && { authorization: `Bearer ${pass}` }), ...(key && { 'x-api-key': key }) },
     body: body === undefined || body instanceof Uint8Array ? body : JSON.stringify(body),
   }));
   return { status: res.status, headers: res.headers, body: await res.json() };
@@ -123,13 +134,111 @@ test('if Claude does not start, the batch ends and the cards go back', async () 
   }
 });
 
-test("Claude's reply is saved with its key, and a malformed one is refused", async () => {
-  assert.deepEqual((await ask('POST /batch', { pass: 'k1', body: { cards: [] } })).body, { saved: 1 });
-  assert.equal(calls[0].host, 'api.c-11.us-east-2.aws.neon.tech');
-  assert.deepEqual(JSON.parse(calls[0].body).params, ['k1', '[]']);
-  assert.equal((await ask('POST /batch', { pass: 'k1', body: { card: [] } })).status, 400);
-  assert.equal((await ask('POST /batch', { pass: null, body: { cards: [] } })).status, 401);
-  assert.equal(calls.length, 1);
+const KEY = 'anki_1';
+const BATCH = 'b'.repeat(64);
+const made = { expression: '傘[かさ]', meaning: 'umbrella', exampleJpn: '傘[かさ]を持[も]つ。', example: 'I take an umbrella.' };
+const old = { ...made, id: ID, status: 'needs_edit', note: 'Too hard', image: 'https://files.test/old.png', audioWord: null, audioSentence: 'https://files.test/old.mp3' };
+const saved = () => {
+  const { query, params } = JSON.parse(calls.find((c) => /save_/.test(c.body)).body);
+  return { query, key: params[0], added: JSON.parse(params[1]), changed: JSON.parse(params[2]) };
+};
+const read = () => calls.filter((c) => c.path.startsWith('/v1/text-to-speech/')).map((c) => [c.path.split('/').at(-1), JSON.parse(c.body).text]);
+
+test("a new card gets its picture and both recordings, in the person's voice or a Japanese one", async () => {
+  const { body } = await ask('POST /cards', { pass: null, key: KEY, body: { cards: [{ ...made, picture: 'https://cdn.pixabay.com/a.jpg' }] } });
+  assert.deepEqual(body, { saved: 1, problems: [] });
+  assert.deepEqual(read(), [['japanese12', '傘'], ['japanese12', '傘を持つ。']]);
+  const { query, key, added: [card], changed } = saved();
+  assert.match(query, /save_cards/);
+  assert.equal(key, KEY);
+  assert.deepEqual(changed, []);
+  assert.equal(card.exampleJpn, '傘[かさ]を 持[も]つ。'); // tidied
+  const file = (type) => new RegExp(`^https://files\\.test/anki-jp-vocab/${card.id}/[0-9a-f-]{36}\\.${type}$`);
+  assert.match(card.image, file('png'));
+  assert.match(card.audioWord, file('mp3'));
+  assert.match(card.audioSentence, file('mp3'));
+
+  calls = [];
+  opened.voice = 'chosen1234';
+  await ask('POST /cards', { pass: null, key: KEY, body: { cards: [{ ...made, picture: `data:image/png;base64,${PNG.toString('base64')}` }] } });
+  assert.deepEqual(read().map(([voice]) => voice), ['chosen1234', 'chosen1234']);
+  assert.match(saved().added[0].image, /\.png$/);
+});
+
+test('a fixed card gets a new recording only where one went out of date', async () => {
+  opened.cards = [old];
+  const send = async (change) => {
+    calls = [];
+    assert.equal((await ask('POST /batch', { pass: BATCH, body: { cards: [{ id: ID, ...change }] } })).status, 200);
+    return saved().changed[0];
+  };
+  let card = await send({ expression: '雨傘[あまがさ]', exampleJpn: '傘[かさ]を 買[か]う。' });
+  assert.deepEqual(read().map(([, text]) => text), ['傘を買う。']); // The word's recording was removed, so it stays away.
+  assert.equal(card.audioWord, null);
+  assert.notEqual(card.audioSentence, old.audioSentence);
+  assert.equal(card.meaning, 'umbrella');
+  assert.equal(card.image, old.image);
+
+  card = await send({ meaning: 'an umbrella' });
+  assert.deepEqual(read(), []);
+  assert.equal(card.audioSentence, old.audioSentence);
+
+  await send({ record: ['word'] });
+  assert.deepEqual(read().map(([, text]) => text), ['傘']);
+});
+
+test('a card is still saved when its picture or recordings fail', async () => {
+  broken = 'api.elevenlabs.io';
+  opened.voice = 'chosen1234';
+  const { body } = await ask('POST /cards', { pass: null, key: KEY, body: { cards: [{ ...made, picture: 'https://evil.test/a.png' }] } });
+  assert.equal(body.saved, 1);
+  assert.equal(body.problems.length, 3);
+  assert.ok(!hosts().includes('evil.test'));
+  assert.equal(saved().added[0].audioWord, undefined);
+});
+
+test('files are deleted again if the cards could not be saved', async () => {
+  broken = 'save';
+  assert.equal((await ask('POST /cards', { pass: null, key: KEY, body: { cards: [made] } })).status, 400);
+  const files = (method) => calls.filter((c) => c.host === 'files.test' && c.method === method).map((c) => c.path).sort();
+  assert.equal(files('PUT').length, 2);
+  assert.deepEqual(files('DELETE'), files('PUT'));
+});
+
+test('a wrong key or a malformed card costs nothing', async () => {
+  const refuse = async (status, route, options) => {
+    calls = [];
+    assert.equal((await ask(route, options)).status, status, route);
+    assert.ok(hosts().every((h) => h === 'data.test' || h.endsWith('.neon.tech')), `${route} reached ${hosts()}`);
+    assert.ok(!calls.some((c) => /save_/.test(c.body)));
+  };
+  const [cards, look] = [{ cards: [made] }, 'GET /picture?url=https://cdn.pixabay.com/a.jpg'];
+  await refuse(400, 'POST /cards', { pass: null, key: KEY, body: { cards: [made, { ...made, meaning: ' ' }] } });
+  await refuse(400, 'POST /cards', { pass: null, key: KEY, body: { cards: [{ ...made, example: 'x'.repeat(1001) }] } });
+  await refuse(400, 'POST /cards', { pass: null, key: KEY, body: { card: made } });
+  opened.cards = [old];
+  await refuse(400, 'POST /batch', { pass: BATCH, body: cards }); // a fix without its id
+  opened = null;
+  for (const route of ['GET /cards', 'GET /pictures?source=pixabay&q=dog', look]) await refuse(401, route, { pass: null, key: 'wrong' });
+  await refuse(401, 'POST /cards', { pass: null, key: 'wrong', body: cards });
+  for (const route of ['GET /batch', 'GET /pictures?source=pixabay&q=dog', look]) await refuse(404, route, { pass: BATCH });
+  await refuse(404, 'POST /batch', { pass: BATCH, body: cards });
+  await refuse(401, look, { pass: 'bad' });
+  await refuse(401, 'GET /cards', { pass: null });
+});
+
+test("a person's key can't act as their sign-in", async () => {
+  for (const [route, body] of [['GET /setup'], ['POST /delete', { id: ID }], ['POST /claude', {}], ['POST /audio', { id: ID, part: 'word', voice: 'voice12345' }]]) {
+    calls = [];
+    assert.equal((await ask(route, { pass: null, key: KEY, body })).status, 401, route);
+    assert.equal(calls.length, 0);
+  }
+});
+
+test('Claude can look at a picture before choosing it', async () => {
+  const res = await server.fetch(new Request('https://server.test/picture?url=https://cdn.pixabay.com/a.jpg', { headers: { 'x-api-key': KEY } }));
+  assert.equal(res.headers.get('content-type'), 'image/png');
+  assert.deepEqual(Buffer.from(await res.arrayBuffer()), PNG);
 });
 
 test('only the live site may call the live server from a browser', async () => {

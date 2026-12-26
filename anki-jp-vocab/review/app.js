@@ -184,14 +184,15 @@
       'aria-label': `Play the ${part} (${card[PARTS[part].url] ? 'recording' : "device's voice"})`,
     }, '▶\uFE0E');
 
-  const VOICE = 'anki-jp-vocab.voice';
   function audioSheet(card) {
     if (!setup) onSetup = () => audioSheet(card);
     const voices = (setup && setup.voices) || [];
-    let chosen = null;
-    try { chosen = localStorage.getItem(VOICE); } catch (e) {}
-    const voice = h('select', { id: 'voice', onchange: () => { try { localStorage.setItem(VOICE, voice.value); } catch (e) {} } },
-      voices.map((v) => h('option', { value: v.id, selected: v.id === chosen }, v.name)));
+    // Kept in the database, so the cards Claude makes use it too.
+    const choose = () => {
+      setup.voice = voice.value;
+      db('rpc/choose_voice', { method: 'POST', body: { new_voice: voice.value } }).catch((e) => toast(e.message));
+    };
+    const voice = h('select', { id: 'voice', onchange: choose }, voices.map((v) => h('option', { value: v.id, selected: v.id === setup.voice }, v.name)));
     const record = (parts) => doing(async (button) => {
       needSignIn();
       const label = button.textContent;
@@ -639,7 +640,21 @@
       h('label', { class: 'field' }, h('span', null, 'Paste a list in any format. Claude makes a card for each word.'), words),
       h('button', { class: 'primary wide', disabled: !ready }, 'Send to Claude'),
       !ready && h('p', { class: 'muted small' }, notConnected('Claude', ''))),
+      signedIn && setup && h('section', { class: 'key' },
+        h('h2', null, 'From any Claude session'),
+        h('p', null, 'With a key, any Claude session can add cards here and fix the ones waiting. ', setup.key_made_at
+          ? `You made one on ${new Date(setup.key_made_at).toLocaleDateString()}. A new one turns it off.` : 'It can’t sign in as you or delete anything.'),
+        h('button', { type: 'button', onclick: doing(makeKey) }, setup.key_made_at ? 'Make a new key' : 'Make a key')),
     ];
+  }
+
+  async function makeKey() {
+    const key = await db('rpc/make_key', { method: 'POST', body: {} });
+    setup.key_made_at = new Date().toISOString();
+    openSheet('Your key',
+      h('p', null, 'Copy it now, because it’s shown only once. Paste it in the form Claude opens for it, or in your Claude environment’s network secrets. Never paste it in a chat.'),
+      h('code', { class: 'secret' }, key),
+      h('button', { class: 'primary wide', type: 'button', onclick: doing(async (button) => { await navigator.clipboard.writeText(key); button.textContent = 'Copied'; }) }, 'Copy'));
   }
 
   // Cards Claude made in a chat, carried in the link after #cards=
@@ -730,8 +745,9 @@
     draw();
     if (signedIn) {
       setup = await server('setup').catch((e) => ({ pictures: [], voices: [], claude: false, problem: e.message }));
+      const words = main.querySelector('.new textarea');
       if (sheet.open && onSetup) onSetup();
-      else if (!busy()) draw();
+      else if (!busy() || (words && !words.value)) draw();
     }
   }
 

@@ -1,8 +1,9 @@
 /*
  * Runs on Neon as the function "ankijpvocab". It holds the keys for ElevenLabs, Pixabay and Claude,
- * so they never reach the page. Two kinds of caller:
+ * so they never reach the page. Three kinds of caller:
  * - The page, with the signed-in user's pass. It's handed on to Neon's Data API, which checks it and
  *   limits every request to that user's own rows.
+ * - Any Claude session, with the key its person made on the page. It reaches their cards. See api.md.
  * - Claude's routine, with a one-time key that reaches a single batch. See routine.md.
  */
 import { createHash, createHmac, randomUUID } from 'node:crypto';
@@ -27,6 +28,7 @@ class Refused extends Error {
 
 // One request to Neon's Data API as the signed-in user.
 async function data(pass, path, { method = 'GET', body } = {}) {
+  if (!pass.startsWith('Bearer ')) throw new Refused(401, 'Sign in first.');
   const res = await fetch(`${env.NEON_DATA_API_URL}/${path}`, {
     method,
     headers: {
@@ -59,9 +61,9 @@ async function saveCard(pass, filter, change) {
   return card;
 }
 
-// The routine has no sign-in, so its two database functions run over Neon's SQL-over-HTTP endpoint,
+// Claude has no sign-in, so its database functions run over Neon's SQL-over-HTTP endpoint,
 // the one the @neondatabase/serverless driver uses.
-async function batch(call, params) {
+async function sql(call, params) {
   const host = new URL(env.DATABASE_URL).hostname.replace(/^[^.]+/, 'api');
   const res = await fetch(`https://${host}/sql`, {
     method: 'POST',
@@ -71,7 +73,6 @@ async function batch(call, params) {
   const out = await res.json().catch(() => null);
   if (!res.ok) throw new Refused(400, (out && out.message) || `The database answered ${res.status}.`);
   const [[value]] = out.rows;
-  if (value === null) throw new Refused(404, 'This batch is over, or the key is wrong.');
   return JSON.parse(value);
 }
 
@@ -114,6 +115,8 @@ async function store(cardId, bytes, { ext, type }) {
   return `${env.AWS_ENDPOINT_URL_S3}/${BUCKET}/${key}`;
 }
 
+const unstore = (address) => storage('DELETE', address.split(`/${BUCKET}/`)[1]);
+
 async function deleteFiles(cardId) {
   const list = await storage('GET', '', { query: { 'list-type': '2', prefix: `${cardId}/` } });
   for (const [, key] of list.matchAll(/<Key>([^<]+)<\/Key>/g)) await storage('DELETE', key);
@@ -129,14 +132,19 @@ function imageKind(bytes) {
   throw new Refused(400, "That file isn't a picture Anki can show.");
 }
 
-async function saveImage(pass, id, bytes) {
+async function storeImage(id, bytes) {
   if (!bytes.length || bytes.length > MAX_FILE) throw new Refused(400, 'That picture is too big.');
+  return store(id, bytes, imageKind(bytes));
+}
+
+async function saveImage(pass, id, bytes) {
   await readCard(pass, id);
-  return saveCard(pass, `id=eq.${id}`, { image_url: await store(id, bytes, imageKind(bytes)) });
+  return saveCard(pass, `id=eq.${id}`, { image_url: await storeImage(id, bytes) });
 }
 
 // ---------- Pictures ----------
 
+const JAPANESE = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
 const get = (url, options) => fetch(url, { signal: AbortSignal.timeout(20000), ...options });
 
 async function searchIrasutoya(q) {
@@ -154,7 +162,7 @@ async function searchPixabay(q) {
   const search = async (type) => {
     const params = new URLSearchParams({
       key: env.PIXABAY_API_KEY, q: q.slice(0, 100), image_type: type, safesearch: 'true', per_page: '12',
-      lang: /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(q) ? 'ja' : 'en',
+      lang: JAPANESE.test(q) ? 'ja' : 'en',
     });
     const res = await get(`https://pixabay.com/api/?${params}`);
     if (!res.ok) throw new Refused(502, `Pixabay answered ${res.status}. Check its key.`);
@@ -164,7 +172,21 @@ async function searchPixabay(q) {
   return drawings.length ? drawings : search('all');
 }
 
-const SOURCES = { irasutoya: searchIrasutoya, ...(env.PIXABAY_API_KEY && { pixabay: searchPixabay }) };
+// The main picture of each matching article. Only freely licensed ones, which is Wikipedia's default.
+// The page searches Wikipedia by itself, so this is for Claude.
+async function searchWikipedia(q) {
+  const language = JAPANESE.test(q) ? 'ja' : 'en';
+  const res = await get(`https://${language}.wikipedia.org/w/api.php?${new URLSearchParams({
+    action: 'query', format: 'json', formatversion: 2,
+    generator: 'search', gsrsearch: q, gsrlimit: 12, prop: 'pageimages', piprop: 'thumbnail', pithumbsize: 500, pilimit: 12,
+  })}`, { headers: { 'User-Agent': 'anki-jp-vocab' } });
+  if (!res.ok) throw new Refused(502, 'Wikipedia is busy. Use another source.');
+  const { query } = await res.json();
+  return ((query && query.pages) || []).filter((page) => page.thumbnail).sort((a, b) => a.index - b.index)
+    .map((page) => ({ title: page.title, thumb: page.thumbnail.source, url: page.thumbnail.source }));
+}
+
+const SOURCES = { irasutoya: searchIrasutoya, wikipedia: searchWikipedia, ...(env.PIXABAY_API_KEY && { pixabay: searchPixabay }) };
 
 // Pixabay asks apps to keep each search for a day instead of repeating it.
 const searches = new Map();
@@ -180,10 +202,10 @@ async function searchPictures(source, q) {
 }
 
 // Only these sites, so the function can't be used to reach anything else.
-const PICTURE_HOSTS = /^(([a-z0-9-]+\.)?bp\.blogspot\.com|blogger\.googleusercontent\.com|(cdn\.)?pixabay\.com)$/;
+const PICTURE_HOSTS = /^(([a-z0-9-]+\.)?bp\.blogspot\.com|blogger\.googleusercontent\.com|(cdn\.)?pixabay\.com|(upload|thumb)\.wikimedia\.org)$/;
 async function fetchPicture(address) {
   const url = URL.canParse(address) ? new URL(address) : null;
-  if (!url || url.protocol !== 'https:' || !PICTURE_HOSTS.test(url.host)) throw new Refused(400, "That picture isn't from Irasutoya or Pixabay.");
+  if (!url || url.protocol !== 'https:' || !PICTURE_HOSTS.test(url.host)) throw new Refused(400, "That picture isn't from one of the picture sites.");
   const res = await get(url, { redirect: 'error' });
   if (!res.ok) throw new Refused(502, "Couldn't get that picture. Try another.");
   return new Uint8Array(await res.arrayBuffer());
@@ -204,7 +226,17 @@ async function elevenLabs(path, options) {
 
 async function listVoices() {
   const { voices } = await (await elevenLabs('voices')).json();
-  return voices.map((v) => ({ id: v.voice_id, name: v.name }));
+  const japanese = (v) => Boolean(v.labels && v.labels.language === 'ja');
+  return voices.sort((a, b) => japanese(b) - japanese(a)).map((v) => ({ id: v.voice_id, name: v.name }));
+}
+
+// Reads the original Japanese, never the furigana.
+async function speak(id, written, voice) {
+  const res = await elevenLabs(`text-to-speech/${voice}?output_format=mp3_44100_128`, {
+    method: 'POST',
+    body: JSON.stringify({ text: Cards.spoken(written), model_id: 'eleven_v3', language_code: 'ja' }),
+  });
+  return store(id, new Uint8Array(await res.arrayBuffer()), { ext: 'mp3', type: 'audio/mpeg' });
 }
 
 const SPOKEN = { word: ['expression', 'audio_word_url'], sentence: ['example_jpn', 'audio_sentence_url'] };
@@ -213,18 +245,114 @@ async function record(pass, { id, part, voice }) {
   if (!SPOKEN[part] || !/^[A-Za-z0-9]{8,40}$/.test(voice || '')) throw new Refused(400, 'Choose a voice.');
   const [source, target] = SPOKEN[part];
   const written = (await readCard(pass, id))[source];
-  const text = Cards.spoken(written);
-  if (!text) throw new Refused(400, 'There is nothing to read.');
-  const res = await elevenLabs(`text-to-speech/${voice}?output_format=mp3_44100_128`, {
-    method: 'POST',
-    body: JSON.stringify({ text, model_id: 'eleven_v3', language_code: 'ja' }),
-  });
-  const url = await store(id, new Uint8Array(await res.arrayBuffer()), { ext: 'mp3', type: 'audio/mpeg' });
+  if (!Cards.spoken(written)) throw new Refused(400, 'There is nothing to read.');
+  const url = await speak(id, written, voice);
   // Only if the text is still what was read out.
   return saveCard(pass, `id=eq.${id}&${source}=eq.${encodeURIComponent(written)}`, { [target]: url });
 }
 
-// ---------- Claude ----------
+// ---------- Cards from Claude ----------
+
+// Which cards a key opens, and how they're saved. A person's key opens the ones waiting for them.
+const KEYS = {
+  batch: { read: 'open_batch($1)', save: 'save_batch($1, $2::jsonb, $3::jsonb)', refused: [404, 'This batch is over, or the key is wrong.'] },
+  cards: { read: 'read_cards($1)', save: 'save_cards($1, $2::jsonb, $3::jsonb)', refused: [401, "That key doesn't work. Make a new one on the page."] },
+};
+async function use(kind, does, pass, ...params) {
+  const found = await sql(KEYS[kind][does], [pass.replace(/^\w+ /, ''), ...params]);
+  if (!found) throw new Refused(...KEYS[kind].refused);
+  return found;
+}
+
+// Checked here, before anything is paid for. The database has the same limits.
+const LIMITS = { expression: [1, 200], meaning: [1, 500], exampleJpn: [0, 1000], example: [0, 1000] };
+function checkText(sent) {
+  const text = {};
+  for (const [field, [least, most]] of Object.entries(LIMITS)) {
+    text[field] = /^(expression|exampleJpn)$/.test(field) ? Cards.tidy(sent[field]) : String(sent[field] || '').trim();
+    if (text[field].length < least || text[field].length > most) throw new Refused(400, `${sent.expression || 'A card'}: ${field} is ${text[field] ? 'too long' : 'missing'}.`);
+  }
+  return text;
+}
+
+const PART_FIELDS = { word: ['expression', 'audioWord'], sentence: ['exampleJpn', 'audioSentence'] };
+// New cards get both recordings. An old one gets a new recording only in place of one its new text made wrong,
+// because one that's missing may have been removed. `record` overrides that.
+function partsToRecord(card, old, record) {
+  return Object.keys(PART_FIELDS).filter((part) => {
+    const [text, audio] = PART_FIELDS[part];
+    if (!Cards.spoken(card[text])) return false;
+    if (Array.isArray(record)) return record.includes(part);
+    return !old || Boolean(old[audio] && Cards.spoken(old[text]) !== Cards.spoken(card[text]));
+  });
+}
+
+const pictureBytes = (picture) => {
+  const [, base64] = /^data:image\/\w+;base64,(.+)$/s.exec(picture) || [];
+  return base64 ? new Uint8Array(Buffer.from(base64, 'base64')) : fetchPicture(picture);
+};
+
+// Saves what Claude made, with pictures and recordings. A card whose picture or recording fails is saved without it.
+async function saveMade(kind, pass, { cards: sent }) {
+  if (!Array.isArray(sent) || !sent.length) throw new Refused(400, 'Send {"cards": [...]} with at least one card.');
+  const { words, voice: chosen, cards: before } = await use(kind, 'read', pass);
+  const fixing = kind === 'batch' && !words;
+  const added = [];
+  const changed = [];
+  const jobs = [];
+  for (const { id, picture, record, ...text } of sent) {
+    const old = before.find((c) => c.id === id);
+    if (id && !old) continue; // Taken back, deleted, or in Anki by now.
+    if (!id && fixing) throw new Refused(400, "Keep each card's id.");
+    const card = { ...old, ...checkText({ ...old, ...text }), id: id || randomUUID() };
+    (old ? changed : added).push(card);
+    if (picture) jobs.push({ card, what: 'picture', field: 'image', make: async () => storeImage(card.id, await pictureBytes(String(picture))) });
+    for (const part of partsToRecord(card, old, record)) {
+      const [source, field] = PART_FIELDS[part];
+      jobs.push({ card, what: `${part} recording`, field, make: (voice) => speak(card.id, card[source], voice) });
+    }
+  }
+  if (words && !added.length) throw new Refused(400, 'Send at least one new card.');
+
+  const problems = [];
+  const made = [];
+  let voice = null;
+  if (jobs.some((job) => job.field !== 'image')) {
+    try {
+      if (!env.ELEVENLABS_API_KEY) throw new Refused(400, "ElevenLabs isn't connected yet.");
+      voice = chosen || (await listVoices())[0].id;
+    } catch (e) {
+      problems.push(`No recordings. ${e.message}`);
+    }
+  }
+  const waiting = jobs.filter((job) => job.field === 'image' || voice).values();
+  const work = async () => {
+    for (const { card, what, field, make } of waiting) {
+      try {
+        made.push(card[field] = await make(voice));
+      } catch (e) {
+        if (!(e instanceof Refused)) console.error(e);
+        problems.push(`${Cards.spoken(card.expression)}: no ${what}. ${e.message}`);
+      }
+    }
+  };
+  await Promise.all([work(), work()]); // Two at a time, which every ElevenLabs plan allows.
+
+  try {
+    return { ...await use(kind, 'save', pass, JSON.stringify(added), JSON.stringify(changed)), problems };
+  } catch (e) {
+    await Promise.all(made.map(unstore)).catch(console.error);
+    throw e;
+  }
+}
+
+// Picture search is for the page and for Claude.
+async function mayLook(pass) {
+  if (pass.startsWith('Key ')) return use('cards', 'read', pass);
+  return /^Bearer [0-9a-f]{64}$/.test(pass) ? use('batch', 'read', pass) : signedIn(pass);
+}
+
+// ---------- Starting Claude's routine ----------
 
 const claudeReady = () => Boolean(env.ANKI_ROUTINE_URL && env.ANKI_ROUTINE_TOKEN);
 
@@ -261,14 +389,19 @@ async function deleteCard(pass, { id }) {
 
 const ROUTES = {
   'GET /setup': async (pass) => {
-    await signedIn(pass);
-    const setup = { pictures: Object.keys(SOURCES), claude: claudeReady(), voices: [] };
+    const [mine] = await data(pass, 'settings?select=voice,key_made_at');
+    const setup = { ...mine, pictures: Object.keys(SOURCES), claude: claudeReady(), voices: [] };
     if (!env.ELEVENLABS_API_KEY) return setup;
     return listVoices().then((voices) => ({ ...setup, voices }), (e) => ({ ...setup, problem: e.message }));
   },
   'GET /pictures': async (pass, request, url) => {
-    await signedIn(pass);
+    await mayLook(pass);
     return searchPictures(url.searchParams.get('source'), (url.searchParams.get('q') || '').trim());
+  },
+  'GET /picture': async (pass, request, url) => {
+    await mayLook(pass);
+    const bytes = await fetchPicture(url.searchParams.get('url'));
+    return new Response(bytes, { headers: { 'Content-Type': imageKind(bytes).type } });
   },
   'POST /picture': async (pass, request) => {
     const { id, url } = await request.json();
@@ -283,21 +416,25 @@ const ROUTES = {
   'POST /audio': async (pass, request) => record(pass, await request.json()),
   'POST /delete': async (pass, request) => deleteCard(pass, await request.json()),
   'POST /claude': async (pass, request) => sendToClaude(pass, await request.json()),
-  // For Claude's routine. Here the pass is the batch's key.
-  'GET /batch': (key) => batch('open_batch($1)', [key.slice(7)]),
-  'POST /batch': async (key, request) => {
-    const { cards } = await request.json();
-    if (!Array.isArray(cards)) throw new Refused(400, 'Send {"cards": [...]}.');
-    return batch('save_batch($1, $2::jsonb)', [key.slice(7), JSON.stringify(cards)]);
+  // For Claude. Here the pass is a key.
+  'GET /cards': async (pass) => ({ cards: (await use('cards', 'read', pass)).cards }),
+  'POST /cards': async (pass, request) => saveMade('cards', pass, await request.json()),
+  'GET /batch': async (pass) => {
+    const { words, cards } = await use('batch', 'read', pass);
+    return { words, cards };
   },
+  'POST /batch': async (pass, request) => saveMade('batch', pass, await request.json()),
 };
 
 async function answer(request) {
   const url = new URL(request.url);
   const route = ROUTES[`${request.method} ${url.pathname}`];
   if (!route) throw new Refused(404, 'Not found.');
-  const pass = request.headers.get('authorization') || '';
-  if (!/^Bearer \S+$/.test(pass)) throw new Refused(401, 'Sign in first.');
+  // A person's key has a header of its own, because a cloud session can add it to every request, the routine's too.
+  const bearer = request.headers.get('authorization') || '';
+  const key = request.headers.get('x-api-key') || '';
+  const pass = /^Bearer \S+$/.test(bearer) ? bearer : /^\S+$/.test(key) ? `Key ${key}` : '';
+  if (!pass) throw new Refused(401, 'Sign in first.');
   return route(pass, request, url);
 }
 
@@ -313,7 +450,10 @@ export default {
       return new Response(null, { status: 204, headers: { ...headers, 'Access-Control-Allow-Headers': 'authorization, content-type', 'Access-Control-Max-Age': '86400' } });
     }
     try {
-      return Response.json(await answer(request), { headers });
+      const out = await answer(request);
+      if (!(out instanceof Response)) return Response.json(out, { headers });
+      Object.entries(headers).forEach(([name, value]) => out.headers.set(name, value));
+      return out;
     } catch (e) {
       if (!(e instanceof Refused)) console.error(e);
       const refused = e instanceof Refused ? e : e instanceof SyntaxError ? new Refused(400, "That isn't valid JSON.") : new Refused(500, 'Something went wrong on the server. Try again.');
