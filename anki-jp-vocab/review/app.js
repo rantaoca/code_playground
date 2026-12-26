@@ -324,7 +324,7 @@
 
   async function download(url) {
     const res = await fetch(url, { referrerPolicy: 'no-referrer' }).catch(() => null);
-    if (!res || !res.ok) throw new Error('Couldn’t get that. Check your connection, then try again.');
+    if (!res || !res.ok) throw new Error(`Couldn’t reach ${new URL(url).hostname}. Wait a moment, then try again.`);
     return res;
   }
 
