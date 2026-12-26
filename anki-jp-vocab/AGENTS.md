@@ -11,7 +11,7 @@ https://rantaoca.github.io/code_playground/anki-jp-vocab/add/#expression=...&mea
 ```
 
 - `expression` and `meaning` are required.
-- Always add furigana to the kanji in `expression` and `exampleJpn`, written `kanji[reading]`, with a half-width space before each kanji run unless it starts the field: `漬物[つけもの]は ご飯[はん]に 合[あ]います。`
+- Always add furigana to the kanji in `expression` and `exampleJpn`, written `kanji[reading]`, with a half-width space directly before each kanji run unless it starts the field, and no spaces anywhere else: `漬物[つけもの]はご 飯[はん]に 合[あ]います。` Kana before the kanji stays outside: `ご 飯[はん]`, not `ご飯[はん]`.
 - `image`, `audioWord` and `audioSentence` are `https://` links to files, which AnkiMobile downloads. Each link must end in the file type, such as `.png` or `.mp3`; if it doesn't, add a dummy ending like `?file=x.png`. Without audio, the card uses the device's Japanese voice.
 - Generate audio from the original Japanese, never from the furigana version. Leave out the `[readings]` and the spaces added for them, as `tts_text()` in `app.py` does: `漬物はご飯に合います。`
 - Separate tags with spaces.

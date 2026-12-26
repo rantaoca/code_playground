@@ -22,7 +22,7 @@ Example output, for 漬物:
 
 - Expression: 漬物[つけもの]
 - Meaning: Japanese pickles
-- Example: 漬物[つけもの]は ご飯[はん]に 合[あ]います。
+- Example: 漬物[つけもの]はご 飯[はん]に 合[あ]います。
   → Pickles go well with rice.
 - Image: 🖼️ (illustration of pickles)
 - Audio: 🔊 word, 🔊 sentence
