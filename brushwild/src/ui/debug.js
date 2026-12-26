@@ -23,6 +23,7 @@ export default {
           `quality  ${quality.level + 1} of ${quality.levels.length}${quality.locked ? ', 30 fps' : ''}`,
           `scale    ${quality.now.scale}, reach ${quality.detail.toFixed(2)}`,
           `pictures ${mb(parts.textures + parts.targets + parts.buffers)}`,
+          `strokes  ${Math.round(shared.painter.splatsHeld / 1000)}k held${shared.painter.full ? ', FULL' : ''}`,
           `input    ${{ keys: 'keyboard', touch: 'touch', pad: 'controller' }[shared.using]}`,
           `seed     ${core.state.seed}`,
           `at       ${p.x.toFixed(0)}, ${p.z.toFixed(0)}`,

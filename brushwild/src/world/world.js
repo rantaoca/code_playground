@@ -58,7 +58,7 @@ export default {
     const addPatch = (result) => {
       if (!result.count) return null;
       const patch = painter.addPatch(result);
-      if (!patch) core.emit('memory-full');
+      if (!patch) painter.full++; // no room left: shown in ?debug, and checked by the perf command
       return patch;
     };
 
@@ -104,7 +104,7 @@ export default {
         }
       } else {
         const patch = addPatch(result);
-        if (!patch) return;
+        if (!patch) { if (result.count) loaded.delete(item.id); return; } // asked for again once you have moved on
         const { spec } = item, group = entry.group = painter.addGroup({ x: result.at.x, z: result.at.z, radius: patch.radius, reach: spec.reach, margin: spec.reach >= 1e4 && !item.source.startsWith('t') ? 0.5 : 0 });
         group.patches.push(patch);
         painter.addCopy(group, patch, {

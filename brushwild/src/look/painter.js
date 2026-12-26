@@ -29,6 +29,7 @@ export class Painter {
     this.planes = new Float32Array(12);
     this.blockCount = 0;
     this.splatsHeld = 0;
+    this.full = 0; // how often something didn't fit
 
     const texture = (data, w, h, format, type, internal) => {
       const t = new THREE.DataTexture(data, w, h, format, type);
@@ -88,7 +89,7 @@ export class Painter {
 
   addCopy(group, patch, { x, y, z, yaw = 0, size = 1, tint = [1, 1, 1], reach = 1e4, inner = 0, bias = 0, kind = 'still', sway = 0 }) {
     const id = this.freeCopies.pop();
-    if (id === undefined) return;
+    if (id === undefined) { this.full++; return; }
     this.copyData.set([x, y, z, size, Math.cos(yaw), Math.sin(yaw), reach, inner, tint[0], tint[1], tint[2] ?? 1, bias, patch.count, patch.perStroke, sway, KIND[kind]], id * COPY_FLOATS);
     this.copyRadius[id] = patch.radius * size;
     this.copyPatch[id] = patch;
@@ -165,7 +166,7 @@ export class Painter {
         // The strokes of this copy that could show at its nearest point. The shader does the exact fade.
         const share = Math.min(1, (reach - Math.max(0, far - r)) / (0.32 * reach) * 1.3);
         const blocks = Math.ceil(patch.count * share / BLOCK);
-        if (n + blocks > this.maxBlocks) { this.full = true; break; }
+        if (n + blocks > this.maxBlocks) { this.full++; break; }
         for (let b = 0; b < blocks; b++, n++) {
           out[n * 2] = patch.pages[b >> 4] * PAGE + (b & 15) * BLOCK;
           out[n * 2 + 1] = id | (b << 16);

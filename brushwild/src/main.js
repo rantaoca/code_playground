@@ -46,7 +46,7 @@ async function begin() {
 
   const phone = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches || Math.min(screen.width, screen.height) < 500;
   const plan = tuning.quality[phone ? 'phone' : 'computer'], ratio = Math.min(devicePixelRatio || 1, plan.levels[0].scale);
-  shared.device = { phone, maxRatio: ratio, memory: phone ? { capacity: 1.4e6, drawn: 700000, copies: 16384 } : { capacity: 3.2e6, drawn: 2.1e6, copies: 24576 } };
+  shared.device = { phone, maxRatio: ratio, memory: phone ? { capacity: 2.1e6, drawn: 1e6, copies: 16384 } : { capacity: 3.2e6, drawn: 2.1e6, copies: 24576 } };
 
   // If the last visit ended without closing properly, the page probably ran out of memory: start one level lower.
   const last = store.get('quality'), crashed = store.get('open') === true;

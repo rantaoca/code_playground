@@ -52,9 +52,24 @@ Checked on December 26, 2026 in a cloud session in Auto mode. Run every command 
 
 ## Learned
 
+From step 1:
+
+- `src/` is described in `AGENTS.md`. To add something, write a module `{ name, order, after, start(core) }`, list it in `src/main.js`, and put its numbers in `tuning.json`. To add a zone, add its file name to `data/zones.json`.
+- One more command works: `node brushwild/tools/run.mjs live`. It checks live editing, quality dropping and recovering, and a lost graphics context, in about 20 seconds.
+- The headless browser needs 0.3 to 1.5 seconds per drawn frame. So checks open the game with `openGame()`, move with `place()`, and call `settle()`, which loads and moves without drawing and then draws a few frames. Drawn frames are the only slow part.
+- The number of drawn splats is known only after a sort, a few frames late. Anything that reacts to it must know which settings that count was made with, or it overshoots.
+- When the painter runs out of room, land goes missing without an error. `?debug` then shows FULL and the `perf` command fails. The room is set in `src/main.js`. After step 1, a phone at its best level uses about 70%.
+- Chrome's touch simulation can't lift one finger while another stays down. The bot's thumbs take turns, and one separate check uses both at once.
+- Any plant can come from a `.spz` file. Tried with a simple made-up one, not with an AI-made model.
+
 ## Decisions
 
 - Asked for by the user: push to the pull request after every step, and keep the home page card linking to the game.
+- Step 1: our own level of detail instead of Spark's, which this plan asks for. Strokes fade in by distance in the shader that places them (`src/look/shaders/paint.glsl`). Reasons: land arrives in pieces, plants share their splats and sway, and Spark needs a prepared tree for each model, which took about 1 second for 230,000 to 510,000 splats here. A small test with the same strokes did not show Spark's to be worse: both were steady (0.00% of the picture changed per 2 cm step with Spark's, 0.06% with ours). That test lost some strokes in the conversion, so it can't settle which looks better. Try Spark's again if ours is too slow on the real phone.
+- Step 1: the island is the same in light and dark mode. Only the menus follow the setting.
+- Step 1: the knife lies about 5 m ahead of where you wake, on the way inland, with a small glint so it can be found.
+- Step 1: the main thread is measured without drawing calls, on a walk, and again with them while turning. The budget of 8 ms applies to both averages. Single frames go over it while land loads.
+- Step 1: no sound yet, since the step doesn't ask for it.
 
 ## Problems left open
 

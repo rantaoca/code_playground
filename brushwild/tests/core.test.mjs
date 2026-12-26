@@ -98,7 +98,7 @@ test('strokes reach less far when there are too many splats, and never jump', ()
   const q = phone();
   let last = q.detail;
   for (let i = 0; i < 600; i++) { const now = q.fit(500000 * q.detail * q.detail, 1 / 60); assert.ok(Math.abs(now - last) < 0.01); last = now; }
-  assert.ok(500000 * last * last < 306000 && 500000 * last * last > 240000);
+  assert.ok(500000 * last * last < 270000 && 500000 * last * last > 220000);
 });
 
 test('strokes do not shrink too far while the count of splats is late', () => {
@@ -108,7 +108,7 @@ test('strokes do not shrink too far while the count of splats is late', () => {
     lowest = Math.min(lowest, q.fit(counted, 1 / 60, countedWith));
     if (i % 60 === 59) { counted = 500000 * asked * asked; countedWith = asked; asked = q.detail; } // one count a second, a second late
   }
-  assert.ok(lowest > 0.7 && counted < 306000, `fell to ${lowest.toFixed(2)}, ended with ${Math.round(counted)}`);
+  assert.ok(lowest > 0.65 && counted < 280000, `fell to ${lowest.toFixed(2)}, ended with ${Math.round(counted)}`);
 });
 
 test('the speed test passes a smooth run and fails a stuttering one', () => {

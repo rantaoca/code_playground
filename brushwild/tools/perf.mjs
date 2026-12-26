@@ -7,7 +7,7 @@ import { VIEWS } from './shots.mjs';
 const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
 const LIMITS = { work: 8, splats: 500000, memory: 400e6, download: 10e6, load: 10000 };
 
-export async function perf({ options }) {
+export async function perf() {
   const server = await startServer(), rows = [];
   let bad = 0;
   const row = (name, value, limit, text) => { const ok = limit === null || value <= limit; if (!ok) bad++; rows.push(`${ok ? 'ok  ' : 'OVER'}  ${name.padEnd(44)} ${text}`); console.log(rows.at(-1)); };
@@ -81,22 +81,23 @@ export async function perf({ options }) {
       // Splats and memory at the heaviest places, on the best quality level a phone can reach.
       ...[['phone', PHONE, 1], ['phone on its side', PHONE_SIDE, 1], ['phone, starting level', PHONE_SIDE, 3], ['computer', COMPUTER, 1]].map(async ([name, device, level]) => {
         const { page, context } = await openGame(browser, server, `seed=perf&quality=${level}`, device);
-        let most = 0, memory = null;
+        let most = 0, memory = null, held = 0;
         for (const view of ['start', 'grass', 'temple']) {
           await place(page, VIEWS[view]);
-          const { active } = await settle(page, { draw: 2 });
+          const { active } = await settle(page, { draw: 6 }); // jumping somewhere is sudden, so let the strokes settle to the limit first
           most = Math.max(most, active);
+          held = await page.evaluate(() => { const { painter } = /** @type {any} */ (window).brushwild.shared; return Math.max(painter.splatsHeld / painter.pages / 1024, painter.full ? 2 : 0); });
           const now = await page.evaluate(() => { /** @type {any} */ (window).gc?.(); return /** @type {any} */ (window).brushwild.shared.memory(); });
           if (!memory || now.total > memory.total) memory = now;
         }
-        const limit = name === 'computer' ? 1500000 : level === 3 ? 330000 : LIMITS.splats, mb = (b) => Math.round(b / 1e6);
-        row(`Most splats, ${name}`, most, limit * 1.03, `${Math.round(most / 1000)}k of ${Math.round(limit / 1000)}k`);
+        const limit = name === 'computer' ? 1500000 : level === 3 ? 300000 : LIMITS.splats, mb = (b) => Math.round(b / 1e6);
+        row(`Most splats, ${name}`, most, limit, `${Math.round(most / 1000)}k of ${Math.round(limit / 1000)}k`);
+        row(`Room for strokes, ${name}`, held, 1, held > 1 ? 'ran out' : `${Math.round(held * 100)}% used`);
         row(`Memory, ${name}`, memory.total, name === 'computer' ? null : LIMITS.memory, `${mb(memory.total)} MB: pictures ${mb(memory.parts.textures)}, targets ${mb(memory.parts.targets)}, buffers ${mb(memory.parts.buffers)}, scripts ${mb(memory.parts.scripts)}, workers ${mb(memory.parts.workers)}`);
         await context.close();
       }),
     ]);
   } finally { await browser.close(); await server.close(); }
   console.log('Real speed on a phone is untested here: open ?test=perf on one.');
-  void options;
   return bad ? 1 : 0;
 }
