@@ -22,7 +22,9 @@ A card moves through four queues: Needs review, Needs edit, Being edited (Claude
 - **Audio is made from the text without furigana.** The server takes it from the database with `Cards.spoken()`, not from the page.
 - **Pictures and audio are copied to Neon's file storage** in a public bucket, since AnkiMobile downloads them without signing in. Names are random. The page can't write there: only the server can.
 - **Anki doesn't say when it refuses a card,** such as a word it already has. So if you come back without Anki's confirmation, the page asks what happened.
-- **No AI-made pictures.** They come from Irasutoya, Pixabay or an upload. Uploads are redrawn first, which shrinks them and removes the location.
+- **No AI-made pictures.** They come from Twemoji, Irasutoya, Wikipedia, Pixabay, the clipboard or an upload.
+- **Emoji come first,** because one often fits a simple noun and they share a style. The page searches them itself in `emoji.json`, by the Japanese word and then the meaning. `emoji.build.mjs` makes that file.
+- **Irasutoya and Pixabay go through the server,** since they don't let a page read their pictures. For everything else the page redraws the picture and uploads it, which shrinks it and removes a photo's location.
 - **Links can carry cards:** `review/#cards=` and a percent-encoded JSON list of `{expression, meaning, exampleJpn, example}`. The page asks before saving them.
 
 ## Keys

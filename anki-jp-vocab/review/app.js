@@ -30,9 +30,10 @@
   let toastTimer;
   function toast(message) {
     toastBox.textContent = message;
-    toastBox.hidden = false;
+    toastBox.hidePopover();
+    toastBox.showPopover(); // Again each time, so it's above a sheet opened since.
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { toastBox.hidden = true; }, 5000);
+    toastTimer = setTimeout(() => toastBox.hidePopover(), 5000);
   }
 
   // Runs a button's work once at a time, and says what went wrong.
@@ -223,77 +224,130 @@
 
   // ---------- Pictures ----------
 
-  const SITES = { irasutoya: ['Irasutoya', 'https://www.irasutoya.com/'], pixabay: ['Pixabay', 'https://pixabay.com/'] };
+  const SITES = {
+    irasutoya: ['Irasutoya', 'https://www.irasutoya.com/'],
+    wikipedia: ['Wikipedia', 'https://ja.wikipedia.org/'],
+    pixabay: ['Pixabay', 'https://pixabay.com/'],
+  };
 
   function pictureSheet(card) {
     if (!setup) onSetup = () => pictureSheet(card);
-    const sources = signedIn && setup ? setup.pictures : [];
+    const sources = signedIn && setup ? Object.keys(SITES).filter((name) => name === 'wikipedia' || setup.pictures.includes(name)) : [];
     let source = sources[0];
-    // Irasutoya's titles are Japanese, Pixabay's tags work best in English.
-    const suggested = { irasutoya: word(card), pixabay: card.meaning.split(/[;,(]/)[0].trim() || word(card) };
+    // Pixabay's tags work best in English.
+    const suggested = { irasutoya: word(card), wikipedia: word(card), pixabay: card.meaning.split(/[;,(]/)[0].trim() || word(card) };
+    const emoji = h('div', { class: 'emoji', hidden: '' });
     const found = h('div', { class: 'found' });
     const input = h('input', { type: 'search', id: 'search', value: suggested[source] || '', enterkeyhint: 'search', autocomplete: 'off' });
     const pills = h('div', { class: 'pills', role: 'radiogroup', 'aria-label': 'Search in' }, sources.map((name) => h('label', null,
       h('input', { type: 'radio', name: 'source', value: name, checked: name === source, onchange: () => { choose(name); search(); } }), h('span', null, SITES[name][0]))));
 
     const use = async (work) => {
+      needSignIn();
       put(await work());
       sheet.close();
     };
+    const save = (picture, type) => use(async () => server(`upload?id=${card.id}`, await shrink(await picture, type)));
+    // The server fetches pictures from sites that don't let a page do it.
+    const pick = {
+      irasutoya: (url) => use(() => server('picture', { id: card.id, url })),
+      pixabay: (url) => use(() => server('picture', { id: card.id, url })),
+      wikipedia: (url) => save(download(url).then((res) => res.blob())),
+      emoji: (url) => save(emojiPicture(url), 'image/png'),
+    };
+    const choices = (from, results) => results.map((p) => h('button', { type: 'button', 'aria-label': p.title, onclick: doing(() => pick[from](p.url)) },
+      h('img', { src: p.thumb, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' })));
+
     function choose(name) {
       if (input.value.trim() === suggested[source]) input.value = suggested[name];
       source = name;
       pills.querySelector(`[value=${name}]`).checked = true;
     }
+    async function searchEmoji(q) {
+      const results = await (Object.values(suggested).includes(q) ? Emoji.search(word(card), card.meaning) : Emoji.search(q, q));
+      if (q !== input.value.trim()) return;
+      emoji.replaceChildren(...choices('emoji', results.map(({ name, url }) => ({ title: name, thumb: url, url }))));
+      emoji.hidden = !results.length;
+    }
     async function search() {
       const [from, q] = [source, input.value.trim()];
       const say = (...text) => found.replaceChildren(h('p', { class: 'muted small' }, ...text));
+      searchEmoji(q);
       if (!q) return say('Type something to search for.');
       say('Searching…');
       let results;
       try {
-        results = await server(`pictures?source=${from}&q=${encodeURIComponent(q)}`);
+        results = await (from === 'wikipedia' ? searchWikipedia(q) : server(`pictures?source=${from}&q=${encodeURIComponent(q)}`));
       } catch (e) {
         return say(e.message);
       }
       if (from !== source || q !== input.value.trim()) return; // A newer search is on its way.
-      if (!results.length && from === 'irasutoya' && q === suggested.irasutoya && sources.includes('pixabay')) {
-        choose('pixabay');
+      if (!results.length && from === 'irasutoya' && q === suggested.irasutoya) {
+        choose(sources.includes('pixabay') ? 'pixabay' : 'wikipedia');
         return search();
       }
       if (!results.length) return say(`${SITES[from][0]} has nothing for “${q}”. Try a simpler word, or something from the sentence.`);
       found.replaceChildren(
-        h('div', { class: 'grid' }, results.map((p) => h('button', { type: 'button', 'aria-label': p.title, onclick: doing(() => use(() => server('picture', { id: card.id, url: p.url }))) },
-          h('img', { src: p.thumb, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' })))),
-        h('p', { class: 'muted small' }, 'Pictures from ', h('a', { href: SITES[from][1], target: '_blank', rel: 'noopener' }, SITES[from][0])));
+        h('div', { class: 'grid' }, choices(from, results)),
+        h('p', { class: 'muted small' }, 'Pictures from ', h('a', { href: SITES[from][1], target: '_blank', rel: 'noopener' }, SITES[from][0]),
+          ', emoji from ', h('a', { href: 'https://github.com/jdecked/twemoji', target: '_blank', rel: 'noopener' }, 'Twemoji')));
     }
 
-    const file = h('input', { type: 'file', accept: 'image/*', id: 'file', class: 'hidden-input', onchange: () => file.files[0] && upload(file.files[0]) });
-    async function upload(chosen) {
-      found.replaceChildren(h('p', { class: 'muted small' }, 'Uploading…'));
-      try {
-        needSignIn();
-        const small = await shrink(chosen);
-        await use(() => server(`upload?id=${card.id}`, small));
-      } catch (e) {
-        found.replaceChildren(h('p', { class: 'muted small' }, e.message));
+    async function paste() {
+      needSignIn();
+      const items = await navigator.clipboard.read().catch(() => []); // Refused, or nothing there.
+      for (const item of items) {
+        const type = item.types.find((t) => t.startsWith('image/'));
+        if (type) return save(item.getType(type));
       }
+      throw new Error('There’s no picture to paste. Hold a picture in Safari and tap Copy first.');
     }
+    const canPaste = navigator.clipboard && navigator.clipboard.read;
+    const file = h('input', { type: 'file', accept: 'image/*', id: 'file', class: 'hidden-input', onchange: () => {
+      if (!file.files[0]) return;
+      toast('Uploading…');
+      save(file.files[0]).catch((e) => toast(e.message));
+    } });
 
     openSheet('Picture',
       sources.length
         ? [h('form', { class: 'search', onsubmit: (e) => { e.preventDefault(); input.blur(); search(); } },
-          h('label', { class: 'visually-hidden', for: 'search' }, 'Search for a picture'), input, h('button', null, 'Search')), pills]
+          h('label', { class: 'visually-hidden', for: 'search' }, 'Search for a picture'), input, h('button', null, 'Search')), emoji, pills]
         : h('p', { class: 'muted small' }, notConnected('picture search', '')),
       found,
       h('div', { class: 'actions' },
+        canPaste && h('button', { type: 'button', onclick: doing(paste) }, 'Paste a picture'),
         h('label', { class: 'button', for: 'file' }, 'Upload a photo'), file,
         card.image_url && h('button', { type: 'button', onclick: doing(async () => { await change(card, { image_url: null }); sheet.close(); }) }, 'Remove picture')));
     if (sources.length) search();
   }
 
-  // Phone photos are huge and can carry the place they were taken. Redrawing fixes both.
-  async function shrink(file) {
+  async function download(url) {
+    const res = await fetch(url, { referrerPolicy: 'no-referrer' }).catch(() => null);
+    if (!res || !res.ok) throw new Error('Couldn’t get that. Check your connection, then try again.');
+    return res;
+  }
+
+  // The main picture of each matching article. Only freely licensed ones, which is Wikipedia's default.
+  async function searchWikipedia(q) {
+    const language = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(q) ? 'ja' : 'en';
+    const res = await download(`https://${language}.wikipedia.org/w/api.php?${new URLSearchParams({
+      action: 'query', format: 'json', formatversion: 2, origin: '*',
+      generator: 'search', gsrsearch: q, gsrlimit: 12, prop: 'pageimages', piprop: 'thumbnail', pithumbsize: 500, pilimit: 12,
+    })}`);
+    const { query } = await res.json();
+    return ((query && query.pages) || []).filter((page) => page.thumbnail).sort((a, b) => a.index - b.index)
+      .map((page) => ({ title: page.title, thumb: page.thumbnail.source, url: page.thumbnail.source }));
+  }
+
+  // Twemoji are drawings without a size of their own.
+  async function emojiPicture(url) {
+    const svg = await (await download(url)).text();
+    return new Blob([svg.replace('<svg ', '<svg width="512" height="512" ')], { type: 'image/svg+xml' });
+  }
+
+  // Phone photos are huge and can carry the place they were taken. Redrawing fixes both. PNG keeps a see-through background.
+  async function shrink(file, type = 'image/jpeg') {
     const url = URL.createObjectURL(file);
     try {
       const img = new Image();
@@ -302,10 +356,12 @@
       const scale = Math.min(1, 1000 / Math.max(img.naturalWidth, img.naturalHeight));
       const canvas = h('canvas', { width: Math.round(img.naturalWidth * scale), height: Math.round(img.naturalHeight * scale) });
       const ink = canvas.getContext('2d');
-      ink.fillStyle = '#fff';
-      ink.fillRect(0, 0, canvas.width, canvas.height);
+      if (type === 'image/jpeg') {
+        ink.fillStyle = '#fff';
+        ink.fillRect(0, 0, canvas.width, canvas.height);
+      }
       ink.drawImage(img, 0, 0, canvas.width, canvas.height);
-      return await new Promise((done) => canvas.toBlob(done, 'image/jpeg', 0.88));
+      return await new Promise((done) => canvas.toBlob(done, type, 0.88));
     } finally {
       URL.revokeObjectURL(url);
     }

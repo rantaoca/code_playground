@@ -2,6 +2,8 @@
 
 **On your phone:** open the [review page](https://rantaoca.github.io/code_playground/anki-jp-vocab/review/) and sign in. Add words, check each card Claude makes, and tap Add to Anki.
 
+Emoji pictures are [Twemoji](https://github.com/jdecked/twemoji), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
 ## On a computer
 
 Run this pipeline from Claude Code:
