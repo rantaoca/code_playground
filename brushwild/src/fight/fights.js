@@ -1,0 +1,87 @@
+// Starts and ends fights, and what follows from them: the knife that hits, the animal that lies down or walks away, and
+// waking up on the beach again. The rules of a fight are in fight.js.
+// Everyone else hears what happens as core.on('fight', ({ name, detail, foe }) => ...), and shared.foe is the animal you
+// are fighting right now.
+import { span, turnTo } from '../lib/math.js';
+import { rng } from '../lib/random.js';
+import { newPlayer } from '../player/walk.js';
+import { FULL } from '../player/moves.js';
+import { Fight } from './fight.js';
+import { windows } from './timing.js';
+
+export default {
+  name: 'fight',
+  order: 36, // after you and the animals have moved
+  after: ['animals', 'player'],
+  start(core) {
+    const { state, shared } = core, animals = core.get('animals'), { mover, list } = animals, p = state.player, random = rng(Math.floor(state.clock * 1000) + 5);
+    let fight = null, foe = null, widths = null, known = '', fallen = null;
+
+    // The windows for the device in your hands.
+    const timing = () => {
+      const touch = shared.using === 'touch', { relaxed } = state.settings, key = `${touch}${relaxed}`;
+      if (key !== known || !widths) { known = key; widths = windows(core.tuning.timing, { touch, relaxed }); }
+      return widths;
+    };
+    const tell = (name, detail) => core.emit('fight', { name, detail, foe });
+
+    // more: only (one pattern), gentle (nothing costs health), practice
+    const begin = (me, more = {}) => {
+      if (fight || fallen || !me.rig || me.state.lies !== undefined) return null;
+      foe = shared.foe = me; me.fighting = true;
+      const kind = me.entry.kind, others = list;
+      fight = new Fight({
+        foe: me, you: p, kind, tuning: core.tuning, windows: timing, random, time: core, tell,
+        free: (x, z, room) => mover.free(x, z, room), push: (at) => mover.push(at, me.size, others), practice: !state.practised && !shared.test, ...more,
+      });
+      tell('begin', fight);
+      return fight;
+    };
+
+    const finish = (how) => {
+      const me = foe;
+      tell('end', how);
+      me.fighting = me.led = false; me.watch(null);
+      fight = foe = shared.foe = null;
+      Object.assign(me.state, { doing: 'stand', left: 3, bored: 12, chased: 0 });
+      if (how === 'beaten') { state.tally.beaten++; me.state.lies = 0; return; }
+      me.rig.rest(); me.mood('calm');
+      if (how === 'spared' && !me.state.spared) { state.tally.spared++; me.state.spared = true; }
+      if (how !== 'spared' && how !== 'lost') return;
+      me.go(me.state.home?.x ?? me.at.x, me.state.home?.z ?? me.at.z, 'trot'); me.state.doing = 'away'; me.state.left = 14;
+    };
+
+    // The blade arrives: whose hide is in the way?
+    const strike = (attack) => {
+      if (fight) { if (!fight.strike(attack)) core.emit('swish'); return; }
+      const { knife } = core.tuning.fight;
+      let best = null, near = 1e9;
+      for (const me of list) {
+        const dx = me.at.x - p.x, dz = me.at.z - p.z, far = span(dx, dz);
+        if (me.rig && me.state.lies === undefined && far < knife.reach + knife.body * me.size && far < near && Math.abs(turnTo(p.yaw, Math.atan2(-dx, -dz))) < knife.arc) { best = me; near = far; }
+      }
+      if (best && begin(best)) fight.strike(attack); else core.emit('swish');
+    };
+    const undo = [core.on('strike', strike), core.on('provoke', (me) => begin(me)), core.on('press', (action) => fight?.pressed(action)),
+      core.on('skip', () => { fight?.endPractice(); state.practised = true; core.emit('settings'); }),
+      core.on('fight', ({ name }) => { if (name === 'practised') { state.practised = true; core.emit('settings'); } })];
+
+    return {
+      begin, timing,
+      get now() { return fight; }, get fallen() { return Boolean(fallen); },
+      step(dt) {
+        if (fight) { if (!list.includes(foe)) fight.end('gone'); else if (!fight.over) fight.step(dt, state.clock); if (fight.over) finish(fight.over); }
+        if (p.health <= 0 && !fallen) { fallen = { t: 0 }; core.emit('fallen'); }
+        if (!fallen) return;
+        // No food yet, so nothing else could heal you: you wake on the beach with full health. The island stays as it was.
+        fallen.t += dt;
+        p.veil = Math.max(p.veil, Math.min(1, fallen.t / 1.5));
+        if (fallen.t < 1.9) return;
+        fallen = null; state.tally.woken++;
+        Object.assign(p, newPlayer(shared.scene.island), { health: FULL, veil: 1, turned: (p.turned ?? 0) + 1 });
+        core.emit('wake');
+      },
+      stop() { for (const run of undo) run(); core.thaw(); core.setPace(1); if (foe) { foe.fighting = foe.led = false; shared.foe = null; } },
+    };
+  },
+};

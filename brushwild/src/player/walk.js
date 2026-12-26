@@ -1,12 +1,13 @@
 // How a body moves over the island: walking, wading, swimming, dodging, sliding along walls.
 // No drawing and no input devices, so tests can walk the island without a browser.
 import { clamp, mix, smooth, span } from '../lib/math.js';
+import { newMoves } from './moves.js';
 
 const ANGLES = [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.4, -1.4];
 
 export function newPlayer(island) {
   const { x, z } = island.start;
-  return { x, z, y: island.floor(x, z), yaw: island.yaw, pitch: 0, vx: 0, vz: 0, vy: 0, dodge: null, depth: 0, speed: 0, stride: 0, veil: 0 };
+  return { x, z, y: island.floor(x, z), yaw: island.yaw, pitch: 0, vx: 0, vz: 0, vy: 0, dodge: null, depth: 0, speed: 0, stride: 0, veil: 0, ...newMoves() };
 }
 
 export function makeWalker(scene, tuning) {

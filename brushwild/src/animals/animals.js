@@ -4,7 +4,7 @@
 // Others can use core.get('animals'): add(), remove(), list, and each animal's go(), stop(), face(), watch(), play(), mood().
 import * as THREE from 'three';
 import { STEP } from '../core.js';
-import { mix, span, turnTo } from '../lib/math.js';
+import { clamp, mix, span, turnTo } from '../lib/math.js';
 import { hash, hashText, rng } from '../lib/random.js';
 import boar from './behave/boar.js';
 import { AnimalFigure } from './figure.js';
@@ -47,6 +47,7 @@ export default {
         /** @type {AnimalFigure | null} */ this.figure = null;
         this.entry = null; this.dressed = null; this.ground = ground;
         this.still = false; // the zoo has put it in a pose
+        this.fighting = this.led = false; // a fight says what it does, or even where it stands
       }
 
       get size() { return this.state.size ?? this.entry?.animal?.traits.size ?? 1; }
@@ -67,11 +68,23 @@ export default {
         const { at, old, rig } = this;
         old.x = at.x; old.z = at.z; old.yaw = at.yaw;
         if (!rig) return;
-        this.behave?.(this, { you: state.player, mover, random, dt });
-        this.left = mover.step(at, dt, { want: this.want, face: this.facing }, this.paces, this.size);
-        mover.push(at, this.size, list);
+        if (this.state.lies !== undefined) this.lie(dt); else if (!this.fighting) this.behave?.(this, { you: state.player, mover, random, dt, provoke: () => core.emit('provoke', this) });
+        if (!this.led) { this.left = mover.step(at, dt, { want: this.want, face: this.facing }, this.paces, this.size); mover.push(at, this.size, list); }
         this.said = rig.step(dt); // 'hit' in the step an attack lands, 'done' in the one a move ends, otherwise null
         Object.assign(this.state, { x: at.x, z: at.z, yaw: at.yaw });
+      }
+
+      // Beaten: it lies there as a drawing, then fades. Much later another one wanders in.
+      lie(dt) {
+        const { state: me, rig } = this, { lies, fades, back } = core.tuning.animals;
+        me.lies += dt; this.want = null;
+        rig.watch = null;
+        if (!rig.act && me.lies < lies + fades) { rig.play('beaten', { fade: 0.001 }); rig.act.t = 10; } // found lying after a reload
+        rig.gone = clamp((me.lies - lies) / fades);
+        if (me.lies < back || this.far < 40) return;
+        for (const key of ['lies', 'health', 'balance', 'spared', 'temper']) delete me[key];
+        me.seed = hash(me.seed, 7); me.doing = 'stand'; me.left = 2;
+        this.entry = null; this.place(me.home.x, me.home.z, random() * 6.28); this.rig = null; this.undress();
       }
 
       // Builds what is missing, a piece at a time. False while it isn't there yet.
@@ -98,7 +111,7 @@ export default {
         if (!this.wake()) return;
         const { figure, rig, at, old, size } = this, x = mix(old.x, at.x, blend), z = mix(old.z, at.z, blend), far = this.far = span(x - eye.x, z - eye.z);
         sphere.center.set(x, rig.y + 0.6 * size, z); sphere.radius = 1.3 * size;
-        this.seen = far < GONE && frustum.intersectsSphere(sphere);
+        this.seen = far < GONE && !(rig.gone >= 1) && frustum.intersectsSphere(sphere);
         figure.object.visible = this.seen;
         // Fewer updates for the ones further away or out of sight.
         const every = !this.seen ? 8 : far < 16 * size ? 1 : far < 40 ? 2 : 4;
@@ -144,8 +157,10 @@ export default {
         // You can't walk through them.
         const p = state.player;
         if (p && state.mode === 'play') for (const me of list) {
-          const r = 0.42 * me.size + 0.3, dx = p.x - me.at.x, dz = p.z - me.at.z, d = span(dx, dz);
-          if (d < r && d > 1e-4 && me.rig) { p.x += dx / d * (r - d) * 0.3; p.z += dz / d * (r - d) * 0.3; }
+          // Its body is a line from rump to snout.
+          if (!me.rig || me.state.lies !== undefined) continue;
+          const r = 0.3 * me.size + 0.3, sin = Math.sin(me.at.yaw), cos = Math.cos(me.at.yaw), along = clamp((me.at.x - p.x) * sin + (me.at.z - p.z) * cos, -0.42 * me.size, 0.62 * me.size), dx = p.x - me.at.x + sin * along, dz = p.z - me.at.z + cos * along, d = span(dx, dz);
+          if (d < r && d > 1e-4) { p.x += dx / d * (r - d) * 0.3; p.z += dz / d * (r - d) * 0.3; }
         }
       },
       frame(_, blend) {

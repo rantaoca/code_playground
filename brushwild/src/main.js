@@ -1,6 +1,7 @@
 // Starts the game: loads the data files and shaders, sets up the core and plugs in the modules.
 import animals from './animals/animals.js';
 import { Core, newState } from './core.js';
+import fight from './fight/fights.js';
 import input from './input/input.js';
 import look from './look/look.js';
 import { countMemory } from './memory.js';
@@ -73,7 +74,7 @@ async function begin() {
   motion.addEventListener('change', () => { shared.stillness = motion.matches; });
   core.on('settings', () => store.set('settings', state.settings));
 
-  for (const module of [look, input, world, player, hands, animals, ui]) core.use(module);
+  for (const module of [look, input, world, player, hands, animals, fight, ui]) core.use(module);
   if (query.has('debug')) core.use((await import('./ui/debug.js')).default);
   if (shared.test === 'perf') core.use((await import('./ui/perf.js')).default);
   if (shared.test === 'zoo') core.use((await import('./ui/zoo.js')).default);

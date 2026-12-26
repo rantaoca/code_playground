@@ -1,10 +1,11 @@
 // How a boar spends its day, for now: it stands, sniffs and looks around, wanders near its home, notices you, and trots
-// off when you come too close. Everything it has to remember is plain data in me.state, so it can be saved.
+// off when you come too close. Follow it and it turns to fight. Everything it has to remember is plain data in me.state, so it can be saved.
 const NOTICE = 10, LOSE = 15, CLOSE = 4.2;
 
-export default function boar(me, { you, mover, random, dt }) {
+export default function boar(me, { you, mover, random, dt, provoke }) {
   const { state, at } = me, { home, roam } = state, far = you ? Math.hypot(you.x - at.x, you.z - at.z) : 1e9;
   state.left -= dt;
+  if (state.chased) state.chased = Math.max(0, state.chased - dt / 30); // it forgets
 
   // A new thing to do, for some seconds.
   const start = (doing, seconds) => { state.doing = doing; state.left = seconds; };
@@ -24,6 +25,9 @@ export default function boar(me, { you, mover, random, dt }) {
     me.watch(you && { x: you.x, y: you.y + 1.5, z: you.z });
     me.face(you ? Math.atan2(at.x - you.x, at.z - you.z) : null);
     if (far < CLOSE && state.left < 1.6) {
+      // Some lose their patience sooner than others. One you let go never fights again.
+      state.temper ??= 1.2 + random() * 1.4; state.chased = (state.chased ?? 0) + 1;
+      if (provoke && !state.spared && state.chased > state.temper) { state.chased = 0; provoke(); return; }
       // Away from you, but not far from home.
       const dx = (at.x - you.x) / far, dz = (at.z - you.z) / far;
       if (wander(at.x + dx * 9 + (home.x - at.x) * 0.3, at.z + dz * 9 + (home.z - at.z) * 0.3, 3.5, far < 2.6 ? 'run' : 'trot')) { me.watch(null); start('away', 7); }

@@ -56,7 +56,7 @@ export class Rig {
     this.pose = new Float64Array(POSE.length); this.from = new Float64Array(POSE.length); this.faded = 1; this.fadeTime = 0.1; this.act = null;
     this.mood = 'calm'; this.face = Float64Array.from(FACE, (f) => kind.moods.calm[f] ?? 0); this.watch = null;
     this.gaze = { yaw: 0, pitch: 0, x: 0, y: 0, next: 0, toYaw: 0, toPitch: 0 };
-    this.blink = { next: 1 + this.random() * 3, t: 1 }; this.glint = this.pale = 0; this.clock = this.random() * 100;
+    this.blink = { next: 1 + this.random() * 3, t: 1 }; this.glint = this.pale = this.gone = 0; this.clock = this.random() * 100;
     this.springs = Object.fromEntries(['head', 'headTurn', 'ears', 'tail1', 'tail2', 'tail3', 'wag1', 'wag2', 'wag3', 'mane', 'lean'].map((name) => [name, new Spring()]));
     // The way the head is stretched on the fastest pictures and by how much, and the middle of the head.
     this.smear = [0, 0, 0]; this.smearAt = [0, 0, 0]; this.skull = animal.face ? [0, animal.face.eye[1], animal.face.eye[2]] : bones[this.index.head].at;

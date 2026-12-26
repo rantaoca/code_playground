@@ -82,6 +82,11 @@ From step 2:
 - Checked by the lead: grass right in front of the camera becomes wide blurry bands on a phone and covers a boar’s face 5 m away.
 - `perf` takes longer than 2 minutes, so run it in the background.
 
+Step 3 is in progress. This list goes when it is finished:
+
+- Done: the exact clock with freezes and slow motion, remembered presses, timing windows, the pattern player, the rules of a fight with their tests, the boar's pattern and new moves, the player's attack, parry and dodge, starting and ending fights.
+- Open: hands in a fight, warnings, bars, parry button, grass between you and the animal, sound and music, practice screens, `?test=rhythm`, timing in `?debug`, relaxed timing and mute settings, and the new checks in `bot`, `shots` and `perf`.
+
 ## Decisions
 
 - Asked for by the user: push to the pull request after every step, and keep the home page card linking to the game.

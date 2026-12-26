@@ -1,0 +1,15 @@
+// How early or late an answer may be. The numbers are in tuning.json, in milliseconds. Part of each window lies after
+// the strike, because hands and screens are a little late. Times here are in seconds, and before the strike is negative.
+export function windows(timing, { touch = false, relaxed = false } = {}) {
+  const wide = (touch ? timing.touch : 1) * (relaxed ? timing.relaxed : 1) / 1000;
+  const split = (ms, after) => [-ms * (1 - after) * wide, ms * after * wide];
+  const make = ({ perfect, normal }) => ({ perfect: split(perfect, timing.perfectAfter), normal: split(normal, timing.normalAfter) });
+  const parry = make(timing.parry), dodge = make(timing.dodge);
+  return { parry, dodge, late: Math.max(parry.perfect[1], parry.normal[1], dodge.perfect[1], dodge.normal[1]) };
+}
+
+// What a press is worth that came `off` seconds after the strike.
+export function judge({ perfect, normal }, off) {
+  const inside = ([from, to]) => off >= from - 1e-6 && off <= to + 1e-6;
+  return inside(perfect) ? 'perfect' : inside(normal) ? 'normal' : off < 0 ? 'early' : 'late';
+}

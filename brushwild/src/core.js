@@ -13,6 +13,7 @@
 // Lasting facts belong in core.state, so a replaced module carries on where the old one was.
 
 export const STEP = 1 / 120;
+const PAST = 128;
 
 export function newState(seed) {
   return {
@@ -22,7 +23,8 @@ export function newState(seed) {
     player: null, // where you are and how you move. Set by the player module.
     hands: { right: null, left: null },
     things: {}, // things lying in the world, by name
-    settings: { view: 1, bob: true },
+    settings: { view: 1, bob: true, relaxed: false, sound: true },
+    tally: { beaten: 0, spared: 0, woken: 0 }, // kept quietly
   };
 }
 
@@ -45,6 +47,9 @@ export class Core {
     this.ready = false; // true once the land around you has loaded
     this.next = 0;
     this.slow = 0; // tests can add this many milliseconds to every frame
+    this.pace = 1; // how fast game time runs. A perfect dodge slows it down.
+    this.frozen = 0; // real seconds for which game time still stands still
+    this.past = { real: new Float64Array(PAST), game: new Float64Array(PAST), cost: new Float64Array(PAST), n: 0 }; // when the last steps were
   }
 
   get tuning() { return this.files['tuning.json']; }
@@ -115,6 +120,29 @@ export class Core {
     this.emit('mode', mode);
   }
 
+  // Stops game time for this many real seconds, or until thaw().
+  freeze(seconds) { this.frozen = Math.max(this.frozen, seconds); this.emit('pace'); }
+  thaw() { if (this.frozen) { this.frozen = 0; this.emit('pace'); } }
+  setPace(pace) { if (pace !== this.pace) { this.pace = pace; this.emit('pace'); } }
+
+  // The game time of a real moment, such as the one a finger touched, on the clock of performance.now().
+  when(real) {
+    const { past } = this, first = Math.max(0, past.n - PAST);
+    let k = past.n - 1;
+    if (k < 0) return this.state.clock;
+    const last = k % PAST;
+    if (real >= past.real[last]) return past.game[last] + (this.frozen > 0 ? 0 : (real - past.real[last]) / past.cost[last] * STEP);
+    while (k > first && past.real[(k - 1) % PAST] >= real) k--;
+    const i = k % PAST;
+    return past.game[i] - Math.min(1, (past.real[i] - real) / past.cost[i]) * STEP;
+  }
+
+  // The real moment at which a game time comes, if nothing slows down or freezes until then.
+  until(game) {
+    const { past } = this, last = (past.n - 1) % PAST;
+    return past.n ? past.real[last] + this.frozen * 1000 / this.speed + (game - past.game[last]) / this.pace * 1000 / this.speed : 0;
+  }
+
   frame(now) {
     const since = this.lastTime ? now - this.lastTime : 16;
     this.lastTime = now;
@@ -127,10 +155,20 @@ export class Core {
     const real = this.lastDrawn ? Math.min(0.1, (now - this.lastDrawn) / 1000) : 1 / 60, dt = real * this.speed;
     this.lastDrawn = now;
     if (this.state.mode === 'play') {
+      // Freezes and slow motion are taken off the time that has passed, not off the picture. So every step falls on the
+      // same moment, whatever the frame rate.
       this.lag += dt;
-      while (this.lag >= STEP) { this.lag -= STEP; this.state.clock += STEP; this.each('step', STEP); }
+      for (;;) {
+        if (this.frozen > 0) { const still = Math.min(this.frozen, this.lag); this.frozen -= still; this.lag -= still; if (this.frozen > 0) break; }
+        const cost = STEP / this.pace;
+        if (this.lag < cost - 1e-9) break;
+        this.lag = Math.max(0, this.lag - cost); this.state.clock += STEP;
+        const { past } = this, i = past.n++ % PAST;
+        past.real[i] = now - this.lag * 1000 / this.speed; past.game[i] = this.state.clock; past.cost[i] = cost * 1000 / this.speed;
+        this.each('step', STEP);
+      }
     } else if (this.state.mode === 'title') this.state.clock += dt;
-    this.each('frame', dt, this.lag / STEP);
+    this.each('frame', dt, Math.min(1, this.lag * this.pace / STEP));
     this.work = performance.now() - started;
     this.emit('worked', this.work);
   }

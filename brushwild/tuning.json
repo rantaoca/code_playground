@@ -4,9 +4,18 @@
   "touch": { "far": 2.3 },
   "input": {
     "memory": 150,
-    "touch": { "edge": 18, "look": 0.0052, "flickFar": 62, "flickTime": 110, "liftFar": 26, "liftTime": 190 },
+    "touch": { "edge": 18, "look": 0.0052, "flickFar": 62, "flickTime": 110, "heldFar": 84, "liftFar": 26, "liftTime": 190, "swipeFar": 26, "swipeSpeed": 0.55, "lookAfter": 70, "tapTime": 220 },
     "mouse": { "look": 0.0022 },
     "pad": { "dead": 0.16, "lookX": 3.1, "lookY": 2.0 }
+  },
+  "animals": { "lies": 5, "fades": 2.2, "back": 150 },
+  "timing": { "parry": { "perfect": 130, "normal": 300 }, "dodge": { "perfect": 150, "normal": 360 }, "perfectAfter": 0.3, "normalAfter": 0.2, "touch": 1.2, "relaxed": 1.6 },
+  "moves": { "swing": { "hit": 0.11, "next": 0.42, "length": 0.5 }, "guard": { "rest": 0.22 } },
+  "fight": {
+    "knife": { "first": 1, "open": 1, "stun": 3, "glance": 0.5, "bounce": 1.6, "reach": 1.75, "body": 0.62, "arc": 0.95, "tip": 5, "step": 0.9 },
+    "balance": { "parry": { "perfect": 45, "normal": 10 }, "dodge": { "perfect": 25, "normal": 0 } },
+    "feel": { "freeze": 0.09, "slow": 0.35, "slowFor": 0.3, "block": 0.3, "blockKnock": 0.35, "knock": 0.8, "stagger": 0.45, "exposed": 2, "exposedFor": 1.5, "shake": 1 },
+    "view": { "turn": 5.5, "most": 4.2, "wait": 0.55 }
   },
   "quality": {
     "patience": 6,

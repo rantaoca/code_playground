@@ -8,7 +8,7 @@ uniform vec3 colours[8];         // coat, light, mark, accent, nose, tusk, hoof,
 uniform vec3 soft;               // how softly each layer ends
 uniform vec3 coatFrom, coatScale, eyeColour, inkColour;
 uniform vec4 mist;               // colour and how much of it
-uniform float glint, pale;       // eyes catch the light just before an attack; a beaten animal loses its colour
+uniform float glint, pale, gone; // eyes catch the light just before an attack; a beaten animal loses its colour, then dissolves
 uniform vec4 eyeAt, eyeUp, eyeOut; // the right eye in the rest pose: middle and size, its up, the way it faces
 uniform vec4 lids;               // how far open, slant, lower lid, size of the pupil
 uniform vec4 brows;              // height, slant, thickness, how much the eyes spin
@@ -100,6 +100,11 @@ void main() {
     n = normalize(vec3(a * hit.x, b * hit.y, 1.0));
   }
   vec3 q = rest + restLook * t, c;
+  if (gone > 0.0) { // washed away in patches
+    vec3 w = q / coatScale + coatFrom;
+    float patches = 0.5 + 0.25 * sin(w.x * 21.0 + 2.0 * sin(w.y * 17.0)) + 0.25 * sin(w.z * 19.0 + w.y * 13.0 + 2.0 * sin(w.x * 23.0));
+    if (patches < gone * 1.02) discard;
+  }
   float lit = dot(n, light.xyz);
   if (what.x < 2 || (what.x == 4 && paintWith == what.y)) {
     if (what.x < 2 || what.z == 1) lit = dot(normalize(texture(form, q).rgb - 0.502), sunThere); // a tuft lies in the same light as the skin around it
