@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { hashText } from '../src/lib/random.js';
 import { toHalf } from '../src/lib/pack.js';
+import { modelLayers } from '../src/world/model.js';
 import { makeWalker, newPlayer } from '../src/player/walk.js';
 import { makeScene } from '../src/world/scene.js';
 import { makeStudio } from '../src/world/studio.js';
@@ -99,4 +100,14 @@ test('small numbers survive being packed for the graphics card', () => {
   assert.equal(toHalf(1), 0x3c00);
   assert.equal(toHalf(-2), 0xc000);
   assert.equal(toHalf(0), 0);
+});
+
+test('a model from a file stands on the ground, 1 m tall, with its largest splats showing from furthest away', () => {
+  const splats = Array.from({ length: 800 }, (_, i) => [5 + (i % 7), 10 + i / 100, -3, 0.1 + (i % 50) / 100, 0.1, 0.01, 0, 0, 0, 1, 0.2, 0.6, 0.3, 0.9]);
+  const [far, near] = modelLayers(splats);
+  assert.deepEqual([far.patch.count, near.patch.count], [500, 300]);
+  assert.ok(far.reach > near.reach && far.patch.radius < 2.5);
+  const width = (words, i) => words[i * 4 + 3] & 255;
+  assert.ok(width(far.patch.words, 0) > width(near.patch.words, 299));
+  assert.deepEqual(modelLayers([]), []);
 });

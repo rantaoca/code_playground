@@ -101,6 +101,16 @@ test('strokes reach less far when there are too many splats, and never jump', ()
   assert.ok(500000 * last * last < 306000 && 500000 * last * last > 240000);
 });
 
+test('strokes do not shrink too far while the count of splats is late', () => {
+  const q = phone();
+  let counted = 500000, countedWith = 1, asked = 1, lowest = 1;
+  for (let i = 0; i < 1200; i++) {
+    lowest = Math.min(lowest, q.fit(counted, 1 / 60, countedWith));
+    if (i % 60 === 59) { counted = 500000 * asked * asked; countedWith = asked; asked = q.detail; } // one count a second, a second late
+  }
+  assert.ok(lowest > 0.7 && counted < 306000, `fell to ${lowest.toFixed(2)}, ended with ${Math.round(counted)}`);
+});
+
 test('the speed test passes a smooth run and fails a stuttering one', () => {
   const run = { freeze: 40, memory: 2e8, memoryStart: 2e8, splats: 3e5, scale: 1, level: 3, seconds: 60, locked: false };
   assert.equal(judge({ ...run, times: Array(1000).fill(16.7) }).pass, true);

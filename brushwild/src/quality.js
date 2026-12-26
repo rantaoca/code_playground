@@ -77,11 +77,11 @@ export class Quality {
   }
 
   // Turns the splats really drawn into how far strokes reach. It moves slowly, so strokes fade and never pop.
-  fit(drawn, dt) {
+  fit(drawn, dt, drawnWith = this.detail) {
     const { splats } = this.now, goal = Math.min(1.35, Math.sqrt(splats / 300000));
     let want = goal;
-    if (drawn > splats * 0.97) want = Math.min(goal, this.detail * Math.sqrt((splats * 0.92) / drawn));
-    else if (this.detail < goal && drawn > splats * 0.86) want = this.detail;
+    if (drawn > splats * 0.97) want = Math.min(goal, drawnWith * Math.sqrt((splats * 0.92) / drawn));
+    else if (this.detail < goal && drawn > splats * 0.86) want = Math.min(goal, drawnWith);
     const step = want < this.detail ? 0.5 * dt : 0.12 * dt;
     this.detail += Math.max(-step, Math.min(step, want - this.detail));
     return this.detail;

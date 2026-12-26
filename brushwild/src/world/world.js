@@ -1,6 +1,7 @@
 // Keeps the land around you loaded: asks the workers for the nearest missing pieces and drops the far ones.
 import { hashText } from '../lib/random.js';
 import { PLANT_CELL } from './island.js';
+import { loadModel } from './model.js';
 import { makeScene } from './scene.js';
 import { makeSources } from './studio.js';
 
@@ -48,7 +49,7 @@ export default {
 
     // Plant templates: painted once, shared by every copy.
     const templates = new Map(), kinds = [];
-    for (const zone of zones) for (const { kind, variants = 1 } of zone.plants) for (let v = 0; v < variants; v++) if (!kinds.some((k) => k.key === kind + v)) kinds.push({ key: kind + v, kind, v });
+    for (const zone of zones) for (const { kind, variants = 1, sway } of zone.plants) for (let v = 0; v < variants; v++) if (!kinds.some((k) => k.key === kind + v)) kinds.push({ key: kind + v, kind, v, sway });
     const held = [];
 
     const loaded = new Map(); // key -> { group, far limit }
@@ -131,11 +132,17 @@ export default {
       get pending() { return wanted.length + waiting.size + kinds.length + painter.uploads.length; },
       frame() {
         while (kinds.length) {
-          const { key, kind, v } = kinds[kinds.length - 1];
-          if (!ask({ type: 'template', kind, variant: v }, (list) => {
+          const { key, kind, v, sway } = kinds[kinds.length - 1];
+          const keep = (list) => {
+            if (stopped) return;
             for (const layer of list) { layer.held = addPatch(layer.patch); if (layer.held) held.push(layer.held); }
             templates.set(key, list);
-          })) break;
+          };
+          if (kind.endsWith('.spz')) {
+            const id = nextId++;
+            waiting.set(id, {});
+            loadModel(new URL(`../../${kind}`, import.meta.url).href, { sway }).catch((error) => { core.onError(error, kind); return []; }).then((list) => { waiting.delete(id); keep(list); });
+          } else if (!ask({ type: 'template', kind, variant: v }, keep)) break;
           kinds.pop();
         }
         const at = state.player ?? island.start, detail = Math.max(core.shared.detail ?? 1, 0.8);
