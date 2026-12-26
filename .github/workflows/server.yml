@@ -1,6 +1,7 @@
 # Puts projects' server functions on Neon: the live one after a merge to main, the test one from a pull request.
-# Uses the NEON_API_KEY secret. The live function also gets the keys listed below, each one optional.
-# After adding or changing a key, run this by hand: Actions > Update servers > Run workflow.
+# Uses the NEON_API_KEY secret. The functions also get the keys listed below, each one optional.
+# After adding or changing a key, run this by hand (Actions > Update servers > Run workflow) for the live one,
+# or re-run it on the pull request for the test one.
 name: Update servers
 
 on:
@@ -39,13 +40,13 @@ jobs:
           jq -e 'any(.. | objects; .name? == "anki-jp-vocab")' <<< "$buckets" > /dev/null ||
             npx --yes neon@9.24.0 buckets create anki-jp-vocab --access-level public_read --branch "$BRANCH"
 
-      # The test function gets no keys, so nothing on a preview can spend money.
+      # The test function gets the keys too, so a preview can be tried in full. Only its test accounts can use them.
       - name: Update the function
         env:
-          ELEVENLABS_API_KEY: ${{ github.event_name != 'pull_request' && secrets.ELEVENLABS_API_KEY || '' }}
-          PIXABAY_API_KEY: ${{ github.event_name != 'pull_request' && secrets.PIXABAY_API_KEY || '' }}
-          ANKI_ROUTINE_URL: ${{ github.event_name != 'pull_request' && secrets.ANKI_ROUTINE_URL || '' }}
-          ANKI_ROUTINE_TOKEN: ${{ github.event_name != 'pull_request' && secrets.ANKI_ROUTINE_TOKEN || '' }}
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          ANKI_ROUTINE_URL: ${{ secrets.ANKI_ROUTINE_URL }}
+          ANKI_ROUTINE_TOKEN: ${{ secrets.ANKI_ROUTINE_TOKEN }}
         run: |
           set -euo pipefail
           keys=()

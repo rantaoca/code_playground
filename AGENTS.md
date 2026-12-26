@@ -36,7 +36,7 @@ For what a static page can't do, such as using a paid service's key.
 
 - **One Neon function per project,** in its `server/` folder. It checks the user's sign-in on every request, and accepts only this site's addresses.
 - **`.github/workflows/server.yml` puts it on Neon:** the `test` branch from a pull request, `production` after a merge.
-- **Keys are GitHub repository secrets,** given only to the live function. Previews run without them, so a page must work when a service isn't connected.
+- **Keys are GitHub repository secrets,** given to both functions, so a preview can be tried in full. That's safe because only the test accounts can sign in there. Each key is optional, so a page must work when a service isn't connected.
 - **Files go in Neon's storage,** in a bucket named after the project. Only the function writes to it.
 
 ## Design decisions

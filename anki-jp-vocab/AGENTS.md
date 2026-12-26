@@ -29,7 +29,7 @@ A card moves through four queues: Needs review, Needs edit, Being edited (Claude
 
 ## Keys
 
-The live function reads these from GitHub's repository secrets. Each is optional, and the page says what isn't connected. After changing one, run the "Update servers" workflow.
+The live and test functions read these from GitHub's repository secrets. Each is optional, and the page says what isn't connected. After changing one, run the "Update servers" workflow.
 
 - `ELEVENLABS_API_KEY`: voices.
 - `PIXABAY_API_KEY`: picture search beyond Irasutoya.
