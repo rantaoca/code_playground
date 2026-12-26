@@ -27,7 +27,7 @@ export class Painter {
     this.changed = true;
     this.dirtyCopies = [Infinity, -1];
     this.seen = { x: 1e9, y: 0, z: 0, fx: 0, fy: 0, fz: 0, detail: 0 };
-    this.around = { x: 1e9, z: 0, detail: 0, groups: 0, most: 1, ways: new Float64Array(24) };
+    this.around = { x: 1e9, z: 0, detail: 0, groups: 0, wait: 0, most: 1, ways: new Float64Array(24).fill(1) };
     this.planes = new Float32Array(12);
     this.blockCount = 0;
     this.splatsHeld = 0;
@@ -148,8 +148,8 @@ export class Painter {
   // whichever way you turn, and strokes don't come and go as you look around.
   crowd(camera, detail) {
     const e = camera.matrixWorld.elements, x = e[12], y = e[13], z = e[14], c = this.around, WAYS = c.ways.length;
-    if ((x - c.x) ** 2 + (z - c.z) ** 2 > 12 || Math.abs(detail - c.detail) > 0.05 || this.groups.size !== c.groups) {
-      c.x = x; c.z = z; c.detail = detail; c.groups = this.groups.size;
+    if (--c.wait < 0 && ((x - c.x) ** 2 + (z - c.z) ** 2 > 12 || Math.abs(detail - c.detail) > 0.1 || this.groups.size !== c.groups)) {
+      c.x = x; c.z = z; c.detail = detail; c.groups = this.groups.size; c.wait = 30; // at most twice a second
       const ways = c.ways.fill(0), data = this.copyData;
       const half = Math.atan(camera.aspect / camera.projectionMatrix.elements[5]) * WAYS / (Math.PI * 2);
       let every = 0;
@@ -189,7 +189,7 @@ export class Painter {
       const horizontal = i < 2, sign = i % 2 ? -1 : 1, t = horizontal ? tx : ty, l = 1 / Math.hypot(1, t), a = horizontal ? 0 : 4;
       P[i * 3] = (e[a] * sign + fx * t) * l; P[i * 3 + 1] = (e[a + 1] * sign + fy * t) * l; P[i * 3 + 2] = (e[a + 2] * sign + fz * t) * l;
     }
-    const spare = 0.13 + Math.min(0.5, turning * 0.14), data = this.copyData, radii = this.copyRadius, out = this.blockData;
+    const spare = 0.13 + Math.min(0.26, turning * 0.1), data = this.copyData, radii = this.copyRadius, out = this.blockData;
     let n = 0;
     for (const group of this.groups) {
       const gx = group.x - x, gz = group.z - z, flat = Math.sqrt(gx * gx + gz * gz);

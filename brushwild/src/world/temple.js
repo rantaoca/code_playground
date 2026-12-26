@@ -164,7 +164,9 @@ export function templeSource(scene, tiers) {
         const opening = (y) => (y > doorTall ? 0 : doorHalf * mix(1, 0.76, y / doorTall));
         const rows = Math.round(tall / Math.min(H, 0.8)), high = tall / rows;
         for (let row = 0; row < rows; row++) for (const edge of [-1, 1]) {
-          const y = high * (row + 0.5), gap = opening(y), count = Math.max(1, Math.round((half - gap) / Math.min(L, 1.7))), long = (half - gap) / count;
+          const y = high * (row + 0.5), door = opening(y), jamb = door && !detail ? 0.45 : 0, gap = door + jamb, count = Math.max(1, Math.round((half - gap) / Math.min(L, 1.7))), long = (half - gap) / count;
+          // Narrow stones beside the doorway have short soft ends, so they never reach into the dark.
+          if (jamb) { stone(brush, light, door * edge * 3, y0 + y, door, 0.2 + random.bell() * 0.05); brush.block(...place(edge * (door + jamb * 0.6), y0 + y, out + 0.04), t.along.x, 0, t.along.z, t.front.x, 0, t.front.z, jamb, high * 1.02, 1.75); }
           for (let k = 0; k < count; k++) {
             if (detail && random() > tier.cover) continue;
             const at = edge * (gap + long * (k + 0.5));
@@ -187,7 +189,7 @@ export function templeSource(scene, tiers) {
           const w = opening(y);
           if (w < 0.45) continue;
           brush.colour(mixColour([0.17, 0.18, 0.28], [0.3, 0.32, 0.42], 1 - y / doorTall)).shift(random.bell() * 0.015);
-          brush.block(...place(0, y0 + y, out - 0.35), t.along.x, 0, t.along.z, t.front.x, 0, t.front.z, w * 2.3, high * 1.1, 1.9);
+          brush.block(...place(0, y0 + y, out - 0.35), t.along.x, 0, t.along.z, t.front.x, 0, t.front.z, w * 2.16, high * 1.1, 1.9);
         }
         // A heavy lintel and a cornice, which catch the light.
         for (let u = -half; u <= half; u += 1.3) {

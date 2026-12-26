@@ -67,11 +67,10 @@ export async function perf() {
     const calls = await draw.page.evaluate(async () => {
       const c = /** @type {any} */ (window).brushwild, list = [];
       let now = c.lastTime;
-      for (let i = 0; i < 12; i++) { c.state.player.yaw += 0.02; c.frame(now += 16.7); list.push(c.work); await new Promise((r) => { setTimeout(r, 30); }); }
-      list.sort((a, b) => a - b);
-      return list[6];
+      for (let i = 0; i < 40; i++) { c.state.player.yaw += 0.02; c.frame(now += 16.7); list.push(c.work); await new Promise((r) => { setTimeout(r, 30); }); }
+      return list.reduce((a, b) => a + b, 0) / list.length;
     });
-    row('  with drawing calls', calls, null, `${calls.toFixed(1)} ms, middle of 12 frames while turning`);
+    row('  with drawing calls', calls, LIMITS.work, `${calls.toFixed(1)} ms on average, 40 frames while turning`);
     await draw.context.close();
   } finally { await browser.close(); }
 
@@ -81,6 +80,8 @@ export async function perf() {
       // Splats and memory at the heaviest places, on the best quality level a phone can reach.
       ...[['phone', PHONE, 1], ['phone on its side', PHONE_SIDE, 1], ['phone, starting level', PHONE_SIDE, 3], ['computer', COMPUTER, 1]].map(async ([name, device, level]) => {
         const { page, context } = await openGame(browser, server, `seed=perf&quality=${level}`, device);
+        // Fewer pixels, so the software renderer keeps up. The number of splats doesn't depend on them.
+        await page.evaluate(() => { const { quality } = /** @type {any} */ (window).brushwild.shared; quality.levels = quality.levels.map((l) => ({ ...l, scale: 0.12 })); });
         let most = 0, memory = null, held = 0;
         for (const view of ['start', 'grass', 'temple']) {
           await place(page, VIEWS[view]);
