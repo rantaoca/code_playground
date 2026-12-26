@@ -4,7 +4,24 @@ Spoilers: “The story”, near the end, gives away the whole ending.
 
 ## What works here
 
-Being filled in by the setup check.
+Checked on December 26, 2026 in a cloud session in Auto mode. Run every command from the repo root, exactly as written.
+
+| Action | Command | Result |
+| --- | --- | --- |
+| Commit and push | `git add brushwild && git commit -qF - <<'E'` … `E`, then `git push -u origin brushwild` | works |
+| Pull request (the lead only) | `gh api -X PATCH repos/rantaoca/code_playground/pulls/11 -F body=@FILE`. Comments: `gh api repos/rantaoca/code_playground/issues/11/comments` | works |
+| Libraries | Vendored in `brushwild/vendor/`: Spark 2.5.0, three.js 0.180.0. If `node_modules` is gone: `cd brushwild && npm ci` | works |
+| Files | Create, edit, rename and delete in `brushwild/`. Edit the root `index.html` (its card only). Temporary folders with `mktemp -d` | works |
+| Tests | `node brushwild/tools/run.mjs test` | works |
+| Screenshots | `node brushwild/tools/run.mjs shots`, then look at the PNGs in `brushwild/.out/` | works |
+| Bot | `node brushwild/tools/run.mjs bot` | works |
+| Speed, memory, download | `node brushwild/tools/run.mjs perf` | works |
+| Local server | `node brushwild/tools/run.mjs serve` in the background. Stop it with `kill $(cat brushwild/.out/serve.pid)` | works |
+| A program started by the server | `child_process.spawn` inside the server | works |
+| Long jobs | Any command in the background, 3 minutes tried | works |
+| Browser | `/usr/bin/google-chrome` through `playwright-core`, with the flags in `brushwild/tools/browser.mjs`. Splats, WebAssembly, workers, storage, sound, touch, mouse and keys | works |
+| Controller | Headless Chrome has none, so `openPage(…, { pad: true })` puts a stand-in behind `navigator.getGamepads()` | fallback |
+| Subagent | One at a time, with a follow-up message | being checked |
 
 ## Progress
 
