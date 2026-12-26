@@ -33,6 +33,8 @@ How it works:
 2. You review/edit/approve them in a browser UI (`localhost:8877`)
 3. Approved cards get pushed straight into Anki via AnkiConnect
 
+On iPhone, Claude can also send you a link that adds one card straight to AnkiMobile. The link format is in [AGENTS.md](AGENTS.md).
+
 
 ## Human Workflow
 
