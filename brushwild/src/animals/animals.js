@@ -92,8 +92,8 @@ export default {
 
       undress() { this.figure?.dispose(); this.figure = null; this.dressed = null; }
 
-      // dt since the last picture, blend between the last two steps, and which picture this is.
-      draw(dt, blend, turn) {
+      // dt since the last picture, blend between the last two steps, which picture this is, and how wide the view is.
+      draw(dt, blend, turn, lens) {
         this.waited += dt;
         if (!this.wake()) return;
         const { figure, rig, at, old, size } = this, x = mix(old.x, at.x, blend), z = mix(old.z, at.z, blend), far = this.far = Math.hypot(x - eye.x, z - eye.z);
@@ -106,7 +106,7 @@ export default {
         if (!this.still) rig.update(Math.min(this.waited, 0.15), { x, z, yaw: old.yaw + turnTo(old.yaw, at.yaw) * blend, speed: at.speed, turn: at.turn }, this.ground);
         this.waited = 0;
         if (!this.seen) return;
-        const detail = far / size / Math.max(0.6, shared.detail ?? 1), u = figure.uniforms, { mistColour: { value: mist }, mistReach: { value: reach } } = painter.uniforms;
+        const detail = far * lens / size / Math.max(0.6, shared.detail ?? 1), u = figure.uniforms, { mistColour: { value: mist }, mistReach: { value: reach } } = painter.uniforms;
         // A little slack, so it never flickers between two.
         if (detail > (NEAR[this.level] ?? 1e9) * 1.08) this.level++; else if (this.level && detail < NEAR[this.level - 1] * 0.94) this.level--;
         figure.setLevel(this.level);
@@ -156,7 +156,8 @@ export default {
         camera.updateMatrixWorld();
         frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
         eye.setFromMatrixPosition(camera.matrixWorld);
-        list.forEach((me, i) => me.draw(dt, blend, beat + i));
+        const lens = Math.tan(camera.fov * Math.PI / 360) / 0.7; // how large things look, next to an upright phone
+        list.forEach((me, i) => me.draw(dt, blend, beat + i, lens));
         // The nearest ones darken the ground and part the grass.
         shades.length = 0;
         for (const me of list) if (me.rig && me.far < 60) shades.push(me);

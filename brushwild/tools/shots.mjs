@@ -1,7 +1,9 @@
 // Pictures of the places that matter, at three sizes, plus a check that nothing shimmers.
 // --only card retakes screenshot.png, the picture on the home page.
-// Options: --only start,pond (or steady, or card)   --size phone,side,computer   --seed 7   --quality 3
+// Options: --only island (everything without animals), --only animals, or names: start,pond,steady,zoo,hidden,holes,twenty,
+// twentyback,around,moods,walk,run,moves   --size phone,side,computer   --seed 7   --quality 3
 import path from 'node:path';
+import { animalJobs, PLAIN } from './animals.mjs';
 import { COMPUTER, launch, PHONE, PHONE_SIDE } from './browser.mjs';
 import { openGame, OUT, place, settle, startServer } from './game.mjs';
 import { ROOT } from './server.mjs';
@@ -38,17 +40,23 @@ export async function shots({ options }) {
     } finally { await browser.close(); await server.close(); }
     return 0;
   }
+  const say = (text) => console.log(`${text}  ${((Date.now() - started) / 1000).toFixed(0)} s`), animals = [...Object.keys(PLAIN), 'zoo', 'hidden', 'holes'];
+  if (only?.includes('animals')) only.push(...animals);
+  if (only?.includes('island')) only.push('steady');
+  const views = only?.includes('island') ? null : only?.filter((name) => VIEWS[name]);
+  for (const name of only ?? []) if (!VIEWS[name] && !animals.includes(name) && !['steady', 'island', 'animals'].includes(name)) throw new Error(`There is no picture called ${name}.`);
   try {
-    await Promise.all((only?.[0] === 'steady' ? [] : sizes).map(async (size) => {
+    const beasts = !only || only.some((name) => animals.includes(name)) ? animalJobs(browser, server, { only, sizes, devices: SIZES, query, say }) : [];
+    await Promise.all((views && !views.length ? [] : sizes).map(async (size) => {
       const { page, log } = await openGame(browser, server, query, SIZES[size]);
-      for (const name of only ?? USUAL[size]) {
+      for (const name of views ?? USUAL[size]) {
         await place(page, VIEWS[name]);
         const { active } = await settle(page);
         await page.screenshot({ path: path.join(OUT, `${size}-${name}.png`), timeout: 90000 });
-        console.log(`${size}-${name}.png  ${Math.round(active / 1000)}k splats  ${((Date.now() - started) / 1000).toFixed(0)} s`);
+        say(`${size}-${name}.png  ${Math.round(active / 1000)}k splats`);
       }
       if (log.problems().length) { bad++; console.error(size, log.problems()); }
-    }).concat(only && only[0] !== 'steady' ? [] : openGame(browser, server, query, PHONE).then(({ page }) => steady(page))));
+    }).concat(only && !only.includes('steady') ? [] : openGame(browser, server, query, PHONE).then(({ page }) => steady(page)), beasts.map((job) => job.then((wrong) => { if (wrong) bad++; }))));
   } finally { await browser.close(); await server.close(); }
   return bad ? 1 : 0;
 
@@ -56,7 +64,7 @@ export async function shots({ options }) {
   async function steady(page) {
     const take = async (name) => { await settle(page, { draw: 2 }); const file = path.join(OUT, `steady-${name}.png`); await page.screenshot({ path: file, timeout: 90000 }); return file; };
     const view = { ...VIEWS.inland };
-    await page.evaluate(() => { /** @type {any} */ (window).brushwild.shared.stillness = true; }); // no wind, so only the camera moves
+    await page.evaluate(() => { const core = /** @type {any} */ (window).brushwild, animals = core.get('animals'); core.shared.stillness = true; for (const one of [...animals.list]) animals.remove(one); }); // no wind and no animals, so only the camera moves
     // Only the painting. Hints and buttons come and go by the clock, not by the game's own time.
     await page.addStyleTag({ content: 'body > :not(canvas) { visibility: hidden !important; } body > :not(canvas) * { visibility: hidden !important; }' });
     await place(page, view);

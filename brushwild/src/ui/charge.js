@@ -62,9 +62,9 @@ export default {
         const dx = p.x - me.at.x, dz = p.z - me.at.z, left = Math.hypot(dx, dz);
         if (phase === 'wait') {
           me.watch({ x: p.x, y: p.y + 1.5, z: p.z }); me.face(Math.atan2(-dx, -dz));
-          if (t > 1.2) { phase = 'wind'; t = 0; const time = (left - 1.7) / SPEED + 0.25; me.play('charge', { hit: WIND + time, strike: time, after: 0.8 }); }
+          if (t > 1.2) { phase = 'wind'; t = 0; const time = (left - 2) / SPEED + 0.25; me.play('charge', { hit: WIND + time, strike: time, after: 0.8 }); }
         } else if (phase === 'wind' && t > WIND) { phase = 'run'; t = 0; me.watch(null); me.go(p.x, p.z, 'run', { blind: true, speed: SPEED }); } else if (phase === 'run') {
-          if (left < 1.75 || t > 5) {
+          if (left < 2.05 || t > 5) {
             me.stop(); me.at.speed *= 0.25; phase = 'end'; t = 0; run++;
             if (pictures) { worst = Math.max(worst, slowest); line.innerHTML = text(`Run ${run}: slowest ${slowest.toFixed(0)} ms, ${(1000 / (sum / pictures)).toFixed(0)} pictures a second.`); }
           } else if (left > 3) me.go(p.x, p.z, 'run', { blind: true, speed: SPEED * clamp(t * 5 + 0.3) });

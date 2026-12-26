@@ -349,8 +349,13 @@ export class Rig {
     const set = (angle) => { cannon = angle; ka = ahead - c * Math.sin(angle); ku = up + c * Math.cos(angle); d = Math.hypot(ka, ku); return d <= reach; };
     if (!set(wanted)) { let low = 0, high = 1; for (let i = 0; i < 9; i++) { const t = (low + high) / 2; if (set(mix(wanted, lean, t))) high = t; else low = t; } set(mix(wanted, lean, high)); }
     d = clamp(d, Math.abs(a - b) + 0.004, reach);
-    const line = Math.atan2(ka, -ku), corner = Math.acos(clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1)), upper = line + (leg.front ? -corner : corner);
-    const ea = a * Math.sin(upper), eu = -a * Math.cos(upper), lower = Math.atan2(ka - ea, eu - ku);
+    let line = Math.atan2(ka, -ku), corner = Math.acos(clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1)), upper = line + (leg.front ? -corner : corner);
+    let ea = a * Math.sin(upper), eu = -a * Math.cos(upper), lower = Math.atan2(ka - ea, eu - ku);
+    if (leg.front ? cannon > lower : cannon < lower) { // A front knee or a heel can go straight, not past it: then both lower bones make one line.
+      const e = b + c;
+      d = clamp(Math.hypot(ahead, up), Math.abs(a - e) + 0.004, (a + e) * 0.999); line = Math.atan2(ahead, -up); corner = Math.acos(clamp((a * a + d * d - e * e) / (2 * a * d), -1, 1)); upper = line + (leg.front ? -corner : corner);
+      ea = a * Math.sin(upper); eu = -a * Math.cos(upper); lower = cannon = Math.atan2(ahead - ea, eu - up); ka = ea + b * Math.sin(lower); ku = eu - b * Math.cos(lower);
+    }
     leg.bend = corner;
     [upper, lower, cannon].forEach((angle, k) => {
       const sa = Math.sin(angle), ca = -Math.cos(angle), o = (first + k) * 9, r = leg.rests[k];

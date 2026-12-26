@@ -107,11 +107,12 @@ export default {
         aim.y = ground(aim.x, aim.z) + (view === 'faces' ? 0.78 : 0.62);
         for (const k of ['x', 'y', 'z']) focus[k] = ready && dt ? ease(focus[k], aim[k], 9, dt) : aim[k];
       }
-      const high = Math.tan(camera.fov * Math.PI / 360), far = from.zoom * Math.max(wide / (high * camera.aspect), tall / high) * 1.12 + (view === 'twenty' ? 2 : 0.5), yaw = field.yaw + Math.PI + from.yaw;
+      const bar = /** @type {HTMLElement} */ (section.querySelector('.bar')).offsetHeight / innerHeight; // keep them clear of the buttons
+      const high = Math.tan(camera.fov * Math.PI / 360), far = from.zoom * Math.max(wide / (high * camera.aspect), tall / high / (1 - bar)) * 1.12 + (view === 'twenty' ? 2 : 0.5), yaw = field.yaw + Math.PI + from.yaw;
       from.far = far;
       camera.position.set(focus.x + Math.sin(yaw) * Math.cos(from.pitch) * far, focus.y + Math.sin(from.pitch) * far, focus.z + Math.cos(yaw) * Math.cos(from.pitch) * far);
       camera.position.y = Math.max(camera.position.y, ground(camera.position.x, camera.position.z) + 0.25);
-      camera.lookAt(focus.x, focus.y, focus.z);
+      camera.lookAt(focus.x, focus.y - far * high * bar, focus.z);
     };
 
     const listen = (on, name, run) => { on.addEventListener(name, run); undo.push(() => on.removeEventListener(name, run)); };
@@ -149,11 +150,13 @@ export default {
     return {
       get ready() { return mine.length > 0 && mine.every((me) => me.ready); },
       field, spot, from, focus, show, SHOW,
+      // Takes the field somewhere else, given in metres from where you wake.
+      move(ahead, across) { Object.assign(field, island.place(ahead, across * island.side)); Object.assign(state.player, { ...spot(0, 6), y: ground(field.x, field.z) }); },
       // For pictures. Puts these animals on the field and holds them still: { seed, ahead, right, yaw, size, mood, play, how,
       // speed, at, up }, after `at` seconds of what they do. up lifts one off the ground, for rows in a picture without
       // the island. Then points the camera.
-      async pose(list, { yaw = 0.9, pitch = 0.12, far = 6, aim = [0, 0.62, 0], plain = true } = {}) {
-        view = 'pose'; clear(); held = false;
+      async pose(list, { yaw = 0.9, pitch = 0.12, far = 6, aim = [0, 0.62, 0], plain = true, lens = 1 } = {}) {
+        view = 'pose'; clear(); held = false; state.settings.view = lens;
         shared.plain = plain ? PLAIN : null;
         for (const c of list) bring(c.seed ?? 1, c.ahead ?? 0, c.right ?? 0, c.yaw ?? 0, c.size);
         while (!mine.every((me) => me.ready)) { core.frame((core.lastTime || 0) + 16.7); await new Promise((r) => { setTimeout(r, 4); }); }
@@ -162,7 +165,7 @@ export default {
           if (c.up !== undefined) { const level = ground(field.x, field.z) + c.up; me.ground = () => level; }
           me.place(at.x, at.z, at.yaw);
           rig.mood = c.mood ?? 'calm'; rig.blink.next = 1e9;
-          if (c.watch) rig.watch = { x: camera.position.x, y: camera.position.y, z: camera.position.z };
+          rig.watch = { x: start.x - Math.sin(at.yaw) * 9, y: rig.y + 0.75 * rig.size, z: start.z - Math.cos(at.yaw) * 9 }; // straight ahead
           // Animals that move run up to their spot, so they are where they were asked to be.
           const back = speed * seconds;
           at.x = start.x + Math.sin(at.yaw) * back; at.z = start.z + Math.cos(at.yaw) * back;

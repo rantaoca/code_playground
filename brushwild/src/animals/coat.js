@@ -54,7 +54,8 @@ export function makeCoat(kind, traits, { discs, bones, index, legs, face, body }
   const bumps = (x, y, z, scale) => wave(x * scale, y * scale, z * scale);
   const cells = (x, y, z, gap, chance, ring) => {
     let best = -1;
-    const X = x / gap, Y = y / gap, Z = z / gap;
+    // Spots run deep into the body, so tufts and the skin under them show the same ones.
+    const X = x / (gap * 3), Y = y / gap, Z = z / gap;
     for (let i = Math.floor(X - 0.5); i <= X + 0.5; i++) for (let j = Math.floor(Y - 0.5); j <= Y + 0.5; j++) for (let k = Math.floor(Z - 0.5); k <= Z + 0.5; k++) {
       const h = hash(coat.seed, i, j, k);
       if ((h & 255) / 255 > chance) continue;
