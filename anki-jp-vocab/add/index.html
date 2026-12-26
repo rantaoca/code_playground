@@ -46,8 +46,9 @@
     h1 { font-size: 1.75rem; font-weight: 600; line-height: 1.3; }
     .meaning { margin-top: 4px; font-size: 1.125rem; }
     .examples { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--line); }
-    .example, .tags, .note { color: var(--ink-2); }
-    .tags, .note { margin-top: 16px; font-size: 0.875rem; }
+    .example, .note { color: var(--ink-2); }
+    .note { margin-top: 16px; font-size: 0.875rem; }
+    img { display: block; max-width: 100%; max-height: 200px; margin: 20px auto 0; border-radius: 12px; }
 
     .button {
       display: flex;
@@ -74,7 +75,9 @@
       <p id="exampleJpn" lang="ja"></p>
       <p class="example" id="example"></p>
     </div>
-    <p class="tags" id="tags"></p>
+    <img id="image" alt="Picture for this card" referrerpolicy="no-referrer">
+    <p class="note" id="audio"></p>
+    <p class="note" id="tags"></p>
     <a class="button" id="add">Add to Anki</a>
     <p class="note">If Anki didn't open, tap the button. The card goes to <span id="deck"></span>.</p>
   </main>
@@ -85,8 +88,8 @@
   </main>
 
   <script>
-    const NOTE_TYPE = 'Japanese';
-    const DECK = '1 Japanese::Japanese Personal Vocab';
+    const NOTE_TYPE = 'Japanese Vocab AI Gen';
+    const DECK = '1 Japanese::Japanese Vocab AI Gen';
 
     // Key in this page's link -> parameter AnkiMobile expects (case-sensitive).
     const FIELDS = {
@@ -94,14 +97,23 @@
       meaning: 'fldMeaning',
       exampleJpn: 'fldExampleJpn',
       example: 'fldExample',
+      image: 'fldImage',
+      audioWord: 'fldAudioWord',
+      audioSentence: 'fldAudioSentence',
       tags: 'tags',
     };
+
+    // These hold links to files, which AnkiMobile downloads into the card.
+    const MEDIA = ['image', 'audioWord', 'audioSentence'];
 
     const $ = (id) => document.getElementById(id);
 
     function readCard() {
       const params = new URLSearchParams(location.hash.slice(1));
-      return Object.fromEntries(Object.keys(FIELDS).map((key) => [key, (params.get(key) || '').trim()]));
+      return Object.fromEntries(Object.keys(FIELDS).map((key) => {
+        const value = (params.get(key) || '').trim();
+        return [key, MEDIA.includes(key) && !value.startsWith('https://') ? '' : value];
+      }));
     }
 
     // encodeURIComponent, not URLSearchParams: Anki needs spaces as %20, not +.
@@ -127,10 +139,15 @@
         return;
       }
 
-      for (const key of Object.keys(FIELDS)) {
+      for (const key of ['expression', 'meaning', 'exampleJpn', 'example', 'tags']) {
         $(key).textContent = card[key];
         $(key).hidden = !card[key];
       }
+      $('image').hidden = !card.image;
+      if (card.image) $('image').src = card.image;
+      const audio = [card.audioWord && 'word', card.audioSentence && 'sentence'].filter(Boolean);
+      $('audio').textContent = `Audio: ${audio.join(' and ')}`;
+      $('audio').hidden = !audio.length;
       $('examples').hidden = !card.exampleJpn && !card.example;
       $('deck').textContent = DECK.split('::').pop();
 

@@ -7,13 +7,15 @@
 To give someone a card, link to the page with the card after the `#`, and percent-encode every value (`encodeURIComponent`):
 
 ```
-https://rantaoca.github.io/code_playground/anki-jp-vocab/add/#expression=...&meaning=...&exampleJpn=...&example=...&tags=...
+https://rantaoca.github.io/code_playground/anki-jp-vocab/add/#expression=...&meaning=...&exampleJpn=...&example=...&image=...&audioWord=...&audioSentence=...&tags=...
 ```
 
-`expression` and `meaning` are required. Separate tags with spaces.
+- `expression` and `meaning` are required.
+- `image`, `audioWord` and `audioSentence` are `https://` links to files, which AnkiMobile downloads. Each link must end in the file type, such as `.png` or `.mp3`; if it doesn't, add a dummy ending like `?file=x.png`. Without audio, the card uses the device's Japanese voice.
+- Separate tags with spaces.
 
 Design decisions:
 
 - **Card data goes after the `#`**, so it never reaches the server.
-- **The note type and deck are fixed in the page**, so a link can't redirect elsewhere or write to another deck. It uses note type `Japanese` and deck `1 Japanese::Japanese Personal Vocab`, not the `Japanese Vocab AI Gen` pair the desktop app uses.
+- **The note type and deck are fixed in the page**, so a link can't redirect elsewhere or write to another deck. They match `DECK_NAME` and `MODEL_NAME` in `app.py`, so phone and desktop cards end up together. Change both places at once.
 - **Anki opens by itself only once per visit**, so reloading or going back doesn't add the card twice.
