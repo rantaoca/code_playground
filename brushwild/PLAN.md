@@ -32,7 +32,7 @@ Checked on December 26, 2026 in a cloud session in Auto mode. Run every command 
 
 - [x] Step 1: Walk around
 - [x] Step 2: One animal
-- [ ] Step 3: One fight
+- [x] Step 3: One fight
 - [ ] Step 4: One way to survive
 - [ ] Step 5: One quest, start to finish
 - [ ] Step 6: Make the small game good
@@ -119,6 +119,7 @@ From step 3:
 - Step 3: the practice is the first real fight, so it needs no place of its own. Nothing hurts until it is over.
 - Step 3: M mutes on a keyboard. A controller mutes with Y in the pause menu, and Y skips the practice.
 - Asked for by the user: food can be made into bait. The design is in “Bait”, under “Survival and hands”. Calls made by the lead: only the four temple animals have a bait, since the temple never asks for the others. Dropping bait is how you lay it, so there is one new button and not two. Each bait’s food grows in its animal’s own zone, so a half-finished island always works.
+- Drafts of the seven other animals and of the jungle, marsh and volcano were started early at the user’s request, then paused by the user. They are unfinished, unchecked and outside this repo. The lead hands each one over at its step, if it is good enough. Until then, build in the planned order and don’t look for them.
 
 ## Problems left open
 
