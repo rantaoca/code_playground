@@ -71,6 +71,12 @@
     input:disabled, button:disabled { opacity: 0.5; cursor: default; }
 
     .note { margin-top: 28px; font-size: 0.875rem; color: var(--ink-2); }
+    .button {
+      display: inline-flex; align-items: center; min-height: 44px; margin-top: 12px; padding: 0 18px;
+      font-weight: 600; text-decoration: none; border: 1px solid var(--line-strong); border-radius: 8px;
+    }
+    .button:hover { border-color: var(--ink); background: var(--wash); }
+    [hidden] { display: none; }
   </style>
 </head>
 <body>
@@ -85,17 +91,20 @@
       <button id="go" class="primary">Start</button>
       <button id="reset" type="button" disabled>Reset</button>
     </form>
-    <p id="note" class="note">Keep this page open while the timer runs. A locked phone can’t ring, so the screen stays on.</p>
+    <p id="note" class="note" role="status"></p>
+    <a id="sign-in" class="button" href="../account/?from=pwa_timer_app" hidden>Sign in</a>
   </main>
   <noscript>This timer needs JavaScript.</noscript>
 
+  <script src="../account/account.js"></script>
   <script>
     const $ = (id) => document.getElementById(id);
     const KEY = 'pwa_timer_app';
 
     // state is 'idle', 'running', 'paused' or 'done'. All times are in milliseconds.
     // While running, `end` is the clock time it finishes. While paused, `left` is what remains.
-    let timer = { state: 'idle', total: 5 * 60e3, left: 0, end: 0 };
+    // `told` is the end time the server knows, or 0.
+    let timer = { state: 'idle', total: 5 * 60e3, left: 0, end: 0, told: 0 };
     let alarm, ticking;
 
     /* ---------- Screen ---------- */
@@ -119,12 +128,15 @@
 
     /* ---------- Running ---------- */
 
+    // A finished timer isn't kept: the next visit starts fresh.
+    const save = () => localStorage.setItem(KEY, JSON.stringify({ ...timer, state: timer.state === 'done' ? 'idle' : timer.state }));
+
     // Call after every change to `timer`.
     function apply(message = '') {
       $('status').textContent = message;
-      // A finished timer isn't kept: the next visit starts fresh.
-      localStorage.setItem(KEY, JSON.stringify({ ...timer, state: timer.state === 'done' ? 'idle' : timer.state }));
+      save();
       schedule();
+      tellServer();
       timer.state === 'running' ? keepAwake() : letSleep();
       draw();
     }
@@ -143,7 +155,8 @@
       const late = Date.now() - timer.end;
       if (late < 0) return draw();
       timer.state = 'done';
-      apply(late < 5000 ? 'Time’s up' : `Finished at ${when(timer.end)}`);
+      if (late > 5000) return apply(`Finished at ${when(timer.end)}`); // The phone stopped the page. The server has rung.
+      apply('Time’s up');
       ring();
       notify();
     }
@@ -172,7 +185,7 @@
       }
       // Browsers only allow sound and the notification question after a tap, so both happen here.
       unlockSound();
-      if (window.Notification?.permission === 'default') Promise.resolve(Notification.requestPermission()).catch(() => {});
+      if (window.Notification?.permission === 'default') Promise.resolve(Notification.requestPermission()).then(tellServer, () => {});
       timer = { ...timer, state: 'running', end: Date.now() + timer.left };
       apply();
     };
@@ -180,7 +193,7 @@
     $('reset').onclick = () => { hush(); timer.state = 'idle'; apply(); };
     $('form').oninput = () => { hush(); readFields(); timer.state = 'idle'; apply(); };
 
-    /* ---------- Sound, notification and screen ---------- */
+    /* ---------- Sound and notification ---------- */
 
     let sound, beeps = [];
 
@@ -223,6 +236,61 @@
       worker?.showNotification('Time’s up', { body: `Your ${format(timer.total)} timer has finished.`, icon: 'icon-192.png', tag: KEY }).catch(() => {});
     }
 
+    /* ---------- Ringing after you leave ---------- */
+
+    // The phone stops this page soon after you leave it, so the server waits too, and sends a message at the end.
+    const canAsk = 'PushManager' in window && Boolean(navigator.serviceWorker) && typeof Account !== 'undefined' && Account.available;
+    let signedIn = canAsk && Boolean(Account.remembered());
+    let telling = Promise.resolve(), problem = '';
+
+    // One message at a time, so they arrive in order. Each sends only the latest state.
+    function tellServer() {
+      explain();
+      telling = telling.then(async () => {
+        const end = timer.state === 'running' ? timer.end : 0;
+        if (end === timer.told || !signedIn || Notification.permission !== 'granted') return;
+        try {
+          const device = await getDevice();
+          await (end ? Account.server('pwatimer', 'start', { device, secondsLeft: Math.max(0, end - Date.now()) / 1000 }) : Account.server('pwatimer', 'stop', { device }));
+          timer.told = end;
+          problem = '';
+        } catch (e) {
+          if (e.code === 'SIGNED_OUT') signedIn = false;
+          problem = e.message;
+        }
+        save();
+        explain();
+      });
+    }
+
+    // The address of this phone's notifications, for the server to send to.
+    async function getDevice() {
+      const { pushManager } = await navigator.serviceWorker.ready;
+      let device = await pushManager.getSubscription();
+      if (!device) {
+        const { key } = await Account.server('pwatimer', 'key');
+        const bytes = Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+        device = await pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes });
+      }
+      return device.endpoint;
+    }
+
+    function explain() {
+      const running = timer.state === 'running', blocked = window.Notification?.permission === 'denied';
+      const onPhone = /iPhone|iPad/.test(navigator.userAgent);
+      $('sign-in').hidden = !canAsk || signedIn || blocked;
+      $('note').textContent =
+        !canAsk ? (onPhone ? 'To be notified after you leave, add this page to your home screen: Share, then Add to Home Screen.' : 'Keep this page open while the timer runs.')
+        : blocked ? 'Notifications are turned off for this app, so keep it open while the timer runs. You can turn them on in your device’s settings.'
+        : !signedIn ? 'Sign in to be notified after you leave the app. Until then, keep it open while the timer runs.'
+        : running && timer.told === timer.end ? `You can leave the app. You’ll be notified at ${when(timer.end)}.`
+        : running && problem ? `Keep the app open, because the notification couldn’t be set. ${problem}`
+        : running ? 'Setting the notification. Stay a moment…'
+        : 'You’ll be notified when it ends, even if you leave the app or lock the phone.';
+    }
+
+    /* ---------- Screen on ---------- */
+
     let lock;
 
     async function keepAwake() {
@@ -241,7 +309,7 @@
     function load() {
       try {
         const saved = JSON.parse(localStorage.getItem(KEY));
-        if (saved && ['idle', 'running', 'paused'].includes(saved.state) && [saved.total, saved.left, saved.end].every(Number.isFinite)) timer = saved;
+        if (saved && ['idle', 'running', 'paused'].includes(saved.state) && [saved.total, saved.left, saved.end].every(Number.isFinite)) timer = { told: 0, ...saved };
       } catch { /* unreadable: keep the default */ }
       const seconds = Math.round(timer.total / 1000);
       $('minutes').value = Math.min(999, Math.floor(seconds / 60));
@@ -257,7 +325,6 @@
       if (timer.state === 'running') keepAwake(); // the browser lets the screen sleep again when the page is hidden
     }
 
-    if (!navigator.wakeLock) $('note').textContent = 'Keep this page open and the screen on while the timer runs. A locked phone can’t ring.';
     document.addEventListener('visibilitychange', back);
     load();
     back();

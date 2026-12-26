@@ -3,7 +3,7 @@
   "short_name": "Timer",
   "description": "A simple countdown timer with notifications.",
   "start_url": "./",
-  "scope": "./",
+  "scope": "../",
   "display": "standalone",
   "theme_color": "#0e0e0e",
   "background_color": "#0e0e0e",
