@@ -10,9 +10,12 @@ Checked on December 26, 2026 in a cloud session in Auto mode. Run every command 
 | --- | --- | --- |
 | Commit and push | `git add brushwild && git commit -qF - <<'E'` … `E`, then `git push -u origin brushwild` | works |
 | Pull request (the lead only) | `gh api -X PATCH repos/rantaoca/code_playground/pulls/11 -F body=@FILE`. Comments: `gh api repos/rantaoca/code_playground/issues/11/comments` | works |
-| Libraries | Vendored in `brushwild/vendor/`: Spark 2.5.0, three.js 0.180.0. If `node_modules` is gone: `cd brushwild && npm ci` | works |
+| Libraries | Vendored in `brushwild/vendor/`: Spark 2.5.0, three.js 0.180.0. More three.js add-ons can be copied from `node_modules/three/examples/jsm/`. If `node_modules` is gone: `cd brushwild && npm ci` | works |
 | Files | Create, edit, rename and delete in `brushwild/`. Edit the root `index.html` (its card only). Temporary folders with `mktemp -d` | works |
 | Tests | `node brushwild/tools/run.mjs test` | works |
+| Type check | Part of the test command once `brushwild/src/` exists: put game code there. It reads plain JavaScript with the three.js and Spark types | works |
+| Compare two screenshots | `difference(a, b)` in `brushwild/tools/pictures.mjs`, for shimmer and unwanted changes | works |
+| Spark's guides, examples and source | `/home/user/sparkjsdev/spark/` (`docs/docs/`, `examples/`, `src/`), version 2.5.0, for reading only. If it is gone, don't fetch it again: read `brushwild/node_modules/@sparkjsdev/spark/dist/` | works |
 | Screenshots | `node brushwild/tools/run.mjs shots`, then look at the PNGs in `brushwild/.out/` | works |
 | Bot | `node brushwild/tools/run.mjs bot` | works |
 | Speed, memory, download | `node brushwild/tools/run.mjs perf` | works |
