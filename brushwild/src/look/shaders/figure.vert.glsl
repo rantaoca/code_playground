@@ -10,7 +10,7 @@ in vec4 along;          // long axis of the limb, and how round it is across (1 
 in vec4 tint;           // colour, and a fixed darkening
 out vec2 at;
 out vec3 facingWorld, side, colour;
-out float curve, dark;
+out float curve, dark, shine;
 
 void main() {
   mat4 bone = bones[int(facing.w)];
@@ -25,5 +25,8 @@ void main() {
   at = corner;
   facingWorld = n; side = s;
   curve = along.w * radius / size;
+  // Pale and grey things, such as steel, shine. Skin and cloth hardly do.
+  float low = min(tint.r, min(tint.g, tint.b)), high = max(tint.r, max(tint.g, tint.b));
+  shine = high - low < 0.1 && high > 0.8 ? 0.9 : 0.16;
   colour = tint.rgb; dark = tint.a;
 }

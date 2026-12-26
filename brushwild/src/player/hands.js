@@ -25,10 +25,15 @@ const POSES = {
 
 function handShape(shape, first, mirror) {
   const m = ([x, y, z]) => [x * mirror, y, z];
-  const wraps = (t) => { const band = (t * 11) % 1; return band < 0.16 ? SEAM : mixColour(LINEN, SEAM, band * 0.3); };
-  shape.limb(first, m([0, -0.012, 0.3]), m([0, 0, 0.02]), 0.047, 0.031, wraps, { detail: 1.7, flat: 0.86 });
+  // Strips of linen around the forearm and wrist, each a little over the next.
+  const strips = 13;
+  for (let i = 0; i < strips; i++) {
+    const a = i / strips, b = (i + 1) / strips, z = (t) => mix(0.3, 0.012, t), y = (t) => mix(-0.012, 0, t), r = (t) => mix(0.047, 0.0305, t);
+    shape.limb(first, m([0, y(a), z(a)]), m([0, y(b), z(b) - 0.002]), r(a) + 0.0016, r(b) - 0.0006, mixColour(LINEN, SEAM, i % 3 === 1 ? 0.35 : i % 3 * 0.08), { detail: 2.1, flat: 0.86, caps: false });
+    shape.limb(first, m([0, y(b), z(b) + 0.002]), m([0, y(b), z(b)]), r(b) + 0.0012, r(b) + 0.0012, SEAM, { detail: 3.4, flat: 0.86, caps: false });
+  }
   shape.limb(first + 1, m([0.004, 0, -0.012]), m([-0.001, 0.001, -0.07]), 0.0335, 0.0415, SKIN, { detail: 1.8, flat: 0.42 });
-  shape.limb(first + 1, m([0, -0.002, 0.036]), m([0.002, 0, -0.01]), 0.029, 0.03, (t) => (t < 0.62 ? wraps(t * 0.22) : SKIN), { detail: 1.5, flat: 0.74 });
+  shape.limb(first + 1, m([0, -0.002, 0.03]), m([0.002, 0, -0.01]), 0.0265, 0.03, SKIN, { detail: 1.5, flat: 0.74 });
   shape.limb(first + 1, m([-0.018, -0.008, -0.004]), m([-0.03, -0.009, -0.03]), 0.017, 0.0145, SKIN, { detail: 1.2 }); // the ball of the thumb
   FINGERS.forEach(({ long, wide }, f) => long.forEach((l, k) => {
     const nail = (t, w) => (k === 2 && t > 0.45 && Math.sin(w) > 0.72 ? mixColour(SKIN, [1, 0.93, 0.9], 0.6) : SKIN);
@@ -43,7 +48,7 @@ function knifeShape(shape, bone) {
   shape.limb(bone, [0, 0.056, 0.02], [0, 0.056, -0.022], 0.0065, 0.0065, BRASS, { detail: 1.1 });
   // A leaf-shaped blade from many flat discs on two faces that meet at the edge.
   for (let i = 0; i <= 34; i++) {
-    const t = i / 34, y = 0.062 + t * 0.172, half = 0.0165 * Math.sin(Math.PI * Math.min(1, 0.36 + t * 0.64)) ** 0.8 + 0.0008, r = 0.0052;
+    const t = i / 34, y = 0.062 + t * 0.172, half = 0.0158 * (t < 0.55 ? 0.8 + 0.2 * Math.sin(t / 0.55 * Math.PI / 2) : Math.cos((t - 0.55) / 0.45 * Math.PI / 2) ** 0.75) + 0.0006, r = 0.005;
     for (const side of [-1, 1]) for (let z = -half; z <= half + 1e-6; z += Math.max(0.0016, half / 3)) {
       const k = z / half, thick = 0.0032 * (1 - k * k);
       shape.disc(bone, side * thick, y, z - 0.004 * t * t, side * 0.96, 0, k * 0.28, Math.min(r, half * 0.55 + 0.001), k < -0.55 ? EDGE : k > 0.45 ? mixColour(STEEL, [0.62, 0.68, 0.78], 0.55) : STEEL, { along: [0, 1, 0] });
@@ -106,14 +111,14 @@ export default {
         lag.x += ((still ? 0 : turnX) - lag.x) * soft; lag.y += ((still ? 0 : turnY) - lag.y) * soft;
         const swing = still || !state.settings.bob ? 0 : clamp(p.speed / 5), beat = p.stride * 2.05, breath = still ? 0 : Math.sin(state.clock * 1.4) * 0.003;
         // Hands sit near the lower corners on any screen shape.
-        const wide = Math.tan(camera.fov * Math.PI / 360) * camera.aspect, spread = clamp(wide * 0.42 * 0.62, 0.115, 0.25), low = mix(-0.205, -0.17, smooth(0.7, 1.4, wide));
+        const wide = Math.tan(camera.fov * Math.PI / 360) * camera.aspect, spread = clamp(wide * 0.3, 0.118, 0.25), low = mix(-0.285, -0.178, smooth(0.45, 1.1, wide)), back = mix(-0.47, -0.41, smooth(0.45, 1.1, wide));
         const reach = taking ? Math.sin(clamp(taking.t / 0.95) * Math.PI) ** 1.2 : 0, hide = (1 - shown) * 0.32, dodge = p.dodge ? Math.sin(clamp(p.dodge.t / 0.4) * Math.PI) : 0;
         for (let hand = 0; hand < 2; hand++) {
           const mirror = hand ? -1 : 1, step = Math.sin(beat + (hand ? Math.PI : 0)) * swing, grips = hand === 0 && (holds || (taking?.t ?? 0) > 0.36), r = hand === 0 ? reach : 0;
-          const x = spread * mirror + lag.x + step * 0.008 * mirror - r * spread * 0.7, y = low + breath + lag.y - Math.abs(step) * 0.012 - hide - r * 0.12 - dodge * 0.02, z = -0.4 - step * 0.035 - r * 0.2 + dodge * 0.04;
-          if (hand === 0 && !holds && !taking) make(m, x, y, z, 0.3, 0.3, -0.75);
+          const x = spread * mirror + lag.x + step * 0.008 * mirror - r * spread * 0.7, y = low + breath + lag.y - Math.abs(step) * 0.012 - hide - r * 0.12 - dodge * 0.02, z = back - step * 0.035 - r * 0.2 + dodge * 0.04;
+          if (hand === 0 && !holds && !taking) make(m, x, y, z, 0.42, 0.2, -0.95);
           else if (hand === 0) make(m, x, y, z, mix(0.42, -0.5, r) + step * 0.05, mix(0.42, 0.1, r), mix(-1.18, -0.9, r));
-          else make(m, x, y, z, 0.3 - step * 0.05, -0.3, 0.75);
+          else make(m, x, y, z, 0.42 - step * 0.05, -0.2, 0.95);
           root.multiplyMatrices(camera.matrixWorld, m);
           pose(hand, grips ? 'grip' : r > 0.05 ? 'reach' : 'rest', 16, dt);
           if (hand === 0 && holds) {

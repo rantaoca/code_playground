@@ -1,6 +1,6 @@
 // Serves the brushwild folder on this computer only. Used by the test tools.
 import http from 'node:http';
-import { createReadStream, statSync } from 'node:fs';
+import { createReadStream, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -13,7 +13,8 @@ const TYPES = {
 };
 
 // routes: { '/path': (req, res) => ... } for anything that isn't a plain file.
-export function startServer({ port = 0, routes = {} } = {}) {
+// transform(file, text) can return a changed text for a script, or null to send it as it is.
+export function startServer({ port = 0, routes = {}, transform = null } = {}) {
   const server = http.createServer((req, res) => {
     let pathname;
     try { pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname); }
@@ -26,6 +27,8 @@ export function startServer({ port = 0, routes = {} } = {}) {
       stat = statSync(file);
       if (stat.isDirectory()) { file = path.join(file, 'index.html'); stat = statSync(file); }
     } catch { res.writeHead(404).end('Not found'); return; }
+    const changed = transform && /\.js$/.test(file) ? transform(path.relative(ROOT, file).split(path.sep).join('/'), readFileSync(file, 'utf8')) : null;
+    if (changed !== null) { res.writeHead(200, { 'Content-Type': TYPES['.js'], 'Cache-Control': 'no-store' }).end(changed); return; }
     res.writeHead(200, {
       'Content-Type': TYPES[path.extname(file)] ?? 'application/octet-stream',
       'Content-Length': stat.size, 'Cache-Control': 'no-store',

@@ -90,9 +90,9 @@ export function templeSource(scene, tiers) {
           wall(piece.f, a, b, lap, y1, half + 0.28, 0.06, whole);
           if (!detail) {
             const run = (from, to, long, paint) => { const n2 = Math.max(1, Math.round((to - from) / long)); for (let k = 0; k < n2; k++) paint(mix(from, to, (k + 0.5) / n2), (to - from) / n2 * 1.03); };
-            const dim = mixColour(c.rockShade, c.shadow, 0.35);
+            const dim = mixColour(c.rockShade, light > 0 ? c.rock : c.shadow, 0.3);
             // Shadow under the frame, then the shaded band with its row of carved stones.
-            run(a, b, 3.6, (u, long) => { brush.colour(dim, light > 0 ? 0.06 : 0).shift(random.bell() * 0.02); onBlock(piece.f, u, lap - 0.16, half + 0.16, long, 0.42, 1.5); });
+            run(a, b, 3.6, (u, long) => { brush.colour(dim, light > 0 ? 0.06 : 0).shift(random.bell() * 0.02); onBlock(piece.f, u, lap - 0.22, half + 0.31, long, 0.4, 1.5); });
             run(a + (whole ? 0.9 : 0), b - (whole ? 0.9 : 0), 3.4, (u, long) => { stone(brush, light - 0.5, u, lap, i, -0.1); onBlock(piece.f, u, lap + t.step * 0.235, half + 0.34, long, t.step * 0.2, 1.6); });
             const gap = 2.9;
             for (let u = Math.ceil((a + 0.01) / gap) * gap; u < b; u += gap) {
@@ -158,7 +158,7 @@ export function templeSource(scene, tiers) {
         const { half, out, tall, doorHalf, doorTall } = t.porch, y0 = t.base;
         const place = (u, y, v) => [t.along.x * u + t.front.x * v - ox, y - oy, t.along.z * u + t.front.z * v - oz];
         // The doorway narrows step by step towards the top, as in a corbelled arch.
-        const opening = (y) => (y > doorTall ? 0 : y < doorTall * 0.62 ? doorHalf : doorHalf * clamp((doorTall - y) / (doorTall * 0.38) + 0.12, 0, 1));
+        const opening = (y) => (y > doorTall ? 0 : y < doorTall * 0.62 ? doorHalf : doorHalf * clamp((doorTall - y) / (doorTall * 0.38) + 0.2, 0, 1));
         const rows = Math.round(tall / Math.min(H, 0.8)), high = tall / rows;
         for (let row = 0; row < rows; row++) for (const edge of [-1, 1]) {
           const y = high * (row + 0.5), gap = opening(y), count = Math.max(1, Math.round((half - gap) / Math.min(L, 1.7))), long = (half - gap) / count;
@@ -166,7 +166,11 @@ export function templeSource(scene, tiers) {
             if (detail && random() > tier.cover) continue;
             const at = edge * (gap + long * (k + 0.5));
             stone(brush, light, at * 3, y0 + y, at, 0.12 + random.bell() * 0.06);
-            if (detail) { brush.shift(-0.14); brush.stroke(...place(at, y0 + y - high * 0.5, out + 0.03), t.along.x, 0, t.along.z, t.front.x, 0, t.front.z, long, 0.05, 1); }
+            if (detail) {
+              brush.shift(-0.12 + random.bell() * 0.04);
+              if (random() < 0.5) brush.stroke(...place(at, y0 + y - high * 0.5, out + 0.03), t.along.x, 0, t.along.z, t.front.x, 0, t.front.z, long * 1.05, 0.05, 1.1);
+              else brush.stroke(...place(at - long * 0.5, y0 + y, out + 0.03), 0.04, 1, 0, t.front.x, 0, t.front.z, high * 1.05, 0.05, 1.1);
+            }
             else brush.block(...place(at, y0 + y, out), t.along.x, 0, t.along.z, t.front.x, 0, t.front.z, long * 1.02, high * 1.02, 1.75);
           }
         }
@@ -178,7 +182,7 @@ export function templeSource(scene, tiers) {
         // The dark inside, deepest in the middle.
         for (let y = high * 0.5; y < doorTall; y += high) {
           const w = opening(y);
-          if (w < 0.1) continue;
+          if (w < 0.45) continue;
           brush.colour(mixColour([0.17, 0.18, 0.28], [0.3, 0.32, 0.42], 1 - y / doorTall)).shift(random.bell() * 0.015);
           brush.block(...place(0, y0 + y, out - 0.35), t.along.x, 0, t.along.z, t.front.x, 0, t.front.z, w * 2.3, high * 1.1, 1.9);
         }

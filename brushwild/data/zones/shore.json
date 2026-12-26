@@ -19,7 +19,7 @@
     { "kind": "rock", "ahead": 10, "across": 5.6, "size": 0.9, "variant": 0 },
     { "kind": "rock", "ahead": 11.4, "across": 6.9, "size": 0.5, "variant": 1 },
     { "kind": "log", "ahead": 6.5, "across": 3.1, "size": 1, "variant": 0, "yaw": 1.2 },
-    { "kind": "bush", "ahead": 11, "across": -6.4, "size": 1.1, "variant": 0 },
+    { "kind": "bush", "ahead": 12, "across": -8.6, "size": 1.1, "variant": 0 },
     { "kind": "bush", "ahead": 15.5, "across": 11, "size": 1.2, "variant": 1 },
     { "kind": "rock", "ahead": 19, "across": 14, "size": 0.7, "variant": 1 },
     { "kind": "rock", "ahead": 41, "across": 8, "size": 1.2, "variant": 2 }

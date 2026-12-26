@@ -121,14 +121,14 @@ export class Brush {
     const dl = 1 / Math.sqrt(dx * dx + dy * dy + dz * dz);
     dx *= dl; dy *= dl; dz *= dl;
     const sx = ny * dz - nz * dy, sy = nz * dx - nx * dz, sz = nx * dy - ny * dx, n = this.perStroke;
-    const columns = Math.min(n, Math.max(1, Math.round(Math.sqrt(n * length / width) * 0.9))), rows = Math.floor(n / columns);
+    const columns = Math.min(n, Math.max(1, Math.round(Math.sqrt(n * length / width) * 0.55))), rows = Math.floor(n / columns);
     for (let i = 0; i < n; i++) {
       const row = i < rows * columns ? Math.floor(i / columns) : Math.floor(this.random() * rows), column = i < rows * columns ? i % columns : this.random() * columns - 0.5;
       const along = ((column + 0.5) / columns - 0.5) * length, across = ((row + 0.5) / rows - 0.5) * width;
       this.splat(
         x + dx * along + sx * across, y + dy * along + sy * across, z + dz * along + sz * across,
-        dx, dy, dz, sx, sy, sz, length / columns * 0.36, width / rows * 0.34, Math.min(width, length) * 0.04 + 0.002,
-        (this.random() - 0.5) * 1.6 * this.vary, alpha,
+        dx, dy, dz, sx, sy, sz, length / columns * 0.37, width / rows * 0.37, Math.min(width, length) * 0.04 + 0.002,
+        (this.random() - 0.5) * 0.5 * this.vary, alpha,
       );
     }
   }

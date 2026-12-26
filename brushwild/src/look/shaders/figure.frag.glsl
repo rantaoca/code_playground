@@ -4,7 +4,7 @@ uniform vec3 sun, inkColour;
 uniform float ink;
 in vec2 at;
 in vec3 facingWorld, side, colour;
-in float curve, dark;
+in float curve, dark, shine;
 out vec4 result;
 
 void main() {
@@ -15,6 +15,6 @@ void main() {
   float light = dot(n, sun) - dark;
   vec3 shade = colour * vec3(0.66, 0.62, 0.80), low = colour * vec3(0.86, 0.80, 0.90);
   vec3 c = light > 0.30 ? colour : light > 0.02 ? low : shade;
-  if (light > 0.93) c = mix(colour, vec3(1.0), 0.45);
+  if (light > 0.965) c = mix(colour, vec3(1.0), shine);
   result = vec4(c, 1.0);
 }

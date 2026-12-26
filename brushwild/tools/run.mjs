@@ -34,8 +34,8 @@ const commands = {
     return (await program(process.execPath, ['--test', ...(options._ ?? files)])) || code;
   },
   shots: () => import('./shots.mjs').then((m) => m.shots({ options })),
-  bot: () => import('./setup/browser-check.mjs').then((m) => m.bot({ OUT, options })),
-  perf: () => import('./setup/browser-check.mjs').then((m) => m.perf({ OUT, options })),
+  bot: () => import('./bot.mjs').then((m) => m.bot({ options })),
+  perf: () => import('./perf.mjs').then((m) => m.perf({ options })),
 };
 
 if (!commands[command]) {

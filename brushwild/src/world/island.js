@@ -47,7 +47,7 @@ export function makeIsland(seed, spec) {
   const cliffAt = (x, z) => { const r = Math.sqrt(x * x + z * z) || 1; return smooth(0.55, 0.8, (x * cliff.x + z * cliff.z) / r); };
 
   // The knife lies in the sand, straight ahead of where you wake.
-  const knifeAt = place(4.6, side * 0.35);
+  const knifeAt = place(5.2, side * 0.3);
   const pondAt = place(29, side * 9.5);
   const pond = { x: pondAt.x, z: pondAt.z, radius: 9.5, level: 0.95 };
   // Distance from the pond's edge: negative inside. The edge wobbles.
@@ -142,7 +142,7 @@ export function makeTemple(spec, turn) {
   // The stair rises from `foot` to the top platform in a straight line.
   const stair = (far) => base + (roof - base) * clamp((foot - far) / (foot - topHalf));
   // The entrance: a stone block that sticks out under the front stair, with a dark doorway in it.
-  const porch = { half: 3.4, out: foot + 1.4, tall: 7.4, doorHalf: 1.35, doorTall: 4.8 };
+  const porch = { half: 3.4, out: foot + 1.4, tall: 7.4, doorHalf: 1.75, doorTall: 5.4 };
   const top = (x, z) => {
     if (x * x + z * z > foot * foot * 2.1) return -100;
     const across = x * along.x + z * along.z, forward = x * front.x + z * front.z;

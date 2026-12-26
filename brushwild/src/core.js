@@ -61,8 +61,8 @@ export class Core {
   // Plugs a module in, or swaps it for a new version. If the new one fails to start, the old one comes back.
   use(module) {
     const { name } = module, old = this.modules.get(name);
-    const built = [...this.modules.values()].filter((entry) => entry.module.after?.includes(name));
-    for (const entry of [...built, old]) try { entry?.live.stop?.(); } catch (error) { this.onError(error, name); }
+    const built = this.builtOn(name);
+    for (const entry of [...built].reverse().concat(old ?? [])) try { entry?.live.stop?.(); } catch (error) { this.onError(error, name); }
     let worked = true;
     try {
       this.modules.set(name, { module, live: module.start(this) ?? {}, last: old?.module ?? null, strikes: 0 });
@@ -71,9 +71,24 @@ export class Core {
       worked = false;
       if (old) this.modules.set(name, { ...old, live: old.module.start(this) ?? {} });
     }
-    for (const entry of built) entry.live = entry.module.start(this) ?? {};
+    for (const entry of built) try { entry.live = entry.module.start(this) ?? {}; } catch (error) { this.onError(error, entry.module.name); }
     this.modules = new Map([...this.modules].sort((a, b) => (a[1].module.order ?? 50) - (b[1].module.order ?? 50)));
     return worked;
+  }
+
+  // Every module that builds on this one, directly or through another, each after the ones it needs itself.
+  builtOn(name) {
+    const entries = [...this.modules.values()], needs = new Set([name]), found = [];
+    for (let grew = true; grew;) {
+      grew = false;
+      for (const { module } of entries) if (!needs.has(module.name) && module.after?.some((n) => needs.has(n))) { needs.add(module.name); grew = true; }
+    }
+    needs.delete(name);
+    while (needs.size) for (const entry of entries) {
+      if (!needs.has(entry.module.name) || entry.module.after.some((n) => needs.has(n))) continue;
+      needs.delete(entry.module.name); found.push(entry);
+    }
+    return found;
   }
 
   // Calls one function of every module. A module that breaks while running is swapped back to its last good version.

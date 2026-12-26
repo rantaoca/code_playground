@@ -56,7 +56,7 @@ export default {
     const sky = pass('sky', { grain: { value: grain }, turn: { value: new THREE.Matrix4() }, lens: { value: new THREE.Vector2() }, mistColour: { value: mist }, warm: { value: new THREE.Color() }, sun: { value: new THREE.Vector3(0, 1, 0) }, zenith: { value: new THREE.Color() }, middle: { value: new THREE.Color() }, clock: { value: 0 } });
     sky.renderOrder = -10;
     scene.add(sky);
-    const paper = pass('paper', { picture: { value: target.texture }, grain: { value: grain }, part: { value: new THREE.Vector2(1, 1) }, size: { value: new THREE.Vector2(1, 1) }, pixel: { value: 1 }, frame: { value: core.state.mode === 'play' ? 0.28 : 1 }, veil: { value: 0 } });
+    const paper = pass('paper', { picture: { value: target.texture }, grain: { value: grain }, part: { value: new THREE.Vector2(1, 1) }, size: { value: new THREE.Vector2(1, 1) }, pixel: { value: 1 }, frame: { value: core.state.mode === 'play' ? 0.1 : 1 }, veil: { value: 0 } });
     const paperScene = new THREE.Scene();
     paperScene.add(paper);
 
@@ -146,7 +146,7 @@ export default {
         p.part.value.set(w / width, h / height);
         p.size.value.set(width, height);
         p.pixel.value = shared.pixels.ratio;
-        p.frame.value += ((state.mode === 'play' ? 0.28 : 1) - p.frame.value) * Math.min(1, dt * 1.5);
+        p.frame.value += ((state.mode === 'play' ? 0.1 : 1) - p.frame.value) * Math.min(1, dt * 1.5);
         p.veil.value = shared.veil ?? 0;
         renderer.render(paperScene, camera);
 
