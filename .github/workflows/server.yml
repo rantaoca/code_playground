@@ -7,9 +7,9 @@ name: Update servers
 on:
   push:
     branches: [main]
-    paths: ['anki-jp-vocab/server/**', 'anki-jp-vocab/cards.js', 'anki-jp-vocab/review/emoji.js', '.github/workflows/server.yml']
+    paths: ['anki-jp-vocab/server/**', 'anki-jp-vocab/cards.js', 'anki-jp-vocab/review/emoji.js', 'pwa_timer_app/server/**', '.github/workflows/server.yml']
   pull_request:
-    paths: ['anki-jp-vocab/server/**', 'anki-jp-vocab/cards.js', 'anki-jp-vocab/review/emoji.js', '.github/workflows/server.yml']
+    paths: ['anki-jp-vocab/server/**', 'anki-jp-vocab/cards.js', 'anki-jp-vocab/review/emoji.js', 'pwa_timer_app/server/**', '.github/workflows/server.yml']
   workflow_dispatch:
 
 permissions:
@@ -54,3 +54,16 @@ jobs:
             [ -z "${!name}" ] && echo "No $name" || keys+=(--env "$name=${!name}")
           done
           npx --yes neon@9.24.0 functions deploy ankijpvocab --src anki-jp-vocab/server/index.mjs --branch "$BRANCH" "${keys[@]}"
+
+  pwa-timer-app:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    env:
+      NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+      NEON_PROJECT_ID: muddy-water-79368910
+      BRANCH: ${{ github.event_name == 'pull_request' && 'test' || 'production' }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: node --test
+        working-directory: pwa_timer_app
+      - run: npx --yes neon@9.24.0 functions deploy pwatimer --src pwa_timer_app/server/index.mjs --branch "$BRANCH"
