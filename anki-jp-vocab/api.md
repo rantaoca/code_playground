@@ -11,6 +11,8 @@ Requests need the person's key in an `X-Api-Key` header. In a cloud session it's
 
 A 401 means it's missing or out of date. Ask for it with `request_credential` (header `X-Api-Key`, no prefix), and tell the person to get one at Add words > Make a key on [the page](https://rantaoca.github.io/code_playground/anki-jp-vocab/review/). They should never paste it in the chat. Each address has its own keys.
 
+If the network refuses the address, the session is in the wrong cloud environment. This needs the one named `code_playground`, which allows the server, its file storage and `cdn.jsdelivr.net`.
+
 ## Requests
 
 - `GET /cards`: the cards waiting in Needs review and Needs edit. Look here first, so you don't add a word twice.
