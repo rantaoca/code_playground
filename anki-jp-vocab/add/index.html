@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Add to Anki</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    [hidden] { display: none !important; }
+
+    :root {
+      color-scheme: light dark;
+      --bg: light-dark(#f3f4f8, #131419);
+      --card: light-dark(#fff, #1f2128);
+      --ink: light-dark(#17181c, #f1f2f6);
+      --ink-2: light-dark(#5c606b, #a6abb8);
+      --line: light-dark(#e6e8ef, #31343e);
+      --button: light-dark(#2f5fd0, #7ea2ff);
+      --button-ink: light-dark(#fff, #10131c);
+      --added: light-dark(#13734b, #6fdcaa);
+    }
+
+    body {
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      padding: 24px 16px;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    main {
+      width: 100%;
+      max-width: 400px;
+      padding: 28px 24px 24px;
+      background: var(--card);
+      border-radius: 24px;
+      box-shadow: 0 8px 32px rgba(20, 24, 40, 0.08);
+      text-align: center;
+      overflow-wrap: anywhere;
+    }
+
+    h1 { font-size: 1.75rem; font-weight: 600; line-height: 1.3; }
+    .meaning { margin-top: 4px; font-size: 1.125rem; }
+    .examples { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--line); }
+    .example, .note { color: var(--ink-2); }
+    .note { margin-top: 16px; font-size: 0.875rem; }
+    img { display: block; max-width: 100%; max-height: 200px; margin: 20px auto 0; border-radius: 12px; }
+
+    .button {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 56px;
+      margin-top: 24px;
+      border-radius: 16px;
+      background: var(--button);
+      color: var(--button-ink);
+      font-size: 1.125rem;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .button:active { opacity: 0.85; }
+    .button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+    .added { margin-top: 24px; color: var(--added); font-size: 1.125rem; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <main id="card" hidden>
+    <h1 id="expression" lang="ja"></h1>
+    <p class="meaning" id="meaning"></p>
+    <div class="examples" id="examples">
+      <p id="exampleJpn" lang="ja"></p>
+      <p class="example" id="example"></p>
+    </div>
+    <img id="image" alt="Picture for this card" referrerpolicy="no-referrer">
+    <p class="note" id="audio"></p>
+    <p class="note" id="tags"></p>
+    <div id="send">
+      <a class="button" id="add">Add to Anki</a>
+      <p class="note">If Anki didn't open, tap the button. The card goes to <span id="deck"></span>.</p>
+    </div>
+    <p class="added" id="added" hidden>✓ Added to Anki</p>
+  </main>
+
+  <main id="problem" hidden>
+    <h1>No card to add</h1>
+    <p class="note" id="reason"></p>
+  </main>
+
+  <script>
+    const NOTE_TYPE = 'Japanese Vocab AI Gen';
+    const DECK = '1 Japanese::Japanese Vocab AI Gen';
+
+    // Key in this page's link -> parameter AnkiMobile expects (case-sensitive).
+    const FIELDS = {
+      expression: 'fldExpression',
+      meaning: 'fldMeaning',
+      exampleJpn: 'fldExampleJpn',
+      example: 'fldExample',
+      image: 'fldImage',
+      audioWord: 'fldAudioWord',
+      audioSentence: 'fldAudioSentence',
+      tags: 'tags',
+    };
+
+    // These hold links to files, which AnkiMobile downloads into the card.
+    const MEDIA = ['image', 'audioWord', 'audioSentence'];
+
+    const $ = (id) => document.getElementById(id);
+
+    function readCard() {
+      const params = new URLSearchParams(location.hash.slice(1));
+      return Object.fromEntries(Object.keys(FIELDS).map((key) => {
+        const value = (params.get(key) || '').trim();
+        return [key, MEDIA.includes(key) && !value.startsWith('https://') ? '' : value];
+      }));
+    }
+
+    // encodeURIComponent, not URLSearchParams: Anki needs spaces as %20, not +.
+    const query = (params) =>
+      params.map(([name, value]) => `${name}=${encodeURIComponent(value)}`).join('&');
+
+    function ankiUrl(card) {
+      const filled = Object.keys(FIELDS).filter((key) => card[key]);
+      // Anki opens this after adding the note: the same card, marked as added.
+      const back = location.origin + location.pathname + '#' +
+        query([...filled.map((key) => [key, card[key]]), ['added', '1']]);
+      return 'anki://x-callback-url/addnote?' + query([
+        ['type', NOTE_TYPE],
+        ['deck', DECK],
+        ...filled.map((key) => [FIELDS[key], card[key]]),
+        ['x-success', back],
+      ]);
+    }
+
+    function show() {
+      const card = readCard();
+      const missing = ['expression', 'meaning'].filter((key) => !card[key]);
+
+      $('card').hidden = missing.length > 0;
+      $('problem').hidden = missing.length === 0;
+      if (missing.length) {
+        $('reason').textContent = missing.length === 2
+          ? 'This page adds a card to Anki from a link, but this link has no card in it.'
+          : `This link is missing the ${missing[0]}, so nothing was sent to Anki.`;
+        return;
+      }
+
+      for (const key of ['expression', 'meaning', 'exampleJpn', 'example', 'tags']) {
+        $(key).textContent = card[key];
+        $(key).hidden = !card[key];
+      }
+      $('image').hidden = !card.image;
+      if (card.image) $('image').src = card.image;
+      const audio = [card.audioWord && 'word', card.audioSentence && 'sentence'].filter(Boolean);
+      $('audio').textContent = `Audio: ${audio.join(' and ')}`;
+      $('audio').hidden = !audio.length;
+      $('examples').hidden = !card.exampleJpn && !card.example;
+      $('deck').textContent = DECK.split('::').pop();
+
+      const added = new URLSearchParams(location.hash.slice(1)).has('added');
+      $('added').hidden = !added;
+      $('send').hidden = added;
+      if (added) return;
+
+      const url = ankiUrl(card);
+      $('add').href = url;
+
+      // Open Anki once per visit. history.state survives reload and Back, so
+      // neither sends the card again, while a fresh tap on a link does.
+      if (!history.state?.sent) {
+        history.replaceState({ sent: true }, '');
+        location.href = url;
+      }
+    }
+
+    // Wait for load, so the card is on screen before iOS asks to open Anki.
+    addEventListener('load', show);
+    addEventListener('hashchange', show);
+  </script>
+</body>
+</html>
