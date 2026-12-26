@@ -3,16 +3,17 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
   <meta name="description" content="Ran's repo of various personal experiments.">
   <title>Coding Playground</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    :root { --accent: #ea580c; }
+    :root { color-scheme: dark; --bg: #0e0e0e; --ink: #f2f2f2; --ink-2: #b0b0b0; --line: #2e2e2e; --accent: #ea580c; }
 
     body {
       font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      background: #fff;
-      color: #0a0a0a;
+      background: var(--bg);
+      color: var(--ink);
       line-height: 1.5;
       -webkit-font-smoothing: antialiased;
     }
@@ -36,7 +37,7 @@
     .subtext {
       margin-top: 20px;
       font-size: 1.125rem;
-      color: #555;
+      color: var(--ink-2);
     }
 
     h2 {
@@ -62,31 +63,31 @@
       height: 100%;
       min-height: 190px;
       padding: 24px;
-      border: 1px solid #e2e2e2;
+      border: 1px solid var(--line);
       border-radius: 12px;
       color: inherit;
       text-decoration: none;
-      transition: border-color 0.15s, box-shadow 0.15s;
+      transition: border-color 0.15s;
     }
 
-    a.card:hover { border-color: var(--accent); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06); }
-    a.card:focus-visible { outline: 2px solid #0a0a0a; outline-offset: 3px; }
+    a.card:hover { border-color: var(--accent); }
+    a.card:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 
     .card img {
       display: block;
       width: calc(100% + 48px);
       height: auto;
       margin: -24px -24px 20px;
-      border-bottom: 1px solid #e2e2e2;
+      border-bottom: 1px solid var(--line);
       border-radius: 11px 11px 0 0;
     }
 
     .card h3 { font-size: 1.125rem; font-weight: 600; letter-spacing: -0.01em; }
-    .card p { margin: 8px 0 24px; font-size: 0.9375rem; color: #555; }
+    .card p { margin: 8px 0 24px; font-size: 0.9375rem; color: var(--ink-2); }
     .card span { margin-top: auto; font-size: 0.9375rem; font-weight: 600; }
 
-    .placeholder { border-style: dashed; border-color: #ccc; }
-    .placeholder h3, .placeholder p, .placeholder span { color: #707070; }
+    .placeholder { border-style: dashed; border-color: #4a4a4a; }
+    .placeholder h3, .placeholder p, .placeholder span { color: #8a8a8a; }
   </style>
 </head>
 <body>
