@@ -657,20 +657,24 @@
       h('button', { class: 'primary wide', disabled: !ready }, 'Send to Claude'),
       !ready && h('p', { class: 'muted small' }, notConnected('Claude', ''))),
       signedIn && setup && h('section', { class: 'key' },
-        h('h2', null, 'From any Claude session'),
-        h('p', null, 'With a key, any Claude session can add cards here and fix the ones waiting. ', setup.key_made_at
-          ? `You made one on ${new Date(setup.key_made_at).toLocaleDateString()}. A new one turns it off.` : 'It can’t sign in as you or delete anything.'),
-        h('button', { type: 'button', onclick: doing(makeKey) }, setup.key_made_at ? 'Make a new key' : 'Make a key')),
+        h('h2', null, 'From any Claude chat'),
+        h('p', null, 'Connect Claude once, then ask for cards in any chat. ', setup.key_made_at
+          ? `You made a key on ${new Date(setup.key_made_at).toLocaleDateString()}. A new one turns it off.` : 'It can’t sign in as you or delete anything.'),
+        h('button', { type: 'button', onclick: doing(makeKey) }, setup.key_made_at ? 'Make a new key' : 'Connect Claude')),
     ];
   }
 
   async function makeKey() {
     const key = await db('rpc/make_key', { method: 'POST', body: {} });
     setup.key_made_at = new Date().toISOString();
-    openSheet('Your key',
-      h('p', null, 'Copy it now, because it’s shown only once. Paste it in the form Claude opens for it, or in your Claude environment’s network secrets. Never paste it in a chat.'),
-      h('code', { class: 'secret' }, key),
-      h('button', { class: 'primary wide', type: 'button', onclick: doing(async (button) => { await navigator.clipboard.writeText(key); button.textContent = 'Copied'; }) }, 'Copy'));
+    const copy = (name, value) => h('div', { class: 'copy' }, h('strong', null, name), h('code', null, value),
+      h('button', { type: 'button', 'aria-label': `Copy the ${name.toLowerCase()}`, onclick: doing(async (button) => { await navigator.clipboard.writeText(value); button.textContent = 'Copied'; }) }, 'Copy'));
+    openSheet('Connect Claude',
+      h('p', null, 'On ', h('a', { href: 'https://claude.ai/customize/connectors', target: '_blank', rel: 'noopener' }, 'claude.ai/customize/connectors'),
+        ', add a custom connector with this address. For the sign-in, choose API key.'),
+      copy('Address', `${Account.serverAddress('ankijpvocab')}/mcp`),
+      copy('Key', key),
+      h('p', { class: 'muted small' }, 'The key is shown only once, and never belongs in a chat. For Claude Code, save it in your environment’s network secrets instead.'));
   }
 
   // Cards Claude made in a chat, carried in the link after #cards=

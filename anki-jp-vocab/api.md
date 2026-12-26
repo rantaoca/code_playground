@@ -9,7 +9,7 @@ For any Claude session that can make web requests, such as Claude Code. Claude c
 
 Requests need the person's key in an `X-Api-Key` header. In a cloud session it's saved as a network secret for the address above and added to each request, so send none yourself.
 
-A 401 means it's missing or out of date. Ask for it with `request_credential` (header `X-Api-Key`, no prefix), and tell the person to get one at Add words > Make a key on [the page](https://rantaoca.github.io/code_playground/anki-jp-vocab/review/). They should never paste it in the chat. Each address has its own keys.
+A 401 means it's missing or out of date. Ask for it with `request_credential` (header `X-Api-Key`, no prefix), and tell the person to get one at Add words > Connect Claude on [the page](https://rantaoca.github.io/code_playground/anki-jp-vocab/review/). They should never paste it in the chat. Each address has its own keys.
 
 If the network refuses the address, the session is in the wrong cloud environment. This needs the one named `code_playground`.
 

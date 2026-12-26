@@ -109,13 +109,15 @@ const Account = (function () {
       return (await request(`${db.data}/${path}`, { method, headers, body: body && JSON.stringify(body) })).body;
     },
 
+    serverAddress: (name) => db.server.replace('NAME', name),
+
     // One request to a project's server function, as the signed-in user. A body makes it a POST: a file as it is, anything else as JSON.
     async server(name, path, body) {
       const s = await session();
       if (!s) throw new AccountError('SIGNED_OUT', 'Sign in again.');
       const headers = { Authorization: `Bearer ${s.jwt}` };
       if (body && !(body instanceof Blob)) headers['Content-Type'] = 'application/json';
-      return (await request(`${db.server.replace('NAME', name)}/${path}`, {
+      return (await request(`${this.serverAddress(name)}/${path}`, {
         method: body ? 'POST' : 'GET',
         headers,
         body: body && !(body instanceof Blob) ? JSON.stringify(body) : body,
