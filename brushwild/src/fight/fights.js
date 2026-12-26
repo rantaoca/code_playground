@@ -34,7 +34,7 @@ export default {
       const kind = me.entry.kind, others = list;
       fight = new Fight({
         foe: me, you: p, kind, tuning: core.tuning, windows: timing, random, time: core, tell,
-        free: (x, z, room) => mover.free(x, z, room), push: (at) => mover.push(at, me.size, others), practice: !state.practised && !shared.test, ...more,
+        free: (x, z, room) => mover.free(x, z, room), push: (at) => mover.push(at, me.size, others), practice: !state.settings.practised && !shared.test, ...more,
       });
       tell('begin', fight);
       return fight;
@@ -65,8 +65,8 @@ export default {
       if (best && begin(best)) fight.strike(attack); else core.emit('swish');
     };
     const undo = [core.on('strike', strike), core.on('provoke', (me) => begin(me)), core.on('press', (action) => fight?.pressed(action)),
-      core.on('skip', () => { fight?.endPractice(); state.practised = true; core.emit('settings'); }),
-      core.on('fight', ({ name }) => { if (name === 'practised') { state.practised = true; core.emit('settings'); } })];
+      core.on('skip', () => { fight?.endPractice(); state.settings.practised = true; core.emit('settings'); }),
+      core.on('fight', ({ name }) => { if (name === 'practised') { state.settings.practised = true; core.emit('settings'); } })];
 
     return {
       begin, timing,

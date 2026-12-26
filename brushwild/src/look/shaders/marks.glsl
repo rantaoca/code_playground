@@ -47,7 +47,7 @@ void main() {
   } else if (kind == 1) {   // A jagged burst that breaks out: it fills its circle when the strike lands.
     float n = 11.0, x = (angle / 6.2831853 + 0.5) * n, i = floor(x), f = abs(fract(x) - 0.5) * 2.0;
     float reach = 0.8 + 0.4 * hash(i), grow = mix(0.42, 1.0, clamp(t, 0.0, 1.05)), goal = extra.y * grow;
-    float outer = goal * mix(reach, 0.62, pow(f, 0.8)), inner = goal * mix(0.56, 0.43, f);
+    float outer = goal * mix(reach, 0.76, pow(f, 0.8)), inner = goal * mix(0.68, 0.6, f);
     // Distances are taken along the way out, so the slope of the spikes has to be allowed for.
     float d = max((r - outer) * 0.55, inner - r);
     lay(INK, cover(d - 1.8)); lay(colour.rgb, cover(d));
@@ -88,12 +88,13 @@ void main() {
     float width = (1.0 - q.x) * 0.5 * (0.9 + 0.2 * wave(at.x * 0.12)), notch = -0.62 + 0.4 * (1.0 - abs(q.y) * 1.2);
     float d = max((abs(q.y) - width) * half_.y * 0.75, (notch - q.x) * half_.x * 0.8);
     lay(INK, cover(d - 1.8)); lay(colour.rgb, cover(d));
-  } else {                  // A puff of breath or dust.
-    float edge = half_.x * (0.7 + 0.24 * around(angle, 6.0)), d = r - edge;
-    // It dries up from one side.
-    float gone = smoothstep(0.35, 1.0, t), hollow = length(at - vec2(half_.x * mix(1.5, 0.35, gone), 0.0)) - edge * mix(0.2, 1.15, gone);
-    d = max(d, -hollow);
-    lay(INK, cover(d - 1.2) * 0.75); lay(colour.rgb, cover(d));
+  } else {                  // A small cloud of breath: a few round lobes along its way, which part and shrink.
+    float d = 1e4, apart = 0.8 + 0.45 * t;
+    for (int i = 0; i < 5; i++) {
+      float f = float(i), along = (f / 4.0 - 0.45) * 1.05 * apart, big = (0.5 - 0.1 * abs(f - 1.4)) * (0.8 + 0.35 * hash(f)) * (1.0 - smoothstep(0.45 + 0.08 * (4.0 - f), 1.15, t));
+      d = min(d, length(at - vec2(along * half_.x, (hash(f + 9.0) - 0.5) * 0.7 * half_.y)) - big * half_.y * 1.25);
+    }
+    lay(INK, cover(d - 1.1) * 0.55); lay(colour.rgb, cover(d) * 0.94);
   }
   if (sum.a * what.z < 0.004) discard;
   result = vec4(sum.rgb / max(sum.a, 1e-4), sum.a * what.z);

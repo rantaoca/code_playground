@@ -9,7 +9,7 @@ import { FULL } from '../player/moves.js';
 
 const SHADER = 'src/look/shaders/marks.glsl', MOST = 96, FLOATS = 16;
 const RING = 0, BURST = 1, INKRING = 2, SLASH = 3, DROP = 4, BAR = 5, STAR = 6, WEDGE = 7, PUFF = 8;
-const ORANGE = hex('#ea580c'), INK = [0.11, 0.09, 0.14], WHITE = [1, 0.995, 0.97], MIST = [0.93, 0.95, 0.96], BALANCE = hex('#7f8fb8'), GRASS = ['#8fbf4a', '#5d9440', '#c7cf6a'].map(hex);
+const ORANGE = hex('#ea580c'), INK = [0.11, 0.09, 0.14], WHITE = [1, 0.995, 0.97], MIST = [0.93, 0.95, 0.96], BALANCE = hex('#5f74ad'), GRASS = ['#8fbf4a', '#5d9440', '#c7cf6a'].map(hex);
 
 export default {
   name: 'marks',
@@ -119,12 +119,13 @@ export default {
       if (!note?.warned && !(note && now >= note.warns && note.ask !== 'still')) return;
       if (now < note.warns || now > note.lands + 0.1 || !me?.rig) return;
       const t = (now - note.warns) / (note.lands - note.warns), shown = smooth(0, 0.12, t) * (t > 1 ? 1 - smooth(1, 1 + 0.1 / (note.lands - note.warns), t) : 1), at = snout(me), k = boost();
-      const kind = note.ask === 'parry' ? RING : BURST, size = clamp(0.36 * me.size * scale(at.ahead), 40 * k, (kind === RING ? 78 : 104) * k);
+      const kind = note.ask === 'parry' ? RING : BURST, own = 0.36 * me.size * scale(at.ahead), most = 78 * k, size = clamp(own, 40 * k, most);
       flash = { note, t };
       if (at.inside) {
         const x = clamp(at.x, size + 8, width - size - 8), y = clamp(at.y, size + 40 + safe.top, height * 0.66);
         if (kind === RING) put(RING, x, y, size * 2.9, size * 2.9, t, shown, 0, size * 2.7, size, 0, 0, ORANGE, 0.37);
-        else put(BURST, x, y, size * 2.1, size * 2.1, t, shown, 0.2, 0, size * 1.7, 0, 0, ORANGE, note.i * 0.13 + 0.21);
+        // It goes around the eyes. When the head fills the screen, it moves up to the brow, so that they stay in sight.
+        else put(BURST, x, Math.max(y - clamp((own - most) * 2.5, 0, size * 1.9), size * 1.6 + 40 + safe.top), size * 2.1, size * 2.1, t, shown, 0.2, 0, size * 1.7, 0, 0, ORANGE, note.i * 0.13 + 0.21);
         return;
       }
       // Out of sight: the same mark at the edge of the screen, with a stroke that points to it.
@@ -173,8 +174,8 @@ export default {
       if ((puffs -= dt) > 0) return;
       if (phase === 'open' || phase === 'yield') {
         puffs = phase === 'open' ? 0.42 : 0.7;
-        const { rig } = me, at = snout(me), side = random() < 0.5 ? -1 : 1, big = clamp(0.1 * me.size * scale(at.ahead), 9, 26);
-        if (at.inside && rig) add(PUFF, at.x + side * big * 1.6, at.y + big * 1.4, big, big, 0.55, { vx: side * big * 2.6, vy: -big * 0.9, turn: random() * 6, colour: WHITE, a: 1.7 });
+        const { rig } = me, at = snout(me), side = (puffSide = -puffSide), big = clamp(0.085 * me.size * scale(at.ahead), 8, 24), down = 0.35 + 0.5 * random();
+        if (at.inside && rig) add(PUFF, at.x + side * big * 2.4, at.y + big * 2.2, big * 1.5, big * 0.95, 0.6, { vx: side * big * 8, vy: big * 8 * down, turn: Math.atan2(down, side), colour: WHITE });
       } else if (Math.abs(me.at.speed) > 4.5 && phase === 'pattern') { // torn grass flies up on both sides of it
         puffs = 0.02;
         const side = (puffSide = -puffSide) * 0.42 * me.size, middle = project(me.rig.x, me.rig.y, me.rig.z).x, at = project(me.rig.x + Math.cos(me.rig.yaw) * side, me.rig.y + 0.08, me.rig.z - Math.sin(me.rig.yaw) * side), out = at.x >= middle ? 1 : -1, big = clamp(0.05 * me.size * scale(at.ahead), 5, 16);
@@ -204,7 +205,7 @@ export default {
           if (one.t >= 1 || !playing) { one.t = 1; continue; }
           one.vy += one.fall * flow; const slow = Math.exp(-(one.fall ? 1.5 : 7) * flow); one.vx *= slow; one.vy *= slow;
           one.x += one.vx * flow; one.y += one.vy * flow;
-          const { t, kind } = one, k = kind === DROP ? 1 - t * t * 0.75 : kind === STAR ? Math.sin(Math.PI * Math.min(1, t * 0.8 + 0.2)) : kind === PUFF ? 0.55 + 0.75 * Math.sqrt(t) * one.a / 1.7 : 1;
+          const { t, kind } = one, k = kind === DROP ? 1 - t * t * 0.75 : kind === STAR ? Math.sin(Math.PI * Math.min(1, t * 0.8 + 0.2)) : kind === PUFF ? 0.6 + 0.7 * Math.sqrt(t) : 1;
           const turn = one.fall ? Math.atan2(one.vy, one.vx) : one.turn;
           put(kind, one.x, one.y, one.w * k, one.h * k, t, one.alpha * (kind === SLASH ? 1 : kind === INKRING ? 1 - smooth(0.7, 1, t) : 1 - smooth(0.6, 1, t)), turn, one.a, one.b, one.c, one.d, one.colour, one.seed);
         }

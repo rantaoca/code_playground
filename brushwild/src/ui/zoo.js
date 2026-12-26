@@ -14,7 +14,8 @@ const SHOW = [
   { name: 'Run', go: 'run', time: 2.4 }, { name: 'Turn', turn: true, time: 2.6 }, { name: 'Notice', play: 'notice', time: 2 }, { name: 'Greet', play: 'greet', time: 1.9 },
   { name: 'Tusk swipe', play: 'swipe', how: { hit: 0.95, strike: 0.13, after: 0.75 }, mood: 'angry', time: 1.9 }, { name: 'Swipe, parried', play: 'swipe', how: { hit: 0.95, strike: 0.13, after: 0.75 }, mood: 'angry', parried: 0.95, time: 2.4 },
   { name: 'Charge', play: 'charge', how: { hit: 2.25, strike: 0.95, after: 0.7 }, mood: 'angry', dash: 1.3, time: 3.6 }, { name: 'Turn', turn: true, time: 2.6 },
-  { name: 'Hurt', play: 'hurt', mood: 'angry', time: 1.1 }, { name: 'Stunned', play: 'stunned', time: 3 }, { name: 'Beaten', play: 'beaten', time: 3.2 },
+  { name: 'Roar', play: 'roar', mood: 'angry', time: 1.7 }, { name: 'Ready to strike', play: 'brace', mood: 'angry', time: 1.6 }, { name: 'Out of breath', play: 'pant', mood: 'tired', time: 2.4 },
+  { name: 'Hurt', play: 'hurt', mood: 'angry', time: 1.1 }, { name: 'Stunned', play: 'stunned', time: 3 }, { name: 'Gives up', play: 'yield', time: 2.8 }, { name: 'Beaten', play: 'beaten', time: 3.2 },
 ];
 
 export default {

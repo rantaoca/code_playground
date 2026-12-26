@@ -23,7 +23,7 @@ export function newState(seed) {
     player: null, // where you are and how you move. Set by the player module.
     hands: { right: null, left: null },
     things: {}, // things lying in the world, by name
-    settings: { view: 1, bob: true, relaxed: false, sound: true },
+    settings: { view: 1, bob: true, relaxed: false, sound: true, practised: false },
     tally: { beaten: 0, spared: 0, woken: 0 }, // kept quietly
   };
 }

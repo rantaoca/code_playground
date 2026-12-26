@@ -18,10 +18,13 @@
   <div id="touch" tabindex="-1"></div>
   <div id="stick"><i></i></div>
   <button id="menu" aria-label="Pause" hidden></button>
+  <button id="mute" aria-pressed="false" aria-label="Mute" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L13 5v14l-5.5-4.5H4z"/><path class="on" d="M16 9c1.5 1.8 1.5 4.2 0 6M18.5 6.5c3 3.2 3 7.8 0 11"/><path class="off" d="m16.5 9.5 5 5m0-5-5 5"/></svg></button>
   <button id="parry" aria-label="Parry" hidden><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M9 33 37 9l3-1-1 3L15 39zM8 30l10 10M13 35l-6 6"/><path d="M30 34c5-1 9-5 10-10"/></svg>Parry</button>
   <button id="prompt" hidden><kbd></kbd><span></span></button>
   <div id="say" role="status"></div>
   <div id="word"></div>
+  <div id="gesture" aria-hidden="true" hidden><i></i></div>
+  <div id="lesson" role="status" hidden><p></p><button id="skip"><kbd></kbd>Skip practice</button></div>
   <pre id="debug" hidden></pre>
   <main id="title">
     <a class="home" href="../">← Coding playground</a>
@@ -34,8 +37,11 @@
   <section id="pause" aria-label="Paused" hidden>
     <div class="card">
       <h2>Paused</h2>
+      <dl id="keys"></dl>
       <label>Field of view <input id="view" type="range" min="0.8" max="1.25" step="0.05"></label>
       <label>Head movement <input id="bob" type="checkbox"></label>
+      <label>Sound <input id="sound" type="checkbox"></label>
+      <label><span>Relaxed timing<small>More time to parry and dodge</small></span> <input id="relaxed" type="checkbox"></label>
       <div class="row">
         <button class="main" id="resume">Keep going</button>
         <a class="button" id="another" href="?">A different island</a>

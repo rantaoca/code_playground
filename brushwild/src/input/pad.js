@@ -33,7 +33,7 @@ export default function pad(core, input) {
       if (before.has(i)) continue;
       before.add(i);
       input.use('pad');
-      if (core.state.mode !== 'play') { if (i === 0 || i === START) core.emit('confirm'); else if (i === Y) core.emit('mute'); } else if (i === START) core.setMode('pause'); else if (BUTTONS[i]) input.press(BUTTONS[i], time);
+      if (core.state.mode !== 'play') { if (i === 0 || i === START) core.emit('confirm'); else if (i === Y) core.emit('mute'); } else if (i === START) core.setMode('pause'); else if (BUTTONS[i]) input.press(BUTTONS[i], time); else if (i === Y) core.emit('other');
     }
   }
   return source;

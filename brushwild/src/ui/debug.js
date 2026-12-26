@@ -1,4 +1,6 @@
-// The numbers behind ?debug: splats, frame time, memory, quality level and the input used.
+// The numbers behind ?debug: how early or late each parry and dodge was, splats, frame time, memory, quality level and the input used.
+import { describe } from '../fight/timing.js';
+
 const element = /** @type {HTMLElement} */ (document.getElementById('debug'));
 
 export default {
@@ -7,7 +9,8 @@ export default {
   start(core) {
     const { shared } = core, times = new Float32Array(90);
     let i = 0, next = 0;
-    const off = core.on('beat', (ms) => { times[i++ % 90] = ms; });
+    const answers = [], undo = [core.on('beat', (ms) => { times[i++ % 90] = ms; }),
+      core.on('fight', ({ name, detail }) => { if (name === 'judged' && !answers.includes(detail)) { answers.push(detail); if (answers.length > 5) answers.shift(); } })];
     element.hidden = false;
     return {
       frame() {
@@ -27,9 +30,10 @@ export default {
           `input    ${{ keys: 'keyboard', touch: 'touch', pad: 'controller' }[shared.using]}`,
           `seed     ${core.state.seed}`,
           `at       ${p.x.toFixed(0)}, ${p.z.toFixed(0)}`,
+          ...answers.map(describe),
         ].join('\n');
       },
-      stop() { off(); element.hidden = true; },
+      stop() { for (const run of undo) run(); element.hidden = true; },
     };
   },
 };

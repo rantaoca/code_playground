@@ -80,6 +80,7 @@ async function begin() {
   if (query.has('debug')) core.use((await import('./ui/debug.js')).default);
   if (shared.test === 'perf') core.use((await import('./ui/perf.js')).default);
   if (shared.test === 'zoo') core.use((await import('./ui/zoo.js')).default);
+  if (shared.test === 'rhythm') core.use((await import('./ui/rhythm.js')).default);
   if (shared.test === 'charge') core.use((await import('./ui/charge.js')).default);
 
   addEventListener('resize', () => core.each('resize'));

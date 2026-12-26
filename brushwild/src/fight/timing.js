@@ -13,3 +13,6 @@ export function judge({ perfect, normal }, off) {
   const inside = ([from, to]) => off >= from - 1e-6 && off <= to + 1e-6;
   return inside(perfect) ? 'perfect' : inside(normal) ? 'normal' : off < 0 ? 'early' : 'late';
 }
+
+// One answer in words, for the test pages.
+export const describe = ({ ask, did, how, ms }) => (how === 'none' ? `${ask}: no answer` : `${did ?? ask}: ${how}${ms === null ? '' : `, ${Math.abs(ms)} ms ${ms < 0 ? 'early' : 'late'}`}`);

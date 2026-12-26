@@ -3,7 +3,7 @@
 import path from 'node:path';
 import { openGame, OUT, settle } from './game.mjs';
 
-export const MOMENTS = ['windup', 'warning', 'strike', 'parried', 'burst', 'charge', 'missed', 'opening', 'swing', 'hit', 'stun', 'yield', 'beaten'];
+export const MOMENTS = ['windup', 'warning', 'strike', 'parried', 'burst', 'charge', 'missed', 'opening', 'swing', 'hit', 'stun', 'yield', 'beaten', 'learnparry', 'learndodge', 'learnattack'];
 
 // Finds the tallest grass near the start and stands you and one animal in it.
 export const stage = (page, { size = 1, seed = 5, far = 3.4, knife = true }) => page.evaluate(async ({ size, seed, far, knife }) => {
@@ -11,7 +11,7 @@ export const stage = (page, { size = 1, seed = 5, far = 3.4, knife = true }) => 
   for (const one of [...animals.list]) animals.remove(one);
   const at = island.place(46, -9 * island.side), yaw = island.yaw - 0.4 * island.side;
   Object.assign(p, { x: at.x, z: at.z, y: island.floor(at.x, at.z), yaw, pitch: -0.12, vx: 0, vz: 0, dodge: null });
-  core.state.awake = true; core.state.practised = true; core.setMode('play');
+  core.state.awake = true; core.state.settings.practised = true; core.setMode('play');
   core.state.things.knife.taken = knife; core.state.hands.right = knife ? 'knife' : null;
   const x = at.x - Math.sin(yaw) * far, z = at.z - Math.cos(yaw) * far;
   const me = animals.add({ id: 'foe', kind: 'boar', seed, size, x, z, yaw: yaw + Math.PI, home: { x, z }, roam: 5, doing: 'stand', left: 9, behave: false });
@@ -27,7 +27,7 @@ export const playTo = (page, moment) => page.evaluate(async (moment) => {
   core.now = () => core.lastTime; // the clock here is made up
   for (let i = 0; i < 400 && !me.ready; i++) { core.frame(now += dt); await wait(); }
   const heard = [], off = core.on('fight', ({ name, detail }) => heard.push({ name, detail, clock: core.state.clock }));
-  fights.begin(me);
+  fights.begin(me, { practice: moment.startsWith('learn') });
   let last = null;
   const run = (yes, each) => { for (let i = 0; i < 60 * 90; i++) { if (yes()) return; each?.(); core.frame(now += dt); } throw new Error(`never got to ${moment}, phase ${fights.now?.phase}: ${heard.map((h) => `${h.clock.toFixed(2)} ${h.name} ${h.detail?.how ?? ''} ${h.detail?.ms ?? ''}`).join(', ').slice(0, 900)}`); };
   const f = () => fights.now, note = () => f()?.note, clock = () => core.state.clock, done = new Set();
@@ -40,7 +40,12 @@ export const playTo = (page, moment) => page.evaluate(async (moment) => {
   else if (moment === 'warning') run(() => note()?.ask === 'parry' && clock() > note().warns + 0.55 * (note().lands - note().warns));
   else if (moment === 'strike') run(() => note()?.ask === 'parry' && clock() > note().lands - 0.03);
   else if (moment === 'parried') { last = -1; run(heardOf('judged', (d) => d.how === 'perfect' && d.did === 'parry'), good); for (let i = 0; i < 9; i++) core.frame(now += dt); }
-  else if (moment === 'burst') run(() => note()?.ask === 'dodge' && clock() > note().warns + 0.5 * (note().lands - note().warns), good);
+  else if (moment.startsWith('learn')) {
+    // The practice stands still until the right thing is pressed.
+    const press = () => { const { waiting } = f(); if (waiting) input.press(waiting.ask, now, waiting.ask === 'dodge' ? { x: 1, z: 0 } : null); };
+    if (moment === 'learnattack') { last = 0.75; run(heardOf('open'), press); } else run(() => f().waiting?.ask === moment.slice(5), () => { if (f().waiting?.ask !== moment.slice(5)) press(); });
+    for (let i = 0; i < 20; i++) core.frame(now += dt);
+  } else if (moment === 'burst') run(() => note()?.ask === 'dodge' && clock() > note().warns + 0.5 * (note().lands - note().warns), good);
   else if (moment === 'charge') run(() => note()?.ask === 'dodge' && clock() > note().lands - 0.16, good);
   else if (moment === 'missed') { last = 0.06; run(heardOf('wound')); }
   else if (moment === 'opening') { last = 0.75; run(heardOf('open'), good); }
