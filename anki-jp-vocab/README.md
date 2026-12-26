@@ -1,12 +1,18 @@
 # Getting Started (For Humans)
 
+**On your phone:** open the [review page](https://rantaoca.github.io/code_playground/anki-jp-vocab/review/) and sign in. Add words, check each card Claude makes, and tap Add to Anki.
+
+Emoji pictures are [Twemoji](https://github.com/jdecked/twemoji), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+## On a computer
+
 Run this pipeline from Claude Code:
 
 ```
 /anki-jp-vocab
 ```
 
-## Summary
+### Summary
 
 Turns messy pasted Japanese vocab into finished Anki cards.
 
@@ -36,7 +42,7 @@ How it works:
 On iPhone, Claude can also send you a link that adds one card straight to AnkiMobile. The link format is in [AGENTS.md](AGENTS.md).
 
 
-## Human Workflow
+### Human Workflow
 
 For Shirabe iOS App:
 1. Star new words to the latest anki list
