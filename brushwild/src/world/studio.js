@@ -1,0 +1,38 @@
+// Where strokes are made: gives any piece of land or any plant template for an island.
+// Workers use it to fill the world, and the tests use it to check that a seed always gives the same island.
+import { hash, hashText, rng } from '../lib/random.js';
+import { Brush } from './brush.js';
+import { foamSource, landSource, pondSource, seaSource } from './land.js';
+import { PLANTS } from './plants.js';
+import { makeScene } from './scene.js';
+import { templeSource } from './temple.js';
+
+export function makeSources(scene, layers) {
+  const list = [landSource(scene, layers.land), seaSource(scene, layers.sea, layers), foamSource(scene, layers.foam), pondSource(scene, layers.pond), templeSource(scene, layers.temple)];
+  return Object.fromEntries(list.map((source) => [source.name, source]));
+}
+
+export function makeStudio(seed, spec, zones, layers) {
+  const scene = makeScene(seed, spec, zones), sources = makeSources(scene, layers);
+  return {
+    scene, sources,
+    patch(name, tier, key) {
+      const source = sources[name];
+      const brush = new Brush(rng(hash(seed, hashText(name), tier, Math.imul(key.i + 4096, 8209) + key.j)), source.tiers[tier].perStroke);
+      const at = source.paint(brush, tier, key);
+      return { ...brush.finish(), at };
+    },
+    template(kind, variant) {
+      const random = rng(hash(hashText(kind), variant)), made = [];
+      const layer = (perStroke, options) => {
+        const brush = new Brush(random, perStroke);
+        made.push({ brush, options });
+        return brush;
+      };
+      PLANTS[kind](random, layer, variant);
+      return made.map(({ brush, options }) => ({ ...options, patch: brush.finish() }));
+    },
+    // Plants of the given 16 m cells, as plain data without the rules they came from.
+    plants: (cells) => cells.flatMap(([i, j]) => scene.plantsIn(i, j).map(({ rule, ...plant }) => ({ ...plant, near: rule.near ?? 0 }))),
+  };
+}

@@ -1,0 +1,81 @@
+// Takes an animal where it wants to go: speeds up and slows down, turns no faster than its size allows, and keeps out of
+// water, trunks and the temple. No drawing, so the tests can let animals roam.
+import { clamp, ease, turnTo } from '../lib/math.js';
+
+const WAYS = [0, 0.45, -0.45, 0.9, -0.9, 1.4, -1.4, 2, -2];
+
+export function makeMover(scene) {
+  const { island } = scene, { temple } = island;
+
+  // Ground an animal likes to stand on, with room for its body.
+  const free = (x, z, room = 0.4) => {
+    if (island.inland(x, z) < 6 || island.pondEdge(x, z) < 0.6 + room || island.cliffAt(x, z) > 0.5) return false;
+    const { u, v } = temple.local(x, z);
+    if (Math.max(Math.abs(u), Math.abs(v)) < temple.foot + 1 + room) return false;
+    let clear = true;
+    scene.near(x, z, 3 + room, (plant) => { if (plant.rule.solid && Math.hypot(plant.x - x, plant.z - z) < plant.rule.solid * plant.size + room) clear = false; });
+    return clear;
+  };
+
+  return {
+    free,
+
+    // The nearest free spot to a place.
+    spot(x, z, room = 0.8) {
+      for (let far = 0; far < 30; far += 1.2) for (let i = 0, n = Math.max(1, Math.round(far * 4)); i < n; i++) {
+        const w = i / n * Math.PI * 2, px = x + Math.cos(w) * far, pz = z + Math.sin(w) * far;
+        if (free(px, pz, room)) return { x: px, z: pz };
+      }
+      return { x, z };
+    },
+
+    // at: { x, z, yaw, speed, turn }, changed in place. want: { x, z, pace } or null to stand still, and face: a direction
+    // to turn to while standing. paces: { name: { speed, turn, push } } for an animal of normal size.
+    // Returns how far there is still to go.
+    step(at, dt, { want, face }, paces, size) {
+      const slow = Math.sqrt(size), pace = paces[want?.pace ?? 'walk'];
+      let left = 0, speed = 0, turn = 0;
+      if (want) {
+        const dx = want.x - at.x, dz = want.z - at.z;
+        left = Math.hypot(dx, dz);
+        // Look ahead for something in the way, a few times a second, and go around it.
+        at.look = (at.look ?? 0) - dt;
+        if (at.look <= 0) {
+          at.look = 0.12;
+          const far = want.blind ? 0 : Math.min(left, 0.9 * size + Math.abs(at.speed) * 0.5), goal = Math.atan2(-dx, -dz);
+          at.around = far ? WAYS.find((w) => free(at.x - Math.sin(goal + w) * far, at.z - Math.cos(goal + w) * far, 0.35 * size)) ?? Math.PI : 0;
+        }
+        const off = turnTo(at.yaw, Math.atan2(-dx, -dz) + (at.around ?? 0));
+        turn = clamp(off * 3.2, -pace.turn, pace.turn) / slow;
+        speed = left < 0.08 ? 0 : Math.min(pace.speed * slow * clamp(Math.cos(off) * 1.25, 0.05, 1), want.blind ? 1e9 : 0.25 + left * 1.7);
+        if (want.speed) speed = want.speed;
+      } else if (face !== null && face !== undefined) {
+        const off = turnTo(at.yaw, face);
+        turn = Math.abs(off) < 0.04 ? 0 : clamp(off * 4, -2, 2) / slow;
+      }
+      at.turn = ease(at.turn, turn, 9, dt);
+      if (Math.abs(at.turn) < 0.02 && !turn) at.turn = 0;
+      const push = pace.push * dt * (speed < at.speed ? 1.6 : 1);
+      at.speed += clamp(speed - at.speed, -push, push);
+      if (Math.abs(at.speed) < 0.02 && !speed) at.speed = 0;
+      at.yaw += at.turn * dt;
+      at.x -= Math.sin(at.yaw) * at.speed * dt; at.z -= Math.cos(at.yaw) * at.speed * dt;
+      return left;
+    },
+
+    // Slides out of trunks and rocks, and out of others of its kind.
+    push(at, size, others) {
+      const room = 0.3 * size;
+      if (at.speed) scene.near(at.x, at.z, 3, (plant) => {
+        if (!plant.rule.solid) return;
+        const r = plant.rule.solid * plant.size + room, dx = at.x - plant.x, dz = at.z - plant.z, d = Math.hypot(dx, dz);
+        if (d < r && d > 1e-4) { at.x = plant.x + dx / d * r; at.z = plant.z + dz / d * r; }
+      });
+      for (const other of others) {
+        if (other.at === at) continue;
+        const r = 0.45 * (size + other.size), dx = at.x - other.at.x, dz = at.z - other.at.z, d = Math.hypot(dx, dz);
+        if (d < r && d > 1e-4) { at.x += dx / d * (r - d) * 0.1; at.z += dz / d * (r - d) * 0.1; }
+      }
+    },
+  };
+}

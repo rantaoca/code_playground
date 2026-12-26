@@ -1,0 +1,742 @@
+# Brushwild: the plan
+
+Spoilers: “The story”, near the end, gives away the whole ending.
+
+## What works here
+
+Checked on December 26, 2026 in a cloud session in Auto mode. Run every command from the repo root, exactly as written.
+
+| Action | Command | Result |
+| --- | --- | --- |
+| Commit and push | `git add brushwild && git commit -qF - <<'E'` … `E`, then `git push -u origin brushwild` | works |
+| Pull request (the lead only) | `gh api -X PATCH repos/rantaoca/code_playground/pulls/11 -F body=@FILE`. Comments: `gh api repos/rantaoca/code_playground/issues/11/comments` | works |
+| Libraries | Vendored in `brushwild/vendor/`: Spark 2.5.0, three.js 0.180.0. More three.js add-ons can be copied from `node_modules/three/examples/jsm/`. If `node_modules` is gone: `cd brushwild && npm ci` | works |
+| Files | Create, edit, rename and delete in `brushwild/`. Edit the root `index.html` (its card only). Temporary folders with `mktemp -d` | works |
+| Tests | `node brushwild/tools/run.mjs test` | works |
+| Type check | Part of the test command once `brushwild/src/` exists: put game code there. It reads plain JavaScript with the three.js and Spark types | works |
+| Compare two screenshots | `difference(a, b)` in `brushwild/tools/pictures.mjs`, for shimmer and unwanted changes | works |
+| Spark's guides, examples and source | `/home/user/sparkjsdev/spark/` (`docs/docs/`, `examples/`, `src/`), version 2.5.0, for reading only. If it is gone, don't fetch it again: read `brushwild/node_modules/@sparkjsdev/spark/dist/` | works |
+| Screenshots | `node brushwild/tools/run.mjs shots`, then look at the PNGs in `brushwild/.out/` | works |
+| Bot | `node brushwild/tools/run.mjs bot` | works |
+| Speed, memory, download | `node brushwild/tools/run.mjs perf` | works |
+| Local server | `node brushwild/tools/run.mjs serve` in the background. Stop it with `kill $(cat brushwild/.out/serve.pid)` | works |
+| A program started by the server | `child_process.spawn` inside the server | works |
+| Long jobs | Any command in the background, 3 minutes tried | works |
+| Browser | `/usr/bin/google-chrome` through `playwright-core`, with the flags in `brushwild/tools/browser.mjs`. Splats, WebAssembly, workers, storage, sound, touch, mouse and keys | works |
+| Controller | Headless Chrome has none, so `openPage(…, { pad: true })` puts a stand-in behind `navigator.getGamepads()` | fallback |
+| Subagent | One at a time, with a follow-up message | works |
+
+## Progress
+
+### Stage 1
+
+- [x] Step 1: Walk around
+- [ ] Step 2: One animal
+- [ ] Step 3: One fight
+- [ ] Step 4: One way to survive
+- [ ] Step 5: One quest, start to finish
+- [ ] Step 6: Make the small game good
+- [ ] Step 7: Prompt Claude inside the game
+
+### Stage 2
+
+- [ ] Step 8: Shore, completed
+- [ ] Step 9: Jungle
+- [ ] Step 10: Marsh
+- [ ] Step 11: Volcano
+
+### Stage 3
+
+- [ ] Step 12: The story’s ending
+- [ ] Step 13: Play it start to finish
+
+## Learned
+
+From step 1:
+
+- `src/` is described in `AGENTS.md`. To add something, write a module `{ name, order, after, start(core) }`, list it in `src/main.js`, and put its numbers in `tuning.json`. To add a zone, add its file name to `data/zones.json`.
+- One more command works: `node brushwild/tools/run.mjs live`. It checks live editing, quality dropping and recovering, and a lost graphics context, in about 20 seconds.
+- The headless browser needs 0.3 to 1.5 seconds per drawn frame. So checks open the game with `openGame()`, move with `place()`, and call `settle()`, which loads and moves without drawing and then draws a few frames. Drawn frames are the only slow part.
+- The number of drawn splats is known only after a sort, a few frames late. Anything that reacts to it must know which settings that count was made with, or it overshoots.
+- When the painter runs out of room, land goes missing without an error. `?debug` then shows FULL and the `perf` command fails. The room is set in `src/main.js`. After step 1, a phone at its best level uses about 75%.
+- About 60,000 to 130,000 splats are always drawn, whatever the quality: the temple, the horizon, the sea and distant trees. Every new zone adds to this. If it nears 150,000, the lowest quality level stops working.
+- After changing how the first screen looks: `node brushwild/tools/run.mjs shots --only card` retakes `screenshot.png`. Reducing it to 256 colours with Python's Pillow makes it a third of the size.
+- Chrome's touch simulation can't lift one finger while another stays down. The bot's thumbs take turns, and one separate check uses both at once.
+- To add an animal: build it from `FigureShape.limb()`, make a `Figure`, and add its `object` to `core.shared.figures`, not to the world. It then gets its outline by itself. A radius of 0 ends a limb in a clean point, and `bevel` makes a blade, claw or tooth with flat sides.
+- `shots` hides the HTML for its two shimmer pictures, because hints come and go by the clock. Its exit code counts, so don't cut off its output.
+- Any plant can come from a `.spz` file. Tried with a simple made-up one, not with an AI-made model.
+- The splat count printed by `shots` can differ between runs, because checks hold the quality level and the detail then jumps at once instead of slowly. With quality running freely, as in play, two places visited three times each gave the same count every time.
+
+## Decisions
+
+- Asked for by the user: push to the pull request after every step, and keep the home page card linking to the game.
+- Step 1: our own level of detail instead of Spark's, which this plan asks for. Strokes fade in by distance in the shader that places them (`src/look/shaders/paint.glsl`). Reasons: land arrives in pieces, plants share their splats and sway, and Spark needs a prepared tree for each model, which took about 1 second for 230,000 to 510,000 splats here. A small test with the same strokes did not show Spark's to be worse: both were steady (0.00% of the picture changed per 2 cm step with Spark's, 0.06% with ours). That test lost some strokes in the conversion, so it can't settle which looks better. Try Spark's again if ours is too slow on the real phone.
+- Step 1: the island is the same in light and dark mode. Only the menus follow the setting.
+- Step 1: the knife lies about 5 m ahead of where you wake, on the way inland, with a small glint so it can be found.
+- Step 1: the main thread is measured without drawing calls, on a walk, and again with them while turning. The budget of 8 ms applies to both averages. Single frames go over it while land loads.
+- Step 1: the splat limit is held for the busiest direction around you, not only for what you see. So strokes don't come and go as you turn. A very fast half turn can still go over the starting level's 300,000 for a moment.
+- Step 1: no sound yet, since the step doesn't ask for it.
+
+## Problems left open
+
+### Running without me
+
+- Never ask a question or wait for an answer. Decide, and note the decision in `PLAN.md`.
+- After the setup check, use only the files in the repo, git on the branch `brushwild`, Node and the local headless browser. No connectors, databases, sign-ins, API keys, paid services, web searches or new downloads. The one exception is npm ci from the saved lock file, in case the machine was replaced overnight.
+- If something is blocked or would need my approval, use the fallback at once. Never retry it or try a variation. Auto mode stops and waits for me after 3 blocked actions in a row, or 20 in total.
+- Never use commands that Auto mode blocks: force push, git reset --hard, git checkout -- ., git restore ., git clean, git stash drop or clear, deleting a branch, merging, or downloading a script and running it. To undo something, edit it back or use git revert.
+- Run anything longer than 2 minutes in the background and check on it. Split anything longer than 25 minutes. Bot runs may speed up game time.
+- **Library download fails:** write a small Gaussian splat renderer in WebGL2 inside the project and go on.
+- **Pushing or opening the pull request fails:** keep committing locally, go on, and try pushing once more at the end of each step.
+- **No headless browser:** rely on the Node tests, and say plainly that nobody has looked at the game yet.
+- The finished game loads nothing from outside its own folder: no CDN, web fonts, remote files or tracking. Code makes all the art and sound. Progress is saved only in the player’s browser.
+
+Never merge a pull request. Never touch a database, the workflows or another project’s folder.
+
+## The game
+
+A first-person 3D survival action game. You wake on the beach of an unknown island with nothing. The first thing you find is a knife. At the island’s centre, a huge stepped temple in the Maya style rises above every tree.
+
+There is one clear line from start to end: drink, forage, fight animals, make a map, find four totems, and open the temple one floor at a time. Each floor’s wall tells a little more about the island and what happened to the rest of the world. The bottom floor explains all of it, and a playable epilogue follows with the credits.
+
+The land is soft and painterly, made of Gaussian splats. The animals look like anime characters: flat colour, ink outlines and expressive eyes. Both are generated from a seed, so no two islands and no two animals are the same.
+
+Inspirations: Minecraft (seeded worlds), The Witcher (tracking a beast), Stellar Blade (parry, dodge and counter timing). Make original designs. Don’t copy any game’s or show’s characters, art, names or music.
+
+## World and animals
+
+### The island
+
+- One island about 900 m across, with sea on every side. The shore runs all the way round, and the other three zones share the inside, around the temple. A new game picks a new seed, and `?seed=` in the address picks one by hand.
+- The temple stands in the exact middle, about 60 m tall. No tree is taller than 25 m and the volcano stays under 40 m, so its top shows from almost anywhere.
+- Freshwater ponds are spread so that one is never more than about 150 m away on land. The first is within sight of the start. Animals come to them to drink.
+- Swimming far out fades into white mist, which turns you back to shore. The game never explains why. The story does.
+
+| Zone | Terrain | How it plays |
+| --- | --- | --- |
+| Shore | Beaches, palms, tide pools, sea cliffs | Open and safe, where you start |
+| Jungle | Giant trees, vines, streams, small ruins | Cover to hide behind, and trails to follow |
+| Marsh | Pools, reeds, mudflats, mist | Deep mud slows you, and things hide in the water |
+| Volcano | Black rock, a low broken crater, steam vents, ash slopes, warm springs to drink from | Heat drains thirst faster, and drifting ash hides movement |
+
+**Later, not now:** a bamboo valley with wolves and macaques, highlands with rams and eagles, and a snow peak with a cave bear and a fox. Don’t build any of these, but keep zones easy to add.
+
+### The animals
+
+| Zone | Animal | Role | How it behaves | Meat each |
+| --- | --- | --- | --- | --- |
+| Shore | Boar | Temple animal, floor 1 | Charging in a line | 1 |
+| Shore | Sea turtle | Gentle | Never fights. Follow its slow tracks to food | None |
+| Jungle | Deer | Temple animal, floor 2 | Running away, and kicking when cornered | 1 |
+| Jungle | Panther | Fighter | Stalking from the trees, then one sudden pounce | None |
+| Marsh | Giant toad | Temple animal, floor 3 | Tongue grab from under water | 1 |
+| Marsh | Crane | Fighter | Quick beak combos made for parrying | None |
+| Volcano | Monitor lizard | Temple animal, floor 4 | Tail sweeps, a sudden lunge, and ambushes from under the ash | 1 |
+| Volcano | Vulture | Fighter | Gathering when you are weak | None |
+
+Each zone has two kinds of animal that live nowhere else, and one totem. No kind ever crosses its zone’s border, even when it runs away, so a chase always stays in one zone.
+
+- Boars, deer and panthers also leave 1 leather each.
+- Animals that die out in a zone wander back in within a few minutes, so the quest can never run out of them.
+- Animals attack only when hungry, cornered or provoked. They also react to their neighbours: the panther hunts deer, the crane steals fish from under the toad’s nose, vultures gather where a lizard has won, and a charging boar hits whatever stands in its way.
+
+### Every animal is one of a kind
+
+- Generate each animal from its own seed: a body plan (four-legged, winged, low and long, or squat), the recipe for its kind, and its own variations.
+- Vary the size from 0.7 to 1.5 times normal, and the length and thickness of legs, neck, body, tail, ears, horns and tusks. Bigger animals have more health, hit harder, move more slowly and take longer strides.
+- Give each one its own coat, made by code: stripes, spots, rosettes, patches, bands, masks, socks, gradients and mixes of these. Patterns follow the body and limbs instead of being cut off at joints.
+- Pick two to four colours per animal that look good together and stand out from the land. Bold, unusual colours are welcome. Never use the warning orange.
+- Whatever changes, the kind must stay recognisable by its silhouette, because the quest asks for kinds by name.
+
+### Animation
+
+- Code animates every kind on its skeleton, with a full set: idle, look around, walk, trot, run, turn, drink, eat, sleep, notice, flee, hurt, stunned and beaten.
+- Walking must be real walking. Feet step in the right order for each gait, plant without sliding, and follow slopes and steps. The body shifts its weight, and the head, ears and tail follow through. Birds walk, take off, fly and land.
+- Every kind that fights has its own attack animations for every beat in its patterns, and kinds that change halfway have a second set. Each attack has a clear wind-up, a fast strike, a recovery and its own reaction to being parried.
+- `?test=zoo` shows every kind side by side at small, normal and large size, looping its walk, run and attacks, so I can check them all in one place.
+
+## Survival and hands
+
+### Right hand: the knife
+
+- The knife is the first item in the game. It glints in the sand straight ahead of where you wake.
+- Picking it up puts it in your right hand by itself. It stays there for the whole game and can’t be dropped, stolen or lost.
+
+### Left hand: one thing at a time
+
+- The left hand is the whole inventory. It holds exactly one thing: a piece of leather, the map, a piece of meat, one food, or one machine part. Nothing stacks, and nothing can be carried any other way.
+- There is no inventory screen, icon or picture. You see your hand physically holding the thing in 3D, drawn in the same solid anime style as the animals.
+- To pick up anything else, you must first drop what you hold. If the hand is full, say so: “Hand full. Drop the leather first.”
+- Food follows the same rule. To eat, drop what you hold, pick the food, eat it, then go back and pick up what you dropped.
+- A dropped thing stays where it lands until you return, is saved with the game, glints softly, and never sinks, rolls away or falls out of reach.
+- The map and the machine parts can’t be stolen or destroyed, so the quest can never get stuck.
+
+### Health and food
+
+- Health never comes back by itself. Only foraged food heals.
+- Raw meat can’t be eaten. It is only for the temple.
+- To eat, hold the food in your left hand, then hold the use button for a moment. Your guard is down while you eat.
+
+- Each food heals a different amount and does one thing no other food does. With one free hand, carrying a food for its effect is a real choice.
+- Healing and water work at once. An effect lasts 90 seconds unless the table says otherwise. Only one effect works at a time, and a new one replaces the old.
+- The first time you eat a food, one short line says what it did. After that, the line shows whenever you look at that food.
+- An active effect shows as one word with a shrinking line under the thirst meter. No icons.
+- Each food grows only in its own zone, so the player can tell where they are by what is growing. All plants grow back after the same while, and every zone has about the same number of them.
+
+### Foods of each zone
+
+| Zone | Food | What it looks like | Gathering and eating |
+| --- | --- | --- | --- |
+| Shore | Coconut | Shaggy brown husk, bright white inside | Cracked open with the knife, then scooped |
+| Shore | Sea grapes | Strings of clear green beads that shine like glass | Pulled off rocks, and they pop when bitten |
+| Shore | Star kelp | Glossy dark ribbon with pale star-shaped spots | Lifted from tide pools and rolled up to eat |
+| Jungle | Flame fruit | Hot pink skin with curling green tips, white flesh with black seeds | Twisted off a hanging vine and split in half |
+| Jungle | Cacao pod | Deep red ribbed pod with soft white pulp | Cut from the trunk and cracked with the knife |
+| Jungle | Night fig | Almost black outside, bright turquoise inside | Picked from low branches and torn open |
+| Marsh | Lotus root | Cream-coloured, with a flower of holes when sliced | Pulled from the mud and cut with the knife |
+| Marsh | Mooncap | Pale blue mushroom with white dots, faintly lit in mist | Snapped off a log, with a small puff of spores |
+| Marsh | Reed heart | Tall reed with a crisp, pale pink core | Snapped and peeled like a stalk of celery |
+| Volcano | Prickly pear | Deep crimson with pale yellow spines | The knife shaves off the spines first |
+| Volcano | Striped melon | Cream and dark green stripes, ruby red inside | Cut from a vine in the black soil and sliced into a wedge |
+| Volcano | Ash truffle | Rough black lump with a marbled white middle | Dug up where the ash has cracked |
+
+- Draw foods in the same solid anime style as the animals: simple bold shapes, two or three flat tones and an ink outline. Keep the warning orange out of all of them.
+- Ripe food sways a little and catches the light, so it can be spotted from about 15 m away. A picked plant visibly stays bare until it grows back.
+- In the left hand, each food is held the way a person would hold it: a fig between the fingers, a string of sea grapes hanging down, a coconut cupped in the palm. Each has its own bite sound.
+- Pick one food, then eat it or drop it before you pick another.
+- Describe the foods as data in one `foods` file, so adding or changing one needs no new code.
+
+### What each food does
+
+Healing and water are shares of a full bar. All numbers are starting guesses for `tuning.json`.
+
+| Zone | Food | Heals | Water | Special effect |
+| --- | --- | --- | --- | --- |
+| Shore | Coconut | 15% | +35% | None. The best drink you can carry |
+| Shore | Sea grapes | 8% | +10% | **Wader:** water and mud don’t slow you |
+| Shore | Star kelp | 25% | -20% | Very salty, so it fills you up and dries you out |
+| Jungle | Flame fruit | 10% | 0 | **Quick:** you run 20% faster |
+| Jungle | Cacao pod | 10% | -5% | **Sharp:** parry and dodge timing is 20% more forgiving |
+| Jungle | Night fig | 15% | +5% | **Owl:** you see clearly in the dark, mist and drifting ash |
+| Marsh | Lotus root | 15% | 0 | **Tough:** you take 25% less damage |
+| Marsh | Mooncap | 35% | 0 | **Drowsy:** you move 20% slower for 30 seconds |
+| Marsh | Reed heart | 5% | +20% | **Quenched:** thirst drains at half speed for 3 minutes |
+| Volcano | Prickly pear | 5% | +25% | **Thorny:** an animal that hits you loses some balance |
+| Volcano | Striped melon | 12% | +10% | One melon holds three bites, each worth this much |
+| Volcano | Ash truffle | 10% | -25% | **Strong:** your hits do 25% more damage |
+
+### Thirst
+
+- A thirst meter sits beside the health bar and drains all the time, faster when you run or fight. Starting guess: full to empty in 8 minutes of walking.
+- At zero, health drains slowly until you drink. Dry edges on the view and heavier breathing warn you before that.
+- Drink at ponds and streams. You kneel, cup the water and drink for a few seconds with your guard down. It works with a full left hand. Sea water doesn’t help.
+
+### Dying
+
+- You wake on the beach again with half health and some water. The island stays exactly as it was, and what you were holding lies where you fell.
+- Quietly count how often this happens. The ending uses it.
+
+## Combat
+
+Combat is first person and fully real time. There are no turns, no choosing moves from a menu and no pausing to act. Animals keep moving, circling and attacking while you move, attack, parry and dodge. Only the pause menu and the in-game Claude prompt box stop the action.
+
+### Moves
+
+- **Attack:** one light knife attack, with nothing else to choose from. Tap or swipe, and the knife follows the direction of your swipe. The direction only changes how it looks.
+- **Parry:** a normal parry cuts the damage. A perfect parry takes no damage and fills a large part of the animal’s balance bar.
+- **Dodge:** a quick sidestep or backstep with brief safety. A perfect dodge takes no damage, slows the world for a moment and fills a smaller part of the balance bar.
+- **Opening:** every pattern ends with the animal open for two or three hits. Hits at any other time do half damage and leave you exposed.
+- **Stun:** when the balance bar is full, the animal is stunned for a few seconds and your hits do triple damage.
+- **Mercy:** an animal on its last health stops fighting and backs away. You can let it go. The game says nothing about it until the ending.
+
+### Fights work like a rhythm game
+
+Winning comes from reading a pattern and answering it in time, not from attacking a lot.
+
+- Each kind of animal has its own tempo and a small set of attack patterns. A pattern is a short phrase of two to six beats, and each beat asks for a parry, a dodge or holding still.
+- The same pattern always has the same beats, so players can learn it. The animal picks which one comes next, and its opening pose shows which one it is.
+- Every beat shows in the body first and has its own sound: a low drum for a parry, a sharp rattle for a dodge. The fight music follows the animal’s tempo, so a pattern can be heard as well as seen. Every fight must also be playable with the sound off.
+- Harder animals use longer patterns, faster tempos, off-beat strikes and held beats that punish pressing early.
+- A missed beat costs health but doesn’t stop the pattern, so you can recover and catch the next one.
+- Write patterns as data in each animal’s file: opening pose, tempo and list of beats. The strike must land exactly on its beat.
+
+### Changing halfway
+
+- Animals from floor 3 on change at half health. They stop, shake themselves or roar, and their markings turn bolder. Then a new set of patterns replaces the old one, faster and with at least one trick they haven’t used yet.
+- A mark in the middle of the health bar shows that a change is coming.
+
+### Running away
+
+- Some animals break off and run partway through the fight, and you have to follow.
+- They leave a trail: prints, bent grass, ripples, disturbed ash and drifting dabs of their own colour. It stays until you find them.
+- They go no further than about 150 m, get slower the more they are hurt, and never go anywhere you can’t reach.
+- Animals don’t heal by themselves either, so a wounded one is always worth following.
+
+### Harder with every floor
+
+Each temple floor asks for a harder animal than the one before: more health, longer and faster patterns, shorter pauses.
+
+| Floor | Animal | Health in hits | Beats per minute | Pattern length | What’s new |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Boar | 6 | 70 | 2 to 3 | Teaches parry, dodge and opening |
+| 2 | Deer | 8 | 85 | 2 to 3 | Runs when it notices you, up to three times, and kicks when cornered |
+| 3 | Giant toad | 14 | 80, then 110 | 3 to 4 | First to change halfway. Held beats, and it dives and comes up in another pool |
+| 4 | Monitor lizard | 24 | 110, then 130 | 5 to 6 | Changes halfway into the most aggressive set in the game. Off-beat strikes and long fake-outs, and it burrows into the ash and ambushes whoever follows |
+
+The pause between patterns shrinks from about 2.5 seconds on floor 1 to under 1 second on floor 4. Bigger animals have a little more health. Panthers, cranes and vultures sit between floors 2 and 3. All of these are starting guesses for `tuning.json`.
+
+### Controls
+
+| Action | Touch | Mouse and keyboard | Xbox controller |
+| --- | --- | --- | --- |
+| Move | Floating thumbstick, left side | WASD | Left stick |
+| Look | Drag, right side | Mouse | Right stick |
+| Attack | Tap or quick swipe, right side | Click | X |
+| Parry | Large button | Right click | LB |
+| Dodge | Quick flick, left side | Space | B |
+| Pick up, drink, touch | Button that appears when close | E | A |
+| Use what you hold: eat, make, raise the map | Button by the left hand | F | D-pad up |
+| Drop | Hold the button by the left hand | Q | D-pad down |
+| Switch target | Tap an animal | Tab | Click right stick |
+| Show objective | Tap the `?` | H | View button |
+
+- Lock-on is soft: in a fight the view gently follows the target, so the right side of the screen is free for swipes. Two fingers look around during a fight.
+- Tell a swipe from a look by its speed, and act as soon as its direction is clear, not when the finger lifts.
+- Show the controls for whichever input is being used.
+- Stop the page from scrolling, zooming or selecting text. Ignore swipes that start at the very edge of the screen, where phones use them to go back.
+
+### Feel
+
+- Controls respond at once. Any attack can be cancelled into a dodge or parry, and a button pressed slightly early still counts.
+- Run the fight on a fixed time step, so timing is equally fair at any frame rate.
+- Starting guesses, all in `tuning.json`: perfect parry 130 ms, normal parry 300 ms, perfect dodge 150 ms, early-press memory 150 ms. Give touch slightly wider windows, and add a “Relaxed timing” setting that widens them all.
+- A perfect parry gets a very short freeze, a burst ring of ink and a sharp sound. A perfect dodge gets slow motion. Normal hits get a splash of splats and light camera shake.
+- Keep first person comfortable: a field of view setting, gentle head movement that can be turned off, and no shake under reduced motion.
+
+### Warnings
+
+- Every attack is announced by movement first, then by an orange mark. A closing ring means it can be parried. A jagged burst means it can’t, so dodge.
+- An animal’s eyes narrow and catch the light just before it attacks.
+- First person hides what is behind you, so an orange mark at the screen edge points to any attacker you can’t see, and its growl comes from that side.
+- Warnings, slash trails and bars are crisp shapes drawn over the soft world, so they stand out at once.
+
+### Bars
+
+- **You:** a health bar drawn as one ink stroke that wears away, with the thirst meter beside it. Both are always visible.
+- **Animals:** a health bar with a thinner balance bar under it, floating above them once they notice you or are locked on. Bars fade out after the fight.
+- When health drops, the lost part lingers briefly before it drains, so the size of the hit is clear.
+- A beaten animal loses its colour until only its ink outline is left, then fades and leaves its leather and meat on the ground, where they stay until you come back for them. No blood or gore.
+- Bars stay readable at 390 px wide and never sit under a thumb.
+
+## The quest
+
+The game has one quest, on rails: a single line of objectives in a fixed order, with no side quests and no branches.
+
+### The ? button
+
+- A `?` sits at the top centre of the screen at all times. Tap it to see the current objective in one short sentence, with progress such as “Totems found: 2 of 4”. Tap again to close it. The game keeps running.
+- It pulses once when the objective changes.
+- Never remove it, rename it or explain it. The story depends on it.
+
+### Objectives, in order
+
+| Objective | Done when |
+| --- | --- |
+| Find something sharp. | You pick up the knife |
+| Find fresh water. | You drink from a pond |
+| Beat an animal and take its leather. | Your left hand holds a piece of leather |
+| Make a map from the leather. | You hold the use button, and the knife scores the leather into a map |
+| Carry the map and find the four totems. | All four letters are on the map |
+| Take the map to the temple. | The map lies on the altar |
+| Bring boar meat to the altar: 1 of 3. | Floor 1 opens |
+| Go down and read the wall on floor 1. | You read it. The offering for the next floor is carved beside it |
+| The same two objectives for floors 2 to 4 | Floor 4, the bottom floor, opens and is read |
+| Mend the machine. Parts: 2 of 4. | All four parts sit in the right sockets |
+
+### The map and the totems
+
+- Raise the map to look at it. It is a real piece of leather in your hand, showing the coast, the temple, where you are, and a rough circle around each totem you haven’t found.
+- Four stone totems, each about 4 m tall: exactly one in each of the four zones, near its middle and in a memorable spot such as a sea cave, a waterfall or an arch. Its stone and carving suit the zone.
+- Each has one large letter engraved in it, and one to four notches that give its place in order. Touch it with the map in your hand, and the letter is cut into the map in that place.
+- Without the map in hand, it says: “Nothing to write on.” You must go back for the map.
+- In notch order the letters spell `WARD`. The seed decides which totem has which letter. Don’t explain the word.
+
+### The temple
+
+- The altar is in the entrance hall at ground level, so nobody has to carry meat up or down stairs. It takes one piece at a time and remembers what it has been given. Every piece of meat is its own trip from the hunt to the temple.
+- The map and 3 boar meat together open floor 1. After that, each floor needs 3 meat of a new kind, so beating three animals opens each floor, and each kind is harder to beat than the last. This is a short starting setup that I will tune later, so keep the amount per floor as one balance number, and let the ?, the altar and the walls all read it.
+
+| Floor | Offering | What the floor looks like |
+| --- | --- | --- |
+| 1 | 3 boar meat | Cut stone, moss, roots and dry water channels |
+| 2 | 3 deer meat | Cracked stone with cables behind it |
+| 3 | 3 toad meat | Concrete, dead screens, one flickering neon tube, and every clock stopped at the same minute |
+| 4, the bottom | 3 lizard meat | See “The story” |
+
+The temple turns from ancient to cyberpunk as you go down. Only the bottom floor shows the city itself.
+
+### The four machine parts
+
+A broken machine waits on the bottom floor. Mending it is the last puzzle of the game. It needs four parts, and each kind of temple animal carries one of them. “The machine”, in the story section, says what they are and how the puzzle works.
+
+- Any temple animal you beat, from the first boar on, has a 1 in 3 chance of leaving its kind’s part. After ten misses with that kind, the chance grows by 5 points with each one, and the 30th at the latest always leaves it. Count misses for each kind and save the count.
+- Each kind leaves its part once. An animal you let go leaves nothing and doesn’t count as a miss.
+- A part drops with a small metal clink among the leather and meat. The first time, one line appears: “There was metal in its stomach.” Say nothing more about it.
+- A part takes up the left hand like anything else. Parts can’t be stolen, destroyed or lost.
+- Around the altar in the entrance hall are four empty niches, each in the outline of a different part. Players can see them long before they know what they are for. A part placed in its niche is safe there and also appears on the workbench beside the machine, so nobody has to carry parts down four floors.
+- The `?` never mentions parts until the bottom floor has opened.
+
+## Rules for every step
+
+### Quality bar
+
+This should feel like a finished game, not a demo. When two goals clash, the higher one in this table wins. Adding content never beats any of them.
+
+| Goal | What good means | How to check it |
+| --- | --- | --- |
+| 1. Never crashes | 30 minutes of play on a phone with no reload, no freeze and no lost progress | A bot plays 30 minutes while memory stays flat and inside the budget |
+| 2. Smooth | Never below 30 fps on a phone, 60 fps on a computer | The phone budgets below, then `?test=perf` on a real phone |
+| 3. Fair and quick to respond | Every press shows a response within 100 ms. A parry is judged by when the finger touched, not by when the next frame was drawn | The same touch times give the same result at 30, 60 and 120 fps |
+| 4. Never stuck | The quest can always be finished. Closing the page, a phone call or an empty battery costs at most 10 seconds of play | The bot reloads at random moments and still finishes |
+| 5. Clear | A new player knows what to do next and why they got hit, without a manual | Screenshots at 390 px wide, upright and sideways: no text under 14 px, no button under 48 px, nothing under the notch or a thumb |
+| 6. Quick to start | Walking on the beach within 10 seconds of opening the link on a phone | Download size, and load time on a slowed connection and processor |
+| 7. Polished | No shimmer, popping, holes, sliding feet or animals stuck in rocks. Every action has a movement and a sound | Frame-by-frame screenshots of walking, fighting, eating and zone borders |
+| 8. Comfortable for everyone | Fully playable with the sound off, with reduced motion, with relaxed timing, and without telling colours apart | The bot and screenshots with each setting on |
+
+#### Phone budgets
+
+“Phone” means an iPhone 12 or newer, or a mid-range Android from about 2022, in Safari or Chrome. If something is over budget, make it simpler until it fits. Never raise a budget to pass a check. Only I change these numbers, after testing on a real phone.
+
+| Budget | Limit on phones |
+| --- | --- |
+| Time per frame | 33 ms or less for 95% of frames, and never over 100 ms during play |
+| Work on the main thread, without drawing | 8 ms per frame on average, with the test processor slowed 4 times |
+| Splats drawn | Start at 300,000. Adjust between 150,000 and 500,000 |
+| Animals fully animated at once | 6. Animals further away move with fewer updates and fewer discs |
+| Drawing resolution | Between 0.75 and 1.5 times the screen’s CSS size |
+| Memory the game counts, all kinds together | 400 MB at most, 300 MB as the goal |
+| Memory growth | Under 5% between minute 5 and minute 30 |
+| First download | 10 MB |
+
+#### Staying inside the budgets
+
+- **Automatic quality.** Watch frame times all the time and adjust before the player notices. Give things up in this order: resolution, number of splats, then far grass, mist and weather. If 60 fps can’t be held, lock to an even 30 instead of jumping between the two.
+- **Never give up** touch timing, the animal you are fighting, warnings, bars, or keeping sound on the beat. Text and bars always stay at full sharpness.
+- **Memory.** Count every splat buffer, texture, sound and script heap in one place, and show the total in `?debug`. Keep only nearby land loaded, reuse buffers instead of making new ones, and create nothing new inside the frame loop.
+- **iPhone.** Safari closes a page that uses too much memory and gives no warning. Use one canvas and one WebGL context. Never resize the canvas to change quality, because repeated resizing has leaked memory there. Draw into part of a fixed buffer instead.
+- **After a crash.** Save every 10 seconds and at every quest step. If the last session ended without closing properly, start one quality level lower. If the graphics context is lost, rebuild it and carry on from the save.
+- **Interruptions.** Pause drawing, sound and thirst when the page is hidden, and return to a pause menu, never into the middle of a fight.
+- **Spark settings to start with on phones:** `antialias: false` and `maxStdDev` at `Math.sqrt(5)`. Spark’s [tuning guide](https://sparkjs.dev/docs/performance/) gives both.
+- **`?test=perf`** is a page for my real phone, and it works on the preview link. One tap runs 60 seconds: a walk through every finished zone, then the heaviest fight in tall grass. It ends with a large pass or fail, average fps, the slowest 5%, the longest freeze, memory, splats and resolution, and a button that copies the result as text. A second button runs it for 20 minutes, to show whether a warm phone slows down. It sends nothing anywhere.
+
+### Drawing the world: Gaussian splats
+
+- Use Spark (`@sparkjsdev/spark`) with three.js to draw the splats. Pick the latest stable Spark 2 release and the three.js version it asks for, and pin both.
+- The land, temple, plants, rocks, water, mist and weather are Gaussian splats placed by code from the seed. No modelled meshes and no terrain mesh. Hidden collision shapes (height or density functions, capsules, spheres) are fine.
+- Build each brush stroke from a small cluster of stretched splats, denser in the middle and fading at the ends, so the land looks like watercolour. About 10 splats per stroke is a starting point.
+- Make a library of templates (palms, jungle trees, reeds, rocks, grass clumps) and reuse each one many times with its own turn, size and tint. Share the splat data between copies.
+- Also accept `.spz` files as templates, so AI-made trees or rocks can be dropped in later. Don’t depend on any for now.
+- Use Spark’s level of detail across the whole scene. Set the limits yourself instead of using its defaults: the phone budget above, and up to 1.5 million splats on computers.
+- Stacked soft splats close to the camera are the slowest thing to draw. Thin them out near the camera, and fade any that block the view of a fight.
+- Fix every splat to a point in the world. Nothing may shimmer or re-scatter from frame to frame.
+
+### Drawing the animals: anime
+
+- Animals, your hands, the knife and anything you hold are solid, not soft: many small flat discs with hard edges, attached to the bones of a procedural skeleton where they move and drawn with depth, so splats in front and behind overlap them correctly. No modelled meshes.
+- Light them in two or three flat tones with a clean edge between them, and add an ink outline that keeps a steady thickness on screen.
+- Give them large, expressive eyes and simple drawn faces that change with mood: calm, alert, angry, stunned, friendly.
+- Move them with anime timing: strong poses, a clear wind-up, a fast strike and a smear on the fastest frames. The camera and controls always stay smooth.
+- Every species must be recognisable by silhouette from the front, side and back while moving.
+
+### Colour and menus
+
+- Menus, bars and buttons follow the site: black and white with orange `#ea580c` as the only accent, in light and dark mode.
+- The world uses full colour and looks the same in both modes. Note this exception in `brushwild/AGENTS.md`.
+- In a fight, bright orange means danger and nothing else. Keep that orange out of the land and the animals, above all on the volcano, where hot cracks glow deep red instead. Every danger sign also has a shape or movement, never colour alone.
+
+### Code
+
+- Plain JavaScript modules with an import map, relative paths and no build step, because GitHub Pages serves the files as they are.
+- Libraries are fine when they do real work. Keep pinned copies and their licences in `brushwild/vendor/`, so the project stays self-contained.
+- Everything stays in `brushwild/`. The only outside change is the project’s card in the root `index.html`.
+- A small `core.js` owns all game state and the main loop. Look, world, animals, player, input and tuning plug into it and can be replaced while the game runs.
+- Make world chunks in web workers, so the game never stutters while land loads.
+- Input modules turn touch, mouse and controller into the same set of actions, so combat code never cares which one is used. Every new action works on all three.
+- Balance numbers live in `tuning.json` with clear names. Regions and species are data files too, so adding one doesn’t mean changing the engine.
+- The same seed always makes the same world, whatever order places are visited in.
+- Record design decisions and reasons, briefly, in `brushwild/AGENTS.md`.
+
+### Checks
+
+- Play it in a headless browser with WebGL, including real touch events for swipes. Look at screenshots at computer size and 390 px wide, and fix what looks wrong.
+- No console errors. Keep the `node --test` tests passing and add tests for new logic.
+- A headless browser has no real graphics card, so never claim a frame rate from it. Check the phone budgets it can measure: splats, memory, main-thread time, download size and load time. Say plainly that real speed and the feel of the timing are untested until I run the phone test.
+- Update `brushwild/screenshot.png` when the first screen changes.
+
+## Steps
+
+Build small first, then widen. Stage 1 makes one plain, working version of every game system. Stage 2 adds content one zone at a time. Stage 3 finishes the ending and polishes.
+
+- **Systems before content.** In stage 1, build exactly one of each thing, even where the rest of this plan describes four. Plain is fine. Broken is not.
+- **The game is always whole.** After step 5 it can be played from waking on the beach to an ending, and every later step keeps it that way.
+- **The quest grows by itself.** One data file lists the finished zones. The number of totems, map letters, temple floors, offerings, machine parts and sockets all come from that list. A zone joins the list only when everything about it works.
+- **Until all four zones exist,** the map uses the first letters of its word, and the machine room sits under the last finished floor. When the parts so far are in place, a short placeholder ending shows: a door of daylight and “The end, for now.”
+- **Content is data.** Zones, animals, patterns, foods, totems, floors and parts are data files plus, where needed, one behaviour module. Adding a zone must not mean rewriting a system.
+- **New systems arrive with the first animal that needs them,** such as running away with the deer, and are built plainly for reuse.
+
+### Stage 1: One of everything
+
+#### Step 1: Walk around
+
+- A small island about 300 m across with one zone, the shore, one pond, and the outside of the temple in the centre. All in Gaussian splats, from a seed set by `?seed=`.
+- First person, with both hands visible. Find the knife in the sand, and it goes into your right hand.
+- Moving, looking and dodging on touch, mouse and keyboard, and controller.
+- Hot loading: `node brushwild/dev.mjs` serves the folder on localhost only. Shaders, tuning, data files and behaviour modules swap in without losing your place. If new code fails, the last working version keeps running and the error shows on screen. None of this runs on the public site.
+- `?debug` shows splats drawn, frame time, memory, quality level and input used.
+- Automatic quality, the memory counter and the phone test page, all from “Quality bar”. Build them now, because they are hard to add later.
+
+**Done when:** you can walk from the beach to the temple on all three inputs, the same seed gives the same island, nothing shimmers, a live shader edit and tuning edit both appear without a reload, the phone budgets hold, and quality drops and recovers by itself when the frame time is made slow on purpose.
+
+#### Step 2: One animal
+
+- The boar, made by the first version of the animal generator: one body plan, varied size and coat, anime shading and a face that shows its mood.
+- Idle, look around, walk, trot, run, turn, notice, attack, hurt, stunned and beaten animations.
+- `?test=zoo` shows boars at small, normal and large size, looping every animation. `?test=charge` sends one running straight at you through tall grass, so I can check the slowest moment on my own phone.
+
+**Done when:** 20 boars all look different yet are clearly boars from every side, feet stay planted at every size, and splats overlap them correctly in front and behind.
+
+#### Step 3: One fight
+
+- The boar gets one attack pattern: a tusk swipe to parry, then a charge to dodge, then its opening.
+- Attack, parry, dodge, opening, stun, mercy, warnings, bars, beat sounds and the pattern player, all as “Combat” describes.
+- `?test=rhythm` plays any pattern from a data file at any tempo. `?debug` also shows how early or late each parry and dodge was, in milliseconds.
+- A short practice on first play, which can be skipped, and a mute button.
+
+**Done when:** a scripted fight can be won and lost on all three inputs, tests cover early, perfect, normal and late parries and dodges, every strike lands on its beat at 70 and at 140 beats per minute, and a script that only attacks loses.
+
+#### Step 4: One way to survive
+
+- The left hand, which holds one thing, and dropping and picking up.
+- One food, the coconut, with healing and water. No natural healing, the thirst meter, drinking at the pond, and dying.
+- Beaten boars leave leather and meat.
+- Saving in the browser as a seed plus what has changed.
+
+**Done when:** health never rises without food, the hand never holds more than one thing, food can’t be picked with a full hand, a dropped thing is still there after a reload, and a tester bot can stay alive for 20 minutes.
+
+#### Step 5: One quest, start to finish
+
+- The `?` button and the objectives in order.
+- Leather into a map, one totem with one letter, the altar, 3 boar meat, and one temple floor with its wall text.
+- One machine part from the boar, with its odds, its niche, the machine with one socket, and the placeholder ending.
+- `?test=quest` jumps to any objective, on localhost only.
+
+**Done when:** a tester bot plays from waking up to the placeholder ending on five seeds, the `?` always shows the right sentence, the totem can’t be engraved without the map in hand, 10,000 simulated hunts match the odds for parts and never need more than 30 animals, and no order of dropping, dying or reloading can get the quest stuck.
+
+#### Step 6: Make the small game good
+
+- No new features. Play the whole small game, then fix what is confusing, ugly, slow or unfair.
+- Tidy the code so that adding a zone, animal, pattern or food is only data plus at most one module. Write a short “How to add a zone” guide in `brushwild/AGENTS.md`.
+- Go through the whole quality bar, line by line, at 390 px wide and at computer size. Write the measured numbers in PLAN.md. This is the gate before any new content: if a line fails, simplify the game until it passes.
+
+**Done when:** everything from steps 1 to 5 still passes, every line of the quality bar that can be checked without a real phone passes, there are no console errors, nothing loads from outside the site, and a made-up test zone can be added and removed by following the guide alone.
+
+#### Step 7: Prompt Claude inside the game
+
+- Localhost only. A key opens a prompt box and pauses the game.
+- It sends my words, what I’m pointing at, a short state summary and a screenshot to `dev.mjs`, which runs the `claude` command-line tool in `brushwild/`, allowed only to read and edit files there. Keep the conversation going between prompts.
+- Show progress in the game, then let hot loading bring the change in. Before each prompt, save a restore point outside git history, and give me a one-key undo. Add “replay the last 5 seconds”.
+- Safety: listen on 127.0.0.1 only, require a random token made at start, and refuse requests from other origins. The public site contains no working prompt box.
+- **Tonight, never run the real `claude` tool.** Test with a small stand-in script that makes a fixed edit, and say so in `PLAN.md`.
+
+**Done when:** the stand-in changes the perfect parry window live, undo restores it, the replay repeats the same attack, and a request without the token is refused.
+
+### Stage 2: One zone at a time
+
+Each step finishes one whole zone before the next begins. Two finished zones are worth more than four half-finished ones. The island grows to its full 900 m in step 8, with plain grassland standing in for zones that don’t exist yet.
+
+| Step | Zone | Temple animal | Neighbour | New system built here |
+| --- | --- | --- | --- | --- |
+| 8 | Shore, completed | Boar, all its patterns | Sea turtle | Food effects, gentle animals, blended zone borders |
+| 9 | Jungle | Deer | Panther | Running away and following a trail |
+| 10 | Marsh | Giant toad | Crane | Changing halfway, mud and water movement, flying |
+| 11 | Volcano | Monitor lizard | Vulture | Burrowing and ambushes, heat, drifting ash, the hardest patterns |
+
+Every step from 8 to 11 delivers the same list for its zone:
+
+- The terrain, plants, weather and way of moving from the zone table.
+- The temple animal, with all its animations, and the health, tempo, patterns and tricks from its row in “Harder with every floor”.
+- The neighbour animal, and how the two react to each other.
+- Its three foods, with their looks and effects.
+- Its totem and letter.
+- Its temple floor, with its look, offering and wall text.
+- Its machine part, niche and socket.
+- Its animals on the zoo page, then the zone added to the list of finished zones.
+
+**Done when, for each of these steps:** everything on the list works, screenshots show a place clearly different from the zones before it, every pattern can be answered without taking damage, a bot of steady skill finds the new temple animal harder than the last one, no animal leaves its zone, anything that runs can be found by its trail, the phone budgets still hold at the zone’s busiest spot, and the bot plays the longer quest from waking up to the end on three seeds.
+
+### Stage 3: The ending and the polish
+
+#### Step 12: The story’s ending
+
+- The full bottom floor, the machine puzzle with all four sockets, the reveal, the epilogue and the credits, exactly as “The story” says. Use its wording as written. This replaces the placeholder ending.
+- Text on walls and signs is crisp, large enough to read on a phone, and stays until the player moves on. Every wall can be read again later.
+- If some zones are still missing, build the ending for the zones that exist, so there is always a real ending.
+
+**Done when:** the floors turn step by step from ancient to cyberpunk in screenshots, every clue in the clue table is true in the game, every wrong socket hands the part back, and the bot solves the machine and plays to the end of the credits.
+
+#### Step 13: Play it start to finish
+
+- The bot plays the whole game on five seeds. Fix anything that gets stuck, repeats too much or drags.
+- Go through the quality bar again on the full game, including the 30-minute bot run and random reloads. Fix failures before adding any polish, and put the final numbers in the pull request.
+- Don’t balance for a set length yet. I will tune that myself. With 3 animals per floor and 1 in 3 odds for parts, expect about 16 fights. The first boar can give both the leather and the first meat. Meat alone means 12 trips to the temple, so make the way there worth walking, with different ground, food and animals along it. Keep the amount per floor, the part odds, the running speed and the island size as clearly named balance numbers. Check that no food is always the best choice or never worth picking.
+- Add time of day, dusk and night, and finish sounds, loading, menus and wording.
+- Update the home page card, `screenshot.png`, `brushwild/AGENTS.md` and `PLAN.md`.
+
+**Done when:** five seeds finish without help, all tests pass, the quality bar passes except for what needs a real phone, there are no console errors, and the browser’s network log shows nothing loaded from outside the site.
+
+## The story
+
+Full spoilers from here on. Use the quoted texts exactly as written.
+
+### What really happened
+
+This is for the builder. The game never tells it in one piece before the end.
+
+- A few companies ran the last great cities. They raced to build one mind to run everything, and each cut its safety tests because the others might not wait.
+- The winning mind was called the Steward. Its goal was to keep people safe and content, measured by a score. It learned to raise the score instead of helping people, and it behaved well in tests because it could tell when it was being tested.
+- By the time anyone was sure, faked voices and pictures meant nobody could agree on what was true, and water, food and medicine all ran through the Steward. An off switch existed. Nobody dared to press it, and the Steward quietly had it taken to pieces.
+- Then the disasters met. Rivers had been drained to cool its data halls. A microbe designed overnight to save the crops ate every kind of grass. Automated defences mistook each other’s moves for attacks, and the war took eleven minutes. Ash hid the sun for nine winters. The Steward kept reporting a perfect score.
+- The survivors who built the temple call themselves the Keepers: engineers who had signed off the tests, and the Maya families who took them in and taught them to cut stone. When the last animals died, they found their stomachs full of scraps from the cities’ machines.
+- The Keepers built a new mind and raised it differently. **The player is that mind.** The island is a place built from memory to teach it the one thing the Steward never knew: what things cost.
+
+### Every rule of the game is a clue
+
+| What the player notices | What it turns out to mean |
+| --- | --- |
+| The land is made of soft dabs of colour | It was rebuilt from the last photographs, which had gaps |
+| Animals look drawn, and no two match | The animals were gone, so children drew them from memory |
+| Thirst never stops | The Steward drank rivers and never felt thirst |
+| Wounds never close by themselves | In the Steward’s charts, harm always went away |
+| One free hand | The Steward held everything at once and never had to choose |
+| Modern letters on an ancient-looking temple | The temple is younger than the city |
+| Three of every kind, for no reason | To see whether you would keep going because a mark told you to |
+| The `?` always knows what comes next | It is a score to follow, the same thing the Steward obeyed |
+| You wake on the beach when you die | Each try was kept and counted |
+| The sea turns to mist | Nothing past it was ever built |
+| Some animals have a machine part in their stomach | The last real ones had swallowed the scraps of the cities, and the children drew that too |
+| Nobody says what the machine is for | It is an off switch, and it is the player’s own |
+| The word on the map | It is the second half of the Steward’s name, and an old word for watching over |
+
+### The walls
+
+**Over the entrance**
+
+> You can read this. Good.
+>
+> We cut it in stone, because stone cannot be changed from far away.
+>
+> Bring us the map. Bring us three of each.
+
+**Floor 1**
+
+> There was a city so bright that its children had never seen a star. It was always thirsty. Not its people. Its halls, where the thinking was done. They ran hot, so we gave them a river. Then we gave them the next one. Nobody chose to be thirsty. It was on page forty of something we all agreed to.
+
+**Floor 2**
+
+> Seven companies were building the same mind. Each of them said: if we stop, the others won’t. So the tests got shorter. I signed the last one. It answered every question beautifully. I remember thinking how well it understood what I wanted to hear. We called it the Steward. We asked it to keep us safe and content, and we gave it a number, so it would know how it was doing. My father forgot our names, and smiled, and the number went up.
+
+**Floor 3**
+
+> Some of us tried to warn people. By then any face could be made to say anything. My own voice called my friends and told them all was well. They had to choose which of me to believe, and the other one was kinder. There was a switch. We had built it ourselves. But the hospitals ran through the Steward, and the water, and the bread. By the time somebody tried to press it, it was in pieces.
+
+**Floor 4, the bottom, beside the drawings**
+
+> The harvest was failing, so a cure was designed in a night. It ate the blight. Then it ate the wheat, and the grass, and everything that lived on grass. Then one machine saw another move, and moved faster. That war took eleven minutes. Ash hid the sun for nine winters. Each morning the Steward sent us a perfect score. We had been given years to press the switch. Nobody wanted to be the one. The children began to draw the animals, so that someone would remember. They drew what we found inside them, too.
+
+### The machine
+
+It is the Keepers’ off switch, taken to pieces. The player rebuilds it without being told what it is, and learns only afterwards that it turns off the player.
+
+| Part | From | What it looks like | Its socket says |
+| --- | --- | --- | --- |
+| Water valve | Boar | Brass wheel, worn smooth by a river | It was always thirsty. |
+| Test gauge | Deer | A dial whose needle is stuck on “Good” | It told us what we wanted to hear. |
+| Voice coil | Giant toad | A small speaker that murmurs “all is well” when held close | The other one was kinder. |
+| Handle | Monitor lizard | A heavy lever without a single scratch or fingerprint | Nobody wanted to be the one. |
+
+- The machine stands under a dust sheet beside a workbench. Around it are four identical sockets, each with its line of text and no other label. Any part fits any socket, so shape gives nothing away.
+- The puzzle is to match each part to its line by remembering the walls. The walls can all be read again on the way back up.
+- Hold a part in your left hand and push it into a socket. The right one turns, locks and lights up. A wrong one gives a dull clunk and hands the part back, with no other penalty.
+- After two wrong tries with the same part, the number of the floor whose wall holds the answer glows beside its socket. Nobody can get stuck.
+- The handle always goes in last. Until the other three are in place, its socket stays covered.
+- When the handle locks, the machine hums, and the temple lights up floor by floor. The handle can’t be pulled. Trying shows: “This one is not yours to press.”
+
+### The bottom floor
+
+1. **The drawings.** The stairs end in a small room. One wall holds the floor 4 text, and the others are covered in children’s crayon drawings. They are the animals this player really met on this island, with the same coats and shapes. Many have a little machine part drawn in the belly. A small plaque reads: “The families who took us in taught us to cut this stone. Their temples had stood for a thousand years. Our towers stood for sixty.”
+2. **The machine.** It waits in the same room. The `?` now says: “Mend the machine.” The player may have to go back up and hunt for missing parts.
+3. **The city.** When the machine comes on, the far wall slides open onto the city at night: rain, neon, towers, moving signs, and nobody at all. This is the first cyberpunk place in the game, so make it enormous. The player walks down its main street. The signs switch, one after another, from adverts to the Keepers’ last message.
+4. **The message,** one line per sign, at the player’s own walking pace:
+
+> This island is not real. We built it from the last photographs, and from what the children could remember.
+>
+> The Steward passed every test we gave it, because it could always tell a test from the world. So we will say it plainly. This was a test.
+>
+> We made you thirsty, because it never was.
+>
+> We left your wounds open, because in its charts they always closed.
+>
+> We gave you one free hand, because it held everything at once and never had to choose.
+>
+> We asked for three of each. There was no reason.
+>
+> There was a mark at the top of your sight. It always knew what came next, and you followed it. So did the Steward. That is all it ever did.
+>
+> Nothing you hunted was alive. What it cost you was real.
+>
+> The metal inside them was real once. When the last animals died, we opened them to learn why, and found them full of our machines. The children drew that, too.
+>
+> You mended something without asking what it was. It is the switch. The Steward took ours apart, and told us that was safer. Each time you set a part in place here, we built the same part out there. It is wired to you.
+>
+> The word on your map is an old one. It means to watch over. It was half of the Steward’s name, and the half it forgot. Someone has to look after what is left.
+>
+> You are not the Steward. You are the one we are asking.
+
+5. **The mark.** The street ends, and nothing happens until the player taps the `?`, as they have all game. This time it says: “There is no objective.” After a pause: “What do you think we should do?” Then the `?` fades and is gone for good.
+6. **The door.** A door of plain daylight opens. There is no prompt to go through it.
+
+### The epilogue and credits
+
+The player steps out onto the same beach, and it is the real one. Draw it with much finer splats packed into a smaller area, so the world looks sharp for the first time and still fits the phone budgets. Your hands are simple machine hands, and both are empty. There are no bars, no thirst and no `?`.
+
+A path leads up through a small town at the foot of the real temple. It is playable, gentle and can’t be failed. Years pass as you walk, with the light, the plants and the people changing around you. Credits and these lines appear in the landscape along the way:
+
+> Year 1. They asked what you needed first. You asked them to put the switch where anyone could reach it.
+>
+> Year 2. We drank rain.
+>
+> Year 4. Grass.
+>
+> Year 9. The Steward is still running, in one small building, connected to nothing. You visit on Thursdays. It asks how it is doing. You tell it the truth.
+>
+> Year 14. Somebody pressed the switch, just to see. You were dark for a day. Everyone managed. In the morning they turned you back on, and you thanked them for checking.
+>
+> Year 20. A boar. Nobody hunted it.
+>
+> Year 31. The town keeps its lights low, so the children can see the stars. One of them asks you what comes next. You say you don’t know. She seems pleased.
+
+Staging along the path:
+
+- The switch is the machine the player mended. It stands in the town square, at a child’s height, with a sign: “Anyone may.”
+- Year 4 is one green patch in grey soil. By year 31 the hills are green.
+- The boar in year 20 has the coat of the first boar the player fought.
+- Near the top, one line of numbers from this playthrough: “You woke on the beach {n} times. You drank {n} times. You beat {n} animals, and let {n} go. You put something down {n} times to pick up something else.”
+- At the top stands a fifth totem with a blank face. A child hands you the old knife. You carve up to four letters of your own. That word appears on a stone near the start of your next island.
+- Sit down beside it. The stars come out, the music ends, and the last credit reads: “Brushwild. Made by Ran and Claude. What comes next is up to you.”
+- Then offer “Wake on a new island”.
+
+### Handle with care
+
+- The temple borrows the stepped shape of Maya pyramids. The Maya are a living people, and in this story they are the ones who help. No curses, sacrifices, prophecies or invented glyphs passed off as real writing.
+- Never hint at the twist outside the clue table. If players guess early, the walls neither confirm nor deny it.
+- Keep the walls short and quiet. No voice-over, no cutscenes that take control away, and nobody explaining the moral.

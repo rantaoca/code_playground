@@ -1,0 +1,107 @@
+// Checks the phone budgets that a computer without a graphics card can check: work on the main thread with the processor
+// slowed 4 times, splats, memory, download and load time. It says nothing about real frame rates.
+import { COMPUTER, launch, PHONE, PHONE_SIDE } from './browser.mjs';
+import { openGame, place, settle, startServer } from './game.mjs';
+import { VIEWS } from './shots.mjs';
+
+const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
+const LIMITS = { work: 8, splats: 500000, memory: 400e6, download: 10e6, load: 10000 };
+
+// The software renderer is slow per pixel. Our own work and the number of splats don't depend on the pixels.
+const fewPixels = (page) => page.evaluate(() => { const { quality } = /** @type {any} */ (window).brushwild.shared; quality.levels = quality.levels.map((l) => ({ ...l, scale: 0.12 })); });
+
+export async function perf() {
+  const server = await startServer(), rows = [];
+  let bad = 0;
+  const row = (name, value, limit, text) => { const ok = limit === null || value <= limit; if (!ok) bad++; rows.push(`${ok ? 'ok  ' : 'OVER'}  ${name.padEnd(44)} ${text}`); console.log(rows.at(-1)); };
+
+  // First, one after the other, so that nothing else takes processor time.
+  let browser = await launch();
+  try {
+    {
+      // Loading on a slow connection (4G: 9 Mbit/s, 85 ms) with a slowed processor.
+      const started = Date.now();
+      const slow = async ({ page, cdp }) => {
+        await page.addInitScript(() => { /** @type {any} */ (window).brushwildQuiet = true; });
+        await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 85, downloadThroughput: 9e6 / 8, uploadThroughput: 3e6 / 8 });
+        await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+      };
+      const { page, log, context } = await openGame(browser, server, 'seed=perf', PHONE, { before: slow });
+      await page.waitForFunction(() => !(/** @type {HTMLButtonElement} */ (document.querySelector('#start')).disabled));
+      const ms = Date.now() - started;
+      row('Ready to walk, 4G and processor slowed 4x', ms, LIMITS.load, `${(ms / 1000).toFixed(1)} s without drawing`);
+      // The local server sends files as they are. GitHub Pages compresses text, so there the download is smaller.
+      row('First download', log.bytes, LIMITS.download, `${(log.bytes / 1e6).toFixed(1)} MB before compression, ${log.requests.length} files`);
+      if (log.problems().length) { bad++; console.error(log.problems()); }
+      await context.close();
+    }
+
+    // Walk to the temple with the processor slowed 4 times.
+    const { page, cdp, context } = await openGame(browser, server, 'seed=perf&quality=3', PHONE);
+    await page.evaluate(() => { const c = /** @type {any} */ (window).brushwild; c.setMode('play'); });
+    await wait(1500);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+    const walk = await page.evaluate(async () => {
+      const c = /** @type {any} */ (window).brushwild, { island } = c.shared.scene, p = c.state.player, input = c.get('input');
+      const work = [], heap = [];
+      let next = 1;
+      const off = c.on('worked', (ms) => work.push(ms));
+      // Uses the real loop, so land loads while walking, as in the game.
+      c.use({ name: 'steer', order: 15, start: () => ({ step(dt) {
+        const goal = island.path[Math.min(next, island.path.length - 1)], turn = Math.atan2(-(goal.x - p.x), -(goal.z - p.z)) - p.yaw;
+        if (Math.hypot(goal.x - p.x, goal.z - p.z) < 2) next++;
+        p.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * 4 * dt; input.x = 0; input.z = 1;
+      } }) });
+      c.speed = 2;
+      const until = performance.now() + 10000;
+      while (performance.now() < until && next < island.path.length) { await new Promise((r) => { setTimeout(r, 250); }); heap.push(/** @type {any} */ (performance).memory.usedJSHeapSize); }
+      off();
+      work.sort((a, b) => a - b);
+      return { mean: work.reduce((a, b) => a + b, 0) / work.length, p95: work[Math.floor(work.length * 0.95)], worst: work.at(-1), frames: work.length, far: Math.hypot(p.x - island.start.x, p.z - island.start.z) };
+    });
+    row('Main thread per frame, processor slowed 4x', walk.mean, LIMITS.work, `${walk.mean.toFixed(1)} ms on average, 95% under ${walk.p95.toFixed(1)}, worst ${walk.worst.toFixed(1)} (${walk.frames} frames, ${walk.far.toFixed(0)} m walked)`);
+    await context.close();
+
+    // The same with drawing calls included. The software renderer runs in another process, so this is still our own work.
+    const draw = await openGame(browser, server, 'seed=perf&quality=3', PHONE);
+    await fewPixels(draw.page);
+    await place(draw.page, VIEWS.inland);
+    await settle(draw.page, { draw: 2 });
+    await draw.cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+    const calls = await draw.page.evaluate(async () => {
+      const c = /** @type {any} */ (window).brushwild, list = [];
+      let now = c.lastTime;
+      for (let i = 0; i < 40; i++) { c.state.player.yaw += 0.02; c.frame(now += 16.7); list.push(c.work); await new Promise((r) => { setTimeout(r, 30); }); }
+      return list.reduce((a, b) => a + b, 0) / list.length;
+    });
+    row('  with drawing calls', calls, LIMITS.work, `${calls.toFixed(1)} ms on average, 40 frames while turning`);
+    await draw.context.close();
+  } finally { await browser.close(); }
+
+  browser = await launch();
+  try {
+    await Promise.all([
+      // Splats and memory at the heaviest places, on the best quality level a phone can reach.
+      ...[['phone', PHONE, 1], ['phone on its side', PHONE_SIDE, 1], ['phone, starting level', PHONE_SIDE, 3], ['computer', COMPUTER, 1]].map(async ([name, device, level]) => {
+        const { page, context } = await openGame(browser, server, `seed=perf&quality=${level}`, device);
+        await fewPixels(page);
+        let most = 0, memory = null, held = 0;
+        for (const view of ['start', 'grass', 'temple']) {
+          await place(page, VIEWS[view]);
+          const { active } = await settle(page, { draw: 5 }); // jumping somewhere is sudden, so let the strokes settle to the limit first
+          most = Math.max(most, active);
+          held = await page.evaluate(() => { const { painter } = /** @type {any} */ (window).brushwild.shared; return Math.max(painter.splatsHeld / painter.pages / 1024, painter.full ? 2 : 0); });
+          const now = await page.evaluate(() => { /** @type {any} */ (window).gc?.(); return /** @type {any} */ (window).brushwild.shared.memory(); });
+          if (!memory || now.total > memory.total) memory = now;
+        }
+        const limit = name === 'computer' ? 1500000 : level === 3 ? 300000 : LIMITS.splats, mb = (b) => Math.round(b / 1e6);
+        row(`Most splats, ${name}`, most, limit, `${Math.round(most / 1000)}k of ${Math.round(limit / 1000)}k`);
+        row(`Room for strokes, ${name}`, held, 1, held > 1 ? 'ran out' : `${Math.round(held * 100)}% used`);
+        row(`Memory, ${name}`, memory.total, name === 'computer' ? null : LIMITS.memory, `${mb(memory.total)} MB: pictures ${mb(memory.parts.textures)}, targets ${mb(memory.parts.targets)}, buffers ${mb(memory.parts.buffers)}, scripts ${mb(memory.parts.scripts)}, workers ${mb(memory.parts.workers)}`);
+        await context.close();
+      }),
+    ]);
+  } finally { await browser.close(); await server.close(); }
+  console.log('Real speed on a phone is untested here: open ?test=perf on one.');
+  return bad ? 1 : 0;
+}

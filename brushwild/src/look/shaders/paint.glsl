@@ -1,0 +1,108 @@
+// Runs once per splat before each sort: works out where splat `index` is and how it looks right now.
+// Everything here depends only on fixed data, the camera's position and the time, so nothing can re-scatter.
+uniform highp usampler2D strokes;   // every splat in memory, 16 bytes each, 1024 to a page
+uniform highp usampler2D blocks;    // what to draw: 64 splats per entry
+uniform highp sampler2D copies;     // where each patch or plant stands, 4 texels each
+uniform vec3 eye;
+uniform vec3 mistColour;
+uniform float detail, clock, wind, mistReach, painted, farPlants;
+uniform vec4 shades[8];              // animals: where they stand, and the way they face divided by half their length
+uniform int shadeCount;
+
+// Splats are drawn from far to near. This moves one splat back in that order: washes go under the strokes on top of them.
+float sortBias = 0.0;
+vec4 biasedDepth(float metric) { return floatToVec4(metric + sortBias); }
+#define floatToVec4(metric) biasedDepth(metric)
+
+void paint(int index, out Gsplat splat) {
+  splat.flags = 0u;
+  splat.index = index;
+  int entry = index >> 6, within = index & 63;
+  uvec2 block = texelFetch(blocks, ivec2(entry & 255, entry >> 8), 0).xy;
+  int copy = int(block.y & 0xffffu), local = int(block.y >> 16) * 64 + within;
+  ivec2 at = ivec2((copy & 255) * 4, copy >> 8);
+  vec4 place = texelFetch(copies, at, 0);                  // position, size
+  vec4 turn = texelFetch(copies, at + ivec2(1, 0), 0);     // cosine and sine of the turn, reach, inner reach
+  vec4 tint = texelFetch(copies, at + ivec2(2, 0), 0);     // colour, sort bias
+  vec4 more = texelFetch(copies, at + ivec2(3, 0), 0);     // splats, splats per stroke, movement, kind
+  int count = int(more.x), each = int(more.y);
+  if (local >= count) return;
+
+  int source = int(block.x) + within;
+  uvec4 packed = texelFetch(strokes, ivec2(source & 2047, source >> 11), 0);
+  unpackSplatEncoding(packed, splat.center, splat.scales, splat.quaternion, splat.rgba, vec4(0.0, 1.0, LN_SCALE_MIN, LN_SCALE_MAX));
+  float alpha = splat.rgba.a * 2.0, tall = max(0.0, splat.center.y) * place.w;
+
+  // Turn around the vertical axis, grow, and stand in place.
+  vec3 c = splat.center * place.w;
+  c = vec3(turn.x * c.x + turn.y * c.z, c.y, turn.x * c.z - turn.y * c.x);
+  vec3 world = c + place.xyz;
+  vec2 halfTurn = vec2(sqrt(max(0.0, 0.5 + 0.5 * turn.x)), sqrt(max(0.0, 0.5 - 0.5 * turn.x)) * (turn.y < 0.0 ? -1.0 : 1.0));
+  splat.quaternion = quatQuat(vec4(0.0, halfTurn.y, 0.0, halfTurn.x), splat.quaternion);
+  splat.scales *= place.w;
+
+  int kind = int(more.w);
+  if (kind == 1) {            // Plants: lean with the breeze, more the higher up they are.
+    float gust = sin(clock * 0.9 + world.x * 0.11 + world.z * 0.07) * 0.6 + sin(clock * 2.1 + world.x * 0.6 - world.z * 0.4) * 0.4;
+    float reachUp = more.z * tall * wind;
+    world.xz += vec2(0.9, 0.45) * gust * reachUp;
+    world.y -= abs(gust) * reachUp * 0.12;
+  } else if (kind == 2) {     // Open water: a slow swell.
+    world.y += (sin(clock * 0.55 + world.x * 0.09 + world.z * 0.05) + sin(clock * 0.8 - world.x * 0.04 + world.z * 0.13)) * 0.045 * wind;
+  } else if (kind == 3) {     // Foam: washes up the beach and slides back.
+    float wash = sin(clock * 0.5 + (world.x + world.z) * 0.045);
+    world.xz += tint.xy * wash * 0.75 * wind;
+    alpha *= 0.72 + 0.28 * wash;
+    tint.rgb = vec3(1.0);
+  }
+
+  // Under an animal the ground lies in its shadow, and tall grass gives way.
+  float shade = 0.0;
+  if (kind <= 1) for (int i = 0; i < shadeCount; i++) {
+    vec2 d = world.xz - shades[i].xy, l = shades[i].zw;
+    float along = dot(d, l), across = (d.x * l.y - d.y * l.x) * 2.1, e = along * along + across * across;
+    if (e > 2.2) continue;
+    shade = max(shade, 1.0 - smoothstep(0.25, 1.35, e));
+    if (kind == 1) {
+      float push = tall * (1.0 - smoothstep(0.3, 2.2, e));
+      world.xz += d / (length(d) + 0.05) * push * 0.42;
+      world.y -= push * 0.22;
+    }
+  }
+
+  float far = distance(world, eye), reach = turn.z * detail, inner = turn.w * detail;
+  if (kind == 1 && reach < 200.0) reach *= farPlants;
+  // Strokes join one by one as you come closer: first in the list, first to appear.
+  float rank = float(local / each * each) / float(count);
+  float grown = clamp((reach - far) / (0.32 * reach) * 1.3 - rank, 0.0, 0.3) / 0.3;
+  grown *= grown * (3.0 - 2.0 * grown);
+  // Plants and sea in the distance are always there, but at low quality they use fewer strokes, each a little larger.
+  if (turn.z > 9000.0 && kind != 0 && detail < 0.8) {
+    float keep = mix(1.0, max(detail * 1.25, 0.3), smoothstep(25.0, 80.0, far)), order = fract(float(local / each) * 0.618034);
+    grown *= smoothstep(0.0, 0.12, keep * 1.12 - order);
+    splat.scales *= inversesqrt(max(keep, 0.4));
+  }
+  if (inner > 0.0) grown *= smoothstep(inner * 0.45, inner, far);
+  // The first time land appears, it is painted in from near to far.
+  grown *= smoothstep(0.0, 1.0, painted * 1.3 - far * 0.0025 - rank * 0.25);
+  // Things right in front of your eyes thin out, so they never cover the view.
+  if (kind == 1 || kind == 4) grown *= smoothstep(0.35, 1.5, far);
+  alpha *= grown;
+  if (alpha < 0.012) return;
+
+  float mist = 1.0 - exp(-far * far / (mistReach * mistReach));
+  vec3 colour = clamp(splat.rgba.rgb * tint.rgb, 0.0, 1.0);
+  colour *= mix(vec3(1.0), vec3(0.56, 0.58, 0.76), shade);
+  splat.rgba = vec4(mix(colour, mistColour, mist), alpha);
+  sortBias = tint.a;
+  // A splat has one depth, that of its middle. So land in front of an animal would rise over its feet. Land goes back
+  // along the line of sight by its own size, and grows to match, which looks the same but lies behind what stands on it.
+  if (kind == 0) {
+    float back = min(max(splat.scales.x, splat.scales.z) * 2.0 + 0.1, 6.0), grow = (far + back) / far;
+    world = eye + (world - eye) * grow;
+    splat.scales *= grow;
+    sortBias -= back;
+  }
+  splat.center = world;
+  splat.flags = GSPLAT_FLAG_ACTIVE;
+}

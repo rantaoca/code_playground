@@ -1,0 +1,20 @@
+{
+  "name": "brushwild",
+  "private": true,
+  "type": "module",
+  "description": "A seeded first-person island game. The site needs no install: this file is for the vendored libraries and the test tools.",
+  "scripts": {
+    "test": "node tools/run.mjs test"
+  },
+  "dependencies": {
+    "@sparkjsdev/spark": "2.5.0",
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.180.0",
+    "pixelmatch": "8.0.0",
+    "playwright-core": "1.66.1",
+    "pngjs": "7.0.0",
+    "typescript": "7.1.2"
+  }
+}

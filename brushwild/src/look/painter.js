@@ -1,0 +1,228 @@
+// Holds every splat in one texture and tells Spark which ones to draw, as a single object.
+// - A patch is a list of splats in memory: a piece of land, or one layer of a plant template.
+// - A copy puts a patch somewhere, with its own turn, size and tint. Copies share the patch's splats.
+// - A group is copies that are loaded and culled together.
+// Level of detail is a fade by distance (shaders/paint.glsl), so nothing pops and nothing depends on where you look.
+import * as THREE from 'three';
+import { dyno, SplatGenerator } from '@sparkjsdev/spark';
+
+const PAGE = 1024, WIDTH = 2048, BLOCK = 64, COPY_FLOATS = 16;
+const KIND = { still: 0, plant: 1, water: 2, foam: 3, solid: 4 };
+
+export class Painter {
+  constructor(renderer, { capacity, drawn, copies }) {
+    this.renderer = renderer;
+    this.pages = Math.ceil(capacity / PAGE);
+    this.freePages = Array.from({ length: this.pages }, (_, i) => this.pages - 1 - i);
+    this.maxBlocks = Math.ceil(drawn / BLOCK / 256) * 256;
+    this.maxCopies = Math.ceil(copies / 256) * 256;
+    this.freeCopies = Array.from({ length: this.maxCopies }, (_, i) => this.maxCopies - 1 - i);
+    this.copyData = new Float32Array(this.maxCopies * COPY_FLOATS);
+    this.copyRadius = new Float32Array(this.maxCopies);
+    this.copyPatch = new Array(this.maxCopies).fill(null);
+    this.copyFaces = new Array(this.maxCopies).fill(null); // for walls: the way they face, seen from the middle of the island
+    this.blockData = new Uint32Array(this.maxBlocks * 2);
+    this.groups = new Set();
+    this.uploads = [];
+    this.changed = true;
+    this.dirtyCopies = [Infinity, -1];
+    this.seen = { x: 1e9, y: 0, z: 0, fx: 0, fy: 0, fz: 0, detail: 0 };
+    this.around = { x: 1e9, z: 0, detail: 0, groups: 0, wait: 0, most: 1, ways: new Float64Array(24).fill(1) };
+    this.planes = new Float32Array(12);
+    this.blockCount = 0;
+    this.splatsHeld = 0;
+    this.full = 0; // how often something didn't fit
+
+    const texture = (data, w, h, format, type, internal) => {
+      const t = new THREE.DataTexture(data, w, h, format, type);
+      t.internalFormat = internal;
+      t.needsUpdate = true;
+      return t;
+    };
+    const rows = Math.ceil(this.pages * PAGE / WIDTH);
+    this.strokes = texture(null, WIDTH, rows, THREE.RGBAIntegerFormat, THREE.UnsignedIntType, 'RGBA32UI');
+    this.strokes.source.dataReady = false; // Reserve the memory only. Pages arrive one at a time.
+    this.blocks = texture(this.blockData, 256, this.maxBlocks / 256, THREE.RGIntegerFormat, THREE.UnsignedIntType, 'RG32UI');
+    this.copies = texture(this.copyData, 1024, this.maxCopies / 256, THREE.RGBAFormat, THREE.FloatType, 'RGBA32F');
+    this.bytes = WIDTH * rows * 16 + this.blockData.byteLength * 2 + this.copyData.byteLength * 2;
+
+    this.uniforms = {
+      strokes: { value: this.strokes }, blocks: { value: this.blocks }, copies: { value: this.copies },
+      eye: { value: new THREE.Vector3() }, mistColour: { value: new THREE.Color() }, detail: { value: 1 }, clock: { value: 0 },
+      wind: { value: 1 }, mistReach: { value: 260 }, painted: { value: 0 }, farPlants: { value: 1 },
+      shades: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, shadeCount: { value: 0 },
+    };
+    this.object = new SplatGenerator({ numSplats: 0 });
+    this.object.frustumCulled = false;
+  }
+
+  // Replaces the shader. Called again on a live edit.
+  setShader(glsl) {
+    this.object.generator = dyno.dynoBlock({ index: 'int' }, { gsplat: dyno.Gsplat }, ({ index }) => new dyno.Dyno({
+      inTypes: { index: 'int' }, outTypes: { gsplat: dyno.Gsplat }, inputs: { index },
+      generate: ({ inputs, outputs }) => ({
+        globals: [dyno.defineGsplat, glsl], uniforms: this.uniforms, statements: [`paint(${inputs.index}, ${outputs.gsplat});`],
+      }),
+    }).outputs);
+    this.object.updateVersion();
+  }
+
+  // Reserves memory for a patch. Its splats are sent to the graphics card a few pages per frame.
+  addPatch({ words, count, perStroke, radius }) {
+    const need = Math.ceil(count / PAGE);
+    if (need > this.freePages.length) return null;
+    const patch = { count, perStroke, radius, pages: this.freePages.splice(this.freePages.length - need, need), waiting: need, users: 0 };
+    for (let i = 0; i < need; i++) this.uploads.push({ patch, page: patch.pages[i], words, from: i * PAGE * 4 });
+    this.splatsHeld += need * PAGE;
+    return patch;
+  }
+
+  removePatch(patch) {
+    this.uploads = this.uploads.filter((u) => u.patch !== patch);
+    this.freePages.push(...patch.pages);
+    this.splatsHeld -= patch.pages.length * PAGE;
+    patch.pages = [];
+  }
+
+  addGroup({ x, z, radius, reach = 1e4, margin = 0 }) {
+    const group = { x, z, radius, reach, margin, copies: [], patches: [] };
+    this.groups.add(group);
+    return group;
+  }
+
+  addCopy(group, patch, { x, y, z, yaw = 0, size = 1, tint = [1, 1, 1], reach = 1e4, inner = 0, bias = 0, kind = 'still', sway = 0, faces = null }) {
+    const id = this.freeCopies.pop();
+    if (id === undefined) { this.full++; return; }
+    this.copyData.set([x, y, z, size, Math.cos(yaw), Math.sin(yaw), reach, inner, tint[0], tint[1], tint[2] ?? 1, bias, patch.count, patch.perStroke, sway, KIND[kind]], id * COPY_FLOATS);
+    this.copyRadius[id] = patch.radius * size;
+    this.copyPatch[id] = patch;
+    this.copyFaces[id] = faces;
+    group.copies.push(id);
+    this.dirtyCopies[0] = Math.min(this.dirtyCopies[0], id);
+    this.dirtyCopies[1] = Math.max(this.dirtyCopies[1], id);
+    this.changed = true;
+  }
+
+  removeGroup(group) {
+    if (!this.groups.delete(group)) return;
+    for (const id of group.copies) { this.copyPatch[id] = null; this.freeCopies.push(id); }
+    for (const patch of group.patches) this.removePatch(patch);
+    this.changed = true;
+  }
+
+  // Writes part of a texture without creating anything. Three.js would send the whole texture.
+  write(texture, x, y, w, h, format, type, data, offset) {
+    const { renderer } = this, gl = /** @type {WebGL2RenderingContext} */ (renderer.getContext());
+    if (!(/** @type {any} */ (renderer.properties.get(texture)).__webglTexture)) renderer.initTexture(texture);
+    renderer.state.activeTexture(gl.TEXTURE0);
+    renderer.state.bindTexture(gl.TEXTURE_2D, /** @type {any} */ (renderer.properties.get(texture)).__webglTexture);
+    gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, null);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, w, h, format, type, data, offset);
+    renderer.state.unbindTexture();
+  }
+
+  upload(pages) {
+    const gl = /** @type {WebGL2RenderingContext} */ (this.renderer.getContext());
+    for (let i = 0; i < pages && this.uploads.length; i++) {
+      const { patch, page, words, from } = this.uploads.shift();
+      const splats = Math.min(PAGE, (words.length - from) / 4);
+      this.write(this.strokes, (page % 2) * PAGE, page >> 1, splats, 1, gl.RGBA_INTEGER, gl.UNSIGNED_INT, words, from);
+      if (--patch.waiting === 0) this.changed = true;
+    }
+    if (this.dirtyCopies[1] >= 0) {
+      const first = this.dirtyCopies[0] >> 8, last = this.dirtyCopies[1] >> 8;
+      this.write(this.copies, 0, first, 1024, last - first + 1, gl.RGBA, gl.FLOAT, this.copyData, first * 1024 * 4);
+      this.dirtyCopies[0] = Infinity; this.dirtyCopies[1] = -1;
+    }
+  }
+
+  // A wall is out of sight from anywhere behind the middle of the temple.
+  hidden(id, x, z) {
+    const f = this.copyFaces[id];
+    return f !== null && f.x * x + f.z * z < 0;
+  }
+
+  // How much more there is to draw in the busiest direction than straight ahead. The limit then holds
+  // whichever way you turn, and strokes don't come and go as you look around.
+  crowd(camera, detail) {
+    const e = camera.matrixWorld.elements, x = e[12], y = e[13], z = e[14], c = this.around, WAYS = c.ways.length;
+    if (--c.wait < 0 && ((x - c.x) ** 2 + (z - c.z) ** 2 > 12 || Math.abs(detail - c.detail) > 0.1 || this.groups.size !== c.groups)) {
+      c.x = x; c.z = z; c.detail = detail; c.groups = this.groups.size; c.wait = 30; // at most twice a second
+      const ways = c.ways.fill(0), data = this.copyData;
+      const half = Math.atan(camera.aspect / camera.projectionMatrix.elements[5]) * WAYS / (Math.PI * 2);
+      let every = 0;
+      for (const group of this.groups) {
+        if (Math.hypot(group.x - x, group.z - z) - group.radius > group.reach * detail) continue;
+        for (const id of group.copies) {
+          if (this.hidden(id, x, z)) continue;
+          const o = id * COPY_FLOATS, cx = data[o] - x, cz = data[o + 2] - z, r = this.copyRadius[id], reach = data[o + 6] * detail;
+          const far = Math.sqrt(cx * cx + (data[o + 1] - y) ** 2 + cz * cz);
+          if (far - r > reach) continue;
+          const splats = data[o + 12] * Math.min(1, (reach - far) / (0.32 * reach) * 1.3);
+          if (splats <= 0) continue;
+          if (far < r) { every += splats; continue; }
+          const middle = (Math.atan2(cx, cz) / (Math.PI * 2) + 1) * WAYS;
+          for (let i = Math.ceil(middle - half); i <= middle + half; i++) ways[i % WAYS] += splats;
+        }
+      }
+      for (let i = 0; i < WAYS; i++) ways[i] += every + 1;
+      c.most = Math.max(...ways);
+    }
+    const now = (Math.atan2(-e[8], -e[10]) / (Math.PI * 2) + 1) * WAYS, i = Math.floor(now), t = now - i;
+    // The guess exaggerates, since wide pieces show from many sides. The power was matched to real counts.
+    return Math.min(1.6, (c.most / (c.ways[i % WAYS] * (1 - t) + c.ways[(i + 1) % WAYS] * t)) ** 0.33);
+  }
+
+  // Chooses what to draw. Only does the work after the camera moved or turned a little, or something loaded.
+  choose(camera, detail, turning) {
+    const e = camera.matrixWorld.elements, s = this.seen, x = e[12], y = e[13], z = e[14], fx = -e[8], fy = -e[9], fz = -e[10];
+    const moved = (x - s.x) ** 2 + (y - s.y) ** 2 + (z - s.z) ** 2;
+    if (!this.changed && moved < 0.09 && fx * s.fx + fy * s.fy + fz * s.fz > 0.9988 && Math.abs(detail - s.detail) < 0.01) return false;
+    s.x = x; s.y = y; s.z = z; s.fx = fx; s.fy = fy; s.fz = fz; s.detail = detail;
+    this.changed = false;
+
+    // The four sides of the view, each pointing inwards.
+    const p = camera.projectionMatrix.elements, tx = 1 / p[0], ty = 1 / p[5], P = this.planes;
+    for (let i = 0; i < 4; i++) {
+      const horizontal = i < 2, sign = i % 2 ? -1 : 1, t = horizontal ? tx : ty, l = 1 / Math.hypot(1, t), a = horizontal ? 0 : 4;
+      P[i * 3] = (e[a] * sign + fx * t) * l; P[i * 3 + 1] = (e[a + 1] * sign + fy * t) * l; P[i * 3 + 2] = (e[a + 2] * sign + fz * t) * l;
+    }
+    const spare = 0.13 + Math.min(0.26, turning * 0.1), data = this.copyData, radii = this.copyRadius, out = this.blockData;
+    let n = 0;
+    for (const group of this.groups) {
+      const gx = group.x - x, gz = group.z - z, flat = Math.sqrt(gx * gx + gz * gz);
+      if (flat - group.radius > group.reach * detail) continue;
+      for (const id of group.copies) {
+        const patch = this.copyPatch[id];
+        if (patch.waiting > 0 || this.hidden(id, x, z)) continue;
+        const o = id * COPY_FLOATS, cx = data[o] - x, cy = data[o + 1] - y, cz = data[o + 2] - z, r = radii[id];
+        const far = Math.sqrt(cx * cx + cy * cy + cz * cz), reach = data[o + 6] * detail;
+        if (far - r > reach) continue;
+        const slack = r + far * (spare + group.margin);
+        if (cx * P[0] + cy * P[1] + cz * P[2] < -slack || cx * P[3] + cy * P[4] + cz * P[5] < -slack
+          || cx * P[6] + cy * P[7] + cz * P[8] < -slack || cx * P[9] + cy * P[10] + cz * P[11] < -slack) continue;
+        // The strokes of this copy that could show at its nearest point. The shader does the exact fade.
+        const share = Math.min(1, (reach - Math.max(0, far - r)) / (0.32 * reach) * 1.3);
+        const blocks = Math.ceil(patch.count * share / BLOCK);
+        if (n + blocks > this.maxBlocks) { this.full++; break; }
+        for (let b = 0; b < blocks; b++, n++) {
+          out[n * 2] = patch.pages[b >> 4] * PAGE + (b & 15) * BLOCK;
+          out[n * 2 + 1] = id | (b << 16);
+        }
+      }
+    }
+    this.blockCount = n;
+    const gl = /** @type {WebGL2RenderingContext} */ (this.renderer.getContext());
+    if (n) this.write(this.blocks, 0, 0, 256, Math.ceil(n / 256), gl.RG_INTEGER, gl.UNSIGNED_INT, out, 0);
+    this.object.numSplats = n * BLOCK;
+    this.object.updateMappingVersion();
+    return true;
+  }
+
+  dispose() {
+    this.strokes.dispose(); this.blocks.dispose(); this.copies.dispose();
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "name": "Shore",
+  "palette": {
+    "sand": "#f3e3c6", "sandWarm": "#ecd0a8", "sandShade": "#cdb7b0", "wetSand": "#cfae92", "shell": "#fdf6ea",
+    "grassSun": "#cfd07a", "grass": "#9db75c", "grassDeep": "#5f8a51", "grassCool": "#4c7d6c", "straw": "#e0cf92",
+    "earth": "#dfc49a", "earthShade": "#b79a86",
+    "rock": "#b3a79f", "rockSun": "#e2d6c4", "rockShade": "#77748c", "moss": "#8ba262",
+    "shadow": "#5f6a96", "shadowGreen": "#3f6470",
+    "foam": "#fffdf6", "seaShallow": "#b5e3d6", "sea": "#5cbcbd", "seaDeep": "#2f8aa8", "seaFar": "#9ccbd6",
+    "pond": "#8fc6c4", "pondDeep": "#3f7f8a", "pondSky": "#dcefee"
+  },
+  "placed": [
+    { "kind": "palm", "ahead": 7.5, "across": -6.2, "size": 1.05, "variant": 1, "yaw": 2.5 },
+    { "kind": "palm", "ahead": 13, "across": -9.5, "size": 1.25, "variant": 0, "yaw": 0.6 },
+    { "kind": "palm", "ahead": 17, "across": 12.5, "size": 1.1, "variant": 2, "yaw": -2.2 },
+    { "kind": "palm", "ahead": 38, "across": 20, "size": 1.2, "variant": 0, "yaw": -1.7 },
+    { "kind": "palm", "ahead": 42, "across": 14.5, "size": 0.95, "variant": 1, "yaw": -2.6 },
+    { "kind": "palm", "ahead": 40, "across": -12, "size": 1.15, "variant": 2, "yaw": 1.9 },
+    { "kind": "rock", "ahead": 10, "across": 5.6, "size": 0.9, "variant": 0 },
+    { "kind": "rock", "ahead": 11.4, "across": 6.9, "size": 0.5, "variant": 1 },
+    { "kind": "log", "ahead": 6.5, "across": 3.1, "size": 1, "variant": 0, "yaw": 1.2 },
+    { "kind": "bush", "ahead": 12, "across": -8.6, "size": 1.1, "variant": 0 },
+    { "kind": "bush", "ahead": 15.5, "across": 11, "size": 1.2, "variant": 1 },
+    { "kind": "rock", "ahead": 19, "across": 14, "size": 0.7, "variant": 1 },
+    { "kind": "rock", "ahead": 41, "across": 8, "size": 1.2, "variant": 2 }
+  ],
+  "animals": [
+    { "kind": "boar", "ahead": 46, "across": -5, "roam": 9 },
+    { "kind": "boar", "ahead": 60, "across": 24, "roam": 13 },
+    { "kind": "boar", "ahead": 82, "across": -26, "roam": 14 }
+  ],
+  "plants": [
+    { "kind": "palm", "variants": 3, "spacing": 7.5, "chance": 0.42, "clump": 26, "inland": [14, 58], "size": [0.75, 1.3], "vary": 0.07, "tall": true, "solid": 0.32, "shade": [3.4, 8.5], "pathGap": 2.6, "cliff": false },
+    { "kind": "tree", "variants": 3, "spacing": 10, "chance": 0.85, "clump": 38, "inland": [34, 400], "size": [0.75, 1.3], "vary": 0.1, "tall": true, "solid": 0.55, "shade": [5, 5], "pathGap": 4.5, "templeGap": 6 },
+    { "kind": "bush", "hides": true, "variants": 3, "spacing": 4.2, "chance": 0.5, "clump": 15, "inland": [15, 400], "size": [0.6, 1.35], "vary": 0.1, "solid": 0.6, "shade": [1.5, 0.9], "pathGap": 2.4, "templeGap": 1 },
+    { "kind": "rock", "hides": true, "variants": 3, "spacing": 13, "chance": 0.3, "inland": [-2, 400], "size": [0.35, 1.3], "vary": 0.05, "solid": 1, "shade": [1.1, 0.8], "pathGap": 2.5, "sink": 0.15 },
+    { "kind": "rock", "name": "sea rocks", "variants": 3, "spacing": 6, "chance": 0.75, "inland": [-9, 6], "size": [0.8, 2.9], "vary": 0.05, "solid": 1, "sink": 0.25, "cliff": true },
+    { "kind": "log", "hides": true, "variants": 2, "spacing": 24, "chance": 0.4, "inland": [6, 14], "size": [0.7, 1.2], "solid": 0.5, "shade": [0.7, 0.4], "cliff": false },
+    { "kind": "grass", "variants": 4, "spacing": 1.15, "chance": 0.75, "clump": 9, "inland": [16, 400], "size": [0.7, 1.25], "vary": 0.12, "near": 30, "pathGap": 1.2 },
+    { "kind": "tallgrass", "hides": true, "variants": 3, "spacing": 1.0, "chance": 0.95, "clump": 21, "inland": [36, 400], "size": [0.75, 1.3], "vary": 0.12, "near": 38, "pathGap": 1.6 },
+    { "kind": "flower", "variants": 3, "spacing": 2.1, "chance": 0.42, "clump": 13, "inland": [19, 400], "size": [0.75, 1.2], "vary": 0.05, "near": 26, "pathGap": 1.1 },
+    { "kind": "leafy", "hides": true, "variants": 2, "spacing": 1.6, "chance": 0.7, "inland": [10, 400], "pond": [0.2, 4.2], "size": [0.6, 1.15], "vary": 0.1, "near": 60 },
+    { "kind": "reed", "hides": true, "variants": 2, "spacing": 0.9, "chance": 0.6, "clump": 6, "inland": [10, 400], "pond": [-1.5, 1], "size": [0.7, 1.2], "vary": 0.08, "near": 60, "path": true },
+    { "kind": "lily", "variants": 2, "spacing": 1.7, "chance": 0.5, "clump": 5, "inland": [10, 400], "pond": [-7, -1], "size": [0.7, 1.3], "vary": 0.06, "near": 60, "floats": true, "path": true },
+    { "kind": "shells", "variants": 3, "spacing": 2.4, "chance": 0.5, "inland": [2, 15], "size": [0.7, 1.4], "vary": 0.04, "near": 14, "cliff": false, "path": true }
+  ]
+}
