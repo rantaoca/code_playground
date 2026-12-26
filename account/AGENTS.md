@@ -12,4 +12,4 @@ Sign-in for every project, on Neon Auth and Neon's Data API.
 - **The first password comes from "Set or reset password",** which emails a link, so nobody else ever sees it.
 - **The session is Neon's cookie, not a token in `localStorage`,** so scripts can't read it. It's a partitioned cookie, which iPhones accept from iOS 26.2. If a browser drops it, the page says so.
 - **`from` accepts only a folder name,** so a link can't send anyone to another site.
-- **The address decides the database:** `rantaoca.github.io` uses the live one, and anything else uses the test one. Sign-in is hidden on the live site while `LIVE` is null.
+- **The address decides the database:** `rantaoca.github.io` uses the live one, and anything else uses the test one. The live one accepts sign-ins only from that address.

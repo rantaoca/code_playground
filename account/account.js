@@ -3,8 +3,10 @@ const Account = (function () {
   'use strict';
 
   // These addresses are public by design: row-level security protects the data, not secrecy.
-  // LIVE stays null until the live database is set up, which hides sign-in on the live site.
-  const LIVE = null;
+  const LIVE = {
+    auth: 'https://ep-proud-water-borhwyrp.neonauth.c-11.us-east-2.aws.neon.tech/neondb/auth',
+    data: 'https://ep-proud-water-borhwyrp.apirest.c-11.us-east-2.aws.neon.tech/neondb/rest/v1',
+  };
   const TEST = {
     auth: 'https://ep-wandering-credit-bohoic6j.neonauth.c-11.us-east-2.aws.neon.tech/neondb/auth',
     data: 'https://ep-wandering-credit-bohoic6j.apirest.c-11.us-east-2.aws.neon.tech/neondb/rest/v1',
