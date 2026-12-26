@@ -1,9 +1,9 @@
 // Pictures of a fight in tall grass, at the moments that must be readable: the wind-up, the warning, the strike, the
-// perfect parry, the burst, the charge, the opening, a hit, the stun and giving up. With the smallest and largest boar.
+// perfect parry, the burst, the charge, the perfect dodge, the opening, a hit, the stun and giving up. With the smallest and largest boar.
 import path from 'node:path';
 import { openGame, OUT, settle } from './game.mjs';
 
-export const MOMENTS = ['windup', 'warning', 'unseen', 'strike', 'parried', 'burst', 'charge', 'missed', 'opening', 'swing', 'hit', 'stun', 'yield', 'beaten', 'learnparry', 'learndodge', 'learnattack'];
+export const MOMENTS = ['windup', 'warning', 'unseen', 'strike', 'parried', 'burst', 'charge', 'dodged', 'missed', 'opening', 'swing', 'hit', 'stun', 'yield', 'beaten', 'learnparry', 'learndodge', 'learnattack'];
 
 // Finds the tallest grass near the start and stands you and one animal in it.
 export const stage = (page, { size = 1, seed = 5, far = 3.4, knife = true }) => page.evaluate(async ({ size, seed, far, knife }) => {
@@ -50,6 +50,7 @@ export const playTo = (page, moment) => page.evaluate(async (moment) => {
     for (let i = 0; i < 20; i++) core.frame(now += dt);
   } else if (moment === 'burst') run(() => note()?.ask === 'dodge' && clock() > note().warns + 0.5 * (note().lands - note().warns), good);
   else if (moment === 'charge') run(() => note()?.ask === 'dodge' && clock() > note().lands - 0.16, good);
+  else if (moment === 'dodged') { last = 0.13; run(heardOf('judged', (d) => d.how === 'perfect' && d.did === 'dodge'), good); }
   else if (moment === 'missed') { last = 0.06; run(heardOf('wound')); }
   else if (moment === 'opening') { last = 0.75; run(heardOf('open'), good); }
   else if (moment === 'swing' || moment === 'hit') {

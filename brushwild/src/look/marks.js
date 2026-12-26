@@ -88,6 +88,10 @@ export default {
       },
       judged(entry, me) {
         const { how, did } = entry;
+        if (did === 'dodge' && how === 'perfect') { // the wind of what just missed you
+          const { yaw, dodge } = state.player, side = dodge && dodge.x * Math.cos(yaw) - dodge.z * Math.sin(yaw) > 0 ? -1 : 1, k = boost();
+          for (let i = 0; i < 12; i++) { const long = (46 + 90 * random()) * k; add(DROP, (0.5 - side * (0.1 + 0.5 * random())) * width, height * (0.16 + 0.62 * (i + random()) / 12), long, (1.6 + 3 * random()) * k, 0.2 + 0.16 * random(), { vx: side * (900 + 900 * random()) * k, turn: side > 0 ? 0 : Math.PI, a: 0.9, colour: i % 4 ? WHITE : INK }); }
+        }
         if (did === 'parry' && (how === 'perfect' || how === 'normal')) {
           const at = snout(me), x = mix(clamp(at.x, 60, width - 60), width / 2, 0.35), y = mix(clamp(at.y, 80, height - 80), height * 0.56, 0.4), k = boost();
           if (how === 'perfect') {

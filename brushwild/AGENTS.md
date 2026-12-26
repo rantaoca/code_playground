@@ -51,6 +51,7 @@ A first-person island survival game, painted with Gaussian splats. `PLAN.md` hol
 - **A hit at the wrong time bounces off.** It does half damage, for 2 s hits hurt you twice as much, and you can't attack for 2.2 s. A right answer clears both. Without this, attacking without looking could win.
 - **Health and balance belong to the animal, not to the fight,** so a fight can break off and be picked up again.
 - **Ring means parry, burst means dodge,** so shape says it as well as colour and sound. Both keep clear of the animal's eyes. When its head fills the screen, the burst moves up to the brow.
+- **After a perfect dodge the view turns faster for a moment.** The animal rushes past, and without this the slow motion showed only grass.
 - **The grass between you and the animal lies down,** and strokes close to your eyes fade, because on a phone they hid its face.
 - **Marks and bars are drawn after the paper, all in one call** (`src/look/marks.js`), so they stay sharp at every quality level.
 - **The practice is the first real fight.** Time stands still at each warning until you press the right thing. It can be skipped, and the pause menu lists the controls.
