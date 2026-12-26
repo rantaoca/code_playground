@@ -5,6 +5,7 @@
 // - Flesh is a list of soft blobs that melt into each other: torso, neck, legs. cover() spreads discs evenly over it.
 // - tube() makes tapering things with a clear edge: tusks, ears, bristles, hooves, tails.
 // Everything is in the rest pose, in metres: x to the right, y up, -z ahead.
+import { smooth } from '../lib/math.js';
 import { rng } from '../lib/random.js';
 
 export const DISC = 24; // numbers per disc, in the order of push()
@@ -16,10 +17,10 @@ export class Flesh {
   // Each blob: { a, b, ra, rb, squash: [x, y, z], soft, bone, detail }. soft is how far it melts into its
   // neighbours. detail above 1 makes its discs smaller.
   constructor(blobs) {
-    this.blobs = blobs.map(({ a, b, ra, rb, squash = [1, 1, 1], soft = 0.05, bone, detail = 1 }) => {
+    this.blobs = blobs.map(({ a, b, ra, rb, squash = [1, 1, 1], soft = 0.05, bone, detail = 1, limb = false }) => {
       const [sx, sy, sz] = squash, mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, mz = (a[2] + b[2]) / 2;
       const ax = (a[0] - mx) / sx, ay = (a[1] - my) / sy, az = (a[2] - mz) / sz, ux = -2 * ax, uy = -2 * ay, uz = -2 * az, l2 = Math.max(1e-9, ux * ux + uy * uy + uz * uz), rr = ra - rb;
-      return { a, b, ra, rb, squash, soft, bone, detail, sx, sy, sz, mx, my, mz, ax, ay, az, ux, uy, uz, l2, rr, a2: l2 - rr * rr, thin: Math.min(sx, sy, sz), near: Math.sqrt(l2) / 2 * Math.max(sx, sy, sz) + Math.max(ra, rb) * Math.max(sx, sy, sz) };
+      return { a, b, ra, rb, squash, soft, bone, detail, limb, sx, sy, sz, mx, my, mz, ax, ay, az, ux, uy, uz, l2, rr, a2: l2 - rr * rr, thin: Math.min(sx, sy, sz), near: Math.sqrt(l2) / 2 * Math.max(sx, sy, sz) + Math.max(ra, rb) * Math.max(sx, sy, sz) };
     });
   }
 
@@ -48,6 +49,20 @@ export class Flesh {
     return best;
   }
 
+  // Whether skin of another flesh, size across, lies on this one from edge to edge.
+  holds(other, x, y, z, n, size) {
+    if (Math.abs(this.distance(x, y, z)) > 0.008 || this.flat(x, y, z, n) < 0.91) return false;
+    const u = unit(Math.abs(n[1]) < 0.8 ? cross([0, 1, 0], n) : cross([1, 0, 0], n)), v = cross(n, u);
+    for (let i = 0; i < 8; i++) {
+      const c = Math.cos(i * 0.7854) * size * 0.9, s = Math.sin(i * 0.7854) * size * 0.9, px = x + u[0] * c + v[0] * s, py = y + u[1] * c + v[1] * s, pz = z + u[2] * c + v[2] * s;
+      if (this.distance(px, py, pz) - other.distance(px, py, pz) > 0.012) return false;
+    }
+    return true;
+  }
+
+  // How well skin that faces along n lies on this flesh: 1 is flat, 0 on edge.
+  flat(x, y, z, n) { const e = 0.004; return (this.distance(x + e * n[0], y + e * n[1], z + e * n[2]) - this.distance(x, y, z)) / e; }
+
   // The outward direction at p, into out[3..5], and the distance there.
   slope(p, out) {
     let f = 0, x = 0, y = 0, z = 0;
@@ -69,17 +84,22 @@ export class Flesh {
     return Math.abs(f);
   }
 
-  // The two bones a point follows most, and the share of the second.
-  bones(x, y, z) {
+  // The two bones a point follows most, and the share of the second. n is the way the skin faces there. The trunk bends
+  // softly, but a leg is stiff: only skin that lies flat on it goes along, so nothing at its root tears off as a flap.
+  bones(x, y, z, n) {
     const near = new Map();
     let best = 1e9;
-    for (const o of this.blobs) { const d = this.one(o, x, y, z), old = near.get(o.bone); if (!old || d < old.d) near.set(o.bone, { d, soft: o.soft }); if (d < best) best = d; }
+    for (const o of this.blobs) { const d = this.one(o, x, y, z), old = near.get(o.bone); if (!old || d < old.d) near.set(o.bone, { d, o }); if (d < best) best = d; }
     let a = null, b = null;
-    for (const [bone, { d, soft }] of near) {
-      const w = Math.max(0, 1 - (d - best) / (soft * 1.5 + 0.004)) ** 2, entry = { bone, w };
+    for (const [bone, { d, o }] of near) {
+      let w = Math.max(0, 1 - (d - best) / (o.soft * 1.5 + 0.004)) ** 2;
+      if (o.limb && w > 0 && n) { const e = 0.004, flat = Math.max(0, (this.one(o, x + e * n[0], y + e * n[1], z + e * n[2]) - d) / e / o.thin); w *= 0.001 + smooth(0.8, 0.97, flat) * smooth(0.014, 0.004, d); }
+      const entry = { bone, w, limb: o.limb };
       if (!a || w > a.w) { b = a; a = entry; } else if (!b || w > b.w) b = entry;
     }
-    return { a: a.bone, b: b && b.w > 0.01 ? b.bone : a.bone, share: b && b.w > 0.01 ? b.w / (a.w + b.w) : 0 };
+    if (!b || b.w <= 0.01) return { a: a.bone, b: a.bone, share: 0 };
+    const share = b.w / (a.w + b.w);
+    return { a: a.bone, b: b.bone, share: a.limb || b.limb ? 0.5 * smooth(0.35, 0.5, share) : share };
   }
 }
 
@@ -102,8 +122,9 @@ export class Skin {
   }
 
   // Spreads discs over flesh so that every point is covered. fine is the size of a disc as a share of how thick the body
-  // is there. look(point, bone, normal) gives { kind, colour }.
-  cover(flesh, { fine = 0.62, least = 0.012, most = 0.09, look, smears = () => 0 }) {
+  // is there. look(point, bone, normal) gives { kind, colour }. keep(x, y, z, normal) can leave
+  // parts out, and is asked again once the normal and the size are known.
+  cover(flesh, { fine = 0.62, least = 0.012, most = 0.09, look, smears = (bone) => 0, keep = null }) {
     const { random } = this, tries = [];
     for (const o of flesh.blobs) {
       const ax = [o.b[0] - o.a[0], o.b[1] - o.a[1], o.b[2] - o.a[2]], long = Math.hypot(...ax), dir = long > 1e-6 ? ax.map((c) => c / long) : [0, 1, 0];
@@ -133,7 +154,7 @@ export class Skin {
     };
     const p = [0, 0, 0], at = new Float64Array(7), found = [];
     for (const c of tries) {
-      if (flesh.distance(c.x, c.y, c.z) < -0.45 * c.size - 0.012 || taken(c.x, c.y, c.z, c.size, 0.72)) continue;
+      if (flesh.distance(c.x, c.y, c.z) < -0.45 * c.size - 0.012 || taken(c.x, c.y, c.z, c.size, 0.72) || keep?.(c.x, c.y, c.z) === false) continue;
       p[0] = c.x; p[1] = c.y; p[2] = c.z;
       if (flesh.settle(p, at) > 0.002 || taken(p[0], p[1], p[2], c.size, 1)) continue;
       const q = { x: p[0], y: p[1], z: p[2], size: c.size, n: [at[3], at[4], at[5]] }, id = key(q.x, q.y, q.z);
@@ -141,7 +162,8 @@ export class Skin {
       found.push(q);
     }
     for (const q of found) {
-      const { a, b, share } = flesh.bones(q.x, q.y, q.z), fit = bendAt(flesh, q, q.size * 0.7), { kind, colour } = look(q, a, fit.n);
+      if (keep?.(q.x, q.y, q.z, q.n, q.size) === false) continue;
+      const fit = bendAt(flesh, q, q.size * 0.7), { a, b, share } = flesh.bones(q.x, q.y, q.z, fit.n), { kind, colour } = look(q, a, fit.n);
       // Joints stretch the skin, so discs there overlap a little more.
       const wide = q.size * (1.13 + 0.5 * Math.min(share, 1 - share));
       this.push(q.x, q.y, q.z, wide, ...fit.n, wide, ...fit.t, fit.a, fit.b, a, b, share, kind, colour, smears(a) * (1 - share) + smears(b) * share);

@@ -44,7 +44,7 @@ void main() {
     at = vec3(dot(o, t), dot(o, s), dot(o, n));
   } else at = vec3(corner * vec2(place.w, facing.w) * 1.14, 0.0);
   // On the fastest frames, the side that is left behind stretches out.
-  middle += smear.xyz * paint.z * smoothstep(0.0, 1.0, -dot(piece ? t : n, normalize(smear.xyz + 1e-5)));
+  middle += smear.xyz * paint.z * (piece ? 0.5 : smoothstep(-0.3, 1.0, dot(n, normalize(smear.xyz + 1e-5))));
   vec3 spot = middle + (t * at.x + s * at.y + n * at.z) * size, ray = spot - eye;
   look = vec3(dot(ray, t), dot(ray, s), dot(ray, n)) / size;
   rest = (place.xyz + along.xyz * at.x + restSide * at.y + facing.xyz * at.z - coatFrom) * coatScale;

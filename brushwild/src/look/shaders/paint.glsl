@@ -6,6 +6,8 @@ uniform highp sampler2D copies;     // where each patch or plant stands, 4 texel
 uniform vec3 eye;
 uniform vec3 mistColour;
 uniform float detail, clock, wind, mistReach, painted, farPlants;
+uniform vec4 shades[8];              // animals: where they stand, and the way they face divided by half their length
+uniform int shadeCount;
 
 // Splats are drawn from far to near. This moves one splat back in that order: washes go under the strokes on top of them.
 float sortBias = 0.0;
@@ -54,6 +56,20 @@ void paint(int index, out Gsplat splat) {
     tint.rgb = vec3(1.0);
   }
 
+  // Under an animal the ground lies in its shadow, and tall grass gives way.
+  float shade = 0.0;
+  if (kind <= 1) for (int i = 0; i < shadeCount; i++) {
+    vec2 d = world.xz - shades[i].xy, l = shades[i].zw;
+    float along = dot(d, l), across = (d.x * l.y - d.y * l.x) * 2.1, e = along * along + across * across;
+    if (e > 2.2) continue;
+    shade = max(shade, 1.0 - smoothstep(0.25, 1.35, e));
+    if (kind == 1) {
+      float push = tall * (1.0 - smoothstep(0.3, 2.2, e));
+      world.xz += d / (length(d) + 0.05) * push * 0.42;
+      world.y -= push * 0.22;
+    }
+  }
+
   float far = distance(world, eye), reach = turn.z * detail, inner = turn.w * detail;
   if (kind == 1 && reach < 200.0) reach *= farPlants;
   // Strokes join one by one as you come closer: first in the list, first to appear.
@@ -76,8 +92,17 @@ void paint(int index, out Gsplat splat) {
 
   float mist = 1.0 - exp(-far * far / (mistReach * mistReach));
   vec3 colour = clamp(splat.rgba.rgb * tint.rgb, 0.0, 1.0);
+  colour *= mix(vec3(1.0), vec3(0.56, 0.58, 0.76), shade);
   splat.rgba = vec4(mix(colour, mistColour, mist), alpha);
-  splat.center = world;
   sortBias = tint.a;
+  // A splat has one depth, that of its middle. So land in front of an animal would rise over its feet. Land goes back
+  // along the line of sight by its own size, and grows to match, which looks the same but lies behind what stands on it.
+  if (kind == 0) {
+    float back = min(max(splat.scales.x, splat.scales.z) * 2.0 + 0.1, 6.0), grow = (far + back) / far;
+    world = eye + (world - eye) * grow;
+    splat.scales *= grow;
+    sortBias -= back;
+  }
+  splat.center = world;
   splat.flags = GSPLAT_FLAG_ACTIVE;
 }

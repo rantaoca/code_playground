@@ -38,11 +38,12 @@ export default {
     });
     const waiting = new Map();
     let nextId = 1;
-    const ask = (message, done) => {
+    // item says which piece of land it is for. Other work, such as an animal, says so with true.
+    const ask = (message, done, item = null) => {
       const entry = workers.reduce((a, b) => (b.jobs < a.jobs ? b : a));
       if (entry.jobs >= 2) return false;
       entry.jobs++;
-      waiting.set(nextId, { done });
+      waiting.set(nextId, { done, item });
       entry.worker.postMessage({ ...message, id: nextId++ });
       return true;
     };
@@ -128,6 +129,8 @@ export default {
 
     return {
       scene, workers: count,
+      // Has a worker make something. False when all of them are busy: ask again later.
+      ask: (message, done) => ask(message, (result) => { if (!stopped) done(result); }, true),
       file() { if (recipe() !== built) core.use(core.modules.get('world').module); },
       get pending() { return wanted.length + waiting.size + kinds.length + painter.uploads.length; },
       frame() {

@@ -40,7 +40,9 @@ function shaper(kind, traits) {
   return { at: (name, p, root) => { const [x, y, z] = place(name, p, root); return [x, y + lift, -z]; }, thick: (name) => traits.parts[name].thick, long: (name) => traits.parts[name].long };
 }
 
-const flip = ([x, y, z]) => [-x, y, z], both = [['R', (p) => p], ['L', flip]];
+// Both sides of the body, and the middle alone.
+/** @typedef {[string, (p: number[]) => number[]][]} Sides */
+const both = /** @type {Sides} */ ([['R', (p) => p], ['L', ([x, y, z]) => [-x, y, z]]]), one = /** @type {Sides} */ ([['', (p) => p]]);
 
 export function buildAnimal(kind, seed) {
   const traits = describe(kind, seed), shape = shaper(kind, traits), random = rng(hash(hashText(kind.name), seed, 3));
@@ -57,7 +59,8 @@ export function buildAnimal(kind, seed) {
     const names = ['Upper', 'Lower', 'Cannon', 'Hoof'].map((n) => pair + n + side);
     joints.forEach((j, i) => bone(names[i], i ? names[i - 1] : parent, shape.at(part, turn(j))));
     const hoof = bones.at(-1).at;
-    legs.push({ front: pair === 'front', side: side === 'R' ? 1 : -1, first: bones.length - 4, foot: [hoof[0], 0, hoof[2]] });
+    // foot is the spot under the tip of the hoof. It stays put while the animal steps over it.
+    legs.push({ front: pair === 'front', side: side === 'R' ? 1 : -1, first: bones.length - 4, foot: [hoof[0], 0, hoof[2] - 0.05] });
   }
 
   // Bristles along the back. Neighbours share a bone, so the whole crest can rise and shake.
@@ -80,11 +83,12 @@ export function buildAnimal(kind, seed) {
   if (bones.length > MAX_BONES) throw new Error(`${kind.name} has ${bones.length} bones, more than ${MAX_BONES}`);
 
   // The flesh.
-  const blobs = (list) => list.flatMap(({ bone: name, part, from, to, r, squash, soft, detail, pair }) => (pair ? both : [['', (p) => p]]).map(([side, turn]) => {
+  const blobs = (list) => list.flatMap(({ bone: name, part, from, to, r, squash, soft, detail, pair }) => (pair ? both : one).map(([side, turn]) => {
     const thick = shape.thick(part);
-    return { a: shape.at(part, turn(from)), b: shape.at(part, turn(to)), ra: r[0] * thick, rb: r[1] * thick, squash, soft, detail, bone: index.get(index.has(name + side) ? name + side : name) };
+    return { a: shape.at(part, turn(from)), b: shape.at(part, turn(to)), ra: r[0] * thick, rb: r[1] * thick, squash, soft, detail, limb: part in kind.legs, bone: index.get(index.has(name + side) ? name + side : name) };
   }));
   const body = new Flesh(blobs(kind.flesh)), jaw = kind.jaw ? new Flesh(blobs(kind.jaw)) : null, calm = new Flesh(blobs(kind.flesh).map((b) => ({ ...b, soft: b.soft * 1.5 }))), head = index.get('head'), jawBone = index.get('jaw');
+  const roots = body.blobs.filter((b) => b.limb), inner = [new Flesh(body.blobs.filter((b) => !b.limb)), ...roots.map((b) => new Flesh([{ ...b, soft: 1e-4 }]))];
   const smears = (b) => (b === head || b === jawBone || bones[b].parent === head ? 1 : b === index.get('neck') ? 0.35 : 0);
 
   // The flat nose sits just in front of the flesh of the snout, however short that is.
@@ -96,10 +100,14 @@ export function buildAnimal(kind, seed) {
 
   const discs = DETAIL.map(({ fine, most, stretch }, level) => {
     const skin = new Skin(hash(seed, 11, level));
-    skin.cover(body, { fine, most, least: 0.02, look: (q, b) => ({ kind: b === head ? KIND.face : KIND.coat, colour: 0 }), smears });
+    // In the fold between leg and body, skin that lies on neither would stick out as a flap when the leg moves.
+    const fits = (x, y, z, n, size) => level === 2 || !n || !roots.some((b) => body.one(b, x, y, z) < 0.06) || inner.some((part) => part.holds(body, x, y, z, n, size));
+    skin.cover(body, { fine, most, least: 0.02, keep: fits, look: (q, b) => ({ kind: b === head ? KIND.face : KIND.coat, colour: 0 }), smears });
+    // Under the skin, legs and trunk are whole on their own, so no hole shows where a leg swings out.
+    if (level < 2) inner.forEach((part, i) => skin.cover(part, { fine: fine * 1.25, most: most * 1.2, least: 0.025, look: () => ({ kind: KIND.coat, colour: 0 }), keep: (x, y, z, n, size) => { const d = body.distance(x, y, z); return (d < -0.001 || !n || !fits(x, y, z, n, size)) && d > -0.09 && (i > 0 || roots.some((b) => body.one(b, x, y, z) < 0.03)); } }));
     if (jaw) skin.cover(jaw, { fine, most, least: 0.02, look: (q, b, n) => (n[1] > 0.55 ? { kind: KIND.plain, colour: 7 } : { kind: KIND.tuft, colour: 0 }), smears });
     const tube = (points, options) => skin.tube(points, { ...options, stretch });
-    for (const { bone: name, bones: names, part, pair, points, r, up = [0, 1, 0], flat, colour = 0, coat, inside } of kind.tubes) for (const [side, turn] of pair ? both : [['', (p) => p]]) {
+    for (const { bone: name, bones: names, part, pair, points, r, up = [0, 1, 0], flat, colour = 0, coat, inside } of kind.tubes) for (const [side, turn] of pair ? both : one) {
       const root = turn(points[0]), own = (i) => index.get(names ? names[i] : name + (index.has(name + side) ? side : ''));
       const facing = turn([up[0], up[1], -up[2]]);
       tube(points.map((p, i) => ({ p: shape.at(part, turn(p), root), r: r[i] * shape.thick(part), bone: own(i) })), {
@@ -115,9 +123,11 @@ export function buildAnimal(kind, seed) {
         { p: [at[0] + toe * 0.021 * k * (toe === side ? 1.05 : 1), 0.002, at[2] - 0.026], r: r1 * (toe ? 0.72 : 1.05) * k, bone: first + 3 }], { up: [0, 0, 1], colour: kind.hooves.colour, end: true });
     }
     if (nose) {
-      const { a, b, r } = nose, { colour } = kind.nose, facing = [0, b[1] - a[1] + 0.012, b[2] - a[2]], own = index.get(kind.nose.bone);
-      skin.tube([{ p: a, r: r[0] * 0.9, bone: own }, { p: b, r: r[0], bone: own }], { up: [0, 1, 0], flat: r[1] / r[0], colour, smear: 1 });
-      skin.plate(b, facing, [0, 1, 0], r[0], r[1], { bone: own, colour, kind: KIND.nose, bend: 1.2, smear: 1 });
+      const { a, b, r } = nose, { colour } = kind.nose, facing = a.map((x, i) => b[i] - x), own = index.get(kind.nose.bone);
+      // A thick pad with a rounded rim, so it doesn't look like a board from the side.
+      const between = (t) => a.map((x, i) => mix(x, b[i], t)), rim = [[-0.1, 0.8], [0.35, 1], [0.8, 1], [1.12, 0.82]].map(([t, k]) => ({ p: between(t), r: r[0] * k, bone: own }));
+      for (let i = 0; i < 3; i++) skin.tube([rim[i], rim[i + 1]], { up: [0, 1, 0], flat: r[1] / r[0], colour, smear: 1 });
+      skin.plate(rim[3].p, facing, [0, 1, 0], r[0] * 0.86, r[1] * 0.86, { bone: own, colour, kind: KIND.nose, bend: 1.4, smear: 1 });
     }
     return skin.finish();
   });

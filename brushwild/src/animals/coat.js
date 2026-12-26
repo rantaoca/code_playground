@@ -8,11 +8,13 @@ import { DISC } from './skin.js';
 const STEP = 0.03, REACH = 0.08; // metres per point of the block, and the distance from an edge that it can tell
 
 export const ORANGE = hex('#ea580c');
+/** @param {number[]} rgb */
 export function toHsl([r, g, b]) {
   const high = Math.max(r, g, b), low = Math.min(r, g, b), l = (high + low) / 2, d = high - low;
   if (d < 1e-6) return [0, 0, l];
   return [(high === r ? ((g - b) / d + 6) % 6 : high === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60, d / (1 - Math.abs(2 * l - 1)), l];
 }
+/** @param {number[]} hsl */
 export function fromHsl([h, s, l]) {
   const c = (1 - Math.abs(2 * l - 1)) * s, at = (n) => { const k = (n + h / 30) % 12; return l - c / 2 * Math.max(-1, Math.min(k - 3, 9 - k, 1)); };
   return [at(0), at(8), at(4)];

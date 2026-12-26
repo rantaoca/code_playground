@@ -8,7 +8,7 @@ uniform vec3 colours[8];         // coat, light, mark, accent, nose, tusk, hoof,
 uniform vec3 soft;               // how softly each layer ends
 uniform vec3 coatFrom, coatScale, eyeColour, inkColour;
 uniform vec4 mist;               // colour and how much of it
-uniform float glint;             // eyes catch the light just before an attack
+uniform float glint, pale;       // eyes catch the light just before an attack; a beaten animal loses its colour
 uniform vec4 eyeAt, eyeUp, eyeOut; // the right eye in the rest pose: middle and size, its up, the way it faces
 uniform vec4 lids;               // how far open, slant, lower lid, size of the pupil
 uniform vec4 brows;              // height, slant, thickness, how much the eyes spin
@@ -102,7 +102,7 @@ void main() {
   vec3 q = rest + restLook * t, c;
   float lit = dot(n, light.xyz);
   if (what.x < 2 || (what.x == 4 && paintWith == what.y)) {
-    if (what.x < 2) lit = dot(normalize(texture(form, q).rgb - 0.502), sunThere);
+    if (what.x < 2 || what.z == 1) lit = dot(normalize(texture(form, q).rgb - 0.502), sunThere); // a tuft lies in the same light as the skin around it
     vec3 layers = texture(coat, q).rgb;
     c = mix(colours[0], colours[1], above(layers.x, 0.5, soft.x));
     c = mix(c, colours[2], above(layers.y, 0.5, soft.y));
@@ -119,7 +119,7 @@ void main() {
     float side = sign(p.x);
     if (what.x == 1) {
       vec3 o = m - eyeAt.xyz;
-      if (dot(o, o) < eyeAt.w * eyeAt.w * 5.0 && dot(o, eyeOut.xyz) > -eyeAt.w) drawEye(vec2(dot(o, cross(eyeUp.xyz, eyeOut.xyz)), dot(o, eyeUp.xyz)) / eyeAt.w * vec2(-1.0, 1.0), side, lit, paint);
+      if (dot(o, o) < eyeAt.w * eyeAt.w * 5.0 && dot(o, eyeOut.xyz) > -eyeAt.w) drawEye(vec2(dot(o, cross(eyeUp.xyz, eyeOut.xyz)), dot(o, eyeUp.xyz)) / eyeAt.w, side, lit, paint);
       // The mouth runs back from the nose and turns up or down at its corner.
       float s = (m.z - mouth.x) / (mouth.z - mouth.x);
       if (s > -0.05 && s < 1.08) {
@@ -135,6 +135,7 @@ void main() {
       paint = mix(paint, mix(c, vec3(1.0), 0.75), 1.0 - above(length(mat2(0.9, -0.45, 0.45, 0.9) * g * vec2(1.0, 2.1)) - 0.17, 0.0, 0.0));
     }
   }
+  paint = mix(paint, vec3(0.96, 0.95, 0.92), pale);
   result = vec4(mix(paint, mist.rgb, mist.a), 1.0);
   // The rim of a disc lies a hair deeper than its middle. So where discs overlap, the one that knows the spot best wins.
   t += off * 0.05 * min(oval.x, oval.y) / max(-look.z, 0.2 * length(look));

@@ -57,9 +57,17 @@ export default {
     const sky = pass('sky', { grain: { value: grain }, turn: { value: new THREE.Matrix4() }, lens: { value: new THREE.Vector2() }, mistColour: { value: mist }, warm: { value: new THREE.Color() }, sun: { value: new THREE.Vector3(0, 1, 0) }, zenith: { value: new THREE.Color() }, middle: { value: new THREE.Color() }, clock: { value: 0 } });
     sky.renderOrder = -10;
     scene.add(sky);
-    const ink = new Ink(pass, new THREE.Color(0.13, 0.11, 0.17));
+    const ink = new Ink(pass, new THREE.Color(0.13, 0.11, 0.17), painter.uniforms);
     shared.figures = ink.scene; // hands, animals and other solid things go here, not in the world
     scene.add(ink.mesh);
+    // Gets the shaders of a new figure ready before it is shown, without holding up the game.
+    shared.prepare = (object) => {
+      const before = renderer.getRenderTarget();
+      renderer.setRenderTarget(ink.target);
+      const ready = renderer.compileAsync(object, camera);
+      renderer.setRenderTarget(before);
+      return ready;
+    };
     const paper = pass('paper', { picture: { value: target.texture }, grain: { value: grain }, part: { value: new THREE.Vector2(1, 1) }, size: { value: new THREE.Vector2(1, 1) }, pixel: { value: 1 }, frame: { value: core.state.mode === 'play' ? 0.1 : 1 }, veil: { value: 0 } });
     const paperScene = new THREE.Scene();
     paperScene.add(paper);
@@ -151,6 +159,9 @@ export default {
         sky.material.uniforms.clock.value = state.clock;
         renderer.info.reset();
         ink.draw(renderer, camera, w, h);
+        // The zoo can show animals on a plain background, without the island.
+        spark.visible = painter.object.visible = sky.visible = !shared.plain;
+        if (shared.plain) renderer.setClearColor(shared.plain, 1); else renderer.setClearColor(0x000000, 0);
         renderer.setRenderTarget(target);
         renderer.clear(true, true, false);
         renderer.render(scene, camera);

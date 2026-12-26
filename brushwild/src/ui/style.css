@@ -63,6 +63,18 @@ body[data-using=touch] #prompt { bottom: calc(19% + var(--bottom)); min-height: 
 #perf dt { color: var(--soft); }
 #perf dd { margin: 0; font-weight: 600; text-align: right; }
 #perf .row { display: grid; gap: 10px; }
+#zoo { position: absolute; inset: 0; pointer-events: none; }
+#zoo a, #zoo button { pointer-events: auto; }
+#zoo .bar { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 calc(18px + var(--right)) calc(18px + var(--bottom)) calc(18px + var(--left)); display: grid; gap: 10px; justify-items: center; }
+#zoo .step { display: flex; align-items: stretch; width: min(420px, 100%); }
+#zoo .step button { padding: 0; width: 56px; }
+#zoo .step strong { flex: 1; display: grid; place-items: center; min-height: 48px; background: var(--paper); font-size: 20px; }
+#zoo .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: min(420px, 100%); }
+#zoo .row button { padding: 0 8px; }
+#zoo button.on { background: var(--ink); color: var(--paper); }
+#zoo.charge p { position: absolute; left: calc(18px + var(--left)); top: calc(76px + var(--top)); margin: 0; padding: 10px 14px; background: var(--paper); max-width: calc(100% - 36px); }
+#zoo.charge b, #zoo.charge span { display: block; }
+body:has(#zoo.charge) #say { display: none; }
 
 /* A phone on its side has little height: keep the card to one side and let the painting show. */
 @media (max-height: 480px) {
@@ -73,6 +85,8 @@ body[data-using=touch] #prompt { bottom: calc(19% + var(--bottom)); min-height: 
   #pause .row { grid-template-columns: 1fr 1fr; }
   #prompt, body[data-using=touch] #prompt { bottom: calc(16px + var(--bottom)); }
   #say { top: calc(20px + var(--top)); }
+  #zoo .bar { grid-template-columns: 1fr 1.6fr; align-items: end; }
+  #zoo .row { grid-template-columns: repeat(4, 1fr); width: 100%; }
 }
 @media (min-width: 900px) and (min-height: 600px) { #title .card { left: 48px; bottom: 48px; } .home { top: 30px; left: 48px; } #title h1 { font-size: 56px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

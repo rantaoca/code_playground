@@ -1,0 +1,174 @@
+// Every animal in the world: brings it to life, lets it behave, poses it and hands it to the graphics card.
+// What an animal is and does lasts in core.state.animals, as plain data. Its bones, discs and coat are made again from
+// its seed whenever they are needed, by a worker.
+// Others can use core.get('animals'): add(), remove(), list, and each animal's go(), stop(), face(), watch(), play(), mood().
+import * as THREE from 'three';
+import { STEP } from '../core.js';
+import { mix, turnTo } from '../lib/math.js';
+import { hash, hashText, rng } from '../lib/random.js';
+import boar from './behave/boar.js';
+import { AnimalFigure } from './figure.js';
+import { makeMover } from './mover.js';
+import { Rig } from './rig.js';
+
+const BEHAVE = { boar }; // one small module per kind that needs one
+const SKIN = ['src/look/shaders/skin.vert.glsl', 'src/look/shaders/skin.frag.glsl'];
+const NEAR = [9, 26], GONE = 150, SHADES = 8; // metres where an animal gets coarser, and where it isn't drawn
+
+export default {
+  name: 'animals',
+  order: 35, // after you have moved, before the picture is drawn
+  after: ['world'],
+  start(core) {
+    const { files, shared, state } = core, { scene, painter } = shared, { island } = scene, mover = makeMover(scene);
+    const list = [], random = rng(hash(island.seed, 88)), models = shared.animalModels ??= new Map(), ground = (x, z) => island.floor(x, z);
+    const sphere = new THREE.Sphere(), frustum = new THREE.Frustum(), view = new THREE.Matrix4(), eye = new THREE.Vector3(), shades = [];
+    let stopped = false, clock = state.clock, beat = 0;
+    const kindOf = (name) => files[`data/animals/${name}.json`];
+
+    // The seed's animal, made once and kept, since making one takes a worker about a fifth of a second.
+    const model = (name, seed) => {
+      const key = `${name}/${seed}`, kind = kindOf(name), known = models.get(key);
+      if (known?.kind === kind) return known;
+      const entry = { kind, animal: null };
+      if (!core.get('world').ask({ type: 'animal', kind, seed }, (animal) => { entry.animal = animal; })) return null;
+      models.delete(key); models.set(key, entry);
+      if (models.size > 40) models.delete(models.keys().next().value);
+      return entry;
+    };
+
+    class Animal {
+      constructor(saved, behave) {
+        this.state = saved; this.behave = behave;
+        this.at = { x: saved.x, z: saved.z, yaw: saved.yaw, speed: 0, turn: 0 };
+        this.old = { x: saved.x, z: saved.z, yaw: saved.yaw };
+        this.want = null; this.facing = null; this.left = 0; this.waited = 0; this.level = 0; this.seen = false; this.far = 1e9;
+        /** @type {Rig | null} */ this.rig = null;
+        /** @type {AnimalFigure | null} */ this.figure = null;
+        this.entry = null; this.dressed = null; this.ground = ground;
+        this.still = false; // the zoo has put it in a pose
+      }
+
+      get size() { return this.state.size ?? this.entry?.animal?.traits.size ?? 1; }
+      get ready() { return Boolean(this.figure?.object.visible || this.dressed === 'done'); }
+      get paces() { return this.entry.kind.paces; }
+
+      // Walks, trots or runs there. blind goes straight on without looking.
+      go(x, z, pace = 'walk', { blind = false, speed = 0 } = {}) { this.want = { x, z, pace, blind, speed }; this.facing = null; this.left = Math.hypot(x - this.at.x, z - this.at.z); }
+      stop() { this.want = null; }
+      face(yaw) { this.facing = yaw; }
+      watch(point) { if (this.rig) this.rig.watch = point || null; }
+      play(name, how) { this.rig?.play(name, how); }
+      mood(name) { if (this.rig) this.rig.mood = name; }
+      // Puts it somewhere at once.
+      place(x, z, yaw) { Object.assign(this.at, { x, z, yaw, speed: 0, turn: 0 }); Object.assign(this.old, { x, z, yaw }); this.want = null; this.rig?.place(x, z, yaw, this.ground); }
+
+      step(dt) {
+        const { at, old, rig } = this;
+        old.x = at.x; old.z = at.z; old.yaw = at.yaw;
+        if (!rig) return;
+        this.behave?.(this, { you: state.player, mover, random, dt });
+        this.left = mover.step(at, dt, { want: this.want, face: this.facing }, this.paces, this.size);
+        mover.push(at, this.size, list);
+        this.said = rig.step(dt) ?? this.said; // 'hit' or 'done', for whoever asks
+        Object.assign(this.state, { x: at.x, z: at.z, yaw: at.yaw });
+      }
+
+      // Builds what is missing, a piece at a time. False while it isn't there yet.
+      wake() {
+        if (this.entry?.kind !== kindOf(this.state.kind)) { this.entry = model(this.state.kind, this.state.seed); this.rig = null; this.undress(); }
+        const animal = this.entry?.animal;
+        if (!animal) return false;
+        if (!this.rig) { this.rig = new Rig(animal, this.entry.kind, this.size); this.rig.place(this.at.x, this.at.z, this.at.yaw, this.ground); }
+        if (!this.figure) {
+          const figure = this.figure = new AnimalFigure(animal, { vertex: files[SKIN[0]], fragment: files[SKIN[1]] });
+          figure.object.visible = false; this.dressed = 'soon';
+          figure.uniforms.sun.value.set(island.sun.x, island.sun.y, island.sun.z);
+          shared.prepare(figure.object).catch(() => {}).then(() => { if (this.figure === figure) this.dressed = 'done'; });
+          shared.figures.add(figure.object);
+        }
+        return this.dressed === 'done';
+      }
+
+      undress() { this.figure?.dispose(); this.figure = null; this.dressed = null; }
+
+      // dt since the last picture, blend between the last two steps, and which picture this is.
+      draw(dt, blend, turn) {
+        this.waited += dt;
+        if (!this.wake()) return;
+        const { figure, rig, at, old, size } = this, x = mix(old.x, at.x, blend), z = mix(old.z, at.z, blend), far = this.far = Math.hypot(x - eye.x, z - eye.z);
+        sphere.center.set(x, rig.y + 0.6 * size, z); sphere.radius = 1.3 * size;
+        this.seen = far < GONE && frustum.intersectsSphere(sphere);
+        figure.object.visible = this.seen;
+        // Fewer updates for the ones further away or out of sight.
+        const every = !this.seen ? 8 : far < 16 * size ? 1 : far < 40 ? 2 : 4;
+        if (turn % every && this.waited < 0.12) return;
+        if (!this.still) rig.update(Math.min(this.waited, 0.15), { x, z, yaw: old.yaw + turnTo(old.yaw, at.yaw) * blend, speed: at.speed, turn: at.turn }, this.ground);
+        this.waited = 0;
+        if (!this.seen) return;
+        const detail = far / size / Math.max(0.6, shared.detail ?? 1), u = figure.uniforms, { mistColour: { value: mist }, mistReach: { value: reach } } = painter.uniforms;
+        // A little slack, so it never flickers between two.
+        if (detail > (NEAR[this.level] ?? 1e9) * 1.08) this.level++; else if (this.level && detail < NEAR[this.level - 1] * 0.94) this.level--;
+        figure.setLevel(this.level);
+        figure.show(rig);
+        u.eye.value.copy(eye);
+        u.mist.value.set(mist.r, mist.g, mist.b, shared.plain ? 0 : 1 - Math.exp(-far * far / (reach * reach)));
+      }
+    }
+
+    const add = ({ id = `guest-${list.length}`, kind = 'boar', seed = 1, x, z, yaw = 0, size, behave = false, ...more }) => {
+      const me = new Animal({ id, kind, seed, x, z, yaw, size, ...more }, behave ? BEHAVE[kind] : null);
+      list.push(me);
+      return me;
+    };
+    const remove = (me) => { me.undress(); list.splice(list.indexOf(me), 1); delete state.animals?.[me.state.id]; };
+
+    // The animals that live here, from the zone's file. Their seeds and homes follow from the seed of the island.
+    if (!shared.test || shared.test === 'perf') {
+      state.animals ??= {};
+      for (const name of files['data/zones.json']) (files[`data/zones/${name}.json`].animals ?? []).forEach(({ kind, ahead, across, roam }, n) => {
+        const id = `${name}-${kind}-${n}`, at = island.place(ahead, across * island.side), home = mover.spot(at.x, at.z);
+        const saved = state.animals[id] ??= { id, kind, seed: hash(island.seed, hashText(id)), ...home, yaw: random() * 6.28, home, roam, doing: 'stand', left: 1 + random() * 4 };
+        list.push(new Animal(saved, BEHAVE[kind]));
+      });
+    }
+
+    return {
+      list, add, remove, mover, ground,
+      // The zoo moves its animals itself, and can hold them still for a picture.
+      hold: false, /** @type {number | null} */ blend: null,
+      // How many are still being made.
+      get pending() { return list.filter((me) => !me.dressed || me.dressed === 'soon').length; },
+      step(dt) {
+        for (const me of list) me.step(dt);
+        // You can't walk through them.
+        const p = state.player;
+        if (p && state.mode === 'play') for (const me of list) {
+          const r = 0.42 * me.size + 0.3, dx = p.x - me.at.x, dz = p.z - me.at.z, d = Math.hypot(dx, dz);
+          if (d < r && d > 1e-4 && me.rig) { p.x += dx / d * (r - d) * 0.3; p.z += dz / d * (r - d) * 0.3; }
+        }
+      },
+      frame(_, blend) {
+        if (!core.ready || stopped) return;
+        const { camera } = shared, now = state.clock + (state.mode === 'play' ? blend * STEP : 0), dt = this.hold ? 0 : Math.max(0, now - clock);
+        blend = this.blend ?? blend;
+        clock = now; beat++;
+        camera.updateMatrixWorld();
+        frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+        eye.setFromMatrixPosition(camera.matrixWorld);
+        list.forEach((me, i) => me.draw(dt, blend, beat + i));
+        // The nearest ones darken the ground and part the grass.
+        shades.length = 0;
+        for (const me of list) if (me.rig && me.far < 60) shades.push(me);
+        shades.sort((a, b) => a.far - b.far);
+        const { shades: list8, shadeCount } = painter.uniforms;
+        shadeCount.value = Math.min(SHADES, shades.length);
+        for (let i = 0; i < shadeCount.value; i++) { const { rig, size } = shades[i], l = 1 / (0.72 * size); list8.value[i].set(rig.x, rig.z, -Math.sin(rig.yaw) * l, -Math.cos(rig.yaw) * l); }
+      },
+      file(path) {
+        if (SKIN.includes(path)) for (const me of list) me.figure?.setShaders(files[SKIN[0]], files[SKIN[1]]);
+      },
+      stop() { stopped = true; painter.uniforms.shadeCount.value = 0; for (const me of list) me.undress(); },
+    };
+  },
+};

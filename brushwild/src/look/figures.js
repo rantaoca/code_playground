@@ -1,4 +1,5 @@
-// Solid things in anime style: hands, the knife, and later the animals. A figure is a set of bones with small flat
+// Solid things in anime style: the hands and what they hold. The animals have a finer kind of disc (src/animals), but
+// share the ink. A figure is a set of bones with small flat
 // discs stuck to them, drawn with depth and an ink outline of steady thickness. No meshes anywhere.
 // - FigureShape collects limbs, and covers each with discs no wider than the limb is curved, so none stick out.
 // - Figure draws a shape. Light is worked out per pixel from the limb, not from the disc, so neighbouring discs agree.
@@ -93,14 +94,14 @@ export class Figure {
 // Draws every figure in `scene` once, then puts them in the world with their outline. Because the line is found in the
 // finished shape, it is equally thick and unbroken around anything, near or far.
 export class Ink {
-  constructor(pass, colour) {
+  constructor(pass, colour, { mistColour, mistReach } = { mistColour: { value: colour }, mistReach: { value: 1e9 } }) {
     this.scene = new THREE.Scene();
     this.target = new THREE.WebGLRenderTarget(4, 4, { stencilBuffer: false, generateMipmaps: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
     this.target.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
     this.target.scissorTest = true;
     this.mesh = pass('ink', {
       figures: { value: this.target.texture }, depth: { value: this.target.depthTexture }, part: { value: new THREE.Vector2(1, 1) }, texel: { value: new THREE.Vector2(1, 1) },
-      planes: { value: new THREE.Vector2(0.05, 1000) }, wide: { value: 1.5 }, pixel: { value: 0.001 }, inkColour: { value: colour },
+      planes: { value: new THREE.Vector2(0.05, 1000) }, wide: { value: 1.5 }, pixel: { value: 0.001 }, inkColour: { value: colour }, mistColour, mistReach,
     });
     // Writes the depth of the figures too, so that splats can pass in front of them.
     Object.assign(this.mesh.material, { depthTest: true, depthWrite: true, depthFunc: THREE.AlwaysDepth });

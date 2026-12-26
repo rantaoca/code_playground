@@ -18,7 +18,7 @@ export async function startDev({ port = 0, root = ROOT } = {}) {
   const links = (file) => [...(read(file) ?? '').matchAll(LINK)].map((m) => path.posix.join(path.posix.dirname(file), m[3]));
   // Every game file that main.js leads to, and what each one imports.
   const graph = () => {
-    const found = new Map(), queue = ['src/main.js', 'src/ui/debug.js', 'src/ui/perf.js'];
+    const found = new Map(), queue = ['src/main.js', 'src/ui/debug.js', 'src/ui/perf.js', 'src/ui/zoo.js', 'src/ui/charge.js'];
     while (queue.length) { const file = queue.pop(); if (found.has(file)) continue; found.set(file, links(file)); queue.push(...found.get(file)); }
     return found;
   };

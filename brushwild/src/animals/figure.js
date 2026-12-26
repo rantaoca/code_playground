@@ -23,7 +23,7 @@ export class AnimalFigure {
     this.uniforms = {
       bones: { value: this.bones }, eye: { value: new THREE.Vector3() }, sun: { value: new THREE.Vector3(0, 1, 0) }, size: { value: animal.traits.size }, smear: vec4(0, 0, 0, 0),
       coat: { value: this.blocks[0] }, form: { value: this.blocks[1] }, coatFrom: { value: new THREE.Vector3(...coat.from).subScalar(coat.step / 2) }, coatScale: { value: new THREE.Vector3(1 / (w * coat.step), 1 / (h * coat.step), 1 / (d * coat.step)) },
-      colours: { value: colours.map(colour) }, soft: { value: new THREE.Vector3(...coat.soft) }, eyeColour: { value: colour(eye) }, inkColour: { value: colour(hex('#211c2b')) }, mist: vec4(1, 1, 1, 0), glint: { value: 0 },
+      colours: { value: colours.map(colour) }, soft: { value: new THREE.Vector3(...coat.soft) }, eyeColour: { value: colour(eye) }, inkColour: { value: colour(hex('#211c2b')) }, mist: vec4(1, 1, 1, 0), glint: { value: 0 }, pale: { value: 0 },
       eyeAt: vec4(...(face?.eye ?? [0, 0, 0]), face?.r ?? 0.001), eyeUp: vec4(up.x, up.y, up.z, 0), eyeOut: vec4(out.x, out.y, out.z, 0),
       lids: vec4(1, 0, 0, 0.6), brows: vec4(1.2, 0, 0.1, 0), gaze: vec4(0, 0, 0, 0), mouth: vec4(...(face?.mouth ?? [0, 0, 0, 0])), nose: vec4(...(face?.nose ?? [0, 0, 0, 1])),
     };
@@ -35,6 +35,19 @@ export class AnimalFigure {
   }
 
   get discs() { return this.geometries[this.level].instanceCount; }
+
+  // Takes over the pose and the face of a rig.
+  show(rig) {
+    const { face, gaze, smear } = rig, u = this.uniforms, spin = face[8] > 0.5 ? 1 : 0;
+    rig.write(this.bones);
+    u.size.value = rig.size;
+    u.lids.value.set(rig.open, face[1], face[2], face[3]);
+    u.brows.value.set(face[4], face[5], face[6], spin);
+    u.gaze.value.set(gaze.x, gaze.y, face[7], rig.clock);
+    u.smear.value.set(smear[0], smear[1], smear[2], 0);
+    u.glint.value = rig.glint;
+    u.pale.value = rig.pale;
+  }
 
   // 0 is the finest. The surface stays the same, so nobody sees the change.
   setLevel(level) { if (level !== this.level) { this.level = level; this.object.geometry = this.geometries[level]; } }
