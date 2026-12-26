@@ -8,6 +8,7 @@ uniform vec3 mistColour;
 uniform float detail, clock, wind, mistReach, painted, farPlants;
 uniform vec4 shades[8];              // animals: where they stand, and the way they face divided by half their length
 uniform int shadeCount;
+uniform vec4 lane;                   // a fight: where the animal stands, how much room it needs, and 0 to 1 how much this applies
 
 // Splats are drawn from far to near. This moves one splat back in that order: washes go under the strokes on top of them.
 float sortBias = 0.0;
@@ -70,6 +71,20 @@ void paint(int index, out Gsplat splat) {
     }
   }
 
+  // In a fight nothing may stand between you: low plants there lie down, and whatever still sticks up thins out.
+  float thin = 1.0;
+  if (lane.w > 0.0 && (kind == 1 || kind == 4)) {
+    vec2 way = lane.xy - eye.xz, d = world.xz - eye.xz;
+    float t = clamp(dot(d, way) / max(dot(way, way), 0.01), 0.0, 1.0), room = mix(0.8, lane.z, t);
+    float open = lane.w * (1.0 - smoothstep(room * 0.7, room * 1.55, length(d - way * t)));
+    if (kind == 1) {
+      float down = min(tall, 1.3) * 0.8 * open;
+      world.y -= down;
+      splat.scales *= 1.0 - 0.45 * open * smoothstep(0.1, 0.5, tall);
+      thin = 1.0 - open * 0.92 * smoothstep(0.32, 0.6, tall - down);
+    } else thin = 1.0 - open * 0.8 * smoothstep(0.45, 0.8, tall);
+  }
+
   float far = distance(world, eye), reach = turn.z * detail, inner = turn.w * detail;
   if (kind == 1 && reach < 200.0) reach *= farPlants;
   // Strokes join one by one as you come closer: first in the list, first to appear.
@@ -86,7 +101,9 @@ void paint(int index, out Gsplat splat) {
   // The first time land appears, it is painted in from near to far.
   grown *= smoothstep(0.0, 1.0, painted * 1.3 - far * 0.0025 - rank * 0.25);
   // Things right in front of your eyes thin out, so they never cover the view.
-  if (kind == 1 || kind == 4) grown *= smoothstep(0.35, 1.5, far);
+  if (kind == 1) grown *= smoothstep(mix(0.45, 0.9, lane.w), mix(1.9, 2.8, lane.w), far);
+  if (kind == 4) grown *= smoothstep(0.35, 1.5, far);
+  grown *= thin;
   alpha *= grown;
   if (alpha < 0.012) return;
 

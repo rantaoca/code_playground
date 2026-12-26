@@ -1,0 +1,102 @@
+// Every sound in the game, made by code. Each one is a function that returns samples between -1 and 1, at RATE per
+// second. No browser in here, so a worker makes them and the tests can listen to them.
+import { clamp, mix, TAU } from '../lib/math.js';
+import { rng } from '../lib/random.js';
+
+export const RATE = 32000;
+
+const make = (seconds, at) => { const n = Math.round(seconds * RATE), out = new Float32Array(n); for (let i = 0; i < n; i++) out[i] = at(i / RATE, i); return out; };
+const fall = (t, half) => Math.pow(0.5, t / half);
+// A swept filter that lets through what lies around a frequency. kind 0 is low, 1 is the band, 2 is high.
+const filter = (kind = 0) => { let low = 0, band = 0; return (x, hertz, sharp = 0.7) => { const f = 2 * Math.sin(Math.PI * Math.min(hertz, RATE / 7) / RATE), high = x - low - band / sharp; band += f * high; low += f * band; return kind === 0 ? low : kind === 1 ? band : high; }; };
+// A tone whose pitch slides from one frequency to another.
+const slide = (from, to, half) => { let phase = 0; return (t) => { phase += (to + (from - to) * fall(t, half)) / RATE; return Math.sin(phase * TAU); }; };
+// Starts and ends silently, and is as loud as asked.
+const finish = (out, loud, start = 0.0012, end = 0.02) => {
+  let top = 1e-6;
+  for (const x of out) top = Math.max(top, Math.abs(x));
+  const a = Math.round(start * RATE), b = Math.round(end * RATE), n = out.length;
+  for (let i = 0; i < n; i++) out[i] *= loud / top * Math.min(1, i / a) * Math.min(1, (n - 1 - i) / b);
+  return out;
+};
+const drum = ({ from, to, bend, half, skin, seconds, loud }) => () => {
+  const random = rng(3), tone = slide(from, to, bend), over = slide(from * 1.59, to * 1.59, bend), low = filter();
+  return finish(make(seconds, (t) => Math.tanh((tone(t) * fall(t, half) + over(t) * 0.35 * fall(t, half * 0.45) + low(random() * 2 - 1, 2600) * skin * fall(t, 0.012)) * 1.5)), loud);
+};
+// A plucked string: noise that runs around a loop and gets softer each time.
+const string = ({ hertz, bright, seconds, loud, body = 0 }) => () => {
+  const n = RATE / hertz, loop = new Float32Array(Math.floor(n)), random = rng(9), low = filter();
+  for (let i = 0; i < loop.length; i++) loop[i] = low(random() * 2 - 1, 5200) * Math.sin(Math.PI * i / loop.length) ** 0.3;
+  const mean = loop.reduce((a, b) => a + b, 0) / loop.length;
+  for (let i = 0; i < loop.length; i++) loop[i] -= mean; // what doesn't swing would ring on forever
+  let k = 0, last = 0;
+  return finish(make(seconds, (t) => { const x = loop[k], y = mix(x, last, bright) * 0.9975; last = x; loop[k] = y; k = (k + 1) % loop.length; return x + body * Math.sin(TAU * hertz * t) * fall(t, 0.12); }), loud, 0.0008, 0.12);
+};
+const metal = (parts, half, noise, seconds, loud) => () => {
+  const random = rng(5), high = filter(2);
+  return finish(make(seconds, (t) => { let x = 0; for (const [hertz, much, long] of parts) x += Math.sin(TAU * hertz * t + much * 9) * much * fall(t, half * long); return x + high(random() * 2 - 1, 3500) * noise * fall(t, 0.006); }), loud, 0.0006);
+};
+const air = (seconds, from, to, loud, peak = 0.35) => () => {
+  const random = rng(11), band = filter(1);
+  return finish(make(seconds, (t) => { const u = t / seconds, swell = u < peak ? (u / peak) ** 2 : ((1 - u) / (1 - peak)) ** 1.6; return band(random() * 2 - 1, mix(from, to, u < peak ? u / peak : 1 - (u - peak) / (1 - peak) * 0.6), 1.6) * swell; }), loud);
+};
+// A throat: a buzzing tone, shaped by two hollows, with some breath in it.
+const voice = ({ seconds, pitch, hollow, rough, breath, shape, loud }) => () => {
+  const random = rng(21), one = filter(1), two = filter(1), soft = filter();
+  let phase = 0, shiver = 0;
+  return finish(make(seconds, (t) => {
+    const u = t / seconds; shiver = shiver * 0.995 + (random() - 0.5) * 0.12;
+    phase += pitch(u) * (1 + shiver * rough) / RATE;
+    const buzz = 1 - 2 * (phase % 1), throb = 1 - rough * 0.45 * (0.5 + 0.5 * Math.sin(phase * TAU / 2)), x = buzz * throb + (random() * 2 - 1) * breath, [a, b] = hollow(u);
+    return soft(one(x, a, 3.2) + two(x, b, 4) * 0.6, 4200) * shape(u);
+  }), loud, 0.004, 0.05);
+};
+const swell = (up, down) => (u) => Math.min(1, u / up) * Math.min(1, (1 - u) / down);
+
+export const INSTRUMENTS = {
+  // The two that matter most. A low drum means parry, a sharp rattle means dodge.
+  drum: drum({ from: 150, to: 62, bend: 0.03, half: 0.16, skin: 0.5, seconds: 0.95, loud: 0.95 }),
+  call: drum({ from: 128, to: 78, bend: 0.03, half: 0.09, skin: 0.25, seconds: 0.5, loud: 0.6 }),
+  rattle: () => {
+    const random = rng(13), high = filter(1), grains = Array.from({ length: 13 }, (_, i) => i * 0.017 + 0.004 * random());
+    return finish(make(0.36, (t) => { let e = 0; for (let i = 0; i < grains.length; i++) { const d = t - grains[i]; if (d > 0) e += fall(d, 0.0035) * (0.35 + 0.65 * i / grains.length); } return high(random() * 2 - 1, 4300, 2.2) * e + Math.sin(TAU * 1650 * t) * e * 0.2; }), 0.8);
+  },
+  crack: () => { const random = rng(14), band = filter(1); return finish(make(0.3, (t) => band(random() * 2 - 1, 3800, 1.6) * (fall(t, 0.016) + 0.7 * fall(Math.abs(t - 0.028), 0.006) + 0.5 * fall(Math.abs(t - 0.055), 0.008)) + Math.sin(TAU * 1250 * t) * fall(t, 0.02) * 0.7), 0.85); },
+  // The music.
+  wood: () => finish(make(0.12, (t) => Math.sin(TAU * 980 * t) * fall(t, 0.012) + 0.5 * Math.sin(TAU * 2380 * t) * fall(t, 0.006)), 0.4),
+  shaker: () => { const random = rng(15), high = filter(2); return finish(make(0.1, (t) => high(random() * 2 - 1, 5200) * Math.min(1, t / 0.012) * fall(t, 0.017)), 0.3, 0.004); },
+  thump: drum({ from: 105, to: 52, bend: 0.025, half: 0.1, skin: 0.1, seconds: 0.5, loud: 0.6 }),
+  pluck: string({ hertz: 220, bright: 0.42, seconds: 1.3, loud: 0.5 }),
+  bass: string({ hertz: 73.42, bright: 0.5, seconds: 1.1, loud: 0.6, body: 0.5 }),
+  // You.
+  clang: metal([[2217, 1, 1], [3520, 0.8, 0.7], [5210, 0.55, 0.45], [6890, 0.4, 0.3], [1108, 0.5, 1.4], [8420, 0.25, 0.2]], 0.13, 1.4, 1.1, 0.8),
+  block: metal([[640, 1, 0.6], [1490, 0.7, 0.4], [2300, 0.5, 0.3], [310, 0.8, 0.6]], 0.06, 0.9, 0.34, 0.65),
+  swing: air(0.2, 900, 3600, 0.4), dodge: air(0.34, 380, 1500, 0.5, 0.25),
+  hit: () => { const random = rng(16), low = filter(), tone = slide(320, 85, 0.02); return finish(make(0.3, (t) => Math.tanh((low(random() * 2 - 1, 2600 * fall(t, 0.03) + 300) * fall(t, 0.028) * 2.2 + tone(t) * fall(t, 0.05)) * 1.6)), 0.85); },
+  glance: metal([[1350, 1, 0.5], [2790, 0.6, 0.35], [760, 0.6, 0.5]], 0.03, 0.5, 0.16, 0.4),
+  hurt: () => { const random = rng(17), low = filter(), tone = slide(190, 48, 0.035); return finish(make(0.5, (t) => Math.tanh((tone(t) * fall(t, 0.09) * 1.4 + low(random() * 2 - 1, 900) * fall(t, 0.05) * 2) * 1.4)), 0.95); },
+  step: () => { const random = rng(18), band = filter(1); return finish(make(0.16, (t) => band(random() * 2 - 1, 1500 + 1300 * t / 0.16, 0.8) * (fall(Math.abs(t - 0.02), 0.012) + 0.6 * fall(Math.abs(t - 0.075), 0.016))), 0.3, 0.006); },
+  splash: () => { const random = rng(19), band = filter(1); return finish(make(0.4, (t) => band(random() * 2 - 1, 700 + 900 * Math.sin(t * 60) ** 2, 1.4) * Math.min(1, t / 0.03) * fall(t, 0.08)), 0.35, 0.006); },
+  fallen: () => finish(make(2.4, (t) => [146.8, 174.6, 220].reduce((x, hertz, i) => x + Math.sin(TAU * hertz * (1 - 0.03 * t) * t) * fall(Math.max(0, t - i * 0.18), 0.5) * Math.min(1, Math.max(0, t - i * 0.18) / 0.02), 0) / 3), 0.5, 0.01, 0.3),
+  // The boar.
+  growl: voice({ seconds: 0.95, pitch: (u) => 74 + 16 * Math.sin(u * 3), hollow: (u) => [420 + 160 * u, 1150], rough: 0.8, breath: 0.35, shape: swell(0.16, 0.45), loud: 0.7 }),
+  roar: voice({ seconds: 1.15, pitch: (u) => 118 + 90 * Math.sin(Math.PI * Math.min(1, u * 1.5)) ** 2, hollow: (u) => [520 + 420 * Math.sin(Math.PI * u), 1700], rough: 1, breath: 0.6, shape: swell(0.07, 0.5), loud: 0.9 }),
+  snort: () => { const random = rng(22), band = filter(1); return finish(make(0.3, (t) => band(random() * 2 - 1, 620 + 500 * fall(t, 0.05), 1.8) * (Math.min(1, t / 0.02) * fall(t, 0.06)) * (1 + 0.5 * Math.sin(TAU * 46 * t))), 0.5, 0.004); },
+  squeal: voice({ seconds: 0.5, pitch: (u) => 520 + 260 * Math.sin(Math.PI * Math.min(1, u * 1.7)) - 180 * u, hollow: (u) => [1100 + 500 * u, 2700], rough: 0.5, breath: 0.25, shape: swell(0.05, 0.6), loud: 0.55 }),
+  sigh: voice({ seconds: 1.3, pitch: (u) => 168 - 74 * u, hollow: (u) => [520 - 180 * u, 1050], rough: 0.35, breath: 0.8, shape: swell(0.2, 0.7), loud: 0.4 }),
+  // Around you: loops without a seam.
+  sea: () => loop(9, 24, (random, low) => { const deep = filter(); return (t, u) => { const wave = 0.32 + 0.68 * (0.5 - 0.5 * Math.cos(TAU * u * 2)) ** 1.7; return low(random() * 2 - 1, 380 + 1500 * wave) * wave + deep(random() * 2 - 1, 160) * 0.8; }; }, 0.5),
+  leaves: () => loop(7, 25, (random) => { const band = filter(1); return (t, u) => band(random() * 2 - 1, 1500 + 900 * Math.sin(TAU * u) + 400 * Math.sin(TAU * u * 3), 0.7) * (0.55 + 0.3 * Math.sin(TAU * u * 2 + 1) + 0.15 * Math.sin(TAU * u * 5)); }, 0.32),
+  bird: () => { let phase = 0; return finish(make(0.62, (t) => { const k = Math.floor(t / 0.16), u = (t % 0.16) / 0.16; phase += (2500 + 420 * [0, 2, 1, 3][Math.min(3, k)] * 0.5 + 700 * Math.sin(Math.PI * u)) / RATE; return Math.sin(phase * TAU) * Math.sin(Math.PI * Math.min(1, u * 1.35)) ** 2 * clamp(1 - t / 0.7); }), 0.22, 0.01); },
+};
+
+// The end is blended into the beginning, so it can repeat forever.
+function loop(seconds, seed, build, loud) {
+  const random = rng(seed), at = build(random, filter()), n = seconds * RATE, over = Math.round(0.6 * RATE), long = new Float32Array(n + over), out = new Float32Array(n);
+  for (let i = 0; i < long.length; i++) long[i] = at(i / RATE, (i / n) % 1);
+  let top = 1e-6;
+  for (let i = 0; i < n; i++) { const t = i / over; out[i] = i < over ? long[i] * Math.sin(t * Math.PI / 2) + long[n + i] * Math.cos(t * Math.PI / 2) : long[i]; top = Math.max(top, Math.abs(out[i])); }
+  for (let i = 0; i < n; i++) out[i] *= loud / top;
+  return out;
+}
+export const LOOPS = ['sea', 'leaves'];

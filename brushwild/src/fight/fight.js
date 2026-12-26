@@ -184,8 +184,9 @@ export class Fight {
     this.enter('stun');
   }
 
-  _stun(dt, clock) {
-    this.slide(dt, 0, 7); this.foe.watch(null);
+  _stun(dt, clock, t) {
+    // It staggers back far enough for you to see all of it.
+    this.slide(dt, t < 0.7 && this.far < this.reach + 0.25 ? -2.4 : 0, 7); this.foe.watch(null);
     this.recover(clock, { move: 'stunned', seconds: this.until - clock + 1 });
     if (clock < this.until) return;
     this.foe.state.balance = 0;
@@ -208,7 +209,7 @@ export class Fight {
 
   // --- Moving it ---
 
-  get reach() { return this.kind.fight.long * this.foe.size + 0.35; } // where its snout touches you
+  get reach() { return this.kind.fight.long * this.foe.size + 0.85; } // where its snout touches you
 
   face(dt, rate = 3, yaw = this.toYou) { const { at, size } = this.foe, off = turnTo(at.yaw, yaw); at.turn = ease(at.turn, clamp(off * 6, -rate, rate) / Math.sqrt(size), 14, dt); at.yaw += at.turn * dt; }
 

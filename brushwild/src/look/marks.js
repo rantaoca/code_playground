@@ -1,0 +1,224 @@
+// The crisp marks over the painting: warnings, bars, the ink of a parry, the trail of your knife, splashes and stars.
+// They are drawn at full sharpness after the paper, all in one call. Orange is only used for warnings.
+// - Lasting marks (the warning, the bars) are worked out anew for each picture, from the fight itself.
+// - Passing marks are thrown with add() and live for a moment.
+import * as THREE from 'three';
+import { clamp, ease, hex, mix, smooth, TAU } from '../lib/math.js';
+import { rng } from '../lib/random.js';
+import { FULL } from '../player/moves.js';
+
+const SHADER = 'src/look/shaders/marks.glsl', MOST = 96, FLOATS = 16;
+const RING = 0, BURST = 1, INKRING = 2, SLASH = 3, DROP = 4, BAR = 5, STAR = 6, WEDGE = 7, PUFF = 8;
+const ORANGE = hex('#ea580c'), INK = [0.11, 0.09, 0.14], WHITE = [1, 0.995, 0.97], MIST = [0.93, 0.95, 0.96], BALANCE = hex('#7f8fb8'), GRASS = ['#8fbf4a', '#5d9440', '#c7cf6a'].map(hex);
+
+export default {
+  name: 'marks',
+  order: 92, // on top of the finished picture
+  after: ['look', 'fight'],
+  start(core) {
+    const { files, shared, state } = core, { renderer, camera } = shared, random = rng(77);
+    const data = new Float32Array(MOST * FLOATS), buffer = new THREE.InstancedInterleavedBuffer(data, FLOATS).setUsage(THREE.DynamicDrawUsage), geometry = new THREE.InstancedBufferGeometry();
+    geometry.setAttribute('corner', new THREE.BufferAttribute(new Float32Array([-1, -1, 1, -1, 1, 1, -1, 1]), 2));
+    ['place', 'shape', 'more', 'tint'].forEach((name, i) => geometry.setAttribute(name, new THREE.InterleavedBufferAttribute(buffer, 4, i * 4)));
+    geometry.setIndex([0, 1, 2, 0, 2, 3]);
+    const parts = files[SHADER].split('//--');
+    const material = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: parts[0], fragmentShader: parts[1], transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, uniforms: { size: { value: new THREE.Vector2(1, 1) }, ratio: { value: 1 } } });
+    const mesh = new THREE.Mesh(geometry, material), scene = new THREE.Scene();
+    mesh.frustumCulled = false; scene.add(mesh);
+
+    // Passing marks. The list is as long as it gets and never grows.
+    const passing = Array.from({ length: 56 }, () => ({ kind: 0, t: 1, life: 0, x: 0, y: 0, vx: 0, vy: 0, fall: 0, w: 0, h: 0, turn: 0, a: 0, b: 0, c: 0, d: 0, seed: 0, alpha: 1, colour: INK }));
+    let next = 0, n = 0, width = 1, height = 1, safe = { top: 0, right: 0, bottom: 0, left: 0 };
+    const add = (kind, x, y, w, h, life, more) => { const one = passing[next = (next + 1) % passing.length]; Object.assign(one, { kind, x, y, w, h, life, t: 0, vx: 0, vy: 0, fall: 0, turn: 0, a: 0, b: 0, c: 0, d: 0, seed: random(), alpha: 1, colour: INK }, more); return one; };
+    const put = (kind, x, y, w, h, progress, alpha, turn, a, b, c, d, colour, seed) => {
+      if (n >= MOST || alpha <= 0.004) return;
+      const o = n++ * FLOATS;
+      data[o] = x; data[o + 1] = y; data[o + 2] = w; data[o + 3] = h; data[o + 4] = kind; data[o + 5] = progress; data[o + 6] = alpha; data[o + 7] = turn;
+      data[o + 8] = a; data[o + 9] = b; data[o + 10] = c; data[o + 11] = d; data[o + 12] = colour[0]; data[o + 13] = colour[1]; data[o + 14] = colour[2]; data[o + 15] = seed;
+    };
+
+    // Where a point of the world is on the screen, in CSS pixels. ahead is how many metres in front of you.
+    const v = new THREE.Vector3(), spot = { x: 0, y: 0, ahead: 0, wide: 0, inside: false };
+    const project = (x, y, z) => {
+      const e = camera.projectionMatrix.elements;
+      v.set(x, y, z).applyMatrix4(camera.matrixWorldInverse);
+      spot.ahead = -v.z; spot.wide = v.x;
+      const w = Math.max(0.05, Math.abs(v.z));
+      spot.x = (0.5 + v.x * e[0] / w * 0.5) * width; spot.y = (0.5 - v.y * e[5] / w * 0.5) * height;
+      spot.inside = v.z < -0.05 && spot.x > 26 && spot.x < width - 26 && spot.y > 20 && spot.y < height - 20;
+      return spot;
+    };
+    const scale = (far) => camera.projectionMatrix.elements[5] * height / 2 / Math.max(0.6, far); // CSS pixels per metre there
+
+    const resize = () => {
+      width = innerWidth; height = innerHeight;
+      const style = getComputedStyle(document.documentElement), read = (name) => { const probe = document.createElement('i'); probe.style.cssText = `position:absolute;visibility:hidden;width:${style.getPropertyValue(name) || '0px'}`; document.body.append(probe); const w = probe.offsetWidth; probe.remove(); return w; };
+      safe = { top: read('--top'), right: read('--right'), bottom: read('--bottom'), left: read('--left') };
+    };
+    resize();
+
+    // What the bars show follows the real numbers: the lost part stays for a moment, then runs off.
+    const mine = { left: 1, lost: 1, wait: 0, shown: 0 }, its = { left: 1, lost: 1, wait: 0, shown: 0, balance: 0, me: null, bright: 0 };
+    const follow = (bar, share, dt) => {
+      if (share < bar.left - 0.001) bar.wait = 0.55;
+      bar.left = share > bar.left ? ease(bar.left, share, 5, dt) : share;
+      if ((bar.wait -= dt) < 0) bar.lost = Math.max(bar.left, bar.lost - dt * 0.9);
+      bar.lost = Math.max(bar.lost, bar.left);
+    };
+
+    // --- What happens in a fight, as marks ---
+    const boost = () => clamp(Math.min(width, height) / 390, 0.9, 1.5);
+    const splash = (x, y, many, colours, force, way = null, big = 1) => {
+      const k = boost();
+      for (let i = 0; i < many; i++) {
+        const w = way ? Math.atan2(way.y, way.x) + (random() - 0.5) * 1.7 : random() * TAU, go = force * (0.35 + 0.9 * random()) * k, r = (5 + 13 * random() * random()) * big * k;
+        add(DROP, x + Math.cos(w) * r, y + Math.sin(w) * r, r * (1 + 0.9 * random()), r, 0.32 + 0.3 * random(), { vx: Math.cos(w) * go, vy: Math.sin(w) * go, fall: 520 * k, turn: w, a: 1.4, colour: colours[i % colours.length] });
+      }
+    };
+    const paints = (me) => { const { colours } = me.entry.animal.traits.coat; return [colours[0], colours[3], colours[1], INK]; };
+    const snout = (me) => { const { rig } = me, [x, y, z] = rig.point(rig.index.head, rig.skull); return project(x, y, z); };
+    let hurt = 0, flash = null, puffs = 0, puffSide = 1, lastSwing = null;
+    const seen = {
+      hit({ how }, me) {
+        const at = snout(me), way = lastSwing ? { x: lastSwing.x, y: -lastSwing.y } : null;
+        const x = clamp(at.x, 40, width - 40), y = clamp(at.y, 60, height - 60) + 10;
+        if (how === 'glance') { for (let i = 0; i < 4; i++) { const w = random() * TAU; add(STAR, x + Math.cos(w) * 14, y + Math.sin(w) * 14, 9, 9, 0.18, { vx: Math.cos(w) * 240, vy: Math.sin(w) * 240, turn: random(), colour: MIST }); } return; }
+        splash(x, y, how === 'stun' ? 22 : 15, paints(me), how === 'stun' ? 620 : 480, way, how === 'stun' ? 1.35 : 1);
+        if (how === 'stun') add(INKRING, x, y, 170, 170, 0.3, { a: 20, b: 120, c: 16 });
+      },
+      judged(entry, me) {
+        const { how, did } = entry;
+        if (did === 'parry' && (how === 'perfect' || how === 'normal')) {
+          const at = snout(me), x = mix(clamp(at.x, 60, width - 60), width / 2, 0.35), y = mix(clamp(at.y, 80, height - 80), height * 0.56, 0.4), k = boost();
+          if (how === 'perfect') {
+            add(INKRING, x, y, 290 * k, 290 * k, 0.46, { a: 46 * k, b: 250 * k, c: 34 * k });
+            add(INKRING, x, y, 180 * k, 180 * k, 0.34, { a: 26 * k, b: 150 * k, c: 12 * k, colour: WHITE });
+            add(STAR, x, y, 62 * k, 62 * k, 0.16, { turn: random() * 0.6, colour: WHITE });
+            for (let i = 0; i < 9; i++) { const w = random() * TAU; add(DROP, x + Math.cos(w) * 40, y + Math.sin(w) * 40, 13 * k, 3 * k, 0.26 + random() * 0.14, { vx: Math.cos(w) * 640, vy: Math.sin(w) * 640, turn: w, colour: INK }); }
+          } else for (let i = 0; i < 6; i++) { const w = random() * TAU; add(DROP, x + Math.cos(w) * 20, y + Math.sin(w) * 20, 9 * k, 3 * k, 0.2, { vx: Math.cos(w) * 330, vy: Math.sin(w) * 330, turn: w, a: 1, colour: WHITE }); }
+        }
+      },
+      wound({ share }) { hurt = Math.max(hurt, share === 1 ? 1.15 : 0.4); },
+    };
+    const undo = [
+      core.on('fight', ({ name, detail, foe }) => { if (name === 'begin') { its.me = foe; its.left = its.lost = foe.state.health / core.get('fight').now.full; its.balance = 0; } if (foe?.rig) seen[name]?.(detail, foe); }),
+      core.on('swing', (attack) => { lastSwing = attack; }),
+      core.on('strike', (attack) => {
+        // The trail follows the swipe. It bows away from you.
+        const k = boost(), long = Math.min(width * 0.46, 230 * k), up = attack.x >= 0 ? 1 : -1, foe = shared.foe?.rig ? snout(shared.foe) : null;
+        const turn = Math.atan2(-attack.y, attack.x), y = foe?.inside ? clamp(foe.y, height * 0.4, height * 0.62) : height * 0.52;
+        add(SLASH, foe?.inside ? mix(width / 2, foe.x, 0.4) : width / 2, y + 20 * k, long, 58 * k * up, 0.26, { t: 0.17, turn, a: 17 * k, colour: WHITE });
+      }),
+      core.on('wake', () => { hurt = 0; mine.left = mine.lost = 1; }),
+    ];
+
+    // The warning: a ring that closes can be parried, a burst that breaks out can't. Both meet the strike.
+    const warn = (now) => {
+      const fight = core.get('fight')?.now, note = fight?.note, me = shared.foe;
+      flash = null;
+      if (!note?.warned && !(note && now >= note.warns && note.ask !== 'still')) return;
+      if (now < note.warns || now > note.lands + 0.1 || !me?.rig) return;
+      const t = (now - note.warns) / (note.lands - note.warns), shown = smooth(0, 0.12, t) * (t > 1 ? 1 - smooth(1, 1 + 0.1 / (note.lands - note.warns), t) : 1), at = snout(me), k = boost();
+      const kind = note.ask === 'parry' ? RING : BURST, size = clamp(0.36 * me.size * scale(at.ahead), 40 * k, (kind === RING ? 78 : 104) * k);
+      flash = { note, t };
+      if (at.inside) {
+        const x = clamp(at.x, size + 8, width - size - 8), y = clamp(at.y, size + 40 + safe.top, height * 0.66);
+        if (kind === RING) put(RING, x, y, size * 2.9, size * 2.9, t, shown, 0, size * 2.7, size, 0, 0, ORANGE, 0.37);
+        else put(BURST, x, y, size * 2.1, size * 2.1, t, shown, 0.2, 0, size * 1.7, 0, 0, ORANGE, note.i * 0.13 + 0.21);
+        return;
+      }
+      // Out of sight: the same mark at the edge of the screen, with a stroke that points to it.
+      const right = at.wide >= 0, small = 30 * k, x = right ? width - 58 * k - safe.right : 58 * k + safe.left, y = height * 0.42;
+      put(WEDGE, x + (right ? 1 : -1) * small * 1.15, y, 17 * k, 24 * k, 0, shown, right ? 0 : Math.PI, 0, 0, 0, 0, ORANGE, 0.5);
+      if (kind === RING) put(RING, x, y, small * 2.2, small * 2.2, t, shown, 0, small * 2, small * 0.72, 0, 0, ORANGE, 0.37);
+      else put(BURST, x, y, small * 2, small * 2, t, shown, 0.2, 0, small * 1.25, 0, 0, ORANGE, 0.21);
+    };
+
+    const bars = (dt) => {
+      const p = state.player, playing = state.mode === 'play', k = clamp(Math.min(width, height) / 390, 1, 1.35);
+      follow(mine, p.health / FULL, dt);
+      mine.shown = ease(mine.shown, playing ? 1 : 0, 9, dt);
+      const long = 78 * k, low = p.health < 30 && playing && !shared.stillness ? 0.5 + 0.5 * Math.sin(state.clock * 7) : 0;
+      put(BAR, 22 + safe.left + long, 34 + safe.top, long, 14 * k, 0, mine.shown, 0, mine.left, mine.lost, (15 + low * 2.5) * k, 0, INK, 0.13);
+      // The animal's: over its head, until a moment after the fight.
+      const fight = core.get('fight')?.now, { me } = its;
+      if (!me) return;
+      const on = fight && playing && !['yield', 'beaten'].includes(fight.phase);
+      its.shown = ease(its.shown, on ? 1 : 0, on ? 9 : fight ? 5 : 2.5, dt);
+      if (!fight && its.shown < 0.01) { its.me = null; return; }
+      if (!me.rig) return;
+      follow(its, clamp((me.state.health ?? 1) / (fight?.full ?? its.full ?? 6)), dt);
+      if (fight) its.full = fight.full;
+      its.balance = ease(its.balance, clamp((me.state.balance ?? 0) / 100), 12, dt);
+      its.bright = ease(its.bright, fight?.phase === 'stun' ? 1 : 0, 8, dt);
+      const at = project(me.rig.x, me.rig.y + 1.32 * me.size, me.rig.z);
+      if (at.ahead < 0.2 || at.x < -40 || at.x > width + 40) return;
+      const wide = 62 * k, x = clamp(at.x, wide + 14, width - wide - 14), y = clamp(at.y - 20 * k, 62 + safe.top + 14 * k, height * 0.6);
+      put(BAR, x, y, wide, 11 * k, 0, its.shown, 0, its.left, its.lost, 10 * k, 0, INK, 0.71);
+      put(BAR, x, y + 12.5 * k, wide * 0.86, 8 * k, 0, its.shown, 0, its.balance, 0, 5.5 * k, 1, BALANCE.map((c) => mix(c, 1, its.bright * 0.6)), 0.29);
+    };
+
+    // Stars around a stunned head, breath from a tired one, dust behind a charge.
+    const extras = (dt, now) => {
+      const fight = core.get('fight')?.now, me = shared.foe;
+      if (!fight || !me?.rig) return;
+      const { phase } = fight;
+      if (phase === 'stun') {
+        const [x, y, z] = me.rig.point(me.rig.index.head, me.rig.skull), r = 0.36 * me.size, turn = shared.stillness ? 0.6 : now * 3.4;
+        for (let i = 0; i < 4; i++) {
+          const w = turn + i * TAU / 4, at = project(x + Math.cos(w) * r, y + 0.36 * me.size + Math.sin(w * 2) * 0.03, z + Math.sin(w) * r), big = clamp(0.085 * me.size * scale(at.ahead), 7, 20);
+          if (at.ahead > 0.2) put(STAR, at.x, at.y, big, big, 0, 1, w * 0.5, 0, 0, 0, 0, WHITE, i * 0.2);
+        }
+      }
+      if ((puffs -= dt) > 0) return;
+      if (phase === 'open' || phase === 'yield') {
+        puffs = phase === 'open' ? 0.42 : 0.7;
+        const { rig } = me, at = snout(me), side = random() < 0.5 ? -1 : 1, big = clamp(0.1 * me.size * scale(at.ahead), 9, 26);
+        if (at.inside && rig) add(PUFF, at.x + side * big * 1.6, at.y + big * 1.4, big, big, 0.55, { vx: side * big * 2.6, vy: -big * 0.9, turn: random() * 6, colour: WHITE, a: 1.7 });
+      } else if (Math.abs(me.at.speed) > 4.5 && phase === 'pattern') { // torn grass flies up on both sides of it
+        puffs = 0.02;
+        const side = (puffSide = -puffSide) * 0.42 * me.size, middle = project(me.rig.x, me.rig.y, me.rig.z).x, at = project(me.rig.x + Math.cos(me.rig.yaw) * side, me.rig.y + 0.08, me.rig.z - Math.sin(me.rig.yaw) * side), out = at.x >= middle ? 1 : -1, big = clamp(0.05 * me.size * scale(at.ahead), 5, 16);
+        if (at.inside) add(DROP, at.x + out * big, at.y, big * (0.8 + 0.8 * random()), big * 0.26, 0.45 + 0.25 * random(), { vx: out * big * (4 + 14 * random()), vy: -big * (12 + 16 * random()), fall: big * 60, colour: GRASS[Math.floor(random() * 3)] });
+      } else puffs = 0;
+    };
+
+    return {
+      resize, add,
+      get safe() { return safe; },
+      get warning() { return flash; },
+      frame(dt, blend) {
+        const now = state.clock + (state.mode === 'play' ? blend / 120 : 0), playing = state.mode === 'play', still = shared.stillness;
+        n = 0;
+        const flow = playing ? core.frozen > 1 ? 0 : (core.frozen > 0 ? 0.35 : core.pace) * dt : 0;
+        // Torn paper at the edges tells you that you were hit, and stays while you have little health left.
+        hurt = Math.max(0, hurt - dt * 1.9);
+        const { health } = state.player;
+        shared.torn = playing ? Math.max(hurt, health < 35 ? 0.55 * (1 - health / 35) + 0.12 : 0) : 0;
+        if (playing) {
+          extras(flow, now);
+          warn(now);
+        }
+        for (const one of passing) {
+          if (one.t >= 1) continue;
+          one.t += flow / one.life;
+          if (one.t >= 1 || !playing) { one.t = 1; continue; }
+          one.vy += one.fall * flow; const slow = Math.exp(-(one.fall ? 1.5 : 7) * flow); one.vx *= slow; one.vy *= slow;
+          one.x += one.vx * flow; one.y += one.vy * flow;
+          const { t, kind } = one, k = kind === DROP ? 1 - t * t * 0.75 : kind === STAR ? Math.sin(Math.PI * Math.min(1, t * 0.8 + 0.2)) : kind === PUFF ? 0.55 + 0.75 * Math.sqrt(t) * one.a / 1.7 : 1;
+          const turn = one.fall ? Math.atan2(one.vy, one.vx) : one.turn;
+          put(kind, one.x, one.y, one.w * k, one.h * k, t, one.alpha * (kind === SLASH ? 1 : kind === INKRING ? 1 - smooth(0.7, 1, t) : 1 - smooth(0.6, 1, t)), turn, one.a, one.b, one.c, one.d, one.colour, one.seed);
+        }
+        bars(dt);
+        if (still && hurt > 0.8) hurt = 0.8;
+        if (!core.drawing || !n || shared.plain === undefined && !core.ready) return;
+        geometry.instanceCount = n;
+        buffer.clearUpdateRanges(); buffer.addUpdateRange(0, n * FLOATS); buffer.needsUpdate = true;
+        material.uniforms.size.value.set(shared.pixels.width, shared.pixels.height); material.uniforms.ratio.value = shared.pixels.ratio;
+        renderer.setRenderTarget(null);
+        renderer.render(scene, camera);
+      },
+      file(path) { if (path === SHADER) { const [a, b] = files[SHADER].split('//--'); material.vertexShader = a; material.fragmentShader = b; material.needsUpdate = true; } },
+      stop() { for (const run of undo) run(); shared.torn = 0; geometry.dispose(); material.dispose(); },
+    };
+  },
+};

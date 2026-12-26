@@ -146,7 +146,8 @@ export default {
         u.painted.value = Math.min(1, u.painted.value + (core.ready || u.painted.value > 0 ? dt / 1.8 : 0));
         painter.object.updateVersion();
         const p = paper.material.uniforms;
-        p.frame.value += ((state.mode === 'title' ? 1 : 0.1) - p.frame.value) * (1 - Math.exp(-3 * dt));
+        const { torn = 0 } = shared, frame = state.mode === 'title' ? 1 : 0.1 + torn;
+        p.frame.value += (frame - p.frame.value) * (1 - Math.exp(-(torn && frame > p.frame.value ? 26 : 4) * dt));
         if (!core.drawing) return;
 
         const share = Math.min(1, quality.now.scale / shared.pixels.ratio), w = Math.round(width * share), h = Math.round(height * share);

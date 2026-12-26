@@ -1,0 +1,166 @@
+// Plays the sounds. It starts only after the first touch or key, as browsers demand, and the game never waits for it.
+// What must land on a beat is planned a little ahead on the clock of the sound card, which never stutters. That clock is
+// tied to the game's: a freeze or slow motion drops what was planned and plans it again.
+import { clamp, mix, TAU, turnTo } from '../lib/math.js';
+import { INSTRUMENTS, LOOPS, RATE } from './instruments.js';
+import { tune } from './tune.js';
+
+const AHEAD = 0.16; // seconds
+
+export default {
+  name: 'sound',
+  order: 94,
+  after: ['world', 'fight'],
+  start(core) {
+    const { state, shared } = core, kept = shared.sound ??= { ctx: null, buffers: new Map(), asked: new Set(), out: null, loud: null }, { buffers, asked } = kept;
+    let planned = [], stepAt = -1, grid = null, offset = null, loops = [], stride = 0, wet = false, birds = 6, quiet = 0, stopped = false;
+
+    // --- Making them, one after another, in a worker that has nothing else to do ---
+    const fetchNext = () => {
+      const world = core.get('world');
+      for (const name in INSTRUMENTS) if (!buffers.has(name) && !asked.has(name)) {
+        if (world?.ask({ type: 'sound', name }, (samples) => { asked.delete(name); buffers.set(name, samples); })) asked.add(name);
+        return;
+      }
+    };
+    // Samples become a buffer when there is something to play them.
+    const buffer = (name) => {
+      const samples = buffers.get(name);
+      if (!samples || !kept.ctx) return null;
+      if (samples instanceof AudioBuffer) return samples;
+      const made = kept.ctx.createBuffer(1, samples.length, RATE);
+      made.copyToChannel(samples, 0);
+      buffers.set(name, made);
+      return made;
+    };
+
+    // --- Starting ---
+    const wake = () => {
+      const Context = window.AudioContext ?? /** @type {any} */ (window).webkitAudioContext;
+      if (!Context) return;
+      if (!kept.ctx) {
+        const ctx = kept.ctx = /** @type {AudioContext} */ (new Context({ latencyHint: 'interactive' }));
+        kept.loud = ctx.createGain(); kept.loud.gain.value = 0;
+        const press = ctx.createDynamicsCompressor(); // so that many at once never crackle
+        press.threshold.value = -14; press.ratio.value = 5; press.attack.value = 0.002; press.release.value = 0.16;
+        kept.loud.connect(press).connect(ctx.destination);
+      }
+      if (kept.ctx.state !== 'running' && !document.hidden && state.settings.sound) kept.ctx.resume?.().catch?.(() => {});
+    };
+    const touch = () => { if (kept.ctx?.state !== 'running') wake(); };
+    const wakers = ['pointerdown', 'touchend', 'click', 'keydown'];
+    for (const name of wakers) addEventListener(name, touch, { capture: true, passive: true });
+    const rest = () => { if (document.hidden) kept.ctx?.suspend?.().catch?.(() => {}); else touch(); };
+    document.addEventListener('visibilitychange', rest);
+
+    // --- Playing ---
+    // when is on the sound card's clock. side is -1 left to 1 right. pitch is in half tones.
+    const play = (name, { loud = 1, pitch = 0, side = 0, when = 0, wobble = 0 } = {}) => {
+      const { ctx } = kept, sound = ctx?.state === 'running' && state.settings.sound ? buffer(name) : null;
+      if (!sound) return null;
+      const source = ctx.createBufferSource(), gain = ctx.createGain();
+      source.buffer = sound; gain.gain.value = loud;
+      source.playbackRate.value = 2 ** ((pitch + (Math.random() - 0.5) * wobble) / 12);
+      source.connect(gain);
+      if (side && ctx.createStereoPanner) { const pan = ctx.createStereoPanner(); pan.pan.value = clamp(side, -1, 1) * 0.85; gain.connect(pan).connect(kept.loud); } else gain.connect(kept.loud);
+      source.start(Math.max(when, ctx.currentTime));
+      return { source, gain };
+    };
+
+    // The sound card's time for a moment of the page's clock, so that it is heard then. Browsers report it in rough
+    // steps, so it is smoothed.
+    const cardTime = (real) => {
+      const { ctx } = kept, stamp = ctx.getOutputTimestamp?.(), now = performance.now();
+      const guess = stamp?.performanceTime > 0 && stamp.contextTime > 0 && now - stamp.performanceTime < 1000 ? stamp.contextTime - stamp.performanceTime / 1000 : ctx.currentTime - (ctx.outputLatency || ctx.baseLatency || 0) - now / 1000;
+      offset = offset === null || Math.abs(guess - offset) > 0.06 ? guess : mix(offset, guess, 0.06);
+      return offset + real / 1000;
+    };
+    const drop = () => {
+      const now = (kept.ctx?.currentTime ?? 0) + 0.012;
+      planned = planned.filter((one) => { if (one.when <= now) return true; try { one.source.stop(); } catch { /* it had already ended */ } one.gain.disconnect(); return false; }); // what already sounds goes on
+      stepAt = -1;
+    };
+
+    // Plans everything of a fight that falls into the next moment: the tune, and the drum or rattle of each strike.
+    const plan = (fight) => {
+      const now = state.clock, end = core.when(core.now()) + AHEAD * core.pace, at = (game) => cardTime(core.until(game) - core.now() + performance.now()), side = where(shared.foe);
+      planned = planned.filter((one) => one.when > kept.ctx.currentTime - 1);
+      const add = (key, game, name, how) => { if (planned.some((one) => one.key === key)) return; const when = at(game); if (when < kept.ctx.currentTime - 0.05) return; const one = play(name, { ...how, when }); if (one) planned.push({ ...one, key, when, game, name }); };
+      if (grid !== fight.grid) { grid = fight.grid; stepAt = -1; }
+      const half = grid.beat / 2, first = Math.max(stepAt + 1, Math.ceil((now - grid.from) / half - 0.05));
+      for (let k = first; grid.from + k * half < end; k++) { stepAt = k; for (const [i, note] of tune(k, fight.phase).entries()) add(`${k}/${i}`, grid.from + k * half, note.sound, { loud: note.loud * 0.5, pitch: note.pitch }); }
+      if (fight.phase !== 'pattern') return;
+      for (const note of fight.score.notes) {
+        if (note.ask === 'still') continue;
+        const parry = note.ask === 'parry', call = note.lands - fight.beat;
+        if (call > now - 0.02 && call < end) add(`call ${note.lands}`, call, parry ? 'call' : 'rattle', { loud: parry ? 0.9 : 0.6, side });
+        if (note.lands > now - 0.02 && note.lands < end) add(`land ${note.lands}`, note.lands, parry ? 'drum' : 'crack', { loud: 1, side: side * 0.5 });
+      }
+    };
+
+    // Where an animal is: -1 left to 1 right.
+    const where = (me) => (me ? -Math.sin(turnTo(state.player.yaw, Math.atan2(-(me.at.x - state.player.x), -(me.at.z - state.player.z)))) : 0);
+    const said = {
+      rise: (_, me) => play('roar', { side: where(me), pitch: voiceOf(me), loud: 0.9 }),
+      wind: (note, me) => play('growl', { side: where(me), pitch: voiceOf(me) + (note.ask === 'dodge' ? 3 : 0), loud: 0.7, wobble: 1 }),
+      open: (_, me) => play('snort', { side: where(me), pitch: voiceOf(me), loud: 0.9 }),
+      stun: (_, me) => play('squeal', { side: where(me), pitch: voiceOf(me), loud: 0.9 }),
+      yield: (_, me) => { drop(); play('sigh', { side: where(me), pitch: voiceOf(me) }); },
+      beaten: (_, me) => play('sigh', { side: where(me), pitch: voiceOf(me) - 3, loud: 0.8 }),
+      judged: ({ did, how }) => { if (did === 'parry' && how === 'perfect') play('clang', { wobble: 1 }); else if (did === 'parry' && how === 'normal') play('block', { wobble: 1 }); else if (did === 'dodge' && how === 'perfect') play('dodge', { loud: 1, pitch: 7 }); },
+      wound: ({ share }) => { if (share === 1) play('hurt'); },
+      hit: ({ how }, me) => { if (how === 'glance') play('glance', { wobble: 3 }); else { play('hit', { wobble: 2, pitch: how === 'stun' ? -3 : 0 }); if (how !== 'mercy' && how !== 'beaten') play('snort', { side: where(me), pitch: voiceOf(me) + 5, loud: 0.7 }); } },
+      end: (how) => { if (how !== 'fallen') drop(); },
+    };
+    // Small animals squeak, big ones rumble.
+    const voiceOf = (me) => -10 * Math.log2(me?.size ?? 1);
+
+    const mute = () => { state.settings.sound = !state.settings.sound; core.emit('settings'); if (state.settings.sound) { wake(); } };
+    const undo = [
+      core.on('fight', ({ name, detail, foe }) => said[name]?.(detail, foe)), core.on('pace', () => { drop(); offset = null; }),
+      core.on('swing', () => play('swing', { wobble: 3 })), core.on('dodge', () => play('dodge', { loud: 0.7, wobble: 2 })), core.on('fallen', () => { drop(); play('fallen'); }),
+      core.on('mute', mute), core.on('mode', (mode) => { if (mode === 'play' && kept.ctx) wake(); }),
+    ];
+
+    return {
+      play, mute,
+      get running() { return kept.ctx?.state === 'running'; },
+      get planned() { return planned; },
+      get bytes() { let sum = 0; for (const one of buffers.values()) sum += one.length * 4; return sum; },
+      cardTime,
+      frame(dt) {
+        if (stopped) return;
+        if (core.ready && buffers.size < Object.keys(INSTRUMENTS).length && !core.get('world')?.pending) fetchNext();
+        const { ctx } = kept, playing = state.mode === 'play', on = playing && state.settings.sound;
+        if (!ctx || ctx.state !== 'running') return;
+        kept.loud.gain.setTargetAtTime(on ? 0.8 : 0, ctx.currentTime, on ? 0.12 : 0.05);
+        // Sleeps in the menus, once the fade is over.
+        quiet = on ? 0 : quiet + dt;
+        if (quiet > 0.5) { drop(); ctx.suspend?.().catch?.(() => {}); return; }
+        if (!playing) return;
+
+        const { island } = shared.scene, p = state.player, fight = core.get('fight')?.now;
+        if (!loops.length && LOOPS.every((name) => buffers.has(name))) loops = LOOPS.map((name) => { const one = play(name, { loud: 0 }); if (one) one.source.loop = true; return one; }).filter(Boolean);
+        if (loops.length) {
+          const inland = island.inland(p.x, p.z), hush = fight ? 0.35 : 1;
+          loops[0].gain.gain.setTargetAtTime(hush * (0.05 + 0.5 * Math.exp(-Math.max(0, inland) / 32)), ctx.currentTime, 0.5);
+          loops[1].gain.gain.setTargetAtTime(hush * 0.34 * clamp((inland - 8) / 40), ctx.currentTime, 0.5);
+        }
+        // Steps fall with the stride. In the water they splash.
+        const step = Math.floor(p.stride * 2.05 / (TAU / 2));
+        if (step !== stride) { stride = step; if (p.speed > 0.5 && !p.dodge) play(p.depth > 0.1 ? 'splash' : 'step', { loud: clamp(p.speed / 5) * 0.8, wobble: 4, side: step % 2 ? 0.15 : -0.15 }); }
+        if ((p.depth > 0.4) !== wet) { wet = p.depth > 0.4; if (wet) play('splash', { loud: 1 }); }
+        if ((birds -= dt) < 0) { birds = 7 + Math.random() * 14; if (!fight && island.inland(p.x, p.z) > 14) play('bird', { loud: 0.5 + 0.5 * Math.random(), side: Math.random() * 2 - 1, wobble: 6 }); }
+
+        if (fight?.grid && !fight.over && Number.isFinite(core.frozen) && !['yield', 'beaten'].includes(fight.phase)) plan(fight);
+      },
+      stop() {
+        stopped = true; drop();
+        for (const one of loops) { try { one.source.stop(); } catch { /* never started */ } one.gain.disconnect(); }
+        for (const run of undo) run();
+        for (const name of wakers) removeEventListener(name, touch, { capture: true });
+        document.removeEventListener('visibilitychange', rest);
+      },
+    };
+  },
+};

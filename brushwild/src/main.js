@@ -4,14 +4,16 @@ import { Core, newState } from './core.js';
 import fight from './fight/fights.js';
 import input from './input/input.js';
 import look from './look/look.js';
+import marks from './look/marks.js';
 import { countMemory } from './memory.js';
 import hands from './player/hands.js';
 import player from './player/player.js';
 import { Quality } from './quality.js';
+import sound from './sound/sound.js';
 import ui from './ui/ui.js';
 import world from './world/world.js';
 
-const SHADERS = ['paint', 'splat.frag', 'screen.vert', 'sky', 'paper', 'figure.vert', 'figure.frag', 'skin.vert', 'skin.frag', 'ink', 'star'].map((name) => `src/look/shaders/${name}.glsl`);
+const SHADERS = ['paint', 'splat.frag', 'screen.vert', 'sky', 'paper', 'figure.vert', 'figure.frag', 'skin.vert', 'skin.frag', 'ink', 'star', 'marks'].map((name) => `src/look/shaders/${name}.glsl`);
 
 const query = new URLSearchParams(location.search), oops = document.getElementById('oops');
 const store = {
@@ -59,7 +61,7 @@ async function begin() {
   if (query.has('quality')) { quality.level = Math.min(plan.levels.length, Math.max(1, Number(query.get('quality')))) - 1; quality.held = true; }
   quality.detail = Math.min(1, Math.sqrt(quality.now.splats / 300000));
   shared.detail = quality.detail;
-  shared.memory = () => countMemory({ gl: shared.renderer.getContext(), workers: core.get('world')?.workers ?? 0 });
+  shared.memory = () => countMemory({ gl: shared.renderer.getContext(), workers: core.get('world')?.workers ?? 0, sounds: core.get('sound')?.bytes ?? 0 });
   core.on('beat', (ms) => {
     if (state.mode !== 'play' || !quality.beat(ms)) return;
     core.rest = quality.rest;
@@ -74,7 +76,7 @@ async function begin() {
   motion.addEventListener('change', () => { shared.stillness = motion.matches; });
   core.on('settings', () => store.set('settings', state.settings));
 
-  for (const module of [look, input, world, player, hands, animals, fight, ui]) core.use(module);
+  for (const module of [look, input, world, player, hands, animals, fight, marks, sound, ui]) core.use(module);
   if (query.has('debug')) core.use((await import('./ui/debug.js')).default);
   if (shared.test === 'perf') core.use((await import('./ui/perf.js')).default);
   if (shared.test === 'zoo') core.use((await import('./ui/zoo.js')).default);

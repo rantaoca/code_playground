@@ -48,6 +48,13 @@ button.main:disabled { background: var(--paper); border-color: var(--line); colo
 
 #menu { position: absolute; top: calc(18px + var(--top)); right: calc(18px + var(--right)); width: 48px; padding: 0; border: 0; }
 #menu::before { content: ''; width: 5px; height: 18px; border: solid currentColor; border-width: 0 5px; box-sizing: content-box; }
+/* Big enough to hit without looking, and clear of the bar at the bottom of a phone. The thumb rests here, so nothing else does. */
+#parry { position: absolute; right: calc(20px + var(--right)); bottom: calc(30px + var(--bottom)); width: 96px; height: 96px; padding: 0; border-radius: 50%; border: 3px solid #0a0a0a; box-shadow: 0 0 0 3px #fff; background: #fff; color: #0a0a0a; flex-direction: column; gap: 2px; font-size: 15px; touch-action: none; }
+#parry svg { width: 40px; height: 40px; fill: none; stroke: currentColor; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
+#parry svg path:first-child { fill: currentColor; stroke-width: 2.4; }
+#parry.down { background: #0a0a0a; color: #fff; }
+#word { position: absolute; left: 50%; top: 64%; transform: translate(-50%, 6px); padding: 5px 14px; background: #fff; color: #0a0a0a; border: 2px solid #0a0a0a; font-size: 17px; font-weight: 700; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.25s, transform 0.25s; }
+#word.on { opacity: 1; transform: translate(-50%, 0); transition-duration: 0.05s; }
 #prompt { position: absolute; left: 50%; bottom: calc(27% + var(--bottom)); transform: translateX(-50%); white-space: nowrap; }
 #prompt kbd { font-family: inherit; font-size: 15px; font-weight: 700; min-width: 28px; height: 28px; padding: 0 7px; display: inline-grid; place-items: center; background: var(--ink); color: var(--paper); }
 #prompt kbd:empty { display: none; }
@@ -85,6 +92,8 @@ body:has(#zoo.charge) #say { display: none; }
   #pause .row { grid-template-columns: 1fr 1fr; }
   #prompt, body[data-using=touch] #prompt { bottom: calc(16px + var(--bottom)); }
   #say { top: calc(20px + var(--top)); }
+  #parry { bottom: calc(22px + var(--bottom)); }
+  #word { top: 74%; }
   #zoo .bar { grid-template-columns: 1fr 1.6fr; align-items: end; }
   #zoo .row { grid-template-columns: repeat(4, 1fr); width: 100%; }
 }

@@ -22,7 +22,7 @@ export default {
       turn(x, y) { if (core.state.mode === 'play') { turnX += x; turnY += y; } },
       takeTurn(out) { out.x = turnX; out.y = turnY; turnX = turnY = 0; return out; },
       // time is when the finger or key went down, on the clock of performance.now().
-      press(action, time = performance.now(), more = null) {
+      press(action, time = core.now(), more = null) {
         if (core.state.mode === 'play') presses.add(action, time, more);
         core.emit('press', action);
       },

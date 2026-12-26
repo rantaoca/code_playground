@@ -37,9 +37,9 @@ export default {
       lockYaw = lockPitch = 0; manual += dt;
       if (!foe?.rig || rise < 1) return;
       const dx = foe.at.x - p.x, dz = foe.at.z - p.z, far = Math.max(0.8, Math.hypot(dx, dz)), hold = clamp((manual - view.wait) / 0.3);
-      const pitch = clamp(Math.atan2(foe.rig.y + 0.62 * foe.size - p.y - core.tuning.body.eyes, far) * 0.86, -0.62, 0.3);
+      const pitch = clamp(Math.atan2(foe.rig.y + 0.62 * foe.size - p.y - core.tuning.body.eyes, far) * 0.92, -0.75, 0.3);
       lockYaw = clamp(turnTo(p.yaw, Math.atan2(-dx, -dz)) * view.turn, -view.most, view.most) * hold * dt; p.yaw += lockYaw;
-      lockPitch = clamp((pitch - p.pitch) * view.turn * 0.7, -1.6, 1.6) * hold * dt; p.pitch += lockPitch;
+      lockPitch = clamp((pitch - p.pitch) * view.turn * 1.2, -2.4, 2.4) * hold * dt; p.pitch += lockPitch;
     };
     // An attack takes you a step closer, if that helps.
     const on = {

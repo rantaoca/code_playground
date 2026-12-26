@@ -134,7 +134,7 @@
       [0.65, { "up": -0.4, "side": 0.11, "roll": 1.34, "neck": -0.08, "nod": -0.12, "tilt": 0.1, "loose": 1, "splay": 0.2 }], [1, { "up": -0.4, "side": 0.11, "roll": 1.34, "neck": -0.12, "nod": -0.16, "tilt": 0.12, "loose": 1, "splay": 0.2 }]] }
   },
   "fight": {
-    "health": 6, "yields": 1, "bpm": 70, "rest": 2.5, "first": 0.7, "long": 0.95, "circle": 3.3, "near": 6.5, "leash": 20, "bored": 10,
+    "health": 6, "yields": 1, "bpm": 70, "rest": 2.5, "first": 0.7, "long": 0.85, "circle": 3.3, "near": 6.5, "leash": 20, "bored": 10,
     "rise": { "move": "roar", "seconds": 1.3 }, "open": { "move": "pant", "seconds": 1.1 }, "stun": 3.4,
     "patterns": {
       "tusk and charge": {

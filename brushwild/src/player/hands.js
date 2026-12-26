@@ -1,5 +1,6 @@
 // Your two hands and what they hold, drawn as solid figures. The knife in the sand uses the same shape as the one in your hand.
 import * as THREE from 'three';
+import { STEP } from '../core.js';
 import { clamp, hex, mix, mixColour, smooth, TAU } from '../lib/math.js';
 import { Figure, FigureShape } from '../look/figures.js';
 
@@ -86,12 +87,35 @@ export default {
     const make = (out, x, y, z, rx, ry, rz, order = 'YXZ', size = 1) => out.compose(v.set(x, y, z), q.setFromEuler(e.set(rx, ry, rz, /** @type {any} */ (order))), one.setScalar(size));
     const bend = [0, 1].map(() => ({ thumb: [0.3, 0.3, 0.2], fingers: FINGERS.slice(1).map(() => [0.4, 0.5, 0.3]) }));
     const lag = { x: 0, y: 0 };
+    // In a fight a hand moves freely: what it aims for, where it is shown, and how far the forearm bends away from the
+    // hand (0 in line with it, 1 towards the elbow).
+    const arms = [0, 1].map(() => ({ to: new THREE.Vector3(), turn: new THREE.Quaternion(), at: new THREE.Vector3(), now: new THREE.Quaternion(), free: 0, calm: 9 }));
+    const T = new THREE.Vector3(), E = new THREE.Vector3(), N = new THREE.Vector3(), basis = new THREE.Matrix4(), fore = new THREE.Matrix4(), q2 = new THREE.Quaternion();
+    // The blade and its edge as they lie in the hand, the other way round: turns a hand so that they point along T and E.
+    const HELD = new THREE.Matrix4().makeBasis(new THREE.Vector3(-0.938, -0.056, 0.342), new THREE.Vector3(-0.343, 0, -0.939), new THREE.Vector3().crossVectors(new THREE.Vector3(-0.938, -0.056, 0.342), new THREE.Vector3(-0.343, 0, -0.939)).normalize()).transpose();
+    const aim = (arm, tx, ty, tz, ex, ey, ez) => {
+      T.set(tx, ty, tz).normalize(); E.set(ex, ey, ez).addScaledVector(T, -T.dot(E.set(ex, ey, ez))).normalize(); N.crossVectors(T, E);
+      arm.turn.setFromRotationMatrix(basis.makeBasis(T, E, N).multiply(HELD));
+    };
+    let kick = 0, ache = 0;
+    const undo = [core.on('fight', ({ name, detail }) => {
+      if (name === 'judged' && detail.did === 'parry' && (detail.how === 'perfect' || detail.how === 'normal')) kick = detail.how === 'perfect' ? 1 : 0.55;
+      if (name === 'wound' && detail.share === 1) ache = 1;
+    })];
     let shown = state.mode === 'play' ? 1 : 0, lastYaw = 0, lastPitch = 0;
 
     // Moves the joints of one hand towards a pose, and places all of its bones.
     const pose = (hand, name, speed, dt) => {
       const goal = POSES[name], now = bend[hand], k = 1 - Math.exp(-speed * dt), first = hand * PER_HAND, mirror = hand ? -1 : 1, { bones } = figure;
       bones[first].copy(root); bones[first + 1].copy(root);
+      const arm = arms[hand];
+      if (arm.free > 0.01) { // the forearm reaches from the wrist to the elbow, out of sight below
+        N.set(0.27 * mirror, -0.44, 0.02).sub(arm.at).normalize();
+        T.set(0, 1, 0).applyQuaternion(arm.now); T.addScaledVector(N, -T.dot(N)).normalize(); E.crossVectors(T, N);
+        q2.setFromRotationMatrix(basis.makeBasis(E, T, N)); q.copy(arm.now).slerp(q2, arm.free * 0.92);
+        T.set(0, 0, 0.02 * arm.free).applyQuaternion(arm.now).add(arm.at); // starts where the heel of the hand ends
+        bones[first].multiplyMatrices(camera.matrixWorld, fore.compose(T, q, one.setScalar(1)));
+      }
       FINGERS.forEach(({ at, long, out }, f) => {
         const from = f ? goal.fingers[f - 1] : goal.thumb, to = f ? now.fingers[f - 1] : now.thumb;
         for (let j = 0; j < 3; j++) {
@@ -107,7 +131,7 @@ export default {
     return {
       discs: figure.discs + knife.discs,
       file(path) { if (path === VERT || path === FRAG) { figure.setShaders(files[VERT], files[FRAG]); knife.setShaders(files[VERT], files[FRAG]); } },
-      frame(dt) {
+      frame(dt, blend) {
         const p = state.player, { taking } = shared, holds = state.hands.right === 'knife', still = shared.stillness;
         shown += ((state.mode === 'title' ? 0 : 1) - shown) * (1 - Math.exp(-5 * dt));
         figure.object.visible = shown > 0.02;
@@ -119,14 +143,32 @@ export default {
         // Hands sit near the lower corners on any screen shape.
         const wide = Math.tan(camera.fov * Math.PI / 360) * camera.aspect, spread = clamp(wide * 0.3, 0.118, 0.25), low = mix(-0.285, -0.178, smooth(0.45, 1.1, wide)), back = mix(-0.47, -0.41, smooth(0.45, 1.1, wide));
         const reach = taking ? Math.sin(clamp(taking.t / 0.95) * Math.PI) ** 1.2 : 0, hide = (1 - shown) * 0.32, dodge = p.dodge ? Math.sin(clamp(p.dodge.t / 0.4) * Math.PI) : 0;
+        kick *= Math.exp(-8 * dt); ache *= Math.exp(-3.2 * dt);
+        const swinging = p.attack && holds ? p.attack.t + (state.mode === 'play' ? blend * STEP : 0) : 9, bounced = p.attack?.length > core.tuning.moves.swing.length + 0.01, guarding = holds && p.guard;
+        const busy = swinging < 0.27 || (bounced && swinging < 0.42);
         for (let hand = 0; hand < 2; hand++) {
           const mirror = hand ? -1 : 1, step = Math.sin(beat + (hand ? Math.PI : 0)) * swing, grips = hand === 0 && (holds || (taking?.t ?? 0) > 0.36), r = hand === 0 ? reach : 0;
           const x = spread * mirror + lag.x + step * 0.008 * mirror - r * spread * 0.7, y = low + breath + lag.y - Math.abs(step) * 0.012 - hide - r * 0.12 - dodge * 0.02, z = back - step * 0.035 - r * 0.2 + dodge * 0.04;
           if (hand === 0 && !holds && !taking) make(m, x, y, z, 0.42, 0.2, -0.95);
           else if (hand === 0) make(m, x, y, z, mix(0.42, -0.5, r) + step * 0.05, mix(0.42, 0.1, r), mix(-1.18, -0.9, r));
           else make(m, x, y, z, 0.42 - step * 0.05, -0.2, 0.95);
-          root.multiplyMatrices(camera.matrixWorld, m);
-          pose(hand, grips ? 'grip' : r > 0.05 ? 'reach' : 'rest', 16, dt);
+          const arm = arms[hand], fights = (hand === 0 && busy) || guarding;
+          arm.calm = fights ? 0 : arm.calm + dt;
+          m.decompose(arm.to, arm.turn, one);
+          if (hand === 0 && busy) {
+            // The blade swings from behind the way of the swipe to beyond it, and points ahead when it arrives.
+            const { x: dx, y: dy } = p.attack, { hit } = core.tuning.moves.swing, a = swinging < 0.03 ? -1.15 : bounced && swinging > hit ? mix(-0.05, -0.95, smooth(0, 0.2, swinging - hit)) : mix(-1.15, 1.35, smooth(0.03, hit * 2 - 0.02, swinging)), sin = Math.sin(a), cos = Math.cos(a), along = mix(-0.12, 0.15, (a + 1.15) / 2.5);
+            arm.to.set(spread * 0.4 + dx * along * 1.25 + lag.x, low * 0.62 + dy * along, -0.5 - 0.1 * cos);
+            aim(arm, dx * sin, dy * sin + 0.85 * cos, -0.62 * cos, dx * cos, dy * cos - 0.5 * sin, -0.55);
+          } else if (guarding && hand === 0) {
+            arm.to.set(spread * 0.62 + kick * 0.03, low * 0.4 + kick * 0.03, -0.37 + kick * 0.09);
+            aim(arm, -0.94, 0.34 - kick * 0.2, -0.1 + kick * 0.3, 0.1, 0.5, -0.86);
+          } else if (guarding) make(m, -spread * 0.8, low * 0.62, -0.36 + kick * 0.07, 0.95, -0.3, 0.7).decompose(arm.to, arm.turn, one);
+          else if (kick > 0.02 || ache > 0.02) { arm.to.y += kick * 0.05 - ache * 0.09; arm.to.z += kick * 0.1 + ache * 0.05; arm.to.x += mirror * ache * 0.05; }
+          const rate = fights ? (busy ? 70 : 48) : arm.calm > 0.7 ? 1e3 : 10 + 30 * arm.calm, soon = 1 - Math.exp(-rate * dt);
+          arm.at.lerp(arm.to, soon); arm.now.slerp(arm.turn, soon); arm.free += ((fights ? 1 : 0) - arm.free) * soon;
+          root.multiplyMatrices(camera.matrixWorld, m.compose(arm.at, arm.now, one.setScalar(1)));
+          pose(hand, grips ? 'grip' : r > 0.05 || (guarding && hand === 1) ? 'reach' : 'rest', 16, dt);
           if (hand === 0 && holds) {
             // The handle lies across the palm, under the bent fingers, and the blade comes out beside the thumb.
             make(m, 0.0, -0.0265, -0.083, 0.35, 0, Math.PI / 2 + 0.06, 'ZXY');
@@ -147,7 +189,7 @@ export default {
           u.turn.value = still ? 0 : flash * 0.35;
         }
       },
-      stop() { figure.dispose(); knife.dispose(); star.removeFromParent(); star.geometry.dispose(); star.material.dispose(); },
+      stop() { for (const run of undo) run(); figure.dispose(); knife.dispose(); star.removeFromParent(); star.geometry.dispose(); star.material.dispose(); },
     };
   },
 };

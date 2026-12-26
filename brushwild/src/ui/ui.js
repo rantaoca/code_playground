@@ -8,6 +8,8 @@ const HOW = {
   keys: 'WASD to walk, mouse to look, Space to dodge.',
   pad: 'Left stick walks, right stick looks, B to dodge.',
 };
+// Why a hit got through. Too late is only known a moment after it.
+const WHY = { early: 'Too early', late: 'Too late', wrong: 'Dodge that one' };
 const THINGS = { knife: 'Pick up the knife' };
 
 export default {
@@ -17,7 +19,8 @@ export default {
     const { state, shared } = core, title = $('title'), pause = $('pause'), prompt = $('prompt'), start = /** @type {HTMLButtonElement} */ ($('start')), say = $('say'), menu = $('menu');
     const view = /** @type {HTMLInputElement} */ ($('view')), bob = /** @type {HTMLInputElement} */ ($('bob')), undo = [];
     const listen = (on, name, run) => { on.addEventListener(name, run); undo.push(() => on.removeEventListener(name, run)); };
-    let sayUntil = 0, showing = null, told = null;
+    const parry = $('parry'), word = $('word');
+    let sayUntil = 0, showing = null, told = null, wordUntil = 0;
 
     const tell = (text, seconds = 5) => { say.textContent = text; say.classList.add('on'); sayUntil = performance.now() + seconds * 1000; };
     const play = () => { if (!start.disabled) core.setMode('play'); };
@@ -36,6 +39,10 @@ export default {
       showing = null;
     };
     undo.push(core.on('mode', show), core.on('using', using), core.on('confirm', play), core.on('say', (text) => tell(text)));
+    undo.push(core.on('fight', ({ name, detail }) => {
+      if (name !== 'judged' || !WHY[detail.how]) return;
+      word.textContent = WHY[detail.how]; word.classList.add('on'); wordUntil = performance.now() + 900;
+    }));
     listen(start, 'click', play);
     listen($('resume'), 'click', () => core.setMode('play'));
     listen(menu, 'click', () => core.setMode('pause'));
@@ -59,6 +66,9 @@ export default {
           prompt.hidden = !name;
           if (name) { prompt.lastElementChild.textContent = THINGS[name]; prompt.firstElementChild.textContent = NAMES[shared.using].touch; }
         }
+        const fights = state.mode === 'play' && Boolean(shared.foe) && shared.using === 'touch';
+        if (parry.hidden === fights) parry.hidden = !fights;
+        if (wordUntil && performance.now() > wordUntil) { wordUntil = 0; word.classList.remove('on'); }
         if (sayUntil && performance.now() > sayUntil) { sayUntil = 0; say.classList.remove('on'); }
       },
       stop() { for (const run of undo) run(); },

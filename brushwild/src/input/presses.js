@@ -4,8 +4,9 @@
 export class Presses {
   constructor(core) { this.core = core; this.list = []; }
 
-  // time is on the clock of performance.now(). Some browsers count event times from somewhere else: then now is the best guess.
-  add(action, time, more = null, now = performance.now()) {
+  // time is on the clock of performance.now(). Some browsers count event times from somewhere else: then now is the best
+  // guess.
+  add(action, time, more = null, now = this.core.now()) {
     const real = time <= now + 1 && time > now - 1000 ? time : now, press = { action, time: real, ...more };
     this.list.push(press);
     if (this.list.length > 12) this.list.shift();

@@ -120,6 +120,8 @@ export class Core {
     this.emit('mode', mode);
   }
 
+  now() { return performance.now(); } // checks that run the game on a made-up clock replace this
+
   // Stops game time for this many real seconds, or until thaw().
   freeze(seconds) { this.frozen = Math.max(this.frozen, seconds); this.emit('pace'); }
   thaw() { if (this.frozen) { this.frozen = 0; this.emit('pace'); } }

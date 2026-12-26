@@ -2,7 +2,7 @@
 // waking up on the beach again. The rules of a fight are in fight.js.
 // Everyone else hears what happens as core.on('fight', ({ name, detail, foe }) => ...), and shared.foe is the animal you
 // are fighting right now.
-import { span, turnTo } from '../lib/math.js';
+import { ease, span, turnTo } from '../lib/math.js';
 import { rng } from '../lib/random.js';
 import { newPlayer } from '../player/walk.js';
 import { FULL } from '../player/moves.js';
@@ -23,6 +23,8 @@ export default {
       if (key !== known || !widths) { known = key; widths = windows(core.tuning.timing, { touch, relaxed }); }
       return widths;
     };
+    const lane = shared.painter.uniforms.lane.value;
+    let clear = 0;
     const tell = (name, detail) => core.emit('fight', { name, detail, foe });
 
     // more: only (one pattern), gentle (nothing costs health), practice
@@ -81,7 +83,13 @@ export default {
         Object.assign(p, newPlayer(shared.scene.island), { health: FULL, veil: 1, turned: (p.turned ?? 0) + 1 });
         core.emit('wake');
       },
-      stop() { for (const run of undo) run(); core.thaw(); core.setPace(1); if (foe) { foe.fighting = foe.led = false; shared.foe = null; } },
+      // The grass between you and the animal lies down, and gets up again afterwards.
+      frame(dt) {
+        clear = ease(clear, fight ? 1 : 0, fight ? 6 : 1.6, dt);
+        if (foe?.rig) { lane.x = foe.rig.x; lane.y = foe.rig.z; lane.z = 0.75 + 0.75 * foe.size; }
+        lane.w = clear < 0.004 ? 0 : clear;
+      },
+      stop() { lane.w = 0; for (const run of undo) run(); core.thaw(); core.setPace(1); if (foe) { foe.fighting = foe.led = false; shared.foe = null; } },
     };
   },
 };
