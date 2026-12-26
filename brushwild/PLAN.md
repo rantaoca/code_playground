@@ -77,15 +77,22 @@ From step 2:
 - To look at a pose closely, call `core.get('zoo').pose([{ seed, yaw, mood, play, played }], { far, yaw, pitch, aim })` on `?test=zoo`.
 - A picture with the island visible takes the headless browser far longer than one on a plain background. Take pictures of animals on plain ones where you can.
 - Code is slowest in its first second. Six boars cost the main thread about 7 ms in their first second and 5 ms after ten, with drawing calls and the slowed processor.
-- In tall grass a small boar 5 m away is mostly hidden, face included. Step 3 needs more parting of the grass, or fights in the open, for its attacks to be readable.
+- In tall grass a small boar 5 m away is mostly hidden, face included. In a fight, the grass between you and the animal lies down (step 3). Outside of fights it is still hidden.
 - The `perf` row "with drawing calls" is close to its limit of 8 ms. Spark's sorting takes about a quarter of it, so a step that adds work for every picture has to save some elsewhere.
 - Checked by the lead: grass right in front of the camera becomes wide blurry bands on a phone and covers a boar’s face 5 m away.
 - `perf` takes longer than 2 minutes, so run it in the background.
 
-Step 3 is in progress. This list goes when it is finished:
+From step 3:
 
-- Done: the exact clock with freezes and slow motion, remembered presses, timing windows, the pattern player, the rules of a fight with their tests, the boar's pattern and new moves, the player's attack, parry and dodge, starting and ending fights, hands in a fight, warnings, bars, parry button, grass between you and the animal, `shots --only fight`, sound and music, the practice, `?test=rhythm`, timing in `?debug`, relaxed timing and mute, and the fights in `bot` and `perf`.
-- Open: a last look at every picture, all checks once more, and the notes under “Decisions” and “Learned”.
+- To add a pattern: write it in beats in the animal's file, under `fight.patterns`, and try it with `?test=rhythm&pattern=its name&bpm=70`. `src/fight/score.js` explains every number. Strikes off the beat, held beats and moves that only pretend (`"ask": "still"`) already work. For a change halfway, `fight.setTempo()` changes the tempo from the next beat. Choosing other patterns below half health isn't built.
+- To start a fight: `core.get('fight').begin(animal)`. It can take `{ only: 'a pattern', gentle: true, practice: false }`. `core.shared.foe` is the animal you fight, and `core.on('fight', ({ name, detail, foe }) => …)` hears everything that happens.
+- To break a fight off: `core.get('fight').now.end('away')`. The animal keeps its health and balance in its `state`, and the next `begin()` goes on from there. That is what the bait design needs.
+- Checks that run the game on a made-up clock must also set `core.now = () => core.lastTime`, or presses are judged against the real clock. `stage()` and `playTo()` in `tools/fight.mjs` stop a fight at any moment for a picture.
+- To hold something else: a hand pose has five numbers for the thumb, and three for each finger (`POSES` in `src/player/hands.js`). Copy `tests/hands.test.mjs` to check that thumb and thing don't cut into each other.
+- To add a sound: write it in `src/sound/instruments.js` and call `core.get('sound').play(name, { side, pitch, loud })`.
+- With the knife in hand, a quick swipe on the right attacks and a slower drag looks around. Scripts with test touches must rest for 70 ms before they drag.
+- A fight in tall grass costs the main thread about 1 ms, or 3.5 ms with drawing calls, on the slowed processor. Single pictures reach about 30 ms.
+- On a phone, a large boar's head fills the screen at the moment of a strike. Marks there have to be placed by where the eyes are, not by the middle of the head.
 
 ## Decisions
 
@@ -103,6 +110,14 @@ Step 3 is in progress. This list goes when it is finished:
 - Step 2: `?test=charge` starts by itself, repeats, and shows the slowest picture and pictures per second of each run. The boar stops 2 m in front of you, since there is no fight yet.
 - Step 2: `?test=perf` ends with six boars running around you in the tall grass, in place of the heaviest fight, which doesn't exist yet.
 - Step 2: drink, eat, sleep and flee animations are left out, since this step doesn't list them.
+- Step 3: when your health runs out, the picture fades and you wake on the beach with full health, the knife still in your hand. Nothing else can heal you yet. Steps 4 and 5 replace this.
+- Step 3: a boar fights if you hit it, or if you keep following it after it has warned you. Only one fights at a time. One you have let go is never angry by itself again.
+- Step 3: a beaten boar fades, and another one wanders in after about 150 s, once you are more than 40 m away. One that got away keeps the health it had left.
+- Step 3: a parry counts within 300 ms and is perfect within 130 ms, a dodge within 360 and 150 ms. Touch gets 1.2 times as much, relaxed timing 1.6 times. Most of each window lies before the strike.
+- Step 3: a hit at the wrong time also keeps you from attacking for 2.2 s, unless you answer a strike. The plan asks only for half damage and being exposed, but then attacking without looking won some fights.
+- Step 3: if you answer none of a pattern's strikes, the opening after it is shorter and allows one hit.
+- Step 3: the practice is the first real fight, so it needs no place of its own. Nothing hurts until it is over.
+- Step 3: M mutes on a keyboard. A controller mutes with Y in the pause menu, and Y skips the practice.
 - Asked for by the user: food can be made into bait. The design is in “Bait”, under “Survival and hands”. Calls made by the lead: only the four temple animals have a bait, since the temple never asks for the others. Dropping bait is how you lay it, so there is one new button and not two. Each bait’s food grows in its animal’s own zone, so a half-finished island always works.
 
 ## Problems left open

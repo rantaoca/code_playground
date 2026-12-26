@@ -63,9 +63,9 @@ void main() {
     float d = abs(y) - extra.x * body * (0.86 + 0.28 * wave(x * 5.0));
     float streak = smoothstep(0.1, 0.5, wave2(vec2(x * 4.0, at.y * 0.35)) + smoothstep(tail, tail + 0.7, x) - 0.35);
     if (body > 0.01) { lay(INK, cover(d - 1.6) * streak * 0.9); lay(colour.rgb, cover(d) * streak); }
-  } else if (kind == 4) {   // A drop of paint. extra.x says how much of an ink edge it has.
-    vec2 q = at / half_;
-    float d = (length(q) - 0.72 - 0.26 * around(atan(q.y, q.x), 7.0)) * min(half_.x, half_.y);
+  } else if (kind == 4) {   // A stroke of paint that flies: thick in front, thin behind. extra.x says how much of an ink edge it has.
+    float x = at.x / half_.x, body = sqrt(max(0.0, 1.0 - x * x)) * mix(0.12, 1.0, smoothstep(-1.0, 0.55, x)) * (0.8 + 0.4 * wave(x * 2.5 + 5.0));
+    float d = max(abs(at.y + sin(x * 2.0) * half_.y * 0.25) - half_.y * body, abs(at.x) - half_.x);
     lay(INK, cover(d - extra.x) * step(0.01, extra.x)); lay(colour.rgb, cover(d));
   } else if (kind == 5) {   // A bar made of one brush stroke. extra: what is left, what was just lost, how thick, and 1 for the balance.
     float x = at.x + half_.x, reach = half_.x * 2.0, thick = extra.z, ends = min(thick * 1.1, 16.0);

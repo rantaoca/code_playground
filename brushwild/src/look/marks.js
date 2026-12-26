@@ -72,7 +72,7 @@ export default {
       const k = boost();
       for (let i = 0; i < many; i++) {
         const w = way ? Math.atan2(way.y, way.x) + (random() - 0.5) * 1.7 : random() * TAU, go = force * (0.35 + 0.9 * random()) * k, r = (5 + 13 * random() * random()) * big * k;
-        add(DROP, x + Math.cos(w) * r, y + Math.sin(w) * r, r * (1 + 0.9 * random()), r, 0.32 + 0.3 * random(), { vx: Math.cos(w) * go, vy: Math.sin(w) * go, fall: 520 * k, turn: w, a: 1.4, colour: colours[i % colours.length] });
+        add(DROP, x + Math.cos(w) * (r * 1.8 + 12 * k), y + Math.sin(w) * (r * 1.8 + 12 * k), r * (1.7 + 1.5 * random()), r * 0.62, 0.32 + 0.3 * random(), { vx: Math.cos(w) * go, vy: Math.sin(w) * go, fall: 520 * k, turn: w, a: 1.4, colour: colours[i % colours.length] });
       }
     };
     const paints = (me) => { const { colours } = me.entry.animal.traits.coat; return [colours[0], colours[3], colours[1], INK]; };
@@ -129,10 +129,10 @@ export default {
         return;
       }
       // Out of sight: the same mark at the edge of the screen, with a stroke that points to it.
-      const right = at.wide >= 0, small = 30 * k, x = right ? width - 58 * k - safe.right : 58 * k + safe.left, y = height * 0.42;
-      put(WEDGE, x + (right ? 1 : -1) * small * 1.15, y, 17 * k, 24 * k, 0, shown, right ? 0 : Math.PI, 0, 0, 0, 0, ORANGE, 0.5);
-      if (kind === RING) put(RING, x, y, small * 2.2, small * 2.2, t, shown, 0, small * 2, small * 0.72, 0, 0, ORANGE, 0.37);
-      else put(BURST, x, y, small * 2, small * 2, t, shown, 0.2, 0, small * 1.25, 0, 0, ORANGE, 0.21);
+      const right = at.wide >= 0, small = 30 * k, x = right ? width - 64 * k - safe.right : 64 * k + safe.left, y = height * 0.42;
+      put(WEDGE, x + (right ? 1 : -1) * small * 1.55, y, 12 * k, 24 * k, 0, shown, right ? 0 : Math.PI, 0, 0, 0, 0, ORANGE, 0.5);
+      if (kind === RING) put(RING, x, y, small * 1.4, small * 1.4, t, shown, 0, small * 1.15, small * 0.62, 0, 0, ORANGE, 0.37);
+      else put(BURST, x, y, small * 1.3, small * 1.3, t, shown, 0.2, 0, small * 0.95, 0, 0, ORANGE, 0.21);
     };
 
     const bars = (dt) => {

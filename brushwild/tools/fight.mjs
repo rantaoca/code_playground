@@ -3,7 +3,7 @@
 import path from 'node:path';
 import { openGame, OUT, settle } from './game.mjs';
 
-export const MOMENTS = ['windup', 'warning', 'strike', 'parried', 'burst', 'charge', 'missed', 'opening', 'swing', 'hit', 'stun', 'yield', 'beaten', 'learnparry', 'learndodge', 'learnattack'];
+export const MOMENTS = ['windup', 'warning', 'unseen', 'strike', 'parried', 'burst', 'charge', 'missed', 'opening', 'swing', 'hit', 'stun', 'yield', 'beaten', 'learnparry', 'learndodge', 'learnattack'];
 
 // Finds the tallest grass near the start and stands you and one animal in it.
 export const stage = (page, { size = 1, seed = 5, far = 3.4, knife = true }) => page.evaluate(async ({ size, seed, far, knife }) => {
@@ -38,7 +38,10 @@ export const playTo = (page, moment) => page.evaluate(async (moment) => {
   last = 0;
   if (moment === 'windup') run(() => note()?.ask === 'parry' && clock() > note().winds + 0.42 * (note().lands - note().winds));
   else if (moment === 'warning') run(() => note()?.ask === 'parry' && clock() > note().warns + 0.55 * (note().lands - note().warns));
-  else if (moment === 'strike') run(() => note()?.ask === 'parry' && clock() > note().lands - 0.03);
+  else if (moment === 'unseen') { // the same, but you look the other way
+    run(() => note()?.ask === 'parry' && clock() > note().warns + 0.55 * (note().lands - note().warns));
+    p.yaw += 1.9; core.frame(now += dt);
+  } else if (moment === 'strike') run(() => note()?.ask === 'parry' && clock() > note().lands - 0.03);
   else if (moment === 'parried') { last = -1; run(heardOf('judged', (d) => d.how === 'perfect' && d.did === 'parry'), good); for (let i = 0; i < 9; i++) core.frame(now += dt); }
   else if (moment.startsWith('learn')) {
     // The practice stands still until the right thing is pressed.
