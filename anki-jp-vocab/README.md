@@ -22,7 +22,7 @@ Example output, for 漬物:
 
 - Expression: 漬物[つけもの]
 - Meaning: Japanese pickles
-- Example: 漬物[つけもの]は ご飯[はん]に 合[あ]います。
+- Example: 漬物[つけもの]はご 飯[はん]に 合[あ]います。
   → Pickles go well with rice.
 - Image: 🖼️ (illustration of pickles)
 - Audio: 🔊 word, 🔊 sentence
@@ -32,6 +32,8 @@ How it works:
 1. Claude drafts the cards
 2. You review/edit/approve them in a browser UI (`localhost:8877`)
 3. Approved cards get pushed straight into Anki via AnkiConnect
+
+On iPhone, Claude can also send you a link that adds one card straight to AnkiMobile. The link format is in [AGENTS.md](AGENTS.md).
 
 
 ## Human Workflow
