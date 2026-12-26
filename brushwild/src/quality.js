@@ -78,11 +78,13 @@ export class Quality {
 
   // Turns the splats really drawn into how far strokes reach. It moves slowly, so strokes fade and never pop.
   // It aims well under the limit, because walking into dense plants adds splats faster than it reacts.
-  fit(drawn, dt, drawnWith = this.detail) {
+  fit(drawn, dt, drawnWith = this.detail, mayGrow = true) {
     const { splats } = this.now, goal = Math.min(1.35, Math.sqrt(splats / 300000));
     let want = goal;
     if (drawn > splats * 0.88) want = Math.min(goal, drawnWith * Math.sqrt((splats * 0.83) / drawn));
     else if (this.detail < goal && drawn > splats * 0.77) want = Math.min(goal, drawnWith);
+    // Looking at the sky or your feet says little about what comes next.
+    if (!mayGrow) want = Math.min(want, this.detail);
     const step = want < this.detail ? 0.5 * dt : 0.12 * dt;
     this.detail += Math.max(-step, Math.min(step, want - this.detail));
     return this.detail;

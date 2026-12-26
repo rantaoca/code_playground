@@ -20,12 +20,14 @@ export class Painter {
     this.copyData = new Float32Array(this.maxCopies * COPY_FLOATS);
     this.copyRadius = new Float32Array(this.maxCopies);
     this.copyPatch = new Array(this.maxCopies).fill(null);
+    this.copyFaces = new Array(this.maxCopies).fill(null); // for walls: the way they face, seen from the middle of the island
     this.blockData = new Uint32Array(this.maxBlocks * 2);
     this.groups = new Set();
     this.uploads = [];
     this.changed = true;
     this.dirtyCopies = [Infinity, -1];
     this.seen = { x: 1e9, y: 0, z: 0, fx: 0, fy: 0, fz: 0, detail: 0 };
+    this.around = { x: 1e9, z: 0, detail: 0, groups: 0, most: 1, ways: new Float64Array(24) };
     this.planes = new Float32Array(12);
     this.blockCount = 0;
     this.splatsHeld = 0;
@@ -87,12 +89,13 @@ export class Painter {
     return group;
   }
 
-  addCopy(group, patch, { x, y, z, yaw = 0, size = 1, tint = [1, 1, 1], reach = 1e4, inner = 0, bias = 0, kind = 'still', sway = 0 }) {
+  addCopy(group, patch, { x, y, z, yaw = 0, size = 1, tint = [1, 1, 1], reach = 1e4, inner = 0, bias = 0, kind = 'still', sway = 0, faces = null }) {
     const id = this.freeCopies.pop();
     if (id === undefined) { this.full++; return; }
     this.copyData.set([x, y, z, size, Math.cos(yaw), Math.sin(yaw), reach, inner, tint[0], tint[1], tint[2] ?? 1, bias, patch.count, patch.perStroke, sway, KIND[kind]], id * COPY_FLOATS);
     this.copyRadius[id] = patch.radius * size;
     this.copyPatch[id] = patch;
+    this.copyFaces[id] = faces;
     group.copies.push(id);
     this.dirtyCopies[0] = Math.min(this.dirtyCopies[0], id);
     this.dirtyCopies[1] = Math.max(this.dirtyCopies[1], id);
@@ -135,6 +138,43 @@ export class Painter {
     }
   }
 
+  // A wall is out of sight from anywhere behind the middle of the temple.
+  hidden(id, x, z) {
+    const f = this.copyFaces[id];
+    return f !== null && f.x * x + f.z * z < 0;
+  }
+
+  // How much more there is to draw in the busiest direction than straight ahead. The limit then holds
+  // whichever way you turn, and strokes don't come and go as you look around.
+  crowd(camera, detail) {
+    const e = camera.matrixWorld.elements, x = e[12], y = e[13], z = e[14], c = this.around, WAYS = c.ways.length;
+    if ((x - c.x) ** 2 + (z - c.z) ** 2 > 12 || Math.abs(detail - c.detail) > 0.05 || this.groups.size !== c.groups) {
+      c.x = x; c.z = z; c.detail = detail; c.groups = this.groups.size;
+      const ways = c.ways.fill(0), data = this.copyData;
+      const half = Math.atan(camera.aspect / camera.projectionMatrix.elements[5]) * WAYS / (Math.PI * 2);
+      let every = 0;
+      for (const group of this.groups) {
+        if (Math.hypot(group.x - x, group.z - z) - group.radius > group.reach * detail) continue;
+        for (const id of group.copies) {
+          if (this.hidden(id, x, z)) continue;
+          const o = id * COPY_FLOATS, cx = data[o] - x, cz = data[o + 2] - z, r = this.copyRadius[id], reach = data[o + 6] * detail;
+          const far = Math.sqrt(cx * cx + (data[o + 1] - y) ** 2 + cz * cz);
+          if (far - r > reach) continue;
+          const splats = data[o + 12] * Math.min(1, (reach - far) / (0.32 * reach) * 1.3);
+          if (splats <= 0) continue;
+          if (far < r) { every += splats; continue; }
+          const middle = (Math.atan2(cx, cz) / (Math.PI * 2) + 1) * WAYS;
+          for (let i = Math.ceil(middle - half); i <= middle + half; i++) ways[i % WAYS] += splats;
+        }
+      }
+      for (let i = 0; i < WAYS; i++) ways[i] += every + 1;
+      c.most = Math.max(...ways);
+    }
+    const now = (Math.atan2(-e[8], -e[10]) / (Math.PI * 2) + 1) * WAYS, i = Math.floor(now), t = now - i;
+    // The guess exaggerates, since wide pieces show from many sides. The power was matched to real counts.
+    return Math.min(1.6, (c.most / (c.ways[i % WAYS] * (1 - t) + c.ways[(i + 1) % WAYS] * t)) ** 0.33);
+  }
+
   // Chooses what to draw. Only does the work after the camera moved or turned a little, or something loaded.
   choose(camera, detail, turning) {
     const e = camera.matrixWorld.elements, s = this.seen, x = e[12], y = e[13], z = e[14], fx = -e[8], fy = -e[9], fz = -e[10];
@@ -156,7 +196,7 @@ export class Painter {
       if (flat - group.radius > group.reach * detail) continue;
       for (const id of group.copies) {
         const patch = this.copyPatch[id];
-        if (patch.waiting > 0) continue;
+        if (patch.waiting > 0 || this.hidden(id, x, z)) continue;
         const o = id * COPY_FLOATS, cx = data[o] - x, cy = data[o + 1] - y, cz = data[o + 2] - z, r = radii[id];
         const far = Math.sqrt(cx * cx + cy * cy + cz * cz), reach = data[o + 6] * detail;
         if (far - r > reach) continue;

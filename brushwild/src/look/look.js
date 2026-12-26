@@ -97,7 +97,7 @@ export default {
     };
     resize();
 
-    const count = { splats: 0, detail: 1, asked: 0 };
+    const count = { splats: 0, detail: 1, crowd: 1, asked: 0, askedCrowd: 1 };
     return {
       resize,
       file(path, value) {
@@ -118,9 +118,10 @@ export default {
         camera.updateMatrixWorld();
 
         // Counting the drawn splats takes a few frames, so keep the detail each count was made with.
-        if (spark.activeSplats !== count.splats) { count.splats = spark.activeSplats; count.detail = count.asked || shared.detail || 1; count.asked = 0; }
-        if (spark.sorting && !count.asked) count.asked = shared.detail;
-        shared.detail = quality.fit(count.splats, quality.held ? 10 : dt, count.detail);
+        if (spark.activeSplats !== count.splats) { count.splats = spark.activeSplats; count.detail = count.asked || shared.detail || 1; count.crowd = count.askedCrowd; count.asked = 0; }
+        const crowd = painter.crowd(camera, shared.detail || 1), level = Math.abs(camera.matrixWorld.elements[9]) < 0.3;
+        if (spark.sorting && !count.asked) { count.asked = shared.detail; count.askedCrowd = crowd; }
+        shared.detail = quality.fit(count.splats * count.crowd, quality.held ? 10 : dt, count.detail, level);
         painter.upload(device.phone ? 24 : 64);
         const { turning = 0 } = shared;
         painter.choose(camera, shared.detail, turning);

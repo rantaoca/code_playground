@@ -125,7 +125,7 @@ export function templeSource(scene, tiers) {
             else brush.block(x - ox, y1 - oy + 0.02, z - oz, s.x, 0, s.z, 0, 1, 0, long * 1.02, detail ? 0.5 : deep * 1.02, 1.4);
           }
         }
-        return { x: ox, y: oy, z: oz };
+        return { x: ox, y: oy, z: oz, faces: n }; // out of sight from behind the temple
       }
 
       if (piece.kind === 'stair') {
@@ -154,7 +154,7 @@ export function templeSource(scene, tiers) {
             brush.stroke(x + s.x * edge * 0.62 - ox, y - 0.7 - oy, z + s.z * edge * 0.62 - oz, -n.x * up, flat, -n.z * up, s.x * edge, 0, s.z * edge, rise * 2.4, 1.9, 1.5);
           }
         }
-        return { x: ox, y: oy, z: oz };
+        return { x: ox, y: oy, z: oz, faces: n }; // out of sight from behind the temple
       }
 
       if (piece.kind === 'porch') {

@@ -60,6 +60,12 @@ void paint(int index, out Gsplat splat) {
   float rank = float(local / each * each) / float(count);
   float grown = clamp((reach - far) / (0.32 * reach) * 1.3 - rank, 0.0, 0.3) / 0.3;
   grown *= grown * (3.0 - 2.0 * grown);
+  // Plants and sea in the distance are always there, but at low quality they use fewer strokes, each a little larger.
+  if (turn.z > 9000.0 && kind != 0 && detail < 0.8) {
+    float keep = mix(1.0, max(detail * 1.25, 0.3), smoothstep(25.0, 80.0, far)), order = fract(float(local / each) * 0.618034);
+    grown *= smoothstep(0.0, 0.12, keep * 1.12 - order);
+    splat.scales *= inversesqrt(max(keep, 0.4));
+  }
   if (inner > 0.0) grown *= smoothstep(inner * 0.45, inner, far);
   // The first time land appears, it is painted in from near to far.
   grown *= smoothstep(0.0, 1.0, painted * 1.3 - far * 0.0025 - rank * 0.25);
