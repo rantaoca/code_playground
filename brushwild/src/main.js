@@ -9,7 +9,7 @@ import { Quality } from './quality.js';
 import ui from './ui/ui.js';
 import world from './world/world.js';
 
-const SHADERS = ['paint', 'splat.frag', 'screen.vert', 'sky', 'paper', 'figure.vert', 'figure.frag', 'star'].map((name) => `src/look/shaders/${name}.glsl`);
+const SHADERS = ['paint', 'splat.frag', 'screen.vert', 'sky', 'paper', 'figure.vert', 'figure.frag', 'ink', 'star'].map((name) => `src/look/shaders/${name}.glsl`);
 
 const query = new URLSearchParams(location.search), oops = document.getElementById('oops');
 const store = {

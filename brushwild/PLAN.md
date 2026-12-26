@@ -62,6 +62,8 @@ From step 1:
 - About 60,000 to 130,000 splats are always drawn, whatever the quality: the temple, the horizon, the sea and distant trees. Every new zone adds to this. If it nears 150,000, the lowest quality level stops working.
 - After changing how the first screen looks: `node brushwild/tools/run.mjs shots --only card` retakes `screenshot.png`. Reducing it to 256 colours with Python's Pillow makes it a third of the size.
 - Chrome's touch simulation can't lift one finger while another stays down. The bot's thumbs take turns, and one separate check uses both at once.
+- To add an animal: build it from `FigureShape.limb()`, make a `Figure`, and add its `object` to `core.shared.figures`, not to the world. It then gets its outline by itself. A radius of 0 ends a limb in a clean point, and `bevel` makes a blade, claw or tooth with flat sides.
+- `shots` hides the HTML for its two shimmer pictures, because hints come and go by the clock. Its exit code counts, so don't cut off its output.
 - Any plant can come from a `.spz` file. Tried with a simple made-up one, not with an AI-made model.
 
 ## Decisions

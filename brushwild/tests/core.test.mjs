@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Core, newState } from '../src/core.js';
+import { FigureShape } from '../src/look/figures.js';
 import { Quality } from '../src/quality.js';
 import { judge } from '../src/ui/judge.js';
 
@@ -117,4 +118,15 @@ test('the speed test passes a smooth run and fails a stuttering one', () => {
   assert.equal(judge({ ...run, times: Array(1000).fill(33.3), locked: true }).pass, true);
   const slow = judge({ ...run, freeze: 240, times: [...Array(900).fill(16.7), ...Array(100).fill(50)] });
   assert.deepEqual([slow.pass, slow.failed], [false, ['smooth', 'freeze']]);
+});
+
+test('a limb with radius 0 at one end narrows to a point, and no disc sticks out of it', () => {
+  const shape = new FigureShape().limb(0, [0, 0, 0], [0, 1, 0], 0.1, 0, [1, 1, 1], { flat: 0.3, up: [1, 0, 0], caps: false });
+  let nearest = 1;
+  for (let i = 0; i < shape.discs.length; i += 16) {
+    const [x, y, z, along] = shape.discs.slice(i, i + 4), across = shape.discs[i + 11], round = 0.1 * (1 - y);
+    assert.ok(Math.hypot(x / 0.3, z) < round * 1.01 && Math.max(across, along * 0.1) < Math.max(round, 0.0005), `at ${y}`);
+    nearest = Math.min(nearest, 1 - y);
+  }
+  assert.ok(nearest < 0.01);
 });

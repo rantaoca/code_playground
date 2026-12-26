@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { clamp, hex, mix, mixColour, smooth, TAU } from '../lib/math.js';
 import { Figure, FigureShape } from '../look/figures.js';
 
-const SKIN = hex('#dba884'), LINEN = hex('#f1e7d3'), SEAM = hex('#c7b59c'), STEEL = hex('#e3ebee'), EDGE = hex('#ffffff'), CORD = hex('#7d4450'), CORD_LIGHT = hex('#b98a86'), BRASS = hex('#cdb27a');
+const SKIN = hex('#dba884'), NAIL = mixColour(SKIN, [1, 0.93, 0.9], 0.6), LINEN = hex('#f1e7d3'), SEAM = hex('#c7b59c'), STEEL = hex('#e3ebee'), CORD = hex('#7d4450'), CORD_LIGHT = hex('#b98a86'), BRASS = hex('#cdb27a');
 const VERT = 'src/look/shaders/figure.vert.glsl', FRAG = 'src/look/shaders/figure.frag.glsl', STAR = 'src/look/shaders/star.glsl';
 
 // One hand: forearm, palm, then three bones for each finger, thumb first. In its own space the fingers point to -z,
@@ -29,30 +29,35 @@ function handShape(shape, first, mirror) {
   const strips = 13;
   for (let i = 0; i < strips; i++) {
     const a = i / strips, b = (i + 1) / strips, z = (t) => mix(0.3, 0.012, t), y = (t) => mix(-0.012, 0, t), r = (t) => mix(0.047, 0.0305, t);
-    shape.limb(first, m([0, y(a), z(a)]), m([0, y(b), z(b) - 0.002]), r(a) + 0.0016, r(b) - 0.0006, mixColour(LINEN, SEAM, i % 3 === 1 ? 0.35 : i % 3 * 0.08), { detail: 2.1, flat: 0.86, caps: false });
-    shape.limb(first, m([0, y(b), z(b) + 0.002]), m([0, y(b), z(b)]), r(b) + 0.0012, r(b) + 0.0012, SEAM, { detail: 3.4, flat: 0.86, caps: false });
+    shape.limb(first, m([0, y(a), z(a)]), m([0, y(b), z(b)]), r(a) + 0.0008, r(b) + 0.0002, mixColour(LINEN, SEAM, i % 3 === 1 ? 0.35 : i % 3 * 0.08), { detail: 2.4, flat: 0.86, caps: false });
+    shape.limb(first, m([0, y(b), z(b) + 0.0024]), m([0, y(b), z(b)]), r(b) + 0.0018, r(b) + 0.0018, SEAM, { detail: 3.4, flat: 0.86, caps: false });
   }
   shape.limb(first + 1, m([0.004, 0, -0.012]), m([-0.001, 0.001, -0.07]), 0.0335, 0.0415, SKIN, { detail: 1.8, flat: 0.42 });
   shape.limb(first + 1, m([0, -0.002, 0.03]), m([0.002, 0, -0.01]), 0.0265, 0.03, SKIN, { detail: 1.5, flat: 0.74 });
   shape.limb(first + 1, m([-0.018, -0.008, -0.004]), m([-0.03, -0.009, -0.03]), 0.017, 0.0145, SKIN, { detail: 1.2 }); // the ball of the thumb
   FINGERS.forEach(({ long, wide }, f) => long.forEach((l, k) => {
-    const nail = (t, w) => (k === 2 && t > 0.45 && Math.sin(w) > 0.72 ? mixColour(SKIN, [1, 0.93, 0.9], 0.6) : SKIN);
-    shape.limb(first + 2 + f * 3 + k, [0, 0, 0], [0, 0, -l], wide * (1 - k * 0.09), wide * (0.95 - k * 0.12), nail, { detail: 1.15 });
+    const bone = first + 2 + f * 3 + k, end = wide * (0.95 - k * 0.12);
+    shape.limb(bone, [0, 0, 0], [0, 0, -l], wide * (1 - k * 0.09), end, SKIN, { detail: 1.3 });
+    // The nail is a flat shell lying on the fingertip.
+    if (k === 2) shape.limb(bone, [0, end * 0.62, -l * 0.62], [0, end * 0.5, -l - end * 0.42], end * 0.6, end * 0.56, NAIL, { detail: 1.2, flat: 0.62 });
   }));
 }
 
 // The knife lies along y: blade up, handle down, its edge towards -z.
 function knifeShape(shape, bone) {
-  shape.limb(bone, [0, -0.062, 0], [0, 0.052, 0], 0.0125, 0.0115, (t, w) => (Math.abs(((t * 9 + w / TAU * 2) % 1) - 0.5) < 0.17 ? CORD_LIGHT : CORD), { detail: 1.6, flat: 0.75, up: [1, 0, 0] });
+  // The handle, wound with cord.
+  const turns = 11;
+  for (let i = 0; i < turns; i++) {
+    const y = (t) => -0.062 + 0.114 * t, a = i / turns, b = (i + 1) / turns;
+    shape.limb(bone, [0, y(a), 0], [0, y(b), 0], 0.0122, 0.0122, i % 2 ? CORD_LIGHT : CORD, { detail: 1.3, flat: 0.78, up: [1, 0, 0], caps: false });
+  }
   shape.limb(bone, [0, -0.07, 0], [0, -0.064, 0], 0.0145, 0.0145, BRASS, { detail: 1.4, flat: 0.8, up: [1, 0, 0] });
   shape.limb(bone, [0, 0.056, 0.02], [0, 0.056, -0.022], 0.0065, 0.0065, BRASS, { detail: 1.1 });
-  // A leaf-shaped blade from many flat discs on two faces that meet at the edge.
-  for (let i = 0; i <= 34; i++) {
-    const t = i / 34, y = 0.062 + t * 0.172, half = 0.0142 * (t < 0.55 ? 0.8 + 0.2 * Math.sin(t / 0.55 * Math.PI / 2) : Math.cos((t - 0.55) / 0.45 * Math.PI / 2) ** 1.05) + 0.0004, r = 0.0046;
-    for (const side of [-1, 1]) for (let z = -half; z <= half + 1e-6; z += Math.max(0.0016, half / 3)) {
-      const k = z / half, thick = 0.0032 * (1 - k * k);
-      shape.disc(bone, side * thick, y, z - 0.004 * t * t, side * 0.96, 0, k * 0.28, Math.min(r, half * 0.55 + 0.001), k < -0.55 ? EDGE : k > 0.45 ? mixColour(STEEL, [0.62, 0.68, 0.78], 0.55) : STEEL, { along: [0, 1, 0] });
-    }
+  // A leaf-shaped blade: straight pieces that widen, then narrow to a point.
+  const leaf = [[0.06, 0.0112], [0.1, 0.013], [0.15, 0.0142], [0.185, 0.0122], [0.21, 0.0082], [0.228, 0.0036], [0.236, 0]];
+  for (let i = 1; i < leaf.length; i++) {
+    const [y0, r0] = leaf[i - 1], [y1, r1] = leaf[i];
+    shape.limb(bone, [0, y0, 0], [0, y1, 0], r0, r1, STEEL, { detail: 1.2 * Math.max(r0, r1) / 0.0142 + 0.3, flat: 0.17, up: [1, 0, 0], caps: false, bevel: 1 });
   }
 }
 
@@ -61,7 +66,7 @@ export default {
   order: 30,
   after: ['look', 'player'],
   start(core) {
-    const { state, shared, files } = core, { camera, world } = shared;
+    const { state, shared, files } = core, { camera, world, figures } = shared;
     const shaders = { vertex: files[VERT], fragment: files[FRAG] };
     const hands = new FigureShape(), blade = new FigureShape();
     handShape(hands, 0, 1); handShape(hands, PER_HAND, -1); knifeShape(blade, 0);
@@ -74,7 +79,8 @@ export default {
       uniforms: { centre: { value: new THREE.Vector3() }, size: { value: new THREE.Vector2(0.01, 0.01) }, turn: { value: 0 } },
     }));
     star.frustumCulled = false; star.renderOrder = 20;
-    world.add(figure.object, knife.object, star);
+    figures.add(figure.object, knife.object);
+    world.add(star);
 
     const root = new THREE.Matrix4(), m = new THREE.Matrix4(), e = new THREE.Euler(), q = new THREE.Quaternion(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
     const make = (out, x, y, z, rx, ry, rz, order = 'YXZ', size = 1) => out.compose(v.set(x, y, z), q.setFromEuler(e.set(rx, ry, rz, /** @type {any} */ (order))), one.setScalar(size));
@@ -128,7 +134,7 @@ export default {
           }
         }
         const { knife: lying } = state.things;
-        if (!holds && lying) make(knife.bones[0], lying.x, lying.y + 0.1, lying.z, 0, spot.yaw, Math.PI - 0.5, 'YXZ', 1.35);
+        if (!holds && lying) make(knife.bones[0], lying.x, lying.y + 0.34, lying.z, Math.PI - 0.42, spot.yaw, 0, 'YXZ', 1.5); // point down, its tip in the sand
         knife.object.visible = !holds || shown > 0.02;
 
         // A small star of light on it, large enough to notice from anywhere near.
@@ -136,7 +142,7 @@ export default {
         if (star.visible) {
           const far = camera.position.distanceTo(lying), beat = (state.clock * 0.55) % 1, flash = still ? 0.8 : Math.max(0.35, Math.sin(Math.min(1, beat / 0.55) * Math.PI));
           const u = star.material.uniforms, size = Math.max(0.035, 0.026 * far / 3.2) * (0.5 + 0.75 * flash);
-          u.centre.value.set(lying.x + 0.03, lying.y + 0.24, lying.z);
+          u.centre.value.set(lying.x, lying.y + 0.5, lying.z);
           u.size.value.set(size * camera.projectionMatrix.elements[0], size * camera.projectionMatrix.elements[5]);
           u.turn.value = still ? 0 : flash * 0.35;
         }

@@ -46,7 +46,7 @@ export function makeIsland(seed, spec) {
   const cliff = { x: Math.cos(cliffAngle), z: Math.sin(cliffAngle) };
   const cliffAt = (x, z) => { const r = Math.sqrt(x * x + z * z) || 1; return smooth(0.55, 0.8, (x * cliff.x + z * cliff.z) / r); };
 
-  // The knife lies in the sand, straight ahead of where you wake.
+  // The knife stands in the sand, straight ahead of where you wake, with its broad side towards you.
   const knifeAt = place(5.2, side * 0.3);
   const pondAt = place(29, side * 9.5);
   const pond = { x: pondAt.x, z: pondAt.z, radius: 9.5, level: 0.95 };
@@ -124,7 +124,7 @@ export function makeIsland(seed, spec) {
     seed, spec, half, start, out, right, side, sun, pond, temple, path, place, spot,
     coast, inland, height, floor, normal, pondEdge, toPond, pathGap, cliffAt, patchNoise, fine,
     yaw: Math.atan2(out.x, out.z), // looking inland from the start
-    knife: { ...knifeAt, y: height(knifeAt.x, knifeAt.z), yaw: angle + 0.7 },
+    knife: { ...knifeAt, y: height(knifeAt.x, knifeAt.z), yaw: Math.atan2(-out.z, out.x) + 0.3 },
   };
 }
 

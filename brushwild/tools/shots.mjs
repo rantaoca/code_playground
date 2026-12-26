@@ -57,6 +57,8 @@ export async function shots({ options }) {
     const take = async (name) => { await settle(page, { draw: 2 }); const file = path.join(OUT, `steady-${name}.png`); await page.screenshot({ path: file, timeout: 90000 }); return file; };
     const view = { ...VIEWS.inland };
     await page.evaluate(() => { /** @type {any} */ (window).brushwild.shared.stillness = true; }); // no wind, so only the camera moves
+    // Only the painting. Hints and buttons come and go by the clock, not by the game's own time.
+    await page.addStyleTag({ content: 'body > :not(canvas) { visibility: hidden !important; } body > :not(canvas) * { visibility: hidden !important; }' });
     await place(page, view);
     const a = await take('a'), b = await take('b');
     await place(page, { ...view, ahead: view.ahead + 0.02 });

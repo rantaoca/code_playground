@@ -6,6 +6,7 @@ import { SparkRenderer } from '@sparkjsdev/spark';
 import { hex } from '../lib/math.js';
 import { countGraphics } from '../memory.js';
 import { noise } from '../lib/random.js';
+import { Ink } from './figures.js';
 import { Painter } from './painter.js';
 
 const SHADERS = 'src/look/shaders/';
@@ -56,6 +57,9 @@ export default {
     const sky = pass('sky', { grain: { value: grain }, turn: { value: new THREE.Matrix4() }, lens: { value: new THREE.Vector2() }, mistColour: { value: mist }, warm: { value: new THREE.Color() }, sun: { value: new THREE.Vector3(0, 1, 0) }, zenith: { value: new THREE.Color() }, middle: { value: new THREE.Color() }, clock: { value: 0 } });
     sky.renderOrder = -10;
     scene.add(sky);
+    const ink = new Ink(pass, new THREE.Color(0.13, 0.11, 0.17));
+    shared.figures = ink.scene; // hands, animals and other solid things go here, not in the world
+    scene.add(ink.mesh);
     const paper = pass('paper', { picture: { value: target.texture }, grain: { value: grain }, part: { value: new THREE.Vector2(1, 1) }, size: { value: new THREE.Vector2(1, 1) }, pixel: { value: 1 }, frame: { value: core.state.mode === 'play' ? 0.1 : 1 }, veil: { value: 0 } });
     const paperScene = new THREE.Scene();
     paperScene.add(paper);
@@ -77,7 +81,7 @@ export default {
     };
     const setShader = (path, text) => {
       if (path.endsWith('paint.glsl')) painter.setShader(text);
-      const material = path.endsWith('sky.glsl') ? sky.material : path.endsWith('paper.glsl') ? paper.material : path.endsWith('splat.frag.glsl') ? spark.material : null;
+      const material = path.endsWith('sky.glsl') ? sky.material : path.endsWith('paper.glsl') ? paper.material : path.endsWith('ink.glsl') ? ink.mesh.material : path.endsWith('splat.frag.glsl') ? spark.material : null;
       if (material) { material.fragmentShader = text; material.needsUpdate = true; }
     };
     let trying = null;
@@ -91,6 +95,7 @@ export default {
       width = Math.round(w * ratio); height = Math.round(h * ratio);
       renderer.setSize(width, height, false);
       target.setSize(width, height);
+      ink.resize(width, height);
       camera.aspect = w / h;
       size.set(w, h);
       shared.pixels = { width, height, ratio };
@@ -105,7 +110,7 @@ export default {
         else if (path.startsWith(SHADERS)) { trying = path; setShader(path, value); }
       },
       stop() {
-        spark.removeFromParent(); spark.dispose(); painter.dispose(); target.dispose(); grain.dispose(); full.dispose();
+        spark.removeFromParent(); spark.dispose(); painter.dispose(); target.dispose(); ink.dispose(); grain.dispose(); full.dispose();
         sky.material.dispose(); paper.material.dispose();
         renderer.renderLists.dispose(); renderer.properties.dispose();
       },
@@ -145,6 +150,7 @@ export default {
         sky.material.uniforms.lens.value.set(1 / camera.projectionMatrix.elements[0], 1 / camera.projectionMatrix.elements[5]);
         sky.material.uniforms.clock.value = state.clock;
         renderer.info.reset();
+        ink.draw(renderer, camera, w, h);
         renderer.setRenderTarget(target);
         renderer.clear(true, true, false);
         renderer.render(scene, camera);
