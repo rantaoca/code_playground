@@ -19,6 +19,7 @@ A card moves through four queues: Needs review, Needs edit, Being edited (Claude
 - **A batch is a row in `batches` that exists only while Claude works.** Deleting it, for any reason, returns its unfixed cards to Needs edit with their notes. That makes cancelling, failing and taking back the same thing.
 - **Claude gets a one-time key, not a sign-in.** It opens one batch for 3 hours, and only its hash is stored. A card taken back is no longer in the batch, so Claude can't overwrite it.
 - **Changing a card's Japanese drops its recording,** so the audio never says something else.
+- **A recording can be removed,** because the phone's own voice often reads a short word better. Anki uses that voice when the field is empty.
 - **Audio is made from the text without furigana.** The server takes it from the database with `Cards.spoken()`, not from the page.
 - **Pictures and audio are copied to Neon's file storage** in a public bucket, since AnkiMobile downloads them without signing in. Names are random. The page can't write there: only the server can.
 - **Anki doesn't say when it refuses a card,** such as a word it already has. So if you come back without Anki's confirmation, the page asks what happened.

@@ -204,11 +204,18 @@
       audioSheet(find(card.id));
       await play(find(card.id), parts[0]);
     });
+    // Without a recording, Anki reads the field with the phone's own voice.
+    const clear = (part) => doing(async () => {
+      stopSound();
+      await change(card, { [PARTS[part].url]: null });
+      audioSheet(find(card.id));
+    });
     const parts = Object.keys(PARTS).filter((part) => card[PARTS[part].text]);
     openSheet('Audio',
       h('ul', { class: 'rows' }, parts.map((part) => h('li', null,
         playButton(card, part),
         h('span', null, h('strong', null, PARTS[part].name), h('span', { class: 'muted small' }, card[PARTS[part].url] ? 'Recorded' : "Your device's voice")),
+        card[PARTS[part].url] && h('button', { type: 'button', onclick: clear(part), 'aria-label': `Remove the ${part} recording` }, 'Remove'),
         voices.length > 0 && h('button', { type: 'button', onclick: record([part]) }, card[PARTS[part].url] ? 'Record again' : 'Record')))),
       voices.length
         ? [h('label', { class: 'field', for: 'voice' }, 'Voice', voice),
