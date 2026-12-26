@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="robots" content="noindex">
+  <title>Sign in · Coding playground</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <a class="back" id="back" href="../">← Coding playground</a>
+    <h1><span id="title">Sign in</span><span class="dot" aria-hidden="true">.</span></h1>
+    <p id="message" role="status"></p>
+
+    <form id="sign-in" hidden>
+      <label>Email<input name="email" type="email" autocomplete="username" required></label>
+      <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+      <button>Sign in</button>
+      <button type="button" class="plain" id="forgot">Set or reset password</button>
+    </form>
+
+    <form id="ask" hidden>
+      <label>Email<input name="email" type="email" autocomplete="username" required></label>
+      <button>Email me a link</button>
+      <button type="button" class="plain" id="never-mind">Back to sign in</button>
+    </form>
+
+    <form id="choose" hidden>
+      <label>New password<input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label>
+      <button>Save password</button>
+    </form>
+
+    <div id="signed-in" hidden>
+      <button type="button" class="plain" id="sign-out">Sign out</button>
+    </div>
+  </main>
+  <noscript>Sign-in needs JavaScript.</noscript>
+  <script src="account.js"></script>
+  <script src="page.js"></script>
+</body>
+</html>

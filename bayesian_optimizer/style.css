@@ -78,6 +78,7 @@ fieldset { border: 0; min-width: 0; }
 /* ---------- Page furniture ---------- */
 
 .back { display: inline-block; margin-bottom: 24px; padding: 6px 0; font-size: 0.9375rem; color: var(--ink-2); }
+.top { display: flex; flex-wrap: wrap; gap: 0 24px; justify-content: space-between; }
 .page-head { display: flex; flex-wrap: wrap; gap: 16px 24px; justify-content: space-between; align-items: end; }
 .page-head p { margin-top: 8px; }
 section { margin-top: 48px; }

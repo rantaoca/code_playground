@@ -1,4 +1,4 @@
-/* Screens, forms, and storage. The maths lives in optimizer.js, the drawing in charts.js. */
+/* Screens, forms, and storage. The maths lives in optimizer.js, the drawing in charts.js, the syncing in sync.js. */
 (function () {
   'use strict';
 
@@ -25,11 +25,20 @@
 
   // ---------- Storage ----------
 
+  // What the last sync saw, kept in the same record as the experiments. If one is lost, so is the
+  // other, and a lost list never looks like the user deleted everything.
+  let synced = { user: null, seen: {} };
+
   function load() {
     let raw = null;
+    synced = { user: null, seen: {} };
     try {
       raw = localStorage.getItem(KEY);
-      return raw ? JSON.parse(raw).experiments.map(cleanExperiment) : [];
+      if (!raw) return [];
+      const data = JSON.parse(raw);
+      const list = data.experiments.map(cleanExperiment);
+      if (data.synced && data.synced.user && data.synced.seen) synced = data.synced;
+      return list;
     } catch (e) {
       // Keep unreadable data around instead of overwriting it on the next save.
       try {
@@ -39,9 +48,12 @@
     }
   }
 
+  const store = () => localStorage.setItem(KEY, JSON.stringify({ experiments, synced }));
+
   function save() {
     try {
-      localStorage.setItem(KEY, JSON.stringify({ experiments }));
+      store();
+      syncSoon();
     } catch (e) {
       toast("This browser didn't save your changes. Export the experiment to keep a copy.");
     }
@@ -98,7 +110,7 @@
     });
     const metric = data.metric || {};
     return {
-      id: String(data.id || uid('e')),
+      id: /^[\w-]{1,64}$/.test(data.id || '') ? String(data.id) : uid('e'),
       name: String(data.name || 'Experiment'),
       feedback,
       goal: data.goal === 'min' ? 'min' : 'max',
@@ -118,6 +130,16 @@
   }
 
   let experiments = load();
+
+  const SYNC_TEXT = { off: 'Sign in', busy: 'Syncing…', done: 'Synced', offline: 'Offline', signedOut: 'Sign in again', failed: 'Not synced' };
+  let syncState = Account.available && Account.remembered() ? 'busy' : 'off';
+  let syncTimer = null;
+  function syncSoon() {
+    if (!Account.available || !Account.remembered()) return;
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(syncNow, 1500);
+  }
+
   const find = (id) => experiments.find((e) => e.id === id);
 
   // ---------- Formatting ----------
@@ -257,7 +279,9 @@
   function homeView() {
     const file = h('input', { type: 'file', accept: '.json,application/json', hidden: '', onchange: importFile });
     return [
-      h('a', { class: 'back', href: '../' }, '← Coding playground'),
+      h('div', { class: 'top' },
+        h('a', { class: 'back', href: '../' }, '← Coding playground'),
+        Account.available && h('a', { class: 'back', id: 'sync', href: '../account/?from=bayesian_optimizer' }, SYNC_TEXT[syncState])),
       h('header', { class: 'page-head' },
         h('div', null,
           h('h1', null, 'Bayesian Optimizer', h('span', { class: 'dot', 'aria-hidden': 'true' }, '.')),
@@ -295,7 +319,9 @@
           h('li', null, h('strong', null, '2. Try the suggested run'), h('span', { class: 'muted' }, 'Early suggestions cover your ranges. Later ones learn from every result.')),
           h('li', null, h('strong', null, '3. Say how it went'), h('span', { class: 'muted' }, 'Give it a score, or say if it beat your best so far. Then repeat.')))),
       h('section', { class: 'small muted' },
-        h('p', null, 'Experiments are saved in this browser only. To move one to another device, export it there and import the file here.'),
+        h('p', null, syncState === 'off'
+          ? 'Experiments are saved in this browser only. To move one to another device, export it there and import the file here.'
+          : 'Experiments are saved in this browser and synced to your account.'),
         file,
         h('button', { type: 'button', class: 'plain', style: 'margin-left:-8px', onclick: () => file.click() }, 'Import an experiment')),
     ];
@@ -1082,10 +1108,112 @@
   main.tabIndex = -1;
   window.addEventListener('hashchange', route);
   // Another tab changed something: pick it up instead of overwriting it later.
+  // Open screens hold on to their experiment, so update it in place rather than swapping it.
   window.addEventListener('storage', (e) => {
     if (e.key !== KEY) return;
-    experiments = load();
+    const before = new Map(experiments.map((x) => [x.id, x]));
+    experiments = load().map((x) => (before.has(x.id) ? Object.assign(before.get(x.id), x) : x));
     if (!location.hash.includes('/setup') && !location.hash.startsWith('#/new')) route();
   });
   route();
+
+  // ---------- Sync. Everything works without it. ----------
+
+  const device = {
+    get: (id) => (find(id) ? cleanExperiment(find(id)) : null),
+    ids: () => experiments.map((e) => e.id),
+    get seen() { return synced.seen; },
+    clean(id, data) {
+      try {
+        return cleanExperiment({ ...data, id });
+      } catch (e) {
+        return null;
+      }
+    },
+    put(id, exp) {
+      touched.add(id);
+      if (find(id)) Object.assign(find(id), exp);
+      else experiments.unshift(exp);
+    },
+    drop(id) {
+      touched.add(id);
+      experiments = experiments.filter((e) => e.id !== id);
+    },
+    split(id) {
+      const exp = find(id);
+      experiments.splice(experiments.indexOf(exp) + 1, 0, { ...structuredClone(exp), id: uid('e'), name: `${exp.name} (other version)` });
+      toast(`${exp.name} changed on two devices, so both versions were kept.`);
+    },
+    remember: store,
+  };
+
+  const touched = new Set();
+  let running = false;
+  let queued = false;
+
+  function setSync(state) {
+    syncState = state;
+    const link = document.getElementById('sync');
+    if (link) link.textContent = SYNC_TEXT[state];
+  }
+
+  // Two tabs syncing at once would add things twice.
+  const alone = (work) => (navigator.locks ? navigator.locks.request('bayesian-optimizer.sync', work) : work());
+
+  async function syncNow() {
+    clearTimeout(syncTimer);
+    syncTimer = null;
+    if (!Account.available || !Account.remembered()) return setSync('off');
+    if (running) {
+      queued = true;
+      return;
+    }
+    running = true;
+    setSync('busy');
+    let state = 'done';
+    try {
+      await alone(async () => {
+        const session = await Account.session();
+        if (!session) return void (state = 'signedOut');
+        if (synced.user !== session.user.id) synced = { user: session.user.id, seen: {} };
+        await Sync.run(device, (path, options) => Account.table('bayesian_optimizer', path, options));
+      });
+    } catch (e) {
+      state = { OFFLINE: 'offline', SIGNED_OUT: 'signedOut' }[e.code] || 'failed';
+      if (state === 'failed') toast(`Couldn't sync everything. It's still saved on this device. ${e.message}`);
+    }
+    running = false;
+    setSync(state);
+    showSynced();
+    if (queued) {
+      queued = false;
+      syncSoon();
+    }
+  }
+
+  // Redraws the screen if a sync changed what's on it, unless that would lose something being typed.
+  function showSynced() {
+    if (!touched.size) return;
+    const [page, id, sub] = location.hash.replace(/^#\/?/, '').split('/');
+    const mine = touched.has(id);
+    touched.clear();
+    if (page === 'new' || document.querySelector('dialog[open]')) return;
+    if (page === 'run' && !mine) return;
+    if (page === 'run' && !find(id)) {
+      go('#/');
+      toast('That experiment was deleted on another device.');
+      return;
+    }
+    const field = document.activeElement;
+    if (sub === 'setup' || (field && field.matches('input[type="text"], input[type="number"]') && field.value)) return;
+    const y = window.scrollY;
+    if (page === 'run') show(experimentView(find(id)), find(id).name);
+    else show(homeView(), '');
+    window.scrollTo(0, y);
+  }
+
+  syncNow();
+  window.addEventListener('online', syncNow);
+  window.addEventListener('pageshow', (e) => e.persisted && syncNow());
+  document.addEventListener('visibilitychange', () => (!document.hidden || syncTimer) && syncNow());
 })();
