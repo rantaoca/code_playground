@@ -7,6 +7,7 @@ A test environment for experimental projects.
 - Each project is self-contained in its own top-level folder, including its code, dependencies, and docs.
 - Keep the root clean. It holds only the project folders, the landing page that lists them (`index.html`), `README.md`, this file, and repo config such as `.gitignore` and `.claude/`.
 - When you add a project, add a card for it to `index.html`.
+- Keep each card's screenshot current. When you update a project, retake the screenshot of its first screen in the same PR, or add one if its card has none. Save it as `screenshot.png` in the project's folder: an 800×500 window at 2x, in light mode.
 
 ## Look and feel
 

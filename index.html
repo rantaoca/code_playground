@@ -72,6 +72,15 @@
     a.card:hover { border-color: var(--accent); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06); }
     a.card:focus-visible { outline: 2px solid #0a0a0a; outline-offset: 3px; }
 
+    .card img {
+      display: block;
+      width: calc(100% + 48px);
+      height: auto;
+      margin: -24px -24px 20px;
+      border-bottom: 1px solid #e2e2e2;
+      border-radius: 11px 11px 0 0;
+    }
+
     .card h3 { font-size: 1.125rem; font-weight: 600; letter-spacing: -0.01em; }
     .card p { margin: 8px 0 24px; font-size: 0.9375rem; color: #555; }
     .card span { margin-top: auto; font-size: 0.9375rem; font-weight: 600; }
@@ -103,6 +112,7 @@
       </li>
       <li>
         <a class="card" href="bayesian_optimizer/">
+          <img src="bayesian_optimizer/screenshot.png" width="800" height="500" alt="">
           <h3>Bayesian Optimizer</h3>
           <p>Finds the best settings for anything you can score or compare, in fewer tries. Try it on your coffee machine.</p>
           <span>Open optimizer</span>
