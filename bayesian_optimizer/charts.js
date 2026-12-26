@@ -98,11 +98,11 @@
     });
   }
 
-  function yAxis(svg, yTicks, y, left, right) {
+  function yAxis(svg, yTicks, y, left, right, unit = '') {
     for (const t of yTicks) {
       svg.append(
         el('line', { x1: left, x2: right, y1: y(t), y2: y(t), stroke: 'var(--grid)' }),
-        el('text', { x: left - 8, y: y(t) + 4, 'text-anchor': 'end' }, tickLabel(t))
+        el('text', { x: left - 8, y: y(t) + 4, 'text-anchor': 'end' }, tickLabel(t) + unit)
       );
     }
   }
@@ -122,8 +122,8 @@
     return hi > lo ? [lo, hi] : [lo - 1, hi + 1];
   }
 
-  /* Results in order, with the best so far as a stepped line. */
-  function progress({ results, goal, limits, format, label, details }) {
+  /* Results in order, with the best so far as a stepped line and the best run in orange. */
+  function progress({ results, goal, bestIndex, limits, format, label, details }) {
     let best = null;
     const bests = results.map((r) => (best = best === null ? r : goal === 'min' ? Math.min(best, r) : Math.max(best, r)));
     return mount((box, width) => {
@@ -140,12 +140,13 @@
       for (let i = 0; i < n; i += every) svg.append(el('text', { x: x(i), y: height - 22, 'text-anchor': 'middle' }, String(i + 1)));
       svg.append(el('text', { x: (m.left + width - m.right) / 2, y: height - 3, 'text-anchor': 'middle' }, 'Run'));
       const d = bests.map((b, i) => (i ? `H${x(i)}V${y(b)}` : `M${x(0)},${y(b)}`)).join('');
-      svg.append(el('path', { d, fill: 'none', stroke: 'var(--data)', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
-      const dots = results.map((r, i) => el('circle', { cx: x(i), cy: y(r), r: 4.5, fill: 'var(--data-muted)', stroke: '#fff', 'stroke-width': 2 }));
+      svg.append(el('path', { d, fill: 'none', stroke: 'var(--ink)', 'stroke-width': 1.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+      const color = (i) => (i === bestIndex ? 'var(--accent)' : 'var(--muted-dot)');
+      const dots = results.map((r, i) => el('circle', { cx: x(i), cy: y(r), r: i === bestIndex ? 6 : 4.5, fill: color(i), stroke: 'var(--bg)', 'stroke-width': 2 }));
       svg.append(...dots);
       box.append(svg);
       const tip = makeTip(box);
-      const reset = () => dots.forEach((c) => c.setAttribute('fill', 'var(--data-muted)'));
+      const reset = () => dots.forEach((c, i) => c.setAttribute('fill', color(i)));
       interact(svg, tip, n, x, (i) => {
         reset();
         dots[i].setAttribute('fill', 'var(--ink)');
@@ -154,53 +155,53 @@
     });
   }
 
-  /* Predicted result along one setting, with an uncertainty band and the real runs. */
-  function effect({ param, curve, runs, domain, format, formatValue, position, axisTicks, label }) {
+  /* Prediction along one setting, with the runs, the predicted best, and a band when points have low and high. */
+  function effect({ param, curve, runs, best, domain, unit, format, formatValue, position, axisTicks, label }) {
     return mount((box, width) => {
       const height = 190;
       const [lo, hi] = domain;
       const yTicks = ticks(lo, hi, 5);
-      const m = { top: 8, right: 12, bottom: 24, left: axisWidth(yTicks) };
+      const m = { top: 8, right: 12, bottom: 24, left: axisWidth(yTicks) + 10 * unit.length };
       const y = (v) => m.top + ((hi - Math.min(hi, Math.max(lo, v))) / (hi - lo)) * (height - m.top - m.bottom);
       const isChoice = param.type === 'choice';
+      const hasBand = curve[0].low !== undefined;
       const inner = width - m.left - m.right;
       const x = (value) => {
         if (isChoice) return m.left + ((param.options.indexOf(value) + 0.5) / param.options.length) * inner;
         return m.left + position(value) * inner;
       };
-      const svg = el('svg', { height, viewBox: `0 0 ${width} ${height}`, role: 'img', 'aria-label': `Predicted ${label} by ${param.name}. Use the left and right arrow keys to read values.` });
-      yAxis(svg, yTicks, y, m.left, width - m.right);
+      const svg = el('svg', { height, viewBox: `0 0 ${width} ${height}`, role: 'img', 'aria-label': `${label} by ${param.name}. Use the left and right arrow keys to read values.` });
+      yAxis(svg, yTicks, y, m.left, width - m.right, unit);
 
       if (isChoice) {
         const slot = inner / param.options.length;
         for (const c of curve) {
           const cx = x(c.value);
-          svg.append(
-            el('rect', { x: cx - 9, width: 18, y: y(c.high), height: Math.max(1, y(c.low) - y(c.high)), rx: 4, fill: 'var(--data)', 'fill-opacity': 0.14 }),
-            el('line', { x1: cx - 13, x2: cx + 13, y1: y(c.mean), y2: y(c.mean), stroke: 'var(--data)', 'stroke-width': 3, 'stroke-linecap': 'round' })
-          );
+          if (hasBand) svg.append(el('rect', { x: cx - 9, width: 18, y: y(c.high), height: Math.max(1, y(c.low) - y(c.high)), rx: 4, fill: 'var(--ink)', 'fill-opacity': 0.1 }));
+          svg.append(el('line', { x1: cx - 13, x2: cx + 13, y1: y(c.mean), y2: y(c.mean), stroke: 'var(--ink)', 'stroke-width': 2.5, 'stroke-linecap': 'round' }));
           const text = el('text', { x: cx, y: height - 6, 'text-anchor': 'middle' }, c.value);
           const fits = Math.max(1, Math.floor(slot / 7));
           if (c.value.length > fits) text.textContent = c.value.slice(0, Math.max(1, fits - 1)) + '…';
           svg.append(text);
         }
       } else {
-        const up = curve.map((c) => `${x(c.value)},${y(c.high)}`);
-        const down = curve.map((c) => `${x(c.value)},${y(c.low)}`).reverse();
-        svg.append(
-          el('path', { d: `M${up.concat(down).join('L')}Z`, fill: 'var(--data)', 'fill-opacity': 0.1 }),
-          el('path', { d: 'M' + curve.map((c) => `${x(c.value)},${y(c.mean)}`).join('L'), fill: 'none', stroke: 'var(--data)', 'stroke-width': 2, 'stroke-linejoin': 'round' })
-        );
+        if (hasBand) {
+          const up = curve.map((c) => `${x(c.value)},${y(c.high)}`);
+          const down = curve.map((c) => `${x(c.value)},${y(c.low)}`).reverse();
+          svg.append(el('path', { d: `M${up.concat(down).join('L')}Z`, fill: 'var(--ink)', 'fill-opacity': 0.08 }));
+        }
+        svg.append(el('path', { d: 'M' + curve.map((c) => `${x(c.value)},${y(c.mean)}`).join('L'), fill: 'none', stroke: 'var(--ink)', 'stroke-width': 2, 'stroke-linejoin': 'round' }));
         for (const t of axisTicks) svg.append(el('text', { x: x(t), y: height - 6, 'text-anchor': 'middle' }, tickLabel(t)));
       }
       runs.forEach((r) => {
         const px = x(r.value);
         if (px < m.left - 1 || px > width - m.right + 1 || (isChoice && !param.options.includes(r.value))) return;
-        svg.append(el('circle', { cx: px, cy: y(r.result), r: 4, fill: 'var(--data-muted)', stroke: '#fff', 'stroke-width': 1.5 }));
+        svg.append(el('circle', { cx: px, cy: y(r.result), r: 4, fill: 'var(--muted-dot)', stroke: 'var(--bg)', 'stroke-width': 1.5 }));
       });
+      svg.append(el('circle', { class: 'best-mark', cx: x(best.value), cy: y(best.mean), r: 6, fill: 'var(--accent)', stroke: 'var(--bg)', 'stroke-width': 2 }));
       const cursor = el('g', { visibility: 'hidden' },
         el('line', { y1: m.top, y2: height - m.bottom, stroke: 'var(--line-strong)' }),
-        el('circle', { r: 5, fill: 'var(--data)', stroke: '#fff', 'stroke-width': 2 }));
+        el('circle', { r: 5, fill: 'var(--ink)', stroke: 'var(--bg)', 'stroke-width': 2 }));
       svg.append(cursor);
       box.append(svg);
       const tip = makeTip(box);
@@ -209,7 +210,7 @@
         cursor.setAttribute('visibility', 'visible');
         cursor.setAttribute('transform', `translate(${x(c.value)},0)`);
         cursor.lastChild.setAttribute('cy', y(c.mean));
-        tip.show(x(c.value), y(c.mean), format(c.mean, c.sd), [`${param.name}: ${formatValue(c.value)}`, `Likely ${format(c.low, c.sd)} to ${format(c.high, c.sd)}`]);
+        tip.show(x(c.value), y(c.mean), format(c.mean, c.sd), [`${param.name}: ${formatValue(c.value)}`, hasBand && `Likely ${format(c.low, c.sd)} to ${format(c.high, c.sd)}`]);
       }, () => cursor.setAttribute('visibility', 'hidden'));
     });
   }

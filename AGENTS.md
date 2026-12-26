@@ -8,6 +8,14 @@ A test environment for experimental projects.
 - Keep the root clean. It holds only the project folders, the landing page that lists them (`index.html`), `README.md`, this file, and repo config such as `.gitignore` and `.claude/`.
 - When you add a project, add a card for it to `index.html`.
 
+## Look and feel
+
+These apply to every project page. Older projects may not follow them yet: update one only when asked.
+
+- **Black and white, with orange (`#ea580c`) as the only accent.** Use orange for very few things, such as the one item that matters most on a page. Don't use it for small text, which would be hard to read.
+- **Light and dark mode.** Follow the device's setting with `color-scheme: light dark` and `light-dark()` colors. No switch needed.
+- **A way home.** Each project's first screen has a "← Coding playground" link at the top left that goes to the home page. Screens deeper in a project link back one level.
+
 ## Design decisions
 
 - Document each design decision in an `AGENTS.md` in the most relevant folder: the project's folder, or a subfolder if it only affects that part. Create the file if it doesn't exist.

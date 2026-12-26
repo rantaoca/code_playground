@@ -49,6 +49,16 @@
 
   const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 
+  // ---------- Comparisons: runs without scores ----------
+
+  const VERDICTS = [['better', 'Better'], ['same', 'About the same'], ['worse', 'Worse']];
+  const NOT_COMPARED = { against: null, outcome: null };
+  const compares = (exp) => exp.feedback === 'compare';
+
+  // A comparison means nothing once the other run is gone.
+  const dropLostComparisons = (runs) =>
+    runs.map((r) => (r.against && !runs.some((o) => o !== r && o.id === r.against) ? { ...r, ...NOT_COMPARED } : r));
+
   // Checks and normalizes anything that comes from storage or an imported file.
   function cleanExperiment(data) {
     const fail = (why) => {
@@ -68,6 +78,7 @@
       }
       return { ...base, min: p.min, max: p.max, step: isNum(p.step) && p.step > 0 ? p.step : null, unit: String(p.unit || '') };
     });
+    const feedback = data.feedback === 'compare' ? 'compare' : 'score';
     const cleanSettings = (s) => {
       const out = {};
       for (const p of params) {
@@ -79,13 +90,17 @@
     };
     const runs = data.runs.map((r, i) => {
       const settings = cleanSettings(r.settings);
-      if (!settings || !isNum(r.result)) fail(`Run ${i + 1} is missing a value.`);
-      return { id: String(r.id || uid('r')), settings, result: r.result, note: String(r.note || ''), at: isNum(r.at) ? r.at : 0 };
+      if (!settings || (feedback === 'score' && !isNum(r.result))) fail(`Run ${i + 1} is missing a value.`);
+      const run = { id: String(r.id || uid('r')), settings, note: String(r.note || ''), at: isNum(r.at) ? r.at : 0 };
+      if (feedback === 'score') return { ...run, result: r.result };
+      const answered = r.against && VERDICTS.some(([outcome]) => outcome === r.outcome);
+      return answered ? { ...run, against: String(r.against), outcome: r.outcome } : { ...run, ...NOT_COMPARED };
     });
     const metric = data.metric || {};
     return {
       id: String(data.id || uid('e')),
       name: String(data.name || 'Experiment'),
+      feedback,
       goal: data.goal === 'min' ? 'min' : 'max',
       metric: {
         name: String(metric.name || 'Result'),
@@ -94,7 +109,7 @@
         max: isNum(metric.max) ? metric.max : null,
       },
       params,
-      runs,
+      runs: dropLostComparisons(runs),
       skipped: (Array.isArray(data.skipped) ? data.skipped : []).map(cleanSettings).filter(Boolean),
       draft: data.draft ? cleanSettings(data.draft) : null,
       seed: isNum(data.seed) ? data.seed : 1,
@@ -168,12 +183,15 @@
 
   const lower = (s) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
 
-  function bestRunIndex(exp) {
-    let best = -1;
-    exp.runs.forEach((r, i) => {
-      if (best < 0 || (exp.goal === 'min' ? r.result < exp.runs[best].result : r.result > exp.runs[best].result)) best = i;
-    });
-    return best;
+  const bestRunIndex = Optimizer.bestRunIndex;
+
+  const percent = (p) => (p < 0.01 ? 'under 1%' : p > 0.99 ? 'over 99%' : `${Math.round(p * 100)}%`);
+
+  function comparisonText(exp, index) {
+    const run = exp.runs[index];
+    if (!run.outcome) return index === 0 ? 'First run' : 'Not compared';
+    const other = `run ${exp.runs.findIndex((r) => r.id === run.against) + 1}`;
+    return { better: `Better than ${other}`, same: `About the same as ${other}`, worse: `Worse than ${other}` }[run.outcome];
   }
 
   // ---------- Toast ----------
@@ -195,7 +213,7 @@
 
   const cache = new Map();
   function signature(exp) {
-    return JSON.stringify([exp.goal, exp.seed, exp.params, exp.skipped, exp.runs.map((r) => [r.settings, r.result])]);
+    return JSON.stringify([exp.feedback, exp.goal, exp.seed, exp.params, exp.skipped, exp.runs.map((r) => [r.settings, r.result, r.outcome && [r.id, r.against, r.outcome]])]);
   }
   const isCached = (exp) => cache.has(exp.id) && cache.get(exp.id).key === signature(exp);
   function analysisOf(exp) {
@@ -242,8 +260,8 @@
       h('a', { class: 'back', href: '../' }, '← Coding playground'),
       h('header', { class: 'page-head' },
         h('div', null,
-          h('h1', null, 'Bayesian Optimizer'),
-          h('p', { class: 'muted' }, 'Find the best settings for anything you can measure, in fewer tries.'))),
+          h('h1', null, 'Bayesian Optimizer', h('span', { class: 'dot', 'aria-hidden': 'true' }, '.')),
+          h('p', { class: 'muted' }, 'Find the best settings for anything you can score or compare, in fewer tries.'))),
       experiments.length > 0 &&
         h('section', null,
           h('div', { class: 'section-head' }, h('h2', null, 'Your experiments')),
@@ -253,14 +271,15 @@
               h('a', { class: 'card', href: `#/run/${exp.id}` },
                 h('h3', null, exp.name),
                 h('p', { class: 'muted small' },
-                  best < 0 ? 'No runs yet' : `${plural(exp.runs.length, 'run')}. Best ${lower(exp.metric.name)}: ${resultText(exp, exp.runs[best].result)}`)));
+                  best < 0 ? 'No runs yet'
+                    : `${plural(exp.runs.length, 'run')}. ${compares(exp) ? `Best so far: run ${best + 1}` : `Best ${lower(exp.metric.name)}: ${resultText(exp, exp.runs[best].result)}`}`)));
           }))),
       h('section', null,
         h('div', { class: 'section-head' }, h('h2', null, experiments.length ? 'Start another' : 'Start an experiment')),
         h('div', { class: 'cards' },
           h('div', { class: 'card' },
             h('h3', null, 'Your own'),
-            h('p', { class: 'muted small' }, 'Bread, running pace, ad copy, model training: anything with settings to change and a result to score.'),
+            h('p', { class: 'muted small' }, 'Bread, running pace, ad copy, model training: anything with settings to change and results you can score or compare.'),
             h('div', { class: 'actions' }, h('a', { class: 'button primary', href: '#/new' }, 'New experiment'))),
           Examples.map((ex) =>
             h('div', { class: 'card' },
@@ -274,7 +293,7 @@
         h('ol', { class: 'steps' },
           h('li', null, h('strong', null, '1. List what you can change'), h('span', { class: 'muted' }, 'Give each setting a range, or a set of choices.')),
           h('li', null, h('strong', null, '2. Try the suggested run'), h('span', { class: 'muted' }, 'Early suggestions cover your ranges. Later ones learn from every result.')),
-          h('li', null, h('strong', null, '3. Enter the result'), h('span', { class: 'muted' }, 'Repeat until the predicted gain from another run is too small to bother.')))),
+          h('li', null, h('strong', null, '3. Say how it went'), h('span', { class: 'muted' }, 'Give it a score, or say if it beat your best so far. Then repeat.')))),
       h('section', { class: 'small muted' },
         h('p', null, 'Experiments are saved in this browser only. To move one to another device, export it there and import the file here.'),
         file,
@@ -308,23 +327,32 @@
     button.textContent = 'Simulating…';
     afterPaint(() => {
       const exp = cleanExperiment({ ...structuredClone(example.experiment), id: uid('e'), name: `${example.title} (sample data)`, runs: [], seed: 7, example: example.id });
-      for (let i = 0; i < example.sampleRuns; i++) addSimulatedRun(exp, example, Optimizer.analyze(exp).next.settings);
+      for (let i = 0; i < example.sampleRuns; i++) {
+        const { settings } = Optimizer.analyze(exp).next;
+        exp.runs.push({ id: uid('r'), settings, ...simulateAnswer(exp, example, settings), note: '', at: Date.now() });
+      }
       experiments.unshift(exp);
       save();
       go(`#/run/${exp.id}`);
     });
   }
 
-  function addSimulatedRun(exp, example, settings) {
+  // A made-up answer from the example's formula: a score, or a comparison with the best run.
+  function simulateAnswer(exp, example, settings) {
     const rng = Optimizer.makeRng('simulate', exp.seed, exp.runs.length);
-    exp.runs.push({ id: uid('r'), settings, result: example.simulate(settings, rng), note: '', at: Date.now() });
+    const result = example.simulate(settings, rng);
+    if (!compares(exp)) return { result };
+    const best = exp.runs[bestRunIndex(exp)];
+    if (!best) return NOT_COMPARED;
+    const gap = result - example.simulate(best.settings, rng);
+    return { against: best.id, outcome: gap > 0 ? 'better' : gap < 0 ? 'worse' : 'same' };
   }
 
   // ---------- Experiment ----------
 
   function experimentView(exp) {
     const analysis = analysisOf(exp);
-    const goalText = `${exp.goal === 'min' ? 'Lowest' : 'Highest'} ${lower(exp.metric.name)} wins.`;
+    const goalText = compares(exp) ? 'Each run is compared with your best.' : `${exp.goal === 'min' ? 'Lowest' : 'Highest'} ${lower(exp.metric.name)} wins.`;
     return [
       h('a', { class: 'back', href: '#/' }, '← All experiments'),
       h('header', { class: 'page-head' },
@@ -335,7 +363,7 @@
           h('button', { type: 'button', class: 'plain', onclick: () => removeExperiment(exp) }, 'Delete'))),
       exp.example && h('p', { class: 'notice' }, 'Sample data. The results come from a made-up taste formula, not real coffee.'),
       h('div', { class: 'bench' }, nextPanel(exp, analysis), bestPanel(exp, analysis)),
-      exp.runs.length > 1 && progressSection(exp),
+      exp.runs.length > 1 && !compares(exp) && progressSection(exp),
       analysis.model && effectsSection(exp, analysis),
       exp.runs.length > 0 && runsSection(exp),
     ];
@@ -419,7 +447,7 @@
     const marks = exp.runs.map((r, i) => ({ u: Optimizer.toUnit(param, r.settings[param.id]), best: i === best }))
       .filter((m) => m.u >= 0 && m.u <= 1)
       .sort((a, b) => a.best - b.best)
-      .map((m) => Charts.el('line', { x1: `${m.u * 100}%`, x2: `${m.u * 100}%`, y1: m.best ? 5 : 8, y2: m.best ? 23 : 20, stroke: m.best ? 'var(--data)' : 'var(--data-muted)', 'stroke-width': m.best ? 3 : 1.5 }));
+      .map((m) => Charts.el('line', { x1: `${m.u * 100}%`, x2: `${m.u * 100}%`, y1: m.best ? 5 : 8, y2: m.best ? 23 : 20, stroke: m.best ? 'var(--accent)' : 'var(--muted-dot)', 'stroke-width': m.best ? 3 : 1.5 }));
     const track = h('div', { style: 'position:absolute;inset:0 9px' },
       Charts.el('svg', { 'aria-hidden': 'true' }, Charts.el('line', { x1: 0, x2: '100%', y1: 14, y2: 14, stroke: 'var(--line-strong)' }), ...marks));
 
@@ -438,6 +466,14 @@
     };
   }
 
+  function noteField(note) {
+    const input = h('input', { type: 'text', id: uid('note'), value: note || '', maxlength: 300, autocomplete: 'off' });
+    return {
+      node: h('div', { class: 'field' }, h('label', { for: input.id }, 'Note ', h('span', { class: 'hint' }, 'optional')), input),
+      read: () => input.value.trim(),
+    };
+  }
+
   function resultFields(exp, value, note) {
     const hint = limitsHint(exp);
     const id = uid('result');
@@ -445,21 +481,38 @@
       type: 'number', id, step: 'any', autocomplete: 'off', value: value === undefined ? '' : String(value),
       inputmode: isNum(exp.metric.min) && exp.metric.min >= 0 ? 'decimal' : undefined,
     });
-    const noteId = uid('note');
-    const noteInput = h('input', { type: 'text', id: noteId, value: note || '', maxlength: 300, autocomplete: 'off' });
+    const notes = noteField(note);
     const label = exp.metric.unit ? `${exp.metric.name} (${exp.metric.unit})` : exp.metric.name;
     return {
       node: h('div', { class: 'log-result' },
         h('div', { class: 'field' }, h('label', { for: id }, label, hint && h('span', { class: 'hint' }, ` ${hint}`)), input),
-        h('div', { class: 'field' }, h('label', { for: noteId }, 'Note ', h('span', { class: 'hint' }, 'optional')), noteInput)),
-      input,
+        notes.node),
       read() {
         const v = input.value === '' ? NaN : Number(input.value);
         const { min, max } = exp.metric;
         const ok = Number.isFinite(v) && !(isNum(min) && v < min) && !(isNum(max) && v > max);
         input.setAttribute('aria-invalid', String(!ok));
         if (!ok) throw Object.assign(new Error(`Enter the ${lower(exp.metric.name)}${hint ? `: ${hint}` : ' as a number'}.`), { field: input });
-        return { result: v, note: noteInput.value.trim() };
+        return { result: v, note: notes.read() };
+      },
+    };
+  }
+
+  // For editing a compared run. The first run has nothing to compare with.
+  function verdictFields(exp, run) {
+    const notes = noteField(run.note);
+    const other = exp.runs.find((r) => r.id === run.against) || (exp.runs[0] !== run && exp.runs[bestRunIndex(exp)]);
+    const name = uid('verdict');
+    const inputs = VERDICTS.map(([outcome]) => h('input', { type: 'radio', name, value: outcome, checked: outcome === run.outcome }));
+    return {
+      node: h('div', null,
+        other && h('fieldset', { style: 'margin-bottom:16px' },
+          h('legend', { style: 'margin-bottom:8px' }, `Compared with run ${exp.runs.indexOf(other) + 1}`),
+          h('div', { class: 'pills' }, inputs.map((input, i) => h('label', null, input, h('span', null, VERDICTS[i][1]))))),
+        h('div', { style: 'margin-bottom:16px' }, notes.node)),
+      read() {
+        const picked = inputs.find((i) => i.checked);
+        return { ...(other && picked ? { against: other.id, outcome: picked.value } : NOT_COMPARED), note: notes.read() };
       },
     };
   }
@@ -483,6 +536,7 @@
   function nextPanel(exp, analysis) {
     const { next, model } = analysis;
     const number = exp.runs.length + 1;
+    const best = bestRunIndex(exp);
     const reason = h('p', { class: 'muted' });
     const forecast = h('p');
     const error = h('p', { class: 'error', role: 'alert' });
@@ -499,7 +553,7 @@
       const own = !sameSettings(exp, settings, next.settings);
       reset.hidden = !own;
       other.hidden = own;
-      const warmup = Optimizer.warmupRuns(exp.params);
+      const warmup = Optimizer.warmupRuns(exp);
       if (own) reason.textContent = 'Your own settings.';
       else if (next.repeatOf >= 0) reason.textContent = `Same settings as run ${next.repeatOf + 1}. A repeat shows how much results vary on their own.`;
       else if (next.phase === 'warmup') {
@@ -508,7 +562,8 @@
           : `Warm-up run ${number} of ${warmup}: spread out to cover your ranges.`;
       } else if (next.phase === 'explore') reason.textContent = 'Exploring: little is known about this combination yet.';
       else reason.textContent = 'Refining: close to settings that have done well.';
-      if (model) {
+      if (model && compares(exp)) forecast.textContent = `Chance it beats run ${best + 1}: ${percent(model.predict(settings).chance)}.`;
+      else if (model) {
         const p = model.predict(settings);
         const r = likely(exp, p, p.runSd);
         forecast.textContent = `Predicted ${lower(exp.metric.name)}: ${predictionText(exp, r.mean, r.sd)}, likely ${predictionText(exp, r.low, r.sd)} to ${predictionText(exp, r.high, r.sd)}.`;
@@ -527,54 +582,77 @@
       exp.draft = sameSettings(exp, settings, next.settings) ? null : settings;
       save();
     });
-    const result = resultFields(exp);
-    const submit = h('button', { type: 'submit', class: 'primary' }, 'Save result');
     describe(exp.draft || next.settings);
 
-    function record(settings, value, note) {
-      submit.disabled = true;
-      submit.textContent = 'Working out the next run…';
-      changeRuns(exp, () => {
-        const text = `Run ${number} saved: ${resultText(exp, value)}.`;
-        return number > 1 && bestRunIndex(exp) === number - 1 ? `${text} New best.` : text;
-      }, () => {
-        exp.runs = exp.runs.concat({ id: uid('r'), settings, result: value, note, at: Date.now() });
-      });
-    }
+    // Reads the settings and the answer, then saves them as a new run.
+    const saveWith = (answer) => (event) => {
+      let run;
+      try {
+        const settings = form.read();
+        run = { id: uid('r'), settings, note: '', at: Date.now(), ...answer(settings) };
+      } catch (err) {
+        showError(error, err);
+        return;
+      }
+      const button = event.submitter || event.currentTarget;
+      panel.querySelectorAll('button').forEach((b) => (b.disabled = true));
+      button.textContent = 'Working out the next run…';
+      changeRuns(exp, () => savedText(exp), () => { exp.runs = exp.runs.concat(run); });
+    };
 
     const example = Examples.find((e) => e.id === exp.example);
-    return h('form', {
+    const extras = [
+      example && example.simulate && h('button', { type: 'button', onclick: saveWith((settings) => simulateAnswer(exp, example, settings)) }, 'Simulate this run'),
+      other,
+      reset,
+    ];
+    let answers;
+    let submit = null;
+    if (compares(exp) && best >= 0) {
+      const notes = noteField();
+      const against = exp.runs[best].id;
+      answers = [
+        notes.node,
+        h('fieldset', { class: 'verdict' },
+          h('legend', null, `How was it compared with run ${best + 1}, your best so far?`),
+          h('div', { class: 'actions' }, VERDICTS.map(([outcome, label]) =>
+            h('button', { type: 'button', onclick: saveWith(() => ({ against, outcome, note: notes.read() })) }, label)))),
+        error,
+        h('div', { class: 'actions', style: 'margin-top:12px' }, extras),
+      ];
+    } else {
+      const fields = compares(exp) ? noteField() : resultFields(exp);
+      submit = saveWith(() => (compares(exp) ? { ...NOT_COMPARED, note: fields.read() } : fields.read()));
+      answers = [
+        fields.node,
+        error,
+        h('div', { class: 'actions', style: compares(exp) && 'margin-top:16px' }, h('button', { type: 'submit', class: 'primary' }, compares(exp) ? 'Save run 1' : 'Save result'), extras),
+      ];
+    }
+
+    const panel = h('form', {
       class: 'panel next', novalidate: '', 'aria-labelledby': 'next-heading',
       onsubmit(e) {
         e.preventDefault();
-        try {
-          const settings = form.read();
-          const r = result.read();
-          record(settings, r.result, r.note);
-        } catch (err) {
-          showError(error, err);
-        }
+        if (submit) submit(e);
       },
     },
       h('h2', { id: 'next-heading', tabindex: '-1' }, `Run ${number}`),
       reason,
       model && forecast,
       h('div', { class: 'dials' }, form.nodes),
-      result.node,
-      error,
-      h('div', { class: 'actions' },
-        submit,
-        example && example.simulate && h('button', { type: 'button', onclick() {
-          try {
-            const settings = form.read();
-            record(settings, example.simulate(settings, Optimizer.makeRng('simulate', exp.seed, exp.runs.length)), '');
-          } catch (err) {
-            showError(error, err);
-          }
-        } }, 'Simulate this run'),
-        other,
-        reset),
+      answers,
       h('p', { class: 'small muted', style: 'margin-top:12px' }, 'Used different settings? Change them above before saving.'));
+    return panel;
+  }
+
+  function savedText(exp) {
+    const index = exp.runs.length - 1;
+    const isBest = index > 0 && bestRunIndex(exp) === index;
+    const text = `Run ${index + 1} saved`;
+    if (!compares(exp)) return `${text}: ${resultText(exp, exp.runs[index].result)}.${isBest ? ' New best.' : ''}`;
+    if (index === 0) return `${text}.`;
+    return isBest ? `${text} as your new best.` : `${text}: ${lower(comparisonText(exp, index))}.`;
   }
 
   function bestPanel(exp, { best, next, model }) {
@@ -583,14 +661,18 @@
       return h('section', { class: 'panel best', style: 'margin-top:0' }, h('h2', null, 'Best settings'), h('p', { class: 'muted' }, 'Your best run will show up here once you save a result.'));
     }
     const run = exp.runs[index];
-    const remaining = Optimizer.warmupRuns(exp.params) - exp.runs.length;
+    const remaining = Optimizer.warmupRuns(exp) - exp.runs.length;
     let gain = null;
-    if (model) {
+    if (model && compares(exp)) {
+      gain = sameSettings(exp, best.settings, run.settings)
+        ? `Run ${index + 1} is also the predicted best.`
+        : `The predicted best has a ${percent(best.prediction.chance)} chance of beating run ${index + 1}.`;
+    } else if (model) {
       gain = next.expectedGain < 0.015 * model.sd
         ? 'Another run probably won\'t help much. This could be a good place to stop.'
         : `Another run should ${exp.goal === 'min' ? 'lower' : 'raise'} your best by about ${gainText(exp, next.expectedGain)} on average.`;
     }
-    const p = best && likely(exp, best.prediction, best.prediction.runSd);
+    const p = best && !compares(exp) && likely(exp, best.prediction, best.prediction.runSd);
     return h('section', { class: 'panel best', style: 'margin-top:0' },
       h('h2', null, 'Best settings'),
       h('div', { class: 'scroll' }, h('table', null,
@@ -599,7 +681,7 @@
           h('th', { scope: 'col' }, `Best run (${index + 1})`),
           best && h('th', { scope: 'col' }, 'Predicted best'))),
         h('tbody', null,
-          h('tr', { class: 'score' },
+          !compares(exp) && h('tr', { class: 'score' },
             h('th', { scope: 'row' }, exp.metric.name),
             h('td', null, resultText(exp, run.result)),
             best && h('td', null, predictionText(exp, p.mean, p.sd), h('small', null, `likely ${predictionText(exp, p.low, p.sd)} to ${predictionText(exp, p.high, p.sd)}`))),
@@ -609,7 +691,9 @@
             best && h('td', null, settingText(param, best.settings[param.id]))))))),
       best
         ? [
-            h('p', { class: 'small muted' }, 'One result can be lucky. The predicted best weighs every run, so its score can be lower than your best run.'),
+            h('p', { class: 'small muted' }, compares(exp)
+              ? 'One comparison can be lucky. The predicted best weighs all of them.'
+              : 'One result can be lucky. The predicted best weighs every run, so its score can be lower than your best run.'),
             h('p', { class: 'small', style: 'margin-top:10px' }, gain),
             h('div', { class: 'actions', style: 'margin-top:16px' }, h('button', { type: 'button', onclick: () => {
               exp.draft = { ...best.settings };
@@ -625,11 +709,13 @@
     return h('section', null,
       h('div', { class: 'section-head' }, h('h2', null, `${exp.metric.name} by run`)),
       h('div', { class: 'legend' },
-        key(Charts.el('svg', { width: 10, height: 10, 'aria-hidden': 'true' }, Charts.el('circle', { cx: 5, cy: 5, r: 4, fill: 'var(--data-muted)' })), 'Each run'),
-        key(Charts.el('svg', { width: 18, height: 10, 'aria-hidden': 'true' }, Charts.el('line', { x1: 1, x2: 17, y1: 5, y2: 5, stroke: 'var(--data)', 'stroke-width': 2 })), 'Best so far')),
+        key(Charts.el('svg', { width: 10, height: 10, 'aria-hidden': 'true' }, Charts.el('circle', { cx: 5, cy: 5, r: 4, fill: 'var(--muted-dot)' })), 'Each run'),
+        key(Charts.el('svg', { width: 18, height: 10, 'aria-hidden': 'true' }, Charts.el('line', { x1: 1, x2: 17, y1: 5, y2: 5, stroke: 'var(--ink)', 'stroke-width': 1.5 })), 'Best so far'),
+        key(Charts.el('svg', { width: 12, height: 12, 'aria-hidden': 'true' }, Charts.el('circle', { cx: 6, cy: 6, r: 5, fill: 'var(--accent)' })), 'Best run')),
       Charts.progress({
         results: exp.runs.map((r) => r.result),
         goal: exp.goal,
+        bestIndex: bestRunIndex(exp),
         limits: exp.metric,
         label: exp.metric.name,
         format: (v) => resultText(exp, v),
@@ -637,27 +723,42 @@
       }));
   }
 
+  // One small chart per setting. With comparisons there is no score to plot, so the
+  // charts show the chance of beating the best run instead.
   function effectsSection(exp, { model, best }) {
+    const chances = compares(exp);
+    const rival = `run ${bestRunIndex(exp) + 1}`;
+    const point = (p) => (chances ? { mean: 100 * p.chance } : likely(exp, p, p.sd));
     const effects = exp.params.map((param) => {
-      const curve = Optimizer.slice(model, param, best.settings).map((c) => ({ value: c.value, ...likely(exp, c, c.sd) }));
+      const curve = Optimizer.slice(model, param, best.settings).map((c) => ({ value: c.value, ...point(c) }));
       const means = curve.map((c) => c.mean);
       return { param, curve, size: Math.max(...means) - Math.min(...means) };
     }).sort((a, b) => b.size - a.size);
+    const heights = exp.runs.map((r) => (chances ? point(model.predict(r.settings)).mean : r.result));
+    const peak = point(best.prediction).mean;
     // One shared scale, so a flat line really means a small effect.
-    const domain = Charts.paddedDomain(exp.runs.map((r) => r.result).concat(effects.flatMap((e) => e.curve.map((c) => c.mean))), exp.metric);
+    const domain = Charts.paddedDomain(heights.concat(peak, effects.flatMap((e) => e.curve.map((c) => c.mean))), chances ? { min: 0, max: 100 } : exp.metric);
     return h('section', null,
-      h('div', { class: 'section-head' }, h('h2', null, `How each setting affects ${lower(exp.metric.name)}`), h('span', { class: 'small muted' }, 'Biggest effect first')),
-      h('p', { class: 'muted small', style: 'margin-bottom:24px' }, 'Each blue line changes one setting and keeps the others at the predicted best. The shaded band is the likely range. Gray dots are your runs, which varied the other settings too.'),
+      h('div', { class: 'section-head' },
+        h('h2', null, chances ? `How each setting affects the chance of beating ${rival}` : `How each setting affects ${lower(exp.metric.name)}`),
+        h('span', { class: 'small muted' }, 'Biggest effect first')),
+      h('p', { class: 'muted small', style: 'margin-bottom:24px' },
+        'Each line changes one setting and keeps the others at the predicted best, marked in orange. ',
+        chances
+          ? `Gray dots are estimates for your runs, which varied the other settings too. ${rival[0].toUpperCase()}${rival.slice(1)} itself sits at 50%.`
+          : 'The shaded band is the likely range. Gray dots are your runs, which varied the other settings too.'),
       h('div', { class: 'effects' }, effects.map(({ param, curve }) =>
         h('div', null,
           h('h3', null, param.name, param.unit && h('span', { class: 'hint' }, ` (${param.unit})`)),
           Charts.effect({
             param, curve, domain,
-            runs: exp.runs.map((r) => ({ value: r.settings[param.id], result: r.result })),
-            label: lower(exp.metric.name),
+            runs: exp.runs.map((r, i) => ({ value: r.settings[param.id], result: heights[i] })),
+            best: { value: best.settings[param.id], mean: peak },
+            label: chances ? `Chance of beating ${rival}` : `Predicted ${lower(exp.metric.name)}`,
             position: (v) => Optimizer.toUnit(param, v),
             axisTicks: settingTicks(param),
-            format: (v, sd) => predictionText(exp, v, sd),
+            unit: chances ? '%' : '',
+            format: (v, sd) => (chances ? percent(v / 100) : predictionText(exp, v, sd)),
             formatValue: (v) => roundedSetting(param, v),
           })))));
   }
@@ -676,27 +777,35 @@
     const best = bestRunIndex(exp);
     const rows = exp.runs.map((r, i) => h('tr', null,
       h('th', { scope: 'row' }, String(i + 1), i === best && h('span', { class: 'tag' }, 'Best')),
-      h('td', null, h('strong', null, resultText(exp, r.result))),
+      h('td', null, compares(exp) ? comparisonText(exp, i) : h('strong', null, resultText(exp, r.result))),
       exp.params.map((p) => h('td', null, settingText(p, r.settings[p.id]))),
       h('td', { class: 'note' }, r.note),
       h('td', { class: 'row-actions' },
         h('button', { type: 'button', class: 'plain', 'aria-label': `Edit run ${i + 1}`, onclick: () => editRun(exp, i) }, 'Edit'),
-        h('button', { type: 'button', class: 'plain', 'aria-label': `Delete run ${i + 1}`, onclick: () => changeRuns(exp, `Run ${i + 1} deleted.`, () => { exp.runs = exp.runs.filter((x) => x !== r); }) }, 'Delete')))).reverse();
+        h('button', { type: 'button', class: 'plain', 'aria-label': `Delete run ${i + 1}`, onclick: () => deleteRun(exp, i) }, 'Delete')))).reverse();
     return h('section', null,
       h('div', { class: 'section-head' }, h('h2', null, 'Runs'),
         h('button', { type: 'button', class: 'plain', onclick: () => download(`${exp.name}.csv`, 'text/csv', toCsv(exp)) }, 'Download CSV')),
       h('div', { class: 'scroll', tabindex: '0', role: 'region', 'aria-label': 'Runs table' }, h('table', { class: 'runs' },
         h('thead', null, h('tr', null,
-          ['Run', exp.metric.name, ...exp.params.map((p) => p.name), 'Note'].map((t) => h('th', { scope: 'col' }, t)),
+          ['Run', compares(exp) ? 'Comparison' : exp.metric.name, ...exp.params.map((p) => p.name), 'Note'].map((t) => h('th', { scope: 'col' }, t)),
           h('th', null, h('span', { class: 'visually-hidden' }, 'Actions')))),
         h('tbody', null, rows))));
+  }
+
+  function deleteRun(exp, index) {
+    const run = exp.runs[index];
+    const lost = exp.runs.filter((r) => r.against && r.against === run.id).length;
+    changeRuns(exp, `Run ${index + 1} deleted${lost ? `, along with ${plural(lost, 'comparison')} with it` : ''}.`, () => {
+      exp.runs = dropLostComparisons(exp.runs.filter((r) => r !== run));
+    });
   }
 
   function editRun(exp, index) {
     const run = exp.runs[index];
     const error = h('p', { class: 'error', role: 'alert' });
     const form = runForm(exp, run.settings, () => {});
-    const result = resultFields(exp, run.result, run.note);
+    const result = compares(exp) ? verdictFields(exp, run) : resultFields(exp, run.result, run.note);
     const dialog = h('dialog', { 'aria-labelledby': 'edit-heading', onclose: () => dialog.remove() },
       h('form', { novalidate: '', onsubmit(e) {
         e.preventDefault();
@@ -723,8 +832,8 @@
   function toCsv(exp) {
     const cell = (v) => (/[",\n\r]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
     const title = (name, unit) => (unit ? `${name} (${unit})` : name);
-    const head = ['Run', ...exp.params.map((p) => title(p.name, p.unit)), title(exp.metric.name, exp.metric.unit), 'Note'];
-    const rows = exp.runs.map((r, i) => [i + 1, ...exp.params.map((p) => r.settings[p.id]), r.result, r.note]);
+    const head = ['Run', ...exp.params.map((p) => title(p.name, p.unit)), compares(exp) ? 'Comparison' : title(exp.metric.name, exp.metric.unit), 'Note'];
+    const rows = exp.runs.map((r, i) => [i + 1, ...exp.params.map((p) => r.settings[p.id]), compares(exp) ? comparisonText(exp, i) : r.result, r.note]);
     return [head, ...rows].map((row) => row.map(cell).join(',')).join('\r\n');
   }
 
@@ -835,10 +944,16 @@
     const start = exp || (example ? example.experiment : { name: '', goal: 'max', metric: {}, params: [{}, {}] });
     const hasRuns = Boolean(exp && exp.runs.length);
     const name = textInput(start.name, { maxlength: 80 });
-    const metricName = textInput(start.metric.name, { maxlength: 60 });
-    const metricUnit = textInput(start.metric.unit, { maxlength: 12 });
-    const metricMin = numberInput(start.metric.min);
-    const metricMax = numberInput(start.metric.max);
+    const metric = start.metric || {};
+    const metricName = textInput(metric.name, { maxlength: 60 });
+    const metricUnit = textInput(metric.unit, { maxlength: 12 });
+    const metricMin = numberInput(metric.min);
+    const metricMax = numberInput(metric.max);
+    const feedbacks = [['score', 'Give it a score'], ['compare', 'Compare it with my best']].map(([value, label]) => ({
+      input: h('input', { type: 'radio', name: 'feedback', value, checked: (start.feedback || 'score') === value, disabled: hasRuns, onchange: () => syncFeedback() }),
+      label,
+    }));
+    const feedback = () => feedbacks.find((f) => f.input.checked).input.value;
     const goals = [['max', 'Higher is better'], ['min', 'Lower is better']].map(([value, label]) => ({
       input: h('input', { type: 'radio', name: 'goal', value, checked: start.goal === value }),
       label,
@@ -866,13 +981,18 @@
     const addButton = h('button', { type: 'button', onclick: () => add({}).name.focus() }, 'Add a setting');
     start.params.forEach(add);
 
-    function read() {
-      form.querySelectorAll('[aria-invalid]').forEach((n) => n.removeAttribute('aria-invalid'));
-      if (!name.value.trim()) throw problem(name, 'Name your experiment.');
+    function readMetric() {
       if (!metricName.value.trim()) throw problem(metricName, 'Say what you will measure.');
       const min = readNumber(metricMin, 'Enter the lowest possible result as a number, or leave it empty.', false);
       const max = readNumber(metricMax, 'Enter the highest possible result as a number, or leave it empty.', false);
       if (min !== null && max !== null && !(max > min)) throw problem(metricMax, 'The highest possible result must be above the lowest.');
+      return { name: metricName.value.trim(), unit: metricUnit.value.trim(), min, max };
+    }
+
+    function read() {
+      form.querySelectorAll('[aria-invalid]').forEach((n) => n.removeAttribute('aria-invalid'));
+      if (!name.value.trim()) throw problem(name, 'Name your experiment.');
+      const metric = feedback() === 'score' ? readMetric() : {};
       const taken = new Set();
       const read = editors.map((e) => ({ editor: e, ...e.read(taken) }));
       const runs = (exp ? exp.runs : []).map((r) => {
@@ -885,14 +1005,29 @@
       });
       return {
         name: name.value.trim(),
-        goal: goals.find((g) => g.input.checked).input.value,
-        metric: { name: metricName.value.trim(), unit: metricUnit.value.trim(), min, max },
+        feedback: feedback(),
+        goal: feedback() === 'score' ? goals.find((g) => g.input.checked).input.value : 'max',
+        metric,
         params: read.map((r) => r.param),
         runs,
         skipped: [],
         draft: null,
       };
     }
+
+    const pills = (choices) => h('div', { class: 'pills' }, choices.map((c) => h('label', null, c.input, h('span', null, c.label))));
+    const feedbackHint = h('p', { class: 'muted small' });
+    const scoreFields = h('div', { class: 'stack' },
+      h('div', { class: 'grid-2' }, field('Result', 'a score, a time, a count', metricName), field('Unit', 'optional', metricUnit)),
+      h('fieldset', null, h('legend', { class: 'visually-hidden' }, 'Goal'), pills(goals)),
+      h('div', { class: 'grid-2' }, field('Lowest possible', 'optional', metricMin), field('Highest possible', 'optional', metricMax)));
+    function syncFeedback() {
+      scoreFields.hidden = feedback() !== 'score';
+      feedbackHint.textContent = hasRuns ? 'This is fixed once an experiment has runs.'
+        : feedback() === 'score' ? 'Pick this if you can put a number on it. A score teaches more than a comparison, so you need fewer runs.'
+        : 'You only say if a run was better, worse, or about the same as your best so far. Pick this for things that are hard to score.';
+    }
+    syncFeedback();
 
     const cancel = isNew ? '#/' : `#/run/${exp.id}`;
     const form = h('form', { class: 'setup', novalidate: '', onsubmit(e) {
@@ -911,7 +1046,7 @@
       } else {
         // A changed setup may no longer match the made-up formula.
         if (exp.example && JSON.stringify(data.params.map((p) => [p.id, p.options])) !== JSON.stringify(exp.params.map((p) => [p.id, p.options]))) exp.example = null;
-        Object.assign(exp, data);
+        Object.assign(exp, cleanExperiment({ ...exp, ...data }));
       }
       save();
       go(`#/run/${exp.id}`);
@@ -919,10 +1054,10 @@
       h('section', { class: 'stack' },
         field('Experiment name', '', name)),
       h('section', { class: 'stack' },
-        h('div', { class: 'section-head', style: 'margin-bottom:0' }, h('h2', null, 'What you measure')),
-        h('div', { class: 'grid-2' }, field('Result', 'a score, a time, a count', metricName), field('Unit', 'optional', metricUnit)),
-        h('fieldset', null, h('legend', { class: 'visually-hidden' }, 'Goal'), h('div', { class: 'pills' }, goals.map((g) => h('label', null, g.input, h('span', null, g.label))))),
-        h('div', { class: 'grid-2' }, field('Lowest possible', 'optional', metricMin), field('Highest possible', 'optional', metricMax))),
+        h('div', { class: 'section-head', style: 'margin-bottom:0' }, h('h2', null, 'How you judge a run')),
+        h('fieldset', null, h('legend', { class: 'visually-hidden' }, 'How you judge a run'), pills(feedbacks)),
+        feedbackHint,
+        scoreFields),
       h('section', { class: 'stack' },
         h('div', { class: 'section-head', style: 'margin-bottom:0' }, h('h2', null, 'What you can change')),
         h('p', { class: 'muted small' }, 'Start with the settings you think matter most. Each extra one takes more runs to learn.'),

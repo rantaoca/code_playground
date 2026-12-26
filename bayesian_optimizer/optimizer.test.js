@@ -107,3 +107,92 @@ test('log expected improvement is continuous across its two formulas', () => {
   const b = O.logExpectedImprovement(-6.001, 1, 0);
   assert.ok(Math.abs(a - b) < 0.02, `${a} vs ${b}`);
 });
+
+// ---------- Comparisons ----------
+
+// Runs the app's loop, answering each comparison from a hidden score.
+function optimizeByComparing({ params, truth, runs, seed = 1, sameWithin = 0 }) {
+  const exp = { feedback: 'compare', goal: 'max', seed, params, runs: [] };
+  for (let i = 0; i < runs; i++) {
+    const { settings } = O.analyze(exp).next;
+    const best = exp.runs[O.bestRunIndex(exp)];
+    const gap = best ? truth(settings) - truth(best.settings) : 0;
+    const outcome = Math.abs(gap) <= sameWithin ? 'same' : gap > 0 ? 'better' : 'worse';
+    exp.runs.push({ id: `r${i}`, settings, ...(best ? { against: best.id, outcome } : { against: null, outcome: null }) });
+  }
+  return { exp, ...O.analyze(exp) };
+}
+
+test('comparisons: finds a hidden number', () => {
+  const misses = [1, 2, 3, 4, 5].map((seed) => {
+    const { best } = optimizeByComparing({ params: [number('x', 0, 100, 1)], truth: (s) => -Math.abs(s.x - 37), runs: 12, seed });
+    return Math.abs(best.settings.x - 37);
+  });
+  misses.sort((a, b) => a - b);
+  assert.ok(misses[2] <= 3, `misses ${misses}`);
+});
+
+test('comparisons: handles a log-scale setting and a choice together', () => {
+  const params = [{ id: 'rate', type: 'log', min: 1e-5, max: 1 }, { id: 'kind', type: 'choice', options: ['a', 'b', 'c'] }];
+  const truth = (s) => -Math.abs(Math.log10(s.rate) + 2.7) - (s.kind === 'b' ? 0 : 0.7);
+  const { best } = optimizeByComparing({ params, truth, runs: 16 });
+  assert.equal(best.settings.kind, 'b');
+  assert.ok(Math.abs(Math.log10(best.settings.rate) + 2.7) < 0.5, `rate=${best.settings.rate}`);
+});
+
+test('comparisons: chances are sensible and suggestions repeatable', () => {
+  const { exp, model, best, next } = optimizeByComparing({ params: [number('x', 0, 100, 1)], truth: (s) => -Math.abs(s.x - 37), runs: 12 });
+  const chance = (x) => model.predict({ x }).chance;
+  assert.ok(Math.abs(model.predict(exp.runs[O.bestRunIndex(exp)].settings).chance - 0.5) < 1e-3, 'the best run is even with itself');
+  assert.ok(best.prediction.chance > 0.45 && best.prediction.chance < 1);
+  assert.ok(chance(95) < 0.25, `far-off settings should usually lose: ${chance(95)}`);
+  assert.deepEqual(O.analyze(structuredClone(exp)).next.settings, next.settings);
+  assert.notDeepEqual(O.analyze(exp, [next.settings]).next.settings, next.settings, 'skipping moves on');
+});
+
+test('comparisons: the best run is the latest winner', () => {
+  const run = (id, against, outcome) => ({ id, settings: { x: 1 }, against, outcome });
+  const best = (...runs) => O.bestRunIndex({ feedback: 'compare', runs });
+  assert.equal(best(), -1);
+  assert.equal(best(run('a', null, null)), 0);
+  assert.equal(best(run('a', null, null), run('b', 'a', 'worse'), run('c', 'a', 'same')), 0);
+  assert.equal(best(run('a', null, null), run('b', 'a', 'better'), run('c', 'b', 'worse')), 1);
+});
+
+test('comparisons: survives awkward data', () => {
+  const x = number('x', 0, 10, 1);
+  const run = (id, v, against = null, outcome = null) => ({ id, settings: { x: v }, against, outcome });
+  const cases = {
+    nothingCompared: [run('a', 1), run('b', 5), run('c', 9), run('d', 3)],
+    lostOpponent: [run('a', 1), run('b', 5, 'gone', 'better'), run('c', 9, 'a', 'worse')],
+    contradictions: [run('a', 1), run('b', 5, 'a', 'better'), run('c', 1, 'b', 'better'), run('d', 5, 'c', 'better'), run('e', 1, 'd', 'better')],
+    comparedWithItsOwnSettings: [run('a', 5), run('b', 5, 'a', 'better'), run('c', 5, 'b', 'worse'), run('d', 5, 'b', 'same')],
+    allTheSame: [run('a', 1), run('b', 5, 'a', 'same'), run('c', 9, 'a', 'same'), run('d', 3, 'a', 'same')],
+  };
+  for (const [name, runs] of Object.entries(cases)) {
+    const { next, best } = O.analyze({ feedback: 'compare', goal: 'max', seed: 1, params: [x], runs });
+    for (const v of [next.prediction.chance, next.expectedGain, best.prediction.chance]) assert.ok(Number.isFinite(v), name);
+    assert.ok(next.settings.x >= 0 && next.settings.x <= 10, name);
+  }
+});
+
+test('comparisons: the fitted gaps are the most likely ones', () => {
+  // At the peak, each weight equals the slope of the log likelihood.
+  const runs = [[0, 0], [0, 1], [1, 1]];
+  const K = Float64Array.from(runs.flatMap((a) => runs.map((b) => Math.exp(-((a[0] - b[0]) ** 2) - (a[1] - b[1]) ** 2))));
+  const duels = [{ a: 1, b: 0, share: 1 }, { a: 2, b: 1, share: 0 }, { a: 2, b: 0, share: 0.5 }];
+  const scale = 0.4;
+  const { weights } = O._internal.solveDuels(K, 3, duels, scale);
+  const cov = (i, j) => K[i * 3 + j];
+  const gaps = duels.map((p) => duels.reduce((sum, q, c) => sum + weights[c] * (cov(p.a, q.a) - cov(p.a, q.b) - cov(p.b, q.a) + cov(p.b, q.b)), 0));
+  const cdf = (z) => { // midpoint rule, independent of the engine's own formula
+    let sum = 0;
+    for (let i = 0; i < 20000; i++) sum += Math.exp(-0.5 * (-8 + ((i + 0.5) / 20000) * (z + 8)) ** 2);
+    return (sum * (z + 8)) / 20000 / Math.sqrt(2 * Math.PI);
+  };
+  const logLik = (gap, share) => share * Math.log(cdf(gap / scale)) + (1 - share) * Math.log(cdf(-gap / scale));
+  duels.forEach(({ share }, c) => {
+    const slope = (logLik(gaps[c] + 1e-4, share) - logLik(gaps[c] - 1e-4, share)) / 2e-4;
+    assert.ok(Math.abs(slope - weights[c]) < 1e-3, `duel ${c}: slope ${slope}, weight ${weights[c]}`);
+  });
+});

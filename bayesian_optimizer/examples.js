@@ -38,5 +38,14 @@
     },
   };
 
-  return [coffee];
+  const comparison = {
+    ...coffee,
+    id: 'coffee-compare',
+    title: 'Coffee by comparison',
+    blurb: 'The same machine, without scores. After each cup, say if it beat your best so far.',
+    experiment: { ...coffee.experiment, name: 'Coffee by comparison', feedback: 'compare', metric: undefined },
+    sampleRuns: 12,
+  };
+
+  return [coffee, comparison];
 });

@@ -6,8 +6,10 @@
  * learned noise. Next run: expected improvement over the best modelled run.
  *
  * Experiment shape used here:
- *   { goal: 'max' | 'min', seed, params: [param], runs: [{ settings, result }] }
+ *   { feedback: 'score' | 'compare', goal: 'max' | 'min', seed, params: [param], runs: [run] }
  *   param: { id, type: 'number' | 'log' | 'choice', min, max, step, options }
+ *   run, scored:   { settings, result }
+ *   run, compared: { id, settings, against: id of another run, outcome: 'better' | 'same' | 'worse' }
  *   settings: { [param.id]: number | string }
  */
 (function (root, factory) {
@@ -191,12 +193,11 @@
     });
   }
 
-  function factorize(theta, diffs, y, slope) {
+  // Lower triangle of the runs' covariance, without noise.
+  function covariance(theta, diffs, n, slope) {
     const D = diffs.length;
-    const n = y.length;
     const invSq = theta.slice(0, D).map((t) => Math.exp(-2 * t));
     const sf2 = Math.exp(theta[D]);
-    const sn2 = Math.exp(theta[D + 1]);
     const K = new Float64Array(n * n);
     for (let a = 0; a < n; a++) {
       for (let b = 0; b <= a; b++) {
@@ -207,8 +208,15 @@
         K[a * n + b] = e * (1 + s + (5 / 3) * r2);
         if (slope) slope[a * n + b] = (5 / 3) * e * (1 + s);
       }
-      K[a * n + a] += sn2 + 1e-8;
     }
+    return { K, invSq };
+  }
+
+  function factorize(theta, diffs, y, slope) {
+    const n = y.length;
+    const sn2 = Math.exp(theta[diffs.length + 1]);
+    const { K, invSq } = covariance(theta, diffs, n, slope);
+    for (let a = 0; a < n; a++) K[a * n + a] += sn2 + 1e-8;
     const L = cholesky(K, n);
     if (!L) return null;
     const z = solveLower(L, n, y);
@@ -292,11 +300,11 @@
 
   // Slice sampling, one coordinate at a time. With few runs, many different
   // models explain the results; averaging over a handful avoids betting on one.
-  function sampleThetas(start, logDensity, rng, count) {
+  function sampleThetas(start, logDensity, rng, count, burnIn = 1) {
     const out = [];
     let theta = start.slice();
     let current = logDensity(theta);
-    for (let round = 0; round < count + 1; round++) {
+    for (let round = 0; round < count + burnIn; round++) {
       for (let i = 0; i < theta.length; i++) {
         const level = current + Math.log(1 - rng());
         const at = (v) => {
@@ -322,7 +330,7 @@
           else hi = v;
         }
       }
-      if (round > 0) out.push(theta.slice()); // round 0 is burn-in
+      if (round >= burnIn) out.push(theta.slice());
     }
     return out;
   }
@@ -362,16 +370,12 @@
   // when the results themselves pin the model down.
   const sampleCount = (n) => (n <= 40 ? 9 : n <= 80 ? 5 : n <= 120 ? 2 : 0);
 
-  // One Gaussian process with fixed theta. Works in standardized units.
-  function makeProcess(space, X, y, theta) {
+  function makeKernel(space, theta) {
     const D = space.dims.length;
-    const n = X.length;
     const invSq = theta.slice(0, D).map((t) => Math.exp(-2 * t));
     const isChoice = space.dims.map((d) => d.isChoice);
     const sf2 = Math.exp(theta[D]);
-    const sn2 = Math.exp(theta[D + 1]);
-
-    function kernel(a, b) {
+    return (a, b) => {
       let r2 = 0;
       for (let i = 0; i < D; i++) {
         const diff = isChoice[i] ? (a[i] === b[i] ? 0 : 1) : a[i] - b[i];
@@ -379,7 +383,16 @@
       }
       const s = SQRT5 * Math.sqrt(r2);
       return sf2 * (1 + s + (5 / 3) * r2) * Math.exp(-s);
-    }
+    };
+  }
+
+  // One Gaussian process with fixed theta. Works in standardized units.
+  function makeProcess(space, X, y, theta) {
+    const D = space.dims.length;
+    const n = X.length;
+    const kernel = makeKernel(space, theta);
+    const sf2 = Math.exp(theta[D]);
+    const sn2 = Math.exp(theta[D + 1]);
 
     let L = null;
     for (let jitter = 1e-8; !L; jitter *= 10) {
@@ -393,25 +406,36 @@
     const alpha = solveUpper(L, n, solveLower(L, n, y));
     const k = new Float64Array(n);
 
+    function meanAt(x) {
+      let mu = 0;
+      for (let a = 0; a < n; a++) mu += kernel(x, X[a]) * alpha[a];
+      return mu;
+    }
+
+    function at(x) {
+      let mu = 0;
+      for (let a = 0; a < n; a++) {
+        k[a] = kernel(x, X[a]);
+        mu += k[a] * alpha[a];
+      }
+      const v = solveLower(L, n, k);
+      let variance = sf2;
+      for (let a = 0; a < n; a++) variance -= v[a] * v[a];
+      return { mu, sd: Math.sqrt(Math.max(variance, 1e-12)) };
+    }
+
     return {
-      theta,
       sf2,
       sn2,
-      meanAt(x) {
-        let mu = 0;
-        for (let a = 0; a < n; a++) mu += kernel(x, X[a]) * alpha[a];
-        return mu;
-      },
-      at(x) {
-        let mu = 0;
-        for (let a = 0; a < n; a++) {
-          k[a] = kernel(x, X[a]);
-          mu += k[a] * alpha[a];
-        }
-        const v = solveLower(L, n, k);
-        let variance = sf2;
-        for (let a = 0; a < n; a++) variance -= v[a] * v[a];
-        return { mu, sd: Math.sqrt(Math.max(variance, 1e-12)) };
+      meanAt,
+      at,
+      // Each sampled model has its own incumbent: the best of the runs in `tried`.
+      logGain(tried) {
+        const best = Math.max(...tried.map(meanAt));
+        return (x) => {
+          const { mu, sd } = at(x);
+          return logExpectedImprovement(mu, sd, best);
+        };
       },
     };
   }
@@ -421,6 +445,7 @@
   function makeModel({ space, X, y, mean, sd, sign, thetas }) {
     const processes = thetas.map((theta) => makeProcess(space, X, y, theta));
     const noise = average(processes, (p) => p.sn2);
+    const signalSd = Math.sqrt(average(processes, (p) => p.sf2));
 
     // Standardized, higher is better. sd is uncertainty about the true average.
     function posterior(x) {
@@ -434,8 +459,8 @@
       X,
       sd,
       processes,
-      signalSd: Math.sqrt(average(processes, (p) => p.sf2)),
-      posterior,
+      // 0 to 1: how little is known here, compared with knowing nothing.
+      uncertainty: (x) => posterior(x).sd / signalSd,
       meanAt: (x) => average(processes, (p) => p.meanAt(x)),
       // In the user's units. sd: the true average. runSd: a single new run.
       predict(settings) {
@@ -453,6 +478,218 @@
         const extra = points.map((s) => space.encode(s));
         const filled = Float64Array.from([...y, ...extra.map((x) => posterior(x).mu)]);
         return makeModel({ space, X: X.concat(extra), y: filled, mean, sd, sign, thetas });
+      },
+    };
+  }
+
+  // ---------- Learning from comparisons ----------
+  // Same Gaussian process, but nobody ever sees its values. Each answer says which
+  // of two runs came out ahead, so the data are gaps between runs. The probit
+  // likelihood makes the posterior non-Gaussian; Laplace's method approximates it
+  // (Rasmussen & Williams, algorithms 3.1 and 3.2, applied to the gaps).
+
+  // One answer says little about untried corners. Counting only half the uncertainty
+  // keeps the search near what has won so far. Picked by benchmark (see AGENTS.md).
+  const DUEL_CURIOSITY = 0.5;
+
+  const WIN_SHARE = { better: 1, same: 0.5, worse: 0 }; // "about the same" is half a win each
+
+  function duelsOf(runs) {
+    return runs.flatMap((r, a) => {
+      const b = runs.findIndex((o) => o.id === r.against);
+      return r.outcome && b >= 0 ? [{ a, b, share: WIN_SHARE[r.outcome] }] : [];
+    });
+  }
+
+  // The best score, or the latest run that won its comparison. -1 without runs.
+  function bestRunIndex({ feedback, goal, runs }) {
+    let best = runs.length ? 0 : -1;
+    runs.forEach((r, i) => {
+      if (feedback === 'compare' ? r.outcome === 'better' : goal === 'min' ? r.result < runs[best].result : r.result > runs[best].result) best = i;
+    });
+    return best;
+  }
+
+  // Log of the normal CDF, with its first and second derivatives.
+  function logNormalCdf(z) {
+    const iz2 = 1 / (z * z);
+    const value =
+      z > -6
+        ? Math.log(0.5 * erfc(-z / Math.SQRT2))
+        : -0.5 * z * z - LOG_SQRT_2PI - Math.log(-z) + Math.log(1 - iz2 + 3 * iz2 * iz2);
+    const slope = Math.exp(-0.5 * z * z - LOG_SQRT_2PI - value);
+    return { value, slope, bend: -slope * (z + slope) };
+  }
+
+  // Log likelihood of the answers given the gaps, with slope and curvature per gap.
+  function duelLikelihood(gaps, duels, scale) {
+    const slope = new Float64Array(duels.length);
+    const curve = new Float64Array(duels.length);
+    let value = 0;
+    duels.forEach(({ share }, c) => {
+      for (const [sign, weight] of [[1, share], [-1, 1 - share]]) {
+        if (!weight) continue;
+        const p = logNormalCdf((sign * gaps[c]) / scale);
+        value += weight * p.value;
+        slope[c] += (weight * sign * p.slope) / scale;
+        curve[c] -= (weight * p.bend) / (scale * scale);
+      }
+    });
+    return { value, slope, curve };
+  }
+
+  // Newton's method for the most likely gaps. K: lower triangle over the runs.
+  function solveDuels(K, n, duels, scale) {
+    const m = duels.length;
+    const k = (i, j) => (i >= j ? K[i * n + j] : K[j * n + i]);
+    const G = new Float64Array(m * m);
+    duels.forEach((p, c) => duels.forEach((q, d) => {
+      G[c * m + d] = k(p.a, q.a) - k(p.a, q.b) - k(p.b, q.a) + k(p.b, q.b);
+    }));
+    const timesG = (v) => {
+      const out = new Float64Array(m);
+      for (let c = 0; c < m; c++) for (let d = 0; d < m; d++) out[c] += G[c * m + d] * v[d];
+      return out;
+    };
+
+    const state = (weights) => {
+      const gaps = timesG(weights);
+      const lik = duelLikelihood(gaps, duels, scale);
+      return { weights, gaps, ...lik, score: lik.value - 0.5 * weights.reduce((sum, w, c) => sum + w * gaps[c], 0) };
+    };
+    const factor = ({ curve }) => {
+      const root = curve.map(Math.sqrt);
+      const B = new Float64Array(m * m);
+      for (let c = 0; c < m; c++) {
+        for (let d = 0; d <= c; d++) B[c * m + d] = G[c * m + d] * root[c] * root[d];
+        B[c * m + c] += 1;
+      }
+      return { root, L: cholesky(B, m) };
+    };
+
+    let now = state(new Float64Array(m));
+    for (let it = 0; it < 40; it++) {
+      const { root, L } = factor(now);
+      if (!L) return null;
+      const b = now.gaps.map((g, c) => now.curve[c] * g + now.slope[c]);
+      const inner = solveUpper(L, m, solveLower(L, m, timesG(b).map((v, c) => v * root[c])));
+      const target = b.map((v, c) => v - root[c] * inner[c]);
+      // Halve the step when it overshoots, which only happens with almost no noise.
+      let next = null;
+      for (let t = 1; t > 1e-3 && !(next && next.score >= now.score); t /= 2) {
+        next = state(now.weights.map((w, c) => w + t * (target[c] - w)));
+      }
+      const gained = next.score - now.score;
+      if (gained > 0) now = next;
+      if (!(gained > 1e-7)) break;
+    }
+    const { root, L } = factor(now);
+    if (!L) return null;
+    let evidence = now.score;
+    for (let c = 0; c < m; c++) evidence -= Math.log(L[c * m + c]);
+    return { weights: now.weights, root, L, evidence };
+  }
+
+  const duelScale = (theta) => Math.sqrt(2 * Math.exp(theta[theta.length - 1])); // both runs vary on their own
+
+  function fitDuels(experiment) {
+    const { params, runs } = experiment;
+    const space = buildSpace(params, runs);
+    const X = runs.map((r) => space.encode(r.settings));
+    const duels = duelsOf(runs);
+    const D = params.length;
+    const n = runs.length;
+    const diffs = squaredDiffs(space, X);
+    // Answers carry no scale of their own, so the signal variance is fixed at 1.
+    // People compare less precisely than they score, so more noise is expected.
+    const full = (t) => [...t.slice(0, D), 0, t[D]];
+    const prior = [...priors(space).slice(0, D), { mean: Math.log(0.1), sd: 1 }];
+    const logDensity = (t) => {
+      const theta = full(t);
+      const solved = solveDuels(covariance(theta, diffs, n).K, n, duels, duelScale(theta));
+      return solved ? solved.evidence + logPrior(t, prior) : -Infinity;
+    };
+    const rng = makeRng('duels', experiment.seed || 0, n);
+    const thetas = sampleThetas(prior.map((p) => p.mean), logDensity, rng, Math.max(1, sampleCount(n)), 3).map(full);
+    const best = X[bestRunIndex(experiment)];
+    return makeDuelModel(space, X, thetas.map((theta) => makeDuelProcess(space, X, duels, best, theta, covariance(theta, diffs, n).K)));
+  }
+
+  // Everything is relative to `best`, the run the next one is compared with.
+  function makeDuelProcess(space, X, duels, best, theta, K) {
+    const kernel = makeKernel(space, theta);
+    const m = duels.length;
+    const scale = duelScale(theta);
+    const { weights, root, L } = solveDuels(K, X.length, duels, scale);
+
+    // Covariance between the value at x and each compared gap.
+    const k = new Float64Array(X.length);
+    const link = (x) => {
+      for (let i = 0; i < k.length; i++) k[i] = kernel(x, X[i]);
+      const g = new Float64Array(m);
+      for (let c = 0; c < m; c++) g[c] = k[duels[c].a] - k[duels[c].b];
+      return g;
+    };
+    const meanFrom = (g) => {
+      let mu = 0;
+      for (let c = 0; c < m; c++) mu += g[c] * weights[c];
+      return mu;
+    };
+    const base = (x, g) => solveLower(L, m, g.map((v, c) => v * root[c]));
+
+    // explained(x): what the data say about x, as a vector. Covariance after seeing
+    // the data is kernel(x, z) minus the dot product of explained(x) and explained(z).
+    function build(explained) {
+      const gBest = link(best);
+      const eBest = explained(best, gBest);
+      const muBest = meanFrom(gBest);
+      const overBest = (x) => {
+        const g = link(x);
+        const e = explained(x, g);
+        let variance = 2 * (kernel(best, best) - kernel(x, best));
+        for (let i = 0; i < e.length; i++) variance -= (e[i] - eBest[i]) ** 2;
+        return { mu: meanFrom(g) - muBest, sd: Math.sqrt(Math.max(variance, 1e-12)) };
+      };
+      return {
+        meanAt: (x) => meanFrom(link(x)),
+        overBest,
+        // Chance that a new run at x beats the best run when compared side by side.
+        chanceAt(x) {
+          const { mu, sd } = overBest(x);
+          return Math.exp(logNormalCdf(mu / Math.hypot(sd, scale)).value);
+        },
+        logGain: () => (x) => {
+          const { mu, sd } = overBest(x);
+          return logExpectedImprovement(mu, sd * DUEL_CURIOSITY, 0);
+        },
+        // The same process, once z turned out exactly as much better or worse as predicted.
+        knowing(z) {
+          const eGap = explained(z, link(z)).map((v, i) => v - eBest[i]);
+          const { sd } = overBest(z);
+          return build((x, g) => {
+            const e = explained(x, g);
+            let shared = kernel(x, z) - kernel(x, best);
+            for (let i = 0; i < e.length; i++) shared -= e[i] * eGap[i];
+            return Float64Array.of(...e, shared / Math.hypot(sd, 1e-4));
+          });
+        },
+      };
+    }
+    return build(base);
+  }
+
+  function makeDuelModel(space, X, processes) {
+    return {
+      space,
+      X,
+      sd: 1,
+      processes,
+      meanAt: (x) => average(processes, (p) => p.meanAt(x)),
+      uncertainty: (x) => average(processes, (p) => p.overBest(x).sd) / Math.SQRT2,
+      predict: (settings) => ({ chance: average(processes, (p) => p.chanceAt(space.encode(settings))) }),
+      assuming(points) {
+        const known = points.map((s) => space.encode(s));
+        return makeDuelModel(space, X, processes.map((p) => known.reduce((q, z) => q.knowing(z), p)));
       },
     };
   }
@@ -481,14 +718,12 @@
     return logPhi + Math.log(iz2 * (1 - 3 * iz2 + 15 * iz2 * iz2)) + Math.log(sd);
   }
 
-  // Each sampled model votes with its own incumbent, then the votes are averaged.
+  // Expected improvement, averaged over the sampled models. With comparisons this is
+  // the expected utility of the better of the two runs, with one of them fixed.
   function acquisition(model, tried) {
-    const best = model.processes.map((p) => Math.max(...tried.map((x) => p.meanAt(x))));
+    const gains = model.processes.map((p) => p.logGain(tried));
     return (x) => {
-      const logs = model.processes.map((p, i) => {
-        const { mu, sd } = p.at(x);
-        return logExpectedImprovement(mu, sd, best[i]);
-      });
+      const logs = gains.map((gain) => gain(x));
       const top = Math.max(...logs);
       return top + Math.log(average(logs, (l) => Math.exp(l - top)));
     };
@@ -556,8 +791,9 @@
     return best;
   }
 
-  // Runs used to cover the ranges before the model takes over.
-  const warmupRuns = (params) => clamp(params.length + 1, 3, 8);
+  // Runs used to cover the ranges before the model takes over. Comparisons skip ahead
+  // sooner: a far-off run that loses teaches little.
+  const warmupRuns = ({ feedback, params }) => (feedback === 'compare' ? 3 : clamp(params.length + 1, 3, 8));
 
   // The first run is the middle of every range. Later warm-up runs are the
   // random candidate farthest from everything tried so far.
@@ -590,6 +826,7 @@
    *   next: { settings, phase: 'warmup' | 'explore' | 'refine', prediction, expectedGain, repeatOf }
    *   best: { settings, prediction } or null during warm-up
    *   model: or null during warm-up
+   * prediction: { mean, sd, runSd } for scores, { chance } of beating the best run for comparisons.
    * `skipped` lists suggestions the user turned down since the last result.
    */
   function analyze(experiment, skipped = []) {
@@ -598,13 +835,13 @@
     const space = buildSpace(params, runs);
     const repeatOf = (settings) => runs.findIndex((r) => params.every((p) => r.settings[p.id] === settings[p.id]));
 
-    if (runs.length < warmupRuns(params)) {
+    if (runs.length < warmupRuns(experiment)) {
       const taken = runs.map((r) => space.encode(r.settings)).concat(skipped.map((s) => space.encode(s)));
       const settings = space.decode(spreadOut(space, taken, rng));
       return { next: { settings, phase: 'warmup', prediction: null, expectedGain: null, repeatOf: repeatOf(settings) }, best: null, model: null };
     }
 
-    const model = fit(experiment);
+    const model = experiment.feedback === 'compare' ? fitDuels(experiment) : fit(experiment);
     const seeds = topRuns(model, 5);
 
     const bestPoint = searchSpace(model.space, model.meanAt, rng, seeds.map((s) => s.x));
@@ -618,12 +855,11 @@
       seeds.map((s) => s.x).concat([bestPoint.x])
     );
     const settings = model.space.decode(nextPoint.x);
-    const known = model.posterior(nextPoint.x);
 
     return {
       next: {
         settings,
-        phase: known.sd > 0.6 * model.signalSd ? 'explore' : 'refine',
+        phase: model.uncertainty(nextPoint.x) > 0.6 ? 'explore' : 'refine',
         prediction: model.predict(settings),
         expectedGain: Math.exp(nextPoint.value) * model.sd,
         repeatOf: repeatOf(settings),
@@ -646,6 +882,7 @@
     Z80,
     analyze,
     fit,
+    bestRunIndex,
     slice,
     snap,
     decimals,
@@ -654,6 +891,6 @@
     makeRng,
     warmupRuns,
     logExpectedImprovement,
-    _internal: { objective, priors, squaredDiffs, buildSpace, enumerate },
+    _internal: { objective, priors, squaredDiffs, buildSpace, enumerate, fitDuels, solveDuels },
   };
 });

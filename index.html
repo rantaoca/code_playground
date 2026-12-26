@@ -7,6 +7,7 @@
   <title>Coding Playground</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
+    :root { --accent: #ea580c; }
 
     body {
       font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -29,6 +30,8 @@
       letter-spacing: -0.035em;
       text-wrap: balance;
     }
+
+    .dot { color: var(--accent); }
 
     .subtext {
       margin-top: 20px;
@@ -66,7 +69,7 @@
       transition: border-color 0.15s, box-shadow 0.15s;
     }
 
-    a.card:hover { border-color: #0a0a0a; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06); }
+    a.card:hover { border-color: var(--accent); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06); }
     a.card:focus-visible { outline: 2px solid #0a0a0a; outline-offset: 3px; }
 
     .card h3 { font-size: 1.125rem; font-weight: 600; letter-spacing: -0.01em; }
@@ -79,7 +82,7 @@
 </head>
 <body>
   <main>
-    <h1>Welcome to my coding playground.</h1>
+    <h1>Welcome to my coding playground<span class="dot">.</span></h1>
     <p class="subtext">Ran's repo of various personal experiments.</p>
 
     <h2>Projects</h2>
@@ -101,7 +104,7 @@
       <li>
         <a class="card" href="bayesian_optimizer/">
           <h3>Bayesian Optimizer</h3>
-          <p>Finds the best settings for anything you can measure, in fewer tries. Try it on your coffee machine.</p>
+          <p>Finds the best settings for anything you can score or compare, in fewer tries. Try it on your coffee machine.</p>
           <span>Open optimizer</span>
         </a>
       </li>
