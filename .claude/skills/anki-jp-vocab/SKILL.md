@@ -1,6 +1,6 @@
 ---
 name: anki-jp-vocab
-description: Turn a pasted list of unstructured Japanese vocab into reviewed Anki cards (furigana + short N3 example sentence + image + audio) and push them into the "Japanese Vocab AI Gen" deck via AnkiConnect.
+description: Only on the person's Mac, with Anki open there. Anywhere else, such as a cloud session, use anki-cards instead. Turn a pasted list of unstructured Japanese vocab into reviewed Anki cards (furigana + short N3 example sentence + image + audio) and push them into the "Japanese Vocab AI Gen" deck via AnkiConnect.
 argument-hint: "(optional) paste the vocab list directly, or leave blank and I'll ask for it"
 ---
 
