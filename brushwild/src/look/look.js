@@ -116,7 +116,7 @@ export default {
         if (camera.fov !== view || camera.userData.aspect !== wide) { camera.fov = view; camera.userData.aspect = wide; camera.updateProjectionMatrix(); }
         camera.updateMatrixWorld();
 
-        shared.detail = quality.held ? quality.fit(0, 10) : quality.fit(spark.activeSplats, dt);
+        shared.detail = quality.fit(spark.activeSplats, quality.held ? 10 : dt);
         painter.upload(device.phone ? 24 : 64);
         const { turning = 0 } = shared;
         painter.choose(camera, shared.detail, turning);

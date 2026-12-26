@@ -42,6 +42,7 @@ async function begin() {
   store.set('seed', state.seed);
   const core = new Core({ files, state, onError: showError }), { shared } = core, { tuning } = core;
   Object.assign(globalThis, { brushwild: core });
+  core.drawing = !(/** @type {any} */ (globalThis).brushwildQuiet); // the checks load everything before they draw
 
   const phone = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches || Math.min(screen.width, screen.height) < 500;
   const plan = tuning.quality[phone ? 'phone' : 'computer'], ratio = Math.min(devicePixelRatio || 1, plan.levels[0].scale);

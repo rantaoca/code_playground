@@ -33,7 +33,7 @@ const commands = {
     const files = readdirSync(path.join(ROOT, 'tests')).filter((f) => f.endsWith('.test.mjs')).map((f) => `tests/${f}`);
     return (await program(process.execPath, ['--test', ...(options._ ?? files)])) || code;
   },
-  shots: () => import('./setup/browser-check.mjs').then((m) => m.shots({ OUT, options })),
+  shots: () => import('./shots.mjs').then((m) => m.shots({ options })),
   bot: () => import('./setup/browser-check.mjs').then((m) => m.bot({ OUT, options })),
   perf: () => import('./setup/browser-check.mjs').then((m) => m.perf({ OUT, options })),
 };

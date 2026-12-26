@@ -10,7 +10,8 @@ mkdirSync(OUT, { recursive: true });
 export const NOISE = /favicon|GPU stall|GL Driver|Automatic fallback to software/i;
 
 export async function openGame(browser, server, query = '', device, options) {
-  const game = await openPage(browser, `${server.url}/?${query}`, device, options);
+  const quiet = ({ page }) => page.addInitScript(() => { /** @type {any} */ (window).brushwildQuiet = true; });
+  const game = await openPage(browser, `${server.url}/?${query}`, device, { before: quiet, ...options });
   await game.page.waitForFunction(() => /** @type {any} */ (window).brushwild?.ready, null, { timeout: 60000 });
   game.log.problems = () => game.log.errors.filter((e) => !NOISE.test(e));
   return game;
