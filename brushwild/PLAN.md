@@ -30,7 +30,7 @@ Checked on December 26, 2026 in a cloud session in Auto mode. Run every command 
 
 ### Stage 1
 
-- [ ] Step 1: Walk around
+- [x] Step 1: Walk around
 - [ ] Step 2: One animal
 - [ ] Step 3: One fight
 - [ ] Step 4: One way to survive
@@ -65,6 +65,7 @@ From step 1:
 - To add an animal: build it from `FigureShape.limb()`, make a `Figure`, and add its `object` to `core.shared.figures`, not to the world. It then gets its outline by itself. A radius of 0 ends a limb in a clean point, and `bevel` makes a blade, claw or tooth with flat sides.
 - `shots` hides the HTML for its two shimmer pictures, because hints come and go by the clock. Its exit code counts, so don't cut off its output.
 - Any plant can come from a `.spz` file. Tried with a simple made-up one, not with an AI-made model.
+- The splat count printed by `shots` can differ between runs, because checks hold the quality level and the detail then jumps at once instead of slowly. With quality running freely, as in play, two places visited three times each gave the same count every time.
 
 ## Decisions
 
