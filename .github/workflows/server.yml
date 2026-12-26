@@ -7,9 +7,9 @@ name: Update servers
 on:
   push:
     branches: [main]
-    paths: ['anki-jp-vocab/server/**', 'anki-jp-vocab/cards.js', '.github/workflows/server.yml']
+    paths: ['anki-jp-vocab/server/**', 'anki-jp-vocab/cards.js', 'anki-jp-vocab/review/emoji.js', '.github/workflows/server.yml']
   pull_request:
-    paths: ['anki-jp-vocab/server/**', 'anki-jp-vocab/cards.js', '.github/workflows/server.yml']
+    paths: ['anki-jp-vocab/server/**', 'anki-jp-vocab/cards.js', 'anki-jp-vocab/review/emoji.js', '.github/workflows/server.yml']
   workflow_dispatch:
 
 permissions:

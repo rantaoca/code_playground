@@ -15,6 +15,16 @@ test('uses the meaning when the Japanese word is unknown', () => {
   assert.ok(codes('食べる', 'to eat').includes('1f374'));
 });
 
+test('knows the address of an emoji', () => {
+  const code = (emoji) => Emoji.address(emoji).match(/([0-9a-f-]+)\.svg$/)[1];
+  assert.equal(code('☂️'), '2602');
+  assert.equal(code('👩‍🍳'), '1f469-200d-1f373');
+  assert.equal(code('🇯🇵'), '1f1ef-1f1f5');
+  assert.equal(code('❤️‍🔥'), '2764-fe0f-200d-1f525');
+  for (const [, , , url] of rows.slice(0, 50).map((row) => [...row, Emoji.find([row], row[1][0], '')[0].url])) assert.ok(Emoji.isDrawing(url));
+  assert.ok(!Emoji.isDrawing('https://evil.test/2602.svg') && !Emoji.isDrawing(null));
+});
+
 test('small words alone match nothing', () => {
   assert.deepEqual(codes('', 'to get up'), []);
   assert.deepEqual(codes('', ''), []);

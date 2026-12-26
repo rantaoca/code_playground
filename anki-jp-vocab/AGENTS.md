@@ -5,6 +5,7 @@
 - `db/`: the tables behind both.
 - `api.md`: how any Claude session makes cards. The skill `anki-cards` points to it.
 - `routine.md`: what Claude's routine does with a batch, on top of `api.md`.
+- `server/connector.mjs`: the same for Claude chats, as a connector. Keep its rules in step with `api.md`.
 - `cards.js`: the rules for furigana, spoken text and the AnkiMobile link, shared by all of them.
 - `add/`: adds one card from a link.
 - `app.py` and `index.html`: the older desktop pipeline. It doesn't share cards with the review page.
@@ -20,6 +21,9 @@ A card moves through four queues: Needs review, Needs edit, Being edited (Claude
 - **A batch is a row in `batches` that exists only while Claude works.** Deleting it, for any reason, returns its unfixed cards to Needs edit with their notes. That makes cancelling, failing and taking back the same thing.
 - **Claude gets a one-time key, not a sign-in.** It opens one batch for 3 hours, and only its hash is stored. A card taken back is no longer in the batch, so Claude can't overwrite it.
 - **Any Claude session can work on the cards through the API,** with a key made on the page. It reaches one person's waiting cards, can't delete, and isn't a sign-in, so sessions need neither a password nor the database. Making a new key turns off the old one.
+- **Claude chats use a connector,** because they can't make web requests of their own. It's part of the same function, at `/mcp`, and takes the same key, so there's no second sign-in to build. To add it: claude.ai > Customize > Connectors > Add custom connector, with the function's address and `/mcp`, and the key as its API key.
+- **Its pictures are small and at most four at a time,** since an answer to a chat has a size limit.
+- **An emoji is saved as a link to its drawing, and the page turns it into a PNG** the first time it shows the card. The server can't draw, and Anki needs a PNG.
 - **The key goes in `X-Api-Key`,** not `Authorization`, because a cloud environment adds it to every request there, and the routine runs in the same environment with a key of its own.
 - **Claude's cards arrive with a picture and both recordings,** so there's little left to do on the phone. Claude picks the picture, because it has to be looked at. The server makes the recordings, so none are forgotten and Claude needs no ElevenLabs key. If one fails, the card is saved without it.
 - **Fixing a card doesn't bring back a recording you removed.** It only replaces one that its new text made wrong.

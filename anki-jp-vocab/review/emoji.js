@@ -4,6 +4,13 @@ const Emoji = (function () {
 
   // One file per emoji, named by its code. Made to match emoji.json, so keep this version the same as there.
   const PICTURES = 'https://cdn.jsdelivr.net/npm/@twemoji/svg@15.0.0/';
+  // Twemoji leaves out the "show as emoji" mark, except in joined emoji.
+  function address(emoji) {
+    const codes = [...emoji].map((c) => c.codePointAt(0).toString(16));
+    return `${PICTURES}${(codes.includes('200d') ? codes : codes.filter((c) => c !== 'fe0f')).join('-')}.svg`;
+  }
+  const isDrawing = (url) => String(url || '').startsWith(PICTURES);
+
   // Too common in meanings to say anything about the picture.
   const SMALL_WORDS = new Set('a an and at be by do for from get go have in is it japanese make not of on one or out someone something that the to up very with'.split(' '));
 
@@ -34,6 +41,6 @@ const Emoji = (function () {
     return list.then((rows) => find(rows, japanese, english), () => { list = null; return []; }); // The other pictures still work without it.
   }
 
-  return { find, search };
+  return { find, search, address, isDrawing };
 })();
 if (typeof module !== 'undefined') module.exports = Emoji;

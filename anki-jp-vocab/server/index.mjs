@@ -4,10 +4,13 @@
  * - The page, with the signed-in user's pass. It's handed on to Neon's Data API, which checks it and
  *   limits every request to that user's own rows.
  * - Any Claude session, with the key its person made on the page. It reaches their cards. See api.md.
+ *   Claude chats use the same key through the connector. See connector.mjs.
  * - Claude's routine, with a one-time key that reaches a single batch. See routine.md.
  */
 import { createHash, createHmac, randomUUID } from 'node:crypto';
 import Cards from '../cards.js';
+import Emoji from '../review/emoji.js';
+import { connect } from './connector.mjs';
 
 const env = process.env;
 const LIVE = env.NEON_BRANCH === 'production';
@@ -15,6 +18,7 @@ const ORIGINS = LIVE ? /^https:\/\/rantaoca\.github\.io$/ : /^(https:\/\/[a-z0-9
 const SCHEMA = 'anki_jp_vocab';
 const BUCKET = 'anki-jp-vocab';
 const MAX_FILE = 8e6;
+const MAX_LOOK = 105e3; // Pictures in one answer to a chat, which takes 150,000 characters.
 
 // An error whose message is meant for the person using the page.
 class Refused extends Error {
@@ -115,7 +119,7 @@ async function store(cardId, bytes, { ext, type }) {
   return `${env.AWS_ENDPOINT_URL_S3}/${BUCKET}/${key}`;
 }
 
-const unstore = (address) => storage('DELETE', address.split(`/${BUCKET}/`)[1]);
+const unstore = async (address) => address.startsWith(env.AWS_ENDPOINT_URL_S3) && storage('DELETE', address.split(`/${BUCKET}/`)[1]);
 
 async function deleteFiles(cardId) {
   const list = await storage('GET', '', { query: { 'list-type': '2', prefix: `${cardId}/` } });
@@ -154,7 +158,7 @@ async function searchIrasutoya(q) {
   return (feed.entry || []).filter((e) => e.media$thumbnail).map((e) => {
     // The size is part of the address: /s72-c/ is a thumbnail.
     const sized = (size) => e.media$thumbnail.url.replace(/\/s\d+[^/]*\//, `/s${size}/`).replace(/^http:/, 'https:');
-    return { title: e.title.$t, thumb: sized(400), url: sized(800) };
+    return { title: e.title.$t, small: sized('240-rj'), thumb: sized(400), url: sized(800) };
   });
 }
 
@@ -166,7 +170,7 @@ async function searchPixabay(q) {
     });
     const res = await get(`https://pixabay.com/api/?${params}`);
     if (!res.ok) throw new Refused(502, `Pixabay answered ${res.status}. Check its key.`);
-    return (await res.json()).hits.map((hit) => ({ title: hit.tags, thumb: hit.webformatURL, url: hit.webformatURL }));
+    return (await res.json()).hits.map((hit) => ({ title: hit.tags, small: hit.previewURL, thumb: hit.webformatURL, url: hit.webformatURL }));
   };
   const drawings = await search('illustration');
   return drawings.length ? drawings : search('all');
@@ -183,7 +187,7 @@ async function searchWikipedia(q) {
   if (!res.ok) throw new Refused(502, 'Wikipedia is busy. Use another source.');
   const { query } = await res.json();
   return ((query && query.pages) || []).filter((page) => page.thumbnail).sort((a, b) => a.index - b.index)
-    .map((page) => ({ title: page.title, thumb: page.thumbnail.source, url: page.thumbnail.source }));
+    .map(({ title, thumbnail: { source } }) => ({ title, small: source.replace('/500px-', '/250px-'), thumb: source, url: source }));
 }
 
 const SOURCES = { irasutoya: searchIrasutoya, wikipedia: searchWikipedia, ...(env.PIXABAY_API_KEY && { pixabay: searchPixabay }) };
@@ -286,10 +290,15 @@ function partsToRecord(card, old, record) {
   });
 }
 
-const pictureBytes = (picture) => {
+// Copies a picture from a search, a file as a data: address, or an emoji. An emoji is only pointed to: the page draws it.
+async function takePicture(id, picture) {
+  if (/^https?:/.test(picture)) return storeImage(id, await fetchPicture(picture));
   const [, base64] = /^data:image\/\w+;base64,(.+)$/s.exec(picture) || [];
-  return base64 ? new Uint8Array(Buffer.from(base64, 'base64')) : fetchPicture(picture);
-};
+  if (base64) return storeImage(id, new Uint8Array(Buffer.from(base64, 'base64')));
+  const drawing = Emoji.address(picture.trim().slice(0, 40));
+  if (!(await get(drawing, { method: 'HEAD' })).ok) throw new Refused(400, `“${picture.slice(0, 40)}” isn't an emoji with a drawing.`);
+  return drawing;
+}
 
 // Saves what Claude made, with pictures and recordings. A card whose picture or recording fails is saved without it.
 async function saveMade(kind, pass, { cards: sent }) {
@@ -305,7 +314,7 @@ async function saveMade(kind, pass, { cards: sent }) {
     if (!id && fixing) throw new Refused(400, "Keep each card's id.");
     const card = { ...old, ...checkText({ ...old, ...text }), id: id || randomUUID() };
     (old ? changed : added).push(card);
-    if (picture) jobs.push({ card, what: 'picture', field: 'image', make: async () => storeImage(card.id, await pictureBytes(String(picture))) });
+    if (picture) jobs.push({ card, what: 'picture', field: 'image', make: () => takePicture(card.id, String(picture)) });
     for (const part of partsToRecord(card, old, record)) {
       const [source, field] = PART_FIELDS[part];
       jobs.push({ card, what: `${part} recording`, field, make: (voice) => speak(card.id, card[source], voice) });
@@ -345,11 +354,34 @@ async function saveMade(kind, pass, { cards: sent }) {
   }
 }
 
+const waiting = async (pass) => ({ cards: (await use('cards', 'read', pass)).cards });
+
 // Picture search is for the page and for Claude.
 async function mayLook(pass) {
   if (pass.startsWith('Key ')) return use('cards', 'read', pass);
   return /^Bearer [0-9a-f]{64}$/.test(pass) ? use('batch', 'read', pass) : signedIn(pass);
 }
+
+// What the connector's tools do.
+const TOOLS = (pass) => ({
+  list_waiting_cards: () => waiting(pass),
+  add_cards: ({ cards }) => saveMade('cards', pass, { cards: Array.isArray(cards) ? cards.map(({ id, ...card }) => card) : cards }),
+  change_cards: ({ cards }) => {
+    if (!Array.isArray(cards) || !cards.every((card) => card.id)) throw new Refused(400, 'Each card needs its id.');
+    return saveMade('cards', pass, { cards });
+  },
+  async find_pictures({ source, search, skip = 0 }) {
+    const found = (await searchPictures(source, String(search || '').trim())).slice(skip, skip + 4);
+    const looks = await Promise.all(found.map((p) => fetchPicture(p.small).then((bytes) => [p, bytes, imageKind(bytes).type], () => null)));
+    let room = MAX_LOOK;
+    const shown = looks.filter((look) => look && (room -= look[1].length) >= 0);
+    if (!shown.length) return [{ type: 'text', text: 'Nothing found. Try a simpler word, another source, or something from the sentence.' }];
+    return shown.flatMap(([p, bytes, mimeType]) => [
+      { type: 'text', text: `${p.title}\n${p.url}` },
+      { type: 'image', data: Buffer.from(bytes).toString('base64'), mimeType },
+    ]);
+  },
+});
 
 // ---------- Starting Claude's routine ----------
 
@@ -416,8 +448,16 @@ const ROUTES = {
   'POST /delete': async (pass, request) => deleteCard(pass, await request.json()),
   'POST /claude': async (pass, request) => sendToClaude(pass, await request.json()),
   // For Claude. Here the pass is a key.
-  'GET /cards': async (pass) => ({ cards: (await use('cards', 'read', pass)).cards }),
+  'GET /cards': (pass) => waiting(pass),
   'POST /cards': async (pass, request) => saveMade('cards', pass, await request.json()),
+  // The connector never starts a conversation or keeps one, which is what these two would be for.
+  'GET /mcp': async () => { throw new Refused(405, 'Send a POST.'); },
+  'DELETE /mcp': async () => { throw new Refused(405, 'Send a POST.'); },
+  'POST /mcp': async (pass, request) => {
+    await use('cards', 'read', pass);
+    const out = await connect(await request.json(), TOOLS(pass));
+    return out || new Response(null, { status: 202 });
+  },
   'GET /batch': async (pass) => {
     const { words, cards } = await use('batch', 'read', pass);
     return { words, cards };
@@ -432,7 +472,8 @@ async function answer(request) {
   // A person's key has a header of its own, because a cloud session can add it to every request, the routine's too.
   const bearer = request.headers.get('authorization') || '';
   const key = request.headers.get('x-api-key') || '';
-  const pass = /^Bearer \S+$/.test(bearer) ? bearer : /^\S+$/.test(key) ? `Key ${key}` : '';
+  const pass = /^Bearer anki_\S+$/.test(bearer) ? bearer.replace('Bearer', 'Key') // How the connector sends it, unless told otherwise.
+    : /^Bearer \S+$/.test(bearer) ? bearer : /^\S+$/.test(key) ? `Key ${key}` : '';
   if (!pass) throw new Refused(401, 'Sign in first.');
   return route(pass, request, url);
 }

@@ -98,6 +98,7 @@
       return refresh();
     }
     if (before.some((b) => !batches.some((now) => now.id === b.id))) toast('Claude is done.');
+    drawEmoji();
   }
 
   // Puts a changed card back in the lists.
@@ -352,6 +353,21 @@
   async function emojiPicture(url) {
     const svg = await (await download(url)).text();
     return new Blob([svg.replace('<svg ', '<svg width="512" height="512" ')], { type: 'image/svg+xml' });
+  }
+
+  // Claude chooses an emoji by its character. Anki needs a PNG, so it's drawn here the first time its card is seen.
+  const drawn = new Set();
+  async function drawEmoji() {
+    for (const { id, image_url: url, status } of cards) {
+      if (!Emoji.isDrawing(url) || status === 'editing' || drawn.has(id + url)) continue;
+      drawn.add(id + url); // Once, even if it fails. The next visit tries again.
+      try {
+        const picture = await shrink(await emojiPicture(url), 'image/png');
+        if ((find(id) || {}).image_url !== url) continue; // Changed in the meantime.
+        put(await server(`upload?id=${id}`, picture));
+        if (!busy()) draw();
+      } catch (e) {}
+    }
   }
 
   // Phone photos are huge and can carry the place they were taken. Redrawing fixes both. PNG keeps a see-through background.

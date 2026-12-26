@@ -23,6 +23,7 @@ let card;
 let claude; // how Claude's routine answers
 let opened; // what a key opens in the database, or null for a wrong key
 let broken; // a host that's down
+let big; // extra bytes in each small picture
 
 // Stands in for Neon, ElevenLabs, Pixabay, Irasutoya and Claude.
 globalThis.fetch = async (address, { method = 'GET', headers = {}, body } = {}) => {
@@ -37,7 +38,9 @@ globalThis.fetch = async (address, { method = 'GET', headers = {}, body } = {}) 
   }
   if (url.host === 'claude.test') return claude();
   if (url.host === 'files.test' && method === 'GET') return new Response(`<Key>${ID}/a.png</Key><Key>${ID}/b.mp3</Key>`);
-  if (url.host === 'pixabay.com') return Response.json({ hits: [{ tags: 'dog', webformatURL: 'https://cdn.pixabay.com/a.jpg' }] });
+  if (url.host === 'pixabay.com') return Response.json({ hits: [1, 2, 3, 4, 5].map((n) => ({ tags: `dog ${n}`, previewURL: `https://cdn.pixabay.com/small${n}.jpg`, webformatURL: `https://cdn.pixabay.com/a${n}.jpg` })) });
+  if (url.host === 'cdn.jsdelivr.net') return new Response(null, { status: url.pathname.endsWith('/2602.svg') ? 200 : 404 });
+  if (url.host === 'cdn.pixabay.com' && url.pathname.startsWith('/small')) return new Response(Buffer.concat([PNG, Buffer.alloc(big)]));
   if (url.pathname === '/v1/voices') return Response.json({ voices: [{ voice_id: 'standard12', name: 'A' }, { voice_id: 'library123', name: 'B' }] });
   if (url.host.endsWith('.neon.tech')) {
     const { query } = JSON.parse(body);
@@ -51,6 +54,7 @@ beforeEach(() => {
   card = { id: ID, expression: '漬物[つけもの]', example_jpn: '漬物[つけもの]はご 飯[はん]に 合[あ]います。' };
   opened = { words: null, voice: null, cards: [] };
   broken = null;
+  big = 0;
   claude = () => Response.json({ claude_code_session_url: 'https://claude.ai/code/session_1' });
 });
 
@@ -239,6 +243,70 @@ test('Claude can look at a picture before choosing it', async () => {
   const res = await server.fetch(new Request('https://server.test/picture?url=https://cdn.pixabay.com/a.jpg', { headers: { 'x-api-key': KEY } }));
   assert.equal(res.headers.get('content-type'), 'image/png');
   assert.deepEqual(Buffer.from(await res.arrayBuffer()), PNG);
+});
+
+test('an emoji can be the picture', async () => {
+  const { body } = await ask('POST /cards', { pass: null, key: KEY, body: { cards: [{ ...made, picture: '☂️', record: [] }, { ...made, picture: 'umbrella', record: [] }] } });
+  assert.equal(body.problems.length, 1);
+  assert.match(saved().added[0].image, /^https:\/\/cdn\.jsdelivr\.net\/.*\/2602\.svg$/);
+  assert.equal(saved().added[1].image, undefined);
+  assert.ok(!hosts().includes('files.test'));
+});
+
+const chat = async (method, params, options = { pass: KEY }) => {
+  calls = [];
+  return (await ask('POST /mcp', { ...options, origin: '', body: { jsonrpc: '2.0', id: 7, method, params } })).body;
+};
+const tool = async (name, args) => (await chat('tools/call', { name, arguments: args })).result;
+
+test('a chat can find out what the connector does, with the key sent either way', async () => {
+  const { id, result } = await chat('initialize', { protocolVersion: '2025-06-18' });
+  assert.equal(id, 7);
+  assert.equal(result.protocolVersion, '2025-06-18');
+  assert.equal((await chat('initialize', { protocolVersion: '1999-01-01' })).result.protocolVersion, '2025-11-25');
+  const { tools } = (await chat('tools/list', {}, { pass: null, key: KEY })).result;
+  assert.ok(tools.every((t) => t.title && t.description && 'readOnlyHint' in t.annotations));
+  assert.equal((await chat('nonsense')).error.code, -32601);
+  assert.equal((await chat('tools/call', { name: 'nonsense' })).error.code, -32602);
+  assert.equal((await ask('GET /mcp', { pass: KEY })).status, 405);
+  const note = new Request('https://server.test/mcp', { method: 'POST', headers: { 'x-api-key': KEY }, body: '{"jsonrpc":"2.0","method":"notifications/initialized"}' });
+  assert.equal((await server.fetch(note)).status, 202);
+});
+
+test('the connector needs a working key', async () => {
+  opened = null;
+  for (const options of [{ pass: null }, { pass: KEY }, { pass: 'good' }]) {
+    const { status } = await ask('POST /mcp', { ...options, body: { jsonrpc: '2.0', id: 1, method: 'tools/list' } });
+    assert.equal(status, 401);
+  }
+});
+
+test('a chat sees small pictures with their full addresses, and no more than fit', async () => {
+  let { content } = await tool('find_pictures', { source: 'pixabay', search: 'puppy' });
+  assert.deepEqual(content.map((c) => c.type), Array(4).fill(['text', 'image']).flat());
+  assert.equal(content[0].text, 'dog 1\nhttps://cdn.pixabay.com/a1.jpg');
+  assert.deepEqual([content[1].mimeType, content[1].data], ['image/png', PNG.toString('base64')]);
+  ({ content } = await tool('find_pictures', { source: 'pixabay', search: 'puppy', skip: 4 }));
+  assert.equal(content[0].text, 'dog 5\nhttps://cdn.pixabay.com/a5.jpg');
+  big = 40e3;
+  ({ content } = await tool('find_pictures', { source: 'pixabay', search: 'puppy' }));
+  assert.equal(content.length, 4);
+  assert.ok(JSON.stringify(content).length < 150e3);
+  assert.match((await tool('find_pictures', { source: 'nowhere', search: 'x' })).content[0].text, /Search for something/);
+});
+
+test('a chat adds and changes cards, and hears what went wrong', async () => {
+  opened.cards = [old];
+  assert.deepEqual(JSON.parse((await tool('list_waiting_cards')).content[0].text), { cards: [old] });
+  assert.deepEqual(JSON.parse((await tool('add_cards', { cards: [{ ...made, id: ID }] })).content[0].text), { saved: 1, problems: [] });
+  assert.equal(saved().changed.length, 0); // Adding never changes a card.
+  await tool('change_cards', { cards: [{ id: ID, meaning: 'an umbrella' }] });
+  assert.equal(saved().changed[0].meaning, 'an umbrella');
+  for (const [name, args] of [['change_cards', { cards: [made] }], ['add_cards', { cards: [{ expression: '傘' }] }], ['add_cards', {}]]) {
+    const { isError, content } = await tool(name, args);
+    assert.ok(isError && content[0].text, name);
+    assert.ok(!calls.some((c) => /save_/.test(c.body)));
+  }
 });
 
 test('only the live site may call the live server from a browser', async () => {
