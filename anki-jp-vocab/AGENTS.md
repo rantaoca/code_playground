@@ -33,7 +33,7 @@ The live function reads these from GitHub's repository secrets. Each is optional
 
 - `ELEVENLABS_API_KEY`: voices.
 - `PIXABAY_API_KEY`: picture search beyond Irasutoya.
-- `ANKI_ROUTINE_URL` and `ANKI_ROUTINE_TOKEN`: the API trigger of a Claude routine whose prompt is "Follow `anki-jp-vocab/routine.md`, using the payload this run was started with."
+- `ANKI_ROUTINE_URL` and `ANKI_ROUTINE_TOKEN`: the API trigger of the Claude routine "Anki cards". Its prompt says to download `routine.md` from `main` and follow it, so it needs no access to this repository, and has no connectors.
 
 ## `add/`: add a card from a link
 
