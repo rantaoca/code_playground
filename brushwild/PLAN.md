@@ -58,7 +58,9 @@ From step 1:
 - One more command works: `node brushwild/tools/run.mjs live`. It checks live editing, quality dropping and recovering, and a lost graphics context, in about 20 seconds.
 - The headless browser needs 0.3 to 1.5 seconds per drawn frame. So checks open the game with `openGame()`, move with `place()`, and call `settle()`, which loads and moves without drawing and then draws a few frames. Drawn frames are the only slow part.
 - The number of drawn splats is known only after a sort, a few frames late. Anything that reacts to it must know which settings that count was made with, or it overshoots.
-- When the painter runs out of room, land goes missing without an error. `?debug` then shows FULL and the `perf` command fails. The room is set in `src/main.js`. After step 1, a phone at its best level uses about 70%.
+- When the painter runs out of room, land goes missing without an error. `?debug` then shows FULL and the `perf` command fails. The room is set in `src/main.js`. After step 1, a phone at its best level uses about 75%.
+- About 60,000 to 130,000 splats are always drawn, whatever the quality: the temple, the horizon, the sea and distant trees. Every new zone adds to this. If it nears 150,000, the lowest quality level stops working.
+- After changing how the first screen looks: `node brushwild/tools/run.mjs shots --only card` retakes `screenshot.png`. Reducing it to 256 colours with Python's Pillow makes it a third of the size.
 - Chrome's touch simulation can't lift one finger while another stays down. The bot's thumbs take turns, and one separate check uses both at once.
 - Any plant can come from a `.spz` file. Tried with a simple made-up one, not with an AI-made model.
 
@@ -69,6 +71,7 @@ From step 1:
 - Step 1: the island is the same in light and dark mode. Only the menus follow the setting.
 - Step 1: the knife lies about 5 m ahead of where you wake, on the way inland, with a small glint so it can be found.
 - Step 1: the main thread is measured without drawing calls, on a walk, and again with them while turning. The budget of 8 ms applies to both averages. Single frames go over it while land loads.
+- Step 1: the splat limit is held for the busiest direction around you, not only for what you see. So strokes don't come and go as you turn. A very fast half turn can still go over the starting level's 300,000 for a moment.
 - Step 1: no sound yet, since the step doesn't ask for it.
 
 ## Problems left open

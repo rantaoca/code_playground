@@ -22,7 +22,7 @@ A first-person island survival game, painted with Gaussian splats. `PLAN.md` hol
 
 - **Everything comes from the seed and a position,** never from the order things load in. That's why the same seed gives the same island, and why workers can paint any piece at any time.
 - **One painter draws all splats** (`src/look/painter.js`): one texture holds them, and plants share their splats. One object with one sort keeps the main thread free.
-- **Our own level of detail, not Spark's.** Each stroke fades in at a distance fixed by its place in the list, so it depends only on where you stand, and nothing pops. `PLAN.md` has the comparison. The distance shrinks or grows slowly to stay in the splat budget.
+- **Our own level of detail, not Spark's.** Each stroke fades in at a distance fixed by its place in the list, so it depends only on where you stand, and nothing pops. `PLAN.md` has the comparison. The distance shrinks or grows slowly to stay in the splat budget, counted for the busiest direction, so turning around changes nothing.
 - **Strokes, not dots.** A stroke is 3 to 10 stretched splats. Big washes come first, so far away you see the same painting with fewer strokes.
 - **Hands and animals are solid discs with ink outlines** (`src/look/figures.js`), drawn with depth in front of the soft world.
 - **`.spz` models can be plants:** use a path such as `models/tree.spz` as the `kind` in `data/zones/`.

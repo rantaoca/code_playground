@@ -7,6 +7,9 @@ import { VIEWS } from './shots.mjs';
 const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
 const LIMITS = { work: 8, splats: 500000, memory: 400e6, download: 10e6, load: 10000 };
 
+// The software renderer is slow per pixel. Our own work and the number of splats don't depend on the pixels.
+const fewPixels = (page) => page.evaluate(() => { const { quality } = /** @type {any} */ (window).brushwild.shared; quality.levels = quality.levels.map((l) => ({ ...l, scale: 0.12 })); });
+
 export async function perf() {
   const server = await startServer(), rows = [];
   let bad = 0;
@@ -61,6 +64,7 @@ export async function perf() {
 
     // The same with drawing calls included. The software renderer runs in another process, so this is still our own work.
     const draw = await openGame(browser, server, 'seed=perf&quality=3', PHONE);
+    await fewPixels(draw.page);
     await place(draw.page, VIEWS.inland);
     await settle(draw.page, { draw: 2 });
     await draw.cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
@@ -80,12 +84,11 @@ export async function perf() {
       // Splats and memory at the heaviest places, on the best quality level a phone can reach.
       ...[['phone', PHONE, 1], ['phone on its side', PHONE_SIDE, 1], ['phone, starting level', PHONE_SIDE, 3], ['computer', COMPUTER, 1]].map(async ([name, device, level]) => {
         const { page, context } = await openGame(browser, server, `seed=perf&quality=${level}`, device);
-        // Fewer pixels, so the software renderer keeps up. The number of splats doesn't depend on them.
-        await page.evaluate(() => { const { quality } = /** @type {any} */ (window).brushwild.shared; quality.levels = quality.levels.map((l) => ({ ...l, scale: 0.12 })); });
+        await fewPixels(page);
         let most = 0, memory = null, held = 0;
         for (const view of ['start', 'grass', 'temple']) {
           await place(page, VIEWS[view]);
-          const { active } = await settle(page, { draw: 6 }); // jumping somewhere is sudden, so let the strokes settle to the limit first
+          const { active } = await settle(page, { draw: 5 }); // jumping somewhere is sudden, so let the strokes settle to the limit first
           most = Math.max(most, active);
           held = await page.evaluate(() => { const { painter } = /** @type {any} */ (window).brushwild.shared; return Math.max(painter.splatsHeld / painter.pages / 1024, painter.full ? 2 : 0); });
           const now = await page.evaluate(() => { /** @type {any} */ (window).gc?.(); return /** @type {any} */ (window).brushwild.shared.memory(); });
