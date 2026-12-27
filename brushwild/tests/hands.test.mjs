@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { Core, newState } from '../src/core.js';
+import { FigureShape } from '../src/look/figures.js';
 import hands from '../src/player/hands.js';
 import { newMoves } from '../src/player/moves.js';
+import { addThing } from '../src/survive/shapes.js';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
@@ -74,7 +76,7 @@ test('nothing you hold cuts into your fingers, and none of it floats', () => {
   for (const thing of HOLDS) for (const wide of [390 / 844, 1.6]) {
     const { core, run, hand, live, blade, knife } = hold(wide), name = thing.kind === 'food' ? thing.of : `${thing.of} ${thing.kind}`, food = foods[thing.of];
     core.state.hands.left = thing; run(1);
-    const { figure } = live.parts.made.get(`${thing.kind}/${thing.of}`), { array } = figure.object.geometry.getAttribute('place').data, discs = [], bones = figure.bones;
+    const { figure } = (live.parts.made.get(`${thing.kind}/${thing.of}`) ?? live.parts.made.get(thing.kind)), { array } = figure.object.geometry.getAttribute('place').data, discs = [], bones = figure.bones;
     for (let i = 0; i < array.length; i += 16) discs.push({ at: new THREE.Vector3(array[i], array[i + 1], array[i + 2]), bone: array[i + 7] });
     // Every bone of the left hand's fingers as a rounded stick, and its palm as a flat one.
     const sticks = Array.from({ length: 15 }, (_, i) => i + 19).map((bone) => { const l = hand.limbs.subarray(hand.discs.find((d) => d.bone === bone).limb * 16); return { bone, finger: Math.floor((bone - 19) / 3), long: l[7], from: l[3], to: l[12] }; });
@@ -126,4 +128,14 @@ test('no food has a colour near the orange that warns you', () => {
     const c = new THREE.Color(hex).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace), off = Math.abs(((c.h * 360 - 21 + 540) % 360) - 180);
     assert.ok(off > 25 || c.s < 0.6 || c.l < 0.2 || c.l > 0.85, `${name}, ${part}: ${hex} is close to #ea580c`);
   }
+});
+
+test('things are cheap to draw: a coconut once had more discs than ten boars', () => {
+  const foods = JSON.parse(read('data/foods.json')), kinds = JSON.parse(read('data/things.json')), list = [...Object.values(foods).flatMap((food) => [food, { ...food, shape: food.bait }]), ...Object.values(kinds).filter((kind) => kind.shape)];
+  for (const { name, shape, colours } of list) {
+    const discs = (fine) => addThing(new FigureShape(), 0, shape, colours, fine).discs.length / 16;
+    assert.ok(discs(1) < 4000, `${name} in the hand: ${discs(1)} discs`); assert.ok(discs(0.55) < 2000, `${name} on the ground: ${discs(0.55)} discs`);
+  }
+  const one = addThing(new FigureShape(), 0, foods.coconut.shape, foods.coconut.colours), n = one.discs.length, limbs = one.limbs.length / 16; one.repeat(3);
+  assert.equal(one.discs.length, 3 * n); assert.equal(one.discs[2 * n + 7], 2); assert.equal(one.discs[2 * n + 15], one.discs[15] + 2 * limbs);
 });
