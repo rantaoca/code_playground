@@ -1,9 +1,9 @@
 // Checks the phone budgets that a computer without a graphics card can check: work on the main thread with the processor
 // slowed 4 times, splats, memory, download and load time. It says nothing about real frame rates.
-// Options: --only load, walk, things, animals, fight or memory, or speed for the first five. Each takes about a minute or less.
+// Options: --only load, walk, things, animals, fight, temple or memory, or speed for the first six. Each takes about a minute or less.
 import { COMPUTER, launch, PHONE, PHONE_SIDE } from './browser.mjs';
 import { stage } from './fight.mjs';
-import { openGame, place, settle, startServer } from './game.mjs';
+import { INDOORS, openGame, place, placeIn, settle, startServer } from './game.mjs';
 import { VIEWS } from './shots.mjs';
 
 const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
@@ -13,7 +13,7 @@ const LIMITS = { work: 8, things: 0.5, splats: 500000, memory: 400e6, download: 
 const fewPixels = (page) => page.evaluate(() => { const { quality } = /** @type {any} */ (window).brushwild.shared; quality.levels = quality.levels.map((l) => ({ ...l, scale: 0.12 })); });
 
 export async function perf({ options }) {
-  const SPEED = ['load', 'walk', 'things', 'animals', 'fight'], only = (options.only ? String(options.only).split(',') : ['speed', 'memory']).flatMap((name) => (name === 'speed' ? SPEED : [name]));
+  const SPEED = ['load', 'walk', 'things', 'animals', 'fight', 'temple'], only = (options.only ? String(options.only).split(',') : ['speed', 'memory']).flatMap((name) => (name === 'speed' ? SPEED : [name]));
   for (const name of only) if (name !== 'memory' && !SPEED.includes(name)) throw new Error(`perf --only doesn't know ${name}. It takes speed, memory, ${SPEED.join(', ')}.`);
   const server = await startServer(), rows = [];
   let bad = 0;
@@ -185,6 +185,33 @@ export async function perf({ options }) {
         if (duel.log.problems().length) { bad++; console.error(duel.log.problems()); }
         await duel.context.close();
       }
+
+      // Inside the temple with the map in your hand, on foot in the hall and looking out of its door, where both the inside and the land are painted.
+      if (only.includes('temple')) {
+        const { page, cdp, log, context } = await openGame(browser, server, 'seed=perf&quality=3&test=quest', PHONE);
+        await fewPixels(page);
+        await page.evaluate(() => /** @type {any} */ (window).brushwild.get('jump').to('temple'));
+        for (const [name, view, circles] of /** @type {[string, any, boolean][]} */ ([['Walking in the temple', INDOORS.hall, true], ['Looking out of its door', INDOORS['out of the door'], false], ['Looking in from outside', INDOORS['in from outside'], false]])) {
+          await placeIn(page, view); await settle(page, { draw: 2 }); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+          const cost = await page.evaluate(async (circles) => {
+            const c = /** @type {any} */ (window).brushwild, p = c.state.player, input = c.get('input'), mean = (l) => l.reduce((x, y) => x + y, 0) / l.length, { yaw } = p, from = { x: p.x, z: p.z }; let now = c.lastTime, walked = 0;
+            c.use({ name: 'steer', order: 15, start: () => ({ step() { input.x = 0; input.z = circles ? 1 : 0; } }) });
+            const watch = async (pictures, drawing) => {
+              const list = []; c.drawing = drawing;
+              for (let i = 0; i < pictures; i++) { const was = { x: p.x, z: p.z }; if (circles) p.yaw += 0.03; else p.yaw = yaw + 0.25 * Math.sin(i * 0.05); c.frame(now += 16.7); walked += Math.hypot(p.x - was.x, p.z - was.z); list.push(c.work); await new Promise((r) => { setTimeout(r, drawing ? 30 : 2); }); }
+              return mean(list);
+            };
+            await watch(120, false); const plain = await watch(300, false); await watch(4, true); const drawn = await watch(40, true); circles = false; c.drawing = true; Object.assign(p, from);
+            return { plain, drawn, walked };
+          }, circles);
+          await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+          row(name, cost.plain, LIMITS.work, `${cost.plain.toFixed(1)} ms on average${circles ? `, ${cost.walked.toFixed(0)} m walked` : ''}`);
+          row('  with drawing calls', cost.drawn, LIMITS.work, `${cost.drawn.toFixed(1)} ms on average, 40 frames`);
+          if (circles && cost.walked < 10) { bad++; console.error('It should have walked.'); }
+        }
+        if (log.problems().length) { bad++; console.error(log.problems()); }
+        await context.close();
+      }
     } finally { await browser.close(); }
   }
 
@@ -194,19 +221,19 @@ export async function perf({ options }) {
       await Promise.all([
         // Splats and memory at the heaviest places, on the best quality level a phone can reach.
         ...[['phone', PHONE, 1], ['phone on its side', PHONE_SIDE, 1], ['phone, starting level', PHONE_SIDE, 3], ['computer', COMPUTER, 1]].map(async ([name, device, level]) => {
-          const { page, context } = await openGame(browser, server, `seed=perf&quality=${level}`, device);
+          const { page, context } = await openGame(browser, server, `seed=perf&quality=${level}&test=quest`, device);
           await fewPixels(page);
-          let most = 0, memory = null, held = 0;
-          for (const view of ['start', 'grass', 'temple']) {
-            await place(page, VIEWS[view]);
+          const counts = []; let most = 0, memory = null, held = 0;
+          for (const view of ['start', 'grass', 'temple', ...Object.keys(INDOORS)]) {
+            if (INDOORS[view]) await placeIn(page, INDOORS[view]); else { await page.evaluate(() => { /** @type {any} */ (window).brushwild.state.player.room = null; }); await place(page, VIEWS[view]); }
             const { active } = await settle(page, { draw: 5 }); // jumping somewhere is sudden, so let the strokes settle to the limit first
-            most = Math.max(most, active);
+            counts.push(`${view} ${Math.round(active / 1000)}`); most = Math.max(most, active);
             held = await page.evaluate(() => { const { painter } = /** @type {any} */ (window).brushwild.shared; return Math.max(painter.splatsHeld / painter.pages / 1024, painter.full ? 2 : 0); });
             const now = await page.evaluate(() => { /** @type {any} */ (window).gc?.(); return /** @type {any} */ (window).brushwild.shared.memory(); });
             if (!memory || now.total > memory.total) memory = now;
           }
           const limit = name === 'computer' ? 1500000 : level === 3 ? 300000 : LIMITS.splats, mb = (b) => Math.round(b / 1e6);
-          row(`Most splats, ${name}`, most, limit, `${Math.round(most / 1000)}k of ${Math.round(limit / 1000)}k`);
+          row(`Most splats, ${name}`, most, limit, `${Math.round(most / 1000)}k of ${Math.round(limit / 1000)}k (${counts.join(', ')})`);
           row(`Room for strokes, ${name}`, held, 1, held > 1 ? 'ran out' : `${Math.round(held * 100)}% used`);
           row(`Memory, ${name}`, memory.total, name === 'computer' ? null : LIMITS.memory, `${mb(memory.total)} MB: pictures ${mb(memory.parts.textures)}, targets ${mb(memory.parts.targets)}, buffers ${mb(memory.parts.buffers)}, scripts ${mb(memory.parts.scripts)}, workers ${mb(memory.parts.workers)}`);
           await context.close();

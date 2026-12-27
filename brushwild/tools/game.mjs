@@ -50,4 +50,18 @@ export const place = (page, view) => page.evaluate((v) => {
   if (v.knife !== undefined) { core.state.things.knife.taken = v.knife; core.state.hands.right = v.knife ? 'knife' : null; }
 }, view);
 
+// Puts the player into the temple, or before its door: { room, u, v } in the temple's own directions, looking at to.
+export const placeIn = (page, view) => page.evaluate((view) => {
+  const core = /** @type {any} */ (window).brushwild, { island, inside } = core.shared.scene, p = core.state.player, at = inside.world(view.u, view.v), to = inside.world(...view.to), room = view.room ?? null;
+  Object.assign(p, { ...at, room, y: room ? inside.floorAt(room, at.x, at.z) : island.floor(at.x, at.z), yaw: Math.atan2(at.x - to.x, at.z - to.z), pitch: view.pitch ?? 0, vx: 0, vz: 0, dodge: null });
+  Object.assign(core.state, { awake: true }); core.setMode('play');
+}, view);
+// The heaviest looks: through the hall, out of the door, in from outside, down the stairs and across the floor below.
+export const INDOORS = {
+  hall: { room: 'hall', u: 0.6, v: 31, to: [0, 18] },
+  'out of the door': { room: 'hall', u: 0.2, v: 26, to: [0, 60] },
+  'in from outside': { u: 0.4, v: 42, to: [0, 20] },
+  'floor 1': { room: 'floor 1', u: 0.6, v: 4.2, to: [0, -13] },
+};
+
 export { startServer };
