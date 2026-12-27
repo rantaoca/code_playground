@@ -89,7 +89,7 @@ A first-person island survival game, painted with Gaussian splats. `PLAN.md` hol
 - **The temple's door gives the map its reason.** It asks for a word and shows where its letters are, so you copy its map onto leather. That works only in front of it.
 - **The door is drawn from the same lines as the map** (`src/quest/chart.js`, `door.js`), so what you copy is what you see. The knife follows those lines, in the leather and in the stone.
 - **Behind the closed door there is nothing.** The rooms are made when the last letter is on the map. Until then nobody can see or reach them (`tests/play.test.mjs` tries).
-- **Whatever can be read in the world can be read as text too,** with a button. The `?`, bars and hands may lie over a stone, but not over that text. While you look at writing, your hands sink out of the way.
+- **Whatever can be read in the world can be read as text too,** with a button. The `?`, bars and hands may lie over a stone, but not over that text. While you look at writing, your hands and the button sink out of the way.
 - **Nothing the quest needs can be lost.** The map stays where it fell and the game says where. Lost machine parts turn up in their niche.
 
 ## Bait and flight

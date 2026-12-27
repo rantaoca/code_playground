@@ -112,6 +112,8 @@ kbd:empty { display: none; }
 /* On a phone it sits by the right thumb, so the left one can walk. */
 body[data-using=touch] #prompt { left: auto; right: calc(20px + var(--right)); transform: none; bottom: calc(19% + var(--bottom)); min-height: 46px; padding: 0 16px; font-size: 15px; }
 body[data-using=touch] #prompt small { font-size: 13px; }
+/* Before writing on a door or wall it keeps to the bottom, out of the lines. */
+body #prompt.low, body[data-using=touch] #prompt.low { bottom: calc(16px + var(--bottom)); }
 /* While the map is raised, the button stands above it, or beside it on a wide screen. */
 body.reads #prompt, body.reads[data-using=touch] #prompt, body #prompt.holds, body[data-using=touch] #prompt.holds { bottom: calc(58% + var(--bottom)); }
 /* What you make by holding it fills it from the left. */

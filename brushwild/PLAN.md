@@ -119,9 +119,9 @@ From step 5:
 - A new room is only numbers there: `stones.js` builds its walls, floor and steps from them, and `chamber.js` paints what lies in it. Never let two surfaces lie in the same place, or they flicker.
 - Stone drawn by `stone.glsl` is a mesh with its light in its corners. The door is one that also moves, so the shaders use the model's own matrix.
 - To let people do something at a place: `core.get('things').add({ targets(offer) { … } })`. `offer(what, x, z, reach, { label, act, holds, gain })` puts a button on the screen. `holds: true` makes it one you hold, and `gain` lets something large win against a thing that lies at your feet.
-- Speed at the end of step 5, all measured in one run on the slowed processor, main thread without and with drawing calls: walking on the island 2.8 and 7.1 ms, six boars 6.0 ms with them in their first second, a fight 0.8 and 4.1 ms, walking in the temple 0.6 and 4.4 ms, looking out of its door 0.4 and 4.9 ms. Ready to walk after 9.7 s of 10, so little room is left there. 270,000 of 300,000 splats at the starting level, 195 MB on a phone and 247 MB on a computer. In a slow hour earlier in this step the same code was over with three rows (10.1 s, 8.1 ms, 8.4 ms).
+- Speed at the end of step 5, all measured in one run on the slowed processor, main thread without and with drawing calls: walking on the island 2.8 and 7.1 ms, six boars 6.0 ms with them in their first second, a fight 0.8 and 4.1 ms, walking in the temple 0.6 and 4.4 ms, looking out of its door 0.4 and 4.9 ms. Ready to walk after 9.7 s of 10, so little room is left there. 270,000 of 300,000 splats at the starting level, 195 MB on a phone and 247 MB on a computer. In a slow hour earlier in this step, before the rooms were solid, three rows were over (10.1 s, 8.1 ms, 8.4 ms).
 - `?test=quest` starts the quest and its scenery anew at each jump, and workers build that in real time. A tool with a made-up clock has to wait for `core.get('scenery').ready`.
-- `tests/play.test.mjs` plays the quest with real buttons but without a browser, in under a second. `tools/whole.mjs` does it in the browser on five islands. A whole game took the tester 7 to 25 minutes of game time. Most of that is hunting for the part.
+- `tests/play.test.mjs` plays the quest with real buttons but without a browser, in under a second. `tools/whole.mjs` does it in the browser on five islands. A whole game took the tester 6 to 32 minutes of game time. Most of that is hunting for the part.
 - All three sheets (leather, map in the hand, map on the altar) share one shape. Never change its `drawRange`: once, that made the map vanish from the hand.
 
 ## Decisions
@@ -176,6 +176,7 @@ From step 5:
 
 - Step 4: the water in the cupped hands looks a little like a flat plate. For step 6.
 - Step 5: the cloth over the machine is painted with splats, so its edges are soft while all stone around it is sharp.
+- Step 5: on a phone on its side, the one line about copying the map lies over the door's first line for 5 seconds. While you copy on an upright phone, the button covers a word of the door's last line.
 - Step 5: on an upright phone, wall texts are wider than the picture when you stand close. The button shows them whole.
 
 ### Running without me

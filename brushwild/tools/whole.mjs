@@ -26,6 +26,7 @@ async function whole(browser, server, seed) {
     if (last.quest.id !== was.quest.id) { times.push(`${last.quest.id} ${(last.clock / 60).toFixed(0)}`); since = last.clock; }
     if (last.clock > LONGEST * 60) fail(`still at "${last.quest.text}" after ${LONGEST} minutes`);
     if (last.clock - since > 30 * 60) fail(`30 minutes at "${last.quest.text}"`);
+    if (last.quest.id === 'end') break; // the card shows once, so not after a reload
     if (last.clock > next || last.fighting && Math.random() < 0.05 || last.room && Math.random() < 0.12 || last.doing && Math.random() < 0.15) {
       next = last.clock + 60 + Math.random() * 150; all.reloads++;
       const before = await facts();

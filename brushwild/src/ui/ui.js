@@ -128,7 +128,7 @@ export default {
         const works = state.mode === 'play' && shared.doing?.what === 'score' && !shared.doing.made, things = core.get('things'), near = state.mode === 'play' && !shared.taking && (!shared.doing || works) ? things?.near : null;
         const name = works ? showing ?? 'Copy the map' : near ? near.label ?? TOUCH[near.what](near.thing && near.what !== 'knife' ? things.nameOf(near.thing) : '') : null;
         if (name !== showing) {
-          showing = name; prompt.hidden = !name; prompt.classList.toggle('holds', Boolean(near?.holds || works));
+          showing = name; prompt.hidden = !name; prompt.classList.toggle('holds', Boolean(near?.holds || works)); prompt.classList.toggle('low', Boolean(shared.reads) && !near?.holds && !works);
           if (name) {
             const food = near?.holds || works ? 'Hold' : near.thing?.kind === 'food' && state.known[near.thing.of] ? core.files['data/foods.json'][near.thing.of].says : near.more ?? '', [title, more] = prompt.lastElementChild.children;
             title.textContent = name; more.textContent = food; prompt.querySelector('kbd').textContent = NAMES[shared.using].touch;
