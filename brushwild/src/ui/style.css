@@ -119,6 +119,7 @@ body.reads #prompt:not(.holds), body.reads[data-using=touch] #prompt:not(.holds)
 body #prompt.holds, body[data-using=touch] #prompt.holds { bottom: calc(16px + var(--bottom)); min-height: 52px; }
 /* A line of text keeps off the writing too: above the button, or beside the door on a wide screen. */
 body.writes #say { top: auto; bottom: calc(78px + var(--bottom)); }
+body.writes.reads #say { display: none; }
 /* What you make by holding it fills it from the left. */
 #prompt { overflow: hidden; }
 #prompt i { position: absolute; inset: 0; background: var(--ink); opacity: 0.22; transform: scaleX(0); transform-origin: left; }

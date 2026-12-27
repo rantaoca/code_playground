@@ -207,7 +207,10 @@ export async function player([place, hunts, quest = false]) {
       if (state.mode !== 'play') c.setMode('play');
       lowest = p.health;
       const until = state.clock + seconds;
-      for (let n = 0; state.clock < until && n < 4000; n++) { c.frame(now += 33.4); if (n % 12 === 0) await new Promise((r) => { setTimeout(r, 0); }); }
+      for (let n = 0; state.clock < until && n < 4000; n++) {
+        const waits = c.get('fight').now?.waiting; if (waits) input.press(waits.ask, now, waits.ask === 'dodge' ? { x: 1, z: 0 } : null); // the practice stands still until then
+        c.frame(now = Math.max(now, c.lastTime) + 33.4); if (n % 12 === 0) await new Promise((r) => { setTimeout(r, 0); });
+      }
       const told = { ...facts(), lowest, stuck: walks, doing: shared.doing?.what ?? null, goal: goal && { ...goal, steps: way?.points?.length ?? null, at }, near: things.near?.what ?? null, fighting: Boolean(c.get('fight').now), count: { ...count } };
       for (const name in count) count[name] = 0;
       return told;

@@ -97,8 +97,11 @@ export default {
         if (!rig.act && me.lies < lies + fades) { rig.play('beaten', { fade: 0.001 }); rig.act.t = 10; } // found lying after a reload
         rig.gone = clamp((me.lies - lies) / fades);
         if (!me.gave && me.lies > lies) { me.gave = true; core.emit('leaves', this); }
-        if (me.lies < back || this.far < 40) return;
-        renew(this, me.born ?? me.home);
+        if (me.lies < back) return;
+        // Not where you could see it appear.
+        const home = me.born ?? me.home, dx = home.x - state.player.x, dz = home.z - state.player.z, far = Math.hypot(dx, dz), { yaw } = state.player;
+        if (far < 18 || (far < 40 && -dx * Math.sin(yaw) - dz * Math.cos(yaw) > far * 0.2)) return;
+        renew(this, home);
       }
 
       // Builds what is missing, a piece at a time. False while it isn't there yet.

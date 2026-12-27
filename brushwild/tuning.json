@@ -26,7 +26,7 @@
     "etch": { "long": 3.1, "cuts": [0.75, 1.2, 1.65, 2.1], "done": 2.6 }, "door": 3.6,
     "give": { "long": 0.8, "gives": 0.38 }, "slab": 3.2, "carve": 3.4, "hum": 4.2
   },
-  "animals": { "lies": 0.7, "fades": 0.6, "back": 150 },
+  "animals": { "lies": 0.7, "fades": 0.6, "back": 60 },
   "bait": { "smells": 60, "arrives": 19, "wary": 5.5, "eats": 5, "stays": 60, "scorns": 14, "alone": 18, "from": [36, 50], "unseen": 30, "reach": 1.6 },
   "flee": { "far": 40, "tired": 0.86, "print": 1.5, "found": 8, "fades": 3 },
   "timing": { "parry": { "perfect": 130, "normal": 300 }, "dodge": { "perfect": 150, "normal": 360 }, "perfectAfter": 0.3, "normalAfter": 0.2, "touch": 1.2, "relaxed": 1.6 },

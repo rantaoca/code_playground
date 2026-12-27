@@ -157,7 +157,7 @@ export class Core {
     if (++this.beat % this.rest) return;
     const started = performance.now();
     if (this.slow) while (performance.now() - started < this.slow);
-    const real = this.lastDrawn ? Math.min(0.1, (now - this.lastDrawn) / 1000) : 1 / 60, dt = real * this.speed;
+    const real = this.lastDrawn ? Math.min(0.1, Math.max(0, now - this.lastDrawn) / 1000) : 1 / 60, dt = real * this.speed;
     this.lastDrawn = now;
     if (this.state.mode === 'play') {
       // Freezes and slow motion are taken off the time that has passed, not off the picture. So every step falls on the

@@ -38,6 +38,6 @@ void main() {
   c = mix(c, lit * deep, cut);
   c += glow * cut * shine;
   // What is just being cut is bright for a moment.
-  if (front > 0.99) c += vec3(1.0, 0.95, 0.8) * t.g * smoothstep(done - 0.05, done, t.b) * step(t.b, done) * step(done, 0.999) * 0.8;
+  if (front > 0.99) c += vec3(1.0, 0.95, 0.8) * t.g * smoothstep(done - 0.05, done, t.b) * step(t.b, done) * step(0.002, t.b) * step(done, 0.999) * 0.8;
   result = vec4(min(c, vec3(1.0)), 1.0);
 }

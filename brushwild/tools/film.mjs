@@ -29,9 +29,10 @@ async function stage(scene) {
   Object.assign(p, { health: 70, water: 60, vx: 0, vz: 0, dodge: null });
   const stand = (x, z, yaw, pitch = -0.1) => Object.assign(p, { x, z, y: island.floor(x, z), yaw, pitch, room: null }), at = (ahead, across, turn = 0, pitch) => { const q = island.place(ahead, across * island.side); stand(q.x, q.z, island.yaw - turn * island.side, pitch); };
   const hold = (kind, of) => { state.hands.left = { kind, of }; }, press = (action) => input.press(action, core.lastTime), fled = ['flee', 'fight', 'lost', 'bait'].includes(scene);
-  if (jump) { const goal = { copy: 'copy', carve: 'carve', engrave: 'totems', altar: 'altar', meats: 'offer 1', down: 'read 1', up: 'read 1', leave: 'altar' }[scene]; if (goal) jump.to(goal); }
+  const goal = { copy: 'copy', carve: 'carve', engrave: 'totems', altar: 'altar', meats: 'offer 1', down: 'read 1', up: 'read 1', leave: 'altar' }[scene];
+  if (goal) jump.to(goal); else at(20, 3, 0.1);
   if (!fled) for (const one of [...animals.list]) animals.remove(one);
-  core.setMode('play'); core.emit('changed'); at(20, 3, 0.1);
+  core.setMode('play'); core.emit('changed');
   const walk = (z = 1, x = 0) => { each = () => { input.z = z; input.x = x; }; };
   const palm = (high, far) => { const from = island.place(14, -3 * island.side), one = things.plants.filter((plant) => Boolean(plant.high) === high).sort((a, b) => Math.hypot(a.x - from.x, a.z - from.z) - Math.hypot(b.x - from.x, b.z - from.z))[0], to = high ? one : one.fruits[0], way = Math.atan2(island.start.x - one.x, island.start.z - one.z); stand(one.x + Math.sin(way) * far, one.z + Math.cos(way) * far, 0, -0.03); p.yaw = Math.atan2(p.x - to.x, p.z - to.z); };
   const indoors = (room, u, v, to) => { const a = inside.world(u, v), b = inside.world(...to); Object.assign(p, { ...a, room, y: inside.floorAt(room, a.x, a.z), yaw: Math.atan2(a.x - b.x, a.z - b.z), pitch: -0.05 }); };
@@ -87,6 +88,7 @@ export async function film({ options }) {
     let part = 0; const flush = () => { if (pictures.length) sheet(pictures.splice(0), row, path.join(OUT, `film-${scene}-${size}${part++ || scene === 'play' ? `-${part}` : ''}.png`)); };
     const take = async () => { const file = path.join(OUT, `film-${scene}-${size}.tmp.png`); await page.screenshot({ path: file, timeout: 90000 }); pictures.push(halved(PNG.sync.read(readFileSync(file)), wide, crop)); unlinkSync(file); if (pictures.length === most) flush(); };
     await page.evaluate((using) => /** @type {any} */ (window).brushwild.get('input').use(using), size === 'computer' ? 'keys' : 'touch');
+    if (quest) await page.addStyleTag({ content: '#jump { display: none !important; }' });
     await settle(page, { draw: false }); await still(page);
     if (scene === 'play') {
       await page.evaluate(stage, null); if (!options.text) { await page.evaluate(() => /** @type {any} */ (window).film(0)); await take(); }
@@ -97,8 +99,8 @@ export async function film({ options }) {
         const says = await page.evaluate(() => document.getElementById('say')?.classList.contains('on') ? document.getElementById('say').textContent : ''), line = `${last.quest.text}${says ? `  says: ${says}` : ''}`;
         if (line !== was) console.log(`${t.toFixed(0).padStart(5)} s  ${line}`); was = line;
         if (t < from || options.text) continue;
-        await page.evaluate(async () => { const core = /** @type {any} */ (window).brushwild; await /** @type {any} */ (window).brushwildStill(); core.drawing = false; }); await take();
         if (last.quest.id === 'end') break;
+        await page.evaluate(async () => { const core = /** @type {any} */ (window).brushwild; await /** @type {any} */ (window).brushwildStill(); core.drawing = false; }); await take();
       }
     } else {
       const every = Number(options.every ?? 0.2), long = Number(options.long ?? SCENES[scene]);

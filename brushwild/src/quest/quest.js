@@ -142,7 +142,8 @@ export default {
             const at = place(clamp(u, -1, 1), door.v), cuts = rules.missing(state).length, copies = q.looked && state.hands.left?.kind === 'leather' && !rules.mapExists(state);
             offer('door', at.x, at.z, 5.8, { y: door.y, gain: (copies || cuts) && state.hands.left ? 1.6 : 0, ...(copies ? { label: 'Copy the map', holds: true, act: score } : cuts ? { label: `Cut the letter${cuts > 1 ? 's' : ''} into the door`, act: etch } : { label: 'Look', act: look }) });
           }
-          if (Math.abs(u) < 4 && v > entrance.v && v < entrance.v + 7) { const at = place(entrance.u, entrance.v); offer('stone', at.x, at.z, 7.2, { y: entrance.y, label: 'Read the stone', act: () => text(book().entrance) }); }
+          // The stone over the door, only while you look up at it.
+          if (Math.abs(u) < 4 && v > entrance.v && v < entrance.v + 7) { const at = place(entrance.u, entrance.v), far = span(p.x - at.x, p.z - at.z), seen = Math.abs(turnTo(p.yaw, Math.atan2(p.x - at.x, p.z - at.z))) < 0.6 && Math.abs(Math.atan2(entrance.y - p.y - core.tuning.body.eyes, far) - p.pitch) < 0.38; if (seen) offer('stone', at.x, at.z, 7.2, { y: entrance.y, label: 'Read the stone', act: () => text(book().entrance) }); }
           return;
         }
         const { left } = state.hands, held = rules.heldPart(state, book()), takes = p.room === 'hall' ? rules.altarTakes(state, book()) : null;

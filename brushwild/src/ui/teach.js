@@ -38,7 +38,7 @@ export default {
         if (now && time > until) { now = null; rest = 0.7; arrow.hidden = true; shared.points = null; }
         if (state.mode !== 'play') return;
         if (now?.key === 'walk' && from && Math.hypot(p.x - from.x, p.z - from.z) > 1.5 && Math.abs(p.yaw - from.yaw) > 0.3) learned('walk');
-        if (state.hands.left?.kind !== had) { had = state.hands.left?.kind; if (had && shared.using === 'touch') teach('hand', HAND, 7); }
+        if (state.hands.left?.kind !== had) { had = state.hands.left?.kind; if (had && shared.using === 'touch' && core.get('things')?.does) teach('hand', HAND, 7); }
         calm = shared.foe || p.health <= 0 || p.veil > 0.2 ? 0 : calm + dt;
         if (calm > CALM) { if (p.water < HALF) teach('thirst', THIRST, 8, 'water'); if (p.health < HALF) teach('hurt', HURT, 9, 'health'); }
         const ask = core.get('ask');
