@@ -55,15 +55,6 @@ Checked on December 26, 2026 in a cloud session in Auto mode. Run every command 
 
 Kept short: what a later step needs and can't see at once in the code. How to add a zone, an animal, an attack pattern or a food is in `AGENTS.md`, with a guide for each.
 
-**Step 8, while it is being built** (remove this list when it is finished)
-
-- Done: the 900 m island with bay, ponds, trails and a meadow, far land in wide strokes, saves from the small island, `perf --only across`.
-- Done: the coast with cliffs, tide pools and mist.
-- Done: the sea turtle with its track, more boars around the island, and animals that never leave their zone.
-- Done: sea grapes and star kelp with Wader and the effect line.
-- Done: the boar's three other patterns.
-- Open: the whole quest again, pictures, numbers.
-
 **Checking**
 
 - `film` makes sheets of small pictures of anything that moves: `film eat,fight --size phone,side --every 0.15`, or `film play --minutes 8 --every 6` for a whole game with all its hints. The top of `tools/film.mjs` has the scenes and options. Look at whole movements this way: most faults with hands, maps and doors never showed in a single picture.
@@ -90,6 +81,7 @@ Kept short: what a later step needs and can't see at once in the code. How to ad
 - To hold something new: build it from `FigureShape.limb()`, add its `object` to `core.shared.figures`, and give the hand a pose (`POSES` in `src/player/hands.js`). `tests/hands.test.mjs` measures fingers against things, holes, wrists and sleeves at every moment, on three shapes of screen.
 - To let people do something at a place: `core.get('things').add({ targets(offer) { … } })`. `offer(what, x, z, reach, { label, act, holds, gain })` puts a button on the screen. `holds: true` makes it one you hold, and `gain` lets something large win against a thing at your feet.
 - `core.get('things')` also gives `lay()`, `plants`, `grown(id)`, `near` and `nameOf()`. `core.on('did', …)` hears every small moment. Eating moments (`moves` in the food's file) are heard by name, so `"bite"` needs an instrument called `bite`. A food's `effect` ends up in `state.player.effect`, and `did` says `effect` and `faded`.
+- Things are built once and copied for as many as can be seen at a time (`Copies`). Working out every copy by itself cost 0.5 s at the start.
 - To save something new: add it to `pack()` and `unpack()` in `src/save.js`, and call `core.emit('changed')` when it changes.
 - To add a sound: write it in `src/sound/instruments.js` and call `core.get('sound').play(name, { side, pitch, loud })`. All animals still share the boar's voice.
 - All three sheets (leather, map in the hand, map on the altar) share one shape. Never change its `drawRange`: once, that made the map vanish from the hand.
@@ -98,7 +90,7 @@ Kept short: what a later step needs and can't see at once in the code. How to ad
 
 - `core.get('animals')` gives `list`, `add()` and `remove()`. Each animal has `go()`, `stop()`, `face()`, `watch()`, `mood()`, `play()` and `flee()`. `rig.point(bone, [x, y, z])` tells where a spot on its body is.
 - `core.get('fight').begin(animal, { only: 'a pattern', gentle: true, practice: false })` starts a fight, and `now.end('away')` breaks it off. `core.on('fight', ({ name, detail, foe }) => …)` hears all of it.
-- `fight.setTempo()` changes the tempo from the next beat. Choosing other patterns below half health isn't built.
+- `fight.setTempo()` changes the tempo from the next beat. Which patterns an animal knows depends on how many of its kind you have won against (`state.won`, and `from` in the pattern). Choosing other patterns below half health isn't built.
 - In tall grass a small boar 5 m away is mostly hidden. In a fight the grass between you lies down, outside of fights it doesn't.
 
 **The temple**
@@ -170,6 +162,26 @@ Kept short: what a later step needs and can't see at once in the code. How to ad
 - Step 8: hands and things keep their strokes in 16-bit numbers. Two foods had cost 13 MB, and now cost 3.
 - Step 8: the carvings of the bait follow the list of floors in `data/quest.json`, and a test allows only floors whose animal lives in a finished zone. So nothing hints at an animal that doesn't exist yet.
 
+## The large island in numbers (step 8)
+
+Measured on December 27, 2026, in the headless browser. Before is the version with the small island, measured on the same day.
+
+| What | Limit | Before | Now |
+| --- | --- | --- | --- |
+| Ready to walk, slowed line and processor | 10 s, our goal 7.5 | 6.0 to 6.3 s | 6.4 s |
+| Main thread while walking, processor slowed 4x | 8 ms | 3.1 ms, with drawing 8.8 | 2.2 ms, with drawing 6.6 |
+| Six boars in tall grass, with drawing | 8 ms | 7.6 ms | 6.0 ms |
+| Splats, starting level | 300,000 | 263,000 | 259,000 |
+| Splats on a phone, upright and on its side | 500,000 | 297,000 and 429,000 | 278,000 and 423,000 |
+| Memory on a phone, upright and on its side | 400 MB, goal 300 | 193 and 206 MB | 197 and 214 MB |
+| Room for strokes, phone and computer | 100% | 68% and 46% | 88% and 93% |
+| Memory growth, minute 5 to 30 | 5% | 0.2% | GROWTH |
+| First download | 10 MB | 4.4 MB | 4.6 MB |
+| Straight across the island and back | no holes, no freeze | | 1.5 ms on average, worst picture 20 ms, no land missing within 45 m, 181 MB before and 186 after |
+| The whole game, five islands, played by the tester | about a quarter longer at most | 8 to 29 minutes | WHOLE |
+
+`perf --only across` is that walk, and part of every `perf`.
+
 ## The quality bar after step 6
 
 Measured on December 27, 2026, in a headless browser without a graphics card. Before means before step 6. Nothing here says how fast or how warm a real phone gets: that takes `?test=perf` on one.
@@ -197,6 +209,10 @@ Measured on December 27, 2026, in a headless browser without a graphics card. Be
 
 ## Problems left open
 
+- Step 8: the large island has not been on a real phone yet. `?test=perf` there walks from the beach to the door and on into the meadow.
+- Step 8: room for strokes on a computer is 93% used. The next zone replaces meadow instead of adding to it, but look at that row first.
+- Step 8: how the three new patterns feel in the hand is untested. The tests only show that each can be answered in time without losing health.
+- Step 8: the meadow is a stand-in made of what exists, so far from the shore it repeats itself. From the beach the sea ends in a crisp line in front of the mist.
 - Two rows of `perf` sit right at our own limit of 8 ms: turning, and the first second with six boars near you, both with drawing calls. In a good hour they take 7.3 and 7.4 ms, in a slow one up to 9.5 and 11.6. Measured in turns, step 5 took as long (8.3 to 11.6 and 8.0 to 12.4). Nearly half of it is Spark reading distances back from the graphics card, which goes through another process here. The plan's budget is without drawing, and there it is 3.2 ms at most.
 - Step 6: once, with about 16 pages running on this computer, a double tap on the left hand didn't open its menu in the tap test. More than 100 further double taps all worked, also with the page slowed 14 times, so the cause isn't known. The likeliest one is that the tester's two taps came more than 0.42 s apart. The test now measures that and says so.
 - Checked again after step 6, in turns with step 5 and three times each: walking 3.3 ms against 3.6, six boars with drawing 9.8 ms against 9.2 in the first second and 7.8 against 8.0 later. That is the same within the noise of this computer.

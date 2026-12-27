@@ -229,8 +229,9 @@ test('things are cheap to draw: a coconut once had more discs than ten boars', (
     const discs = (fine) => addThing(new FigureShape(), 0, shape, colours, fine).discs.length / 16;
     assert.ok(discs(1) < 4000, `${name} in the hand: ${discs(1)} discs`); assert.ok(discs(0.55) < 2000, `${name} on the ground: ${discs(0.55)} discs`);
   }
-  const one = addThing(new FigureShape(), 0, foods.coconut.shape, foods.coconut.colours), n = one.discs.length, limbs = one.limbs.length / 16; one.repeat(3);
-  assert.equal(one.discs.length, 3 * n); assert.equal(one.discs[2 * n + 7], 2); assert.equal(one.discs[2 * n + 15], one.discs[15] + 2 * limbs);
+  const one = addThing(new FigureShape(), 0, foods.coconut.shape, foods.coconut.colours), n = one.discs.length, limbs = one.limbs.length / 16, all = one.repeat(3).packed(), at = (i) => THREE.DataUtils.fromHalfFloat(all.discs[i]);
+  assert.equal(all.discs.length, 3 * n); assert.equal(all.limbs.length, 3 * 16 * limbs);
+  for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { const want = i % 16 === 7 ? k : i % 16 === 15 && one.discs[i] >= 0 ? one.discs[i] + k * limbs : one.discs[i]; if (Math.abs(at(k * n + i) - want) > 0.0005 * Math.max(1, 2 * Math.abs(want))) assert.fail(`disc ${i} of copy ${k}: ${at(k * n + i)} instead of ${want}`); }
 });
 
 // Making the map, holding it up and cutting a letter into it, with the real lines of a real map.

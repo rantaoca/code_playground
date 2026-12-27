@@ -15,7 +15,7 @@ const FINEST = 0.0005;
 
 // Shapes are given in the space of a bone, in metres.
 export class FigureShape {
-  constructor() { this.discs = []; this.limbs = []; }
+  constructor() { this.discs = []; this.limbs = []; this.times = 1; }
 
   // A limb from a to b, with its own radius at each end and round caps. flat below 1 squashes it along the direction `up`.
   // paint(t, angle) gives the colour at t (0 to 1 along the limb). A radius of 0 ends in a clean point.
@@ -78,14 +78,21 @@ export class FigureShape {
     return this;
   }
 
-  // The same thing again on the next bones, so that `times` of them can be drawn at once. Call it when bone 0 is complete.
-  repeat(times) {
-    const discs = [...this.discs], { limbs } = this, each = limbs.length / 16, one = [...limbs];
+  // The same thing again on the next bones, so that `times` of them can be drawn at once. For a thing with one bone.
+  repeat(times) { this.times = times; return this; }
+
+  // The discs and limbs as the graphics card gets them. The discs are numbers of 16 bits: exact to a quarter of a
+  // millimetre in things this small, in half the memory. One copy is worked out, the others are copies of the result.
+  packed() {
+    const { discs, limbs, times } = this, n = discs.length, m = limbs.length, half = new Uint16Array(n * times), rods = new Float32Array(Math.max(16, m * times)), { toHalfFloat } = THREE.DataUtils;
+    for (let i = 0; i < n; i++) half[i] = toHalfFloat(discs[i]);
+    rods.set(limbs);
     for (let bone = 1; bone < times; bone++) {
-      for (let i = 0; i < discs.length; i++) this.discs.push(i % 16 === 7 ? bone : i % 16 === 15 && discs[i] >= 0 ? discs[i] + each * bone : discs[i]);
-      for (const x of one) limbs.push(x);
+      const at = n * bone, own = toHalfFloat(bone);
+      half.copyWithin(at, 0, n); rods.copyWithin(m * bone, 0, m);
+      for (let i = 0; i < n; i += 16) { half[at + i + 7] = own; if (discs[i + 15] >= 0) half[at + i + 15] = toHalfFloat(discs[i + 15] + m / 16 * bone); }
     }
-    return this;
+    return { discs: half, limbs: rods };
   }
 
   // One loose disc. `radius` is its size along the direction `along`, `across` its size the other way.
@@ -97,8 +104,7 @@ export class FigureShape {
 
 export class Figure {
   constructor(shape, boneCount, { vertex, fragment }) {
-    // Numbers of 16 bits. They are exact to a quarter of a millimetre in things this small, and take half the memory.
-    const data = Uint16Array.from(shape.discs, THREE.DataUtils.toHalfFloat), buffer = Object.assign(new THREE.InstancedInterleavedBuffer(data, 16), { isFloat16BufferAttribute: true });
+    const { discs: data, limbs } = shape.packed(), buffer = Object.assign(new THREE.InstancedInterleavedBuffer(data, 16), { isFloat16BufferAttribute: true });
     const geometry = this.geometry = new THREE.InstancedBufferGeometry();
     geometry.setAttribute('corner', corners);
     ['place', 'facing', 'along', 'tint'].forEach((name, i) => geometry.setAttribute(name, new THREE.InterleavedBufferAttribute(buffer, 4, i * 4)));
@@ -107,7 +113,7 @@ export class Figure {
     this.bones = Array.from({ length: boneCount }, () => new THREE.Matrix4());
     this.sun = new THREE.Vector3(0, 1, 0);
     // The limbs themselves, four texels each, for the light.
-    this.limbs = new THREE.DataTexture(new Float32Array(shape.limbs.length ? shape.limbs : 16), 4, Math.max(1, shape.limbs.length / 16), THREE.RGBAFormat, THREE.FloatType);
+    this.limbs = new THREE.DataTexture(limbs, 4, limbs.length / 16, THREE.RGBAFormat, THREE.FloatType);
     this.limbs.needsUpdate = true;
     this.material = new THREE.RawShaderMaterial({
       glslVersion: THREE.GLSL3, vertexShader: vertex, fragmentShader: fragment, side: THREE.DoubleSide, defines: { BONES: boneCount },
