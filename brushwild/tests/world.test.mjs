@@ -104,6 +104,25 @@ test('walls stop you, and you can always walk away from them', () => {
   }
 });
 
+test('the coast has cliffs that stop you from both sides, and tide pools you can wade into and out of', () => {
+  for (const seed of ['cliffs', 'pools', 'coast']) {
+    const s = scene(seed), { island } = s, walker = makeWalker(s, () => tuning), points = island.shoreline(4).filter(({ x, z }) => island.cliffAt(x, z) > 0.9);
+    const go = (x, z, tx, tz, seconds) => { const p = { ...newPlayer(island), x, z, y: island.floor(x, z) }; for (let i = 0; i < seconds * 60; i++) { p.yaw = Math.atan2(p.x - tx, p.z - tz); walker.step(p, 1 / 60, { x: 0, z: Math.hypot(p.x - tx, p.z - tz) > 1 ? 1 : 0 }, null); } return p; };
+    assert.ok(points.length > 20, `${seed}: cliffs`);
+    for (let i = 3; i < points.length - 3; i += 9) {
+      const { x, z } = points[i], l = Math.hypot(x, z), at = (f) => island.ashore(x / l, z / l, f), sea = at(-14), top = at(26);
+      const below = go(sea.x, sea.z, top.x, top.z, 12); assert.ok(island.height(below.x, below.z) < 6, `${seed}: nobody runs up a cliff, but ${island.height(below.x, below.z)}`);
+      const { x: bx, z: bz } = below; assert.ok([0, 1, 2, 3, 4, 5, 6, 7].some((k) => { const w = k * Math.PI / 4, p = go(bx, bz, bx + 30 * Math.cos(w), bz + 30 * Math.sin(w), 4); return Math.hypot(p.x - bx, p.z - bz) > 6; }), `${seed}: stuck below a cliff`);
+    }
+    assert.ok(island.shelves.length >= 6, `${seed}: shelves`);
+    for (const shelf of island.shelves) for (const pool of shelf.pools) {
+      const out = Math.hypot(pool.x, pool.z), land = island.ashore(pool.x / out, pool.z / out, 16), p = go(pool.x, pool.z, land.x, land.z, 16);
+      assert.ok(island.waterAt(pool.x, pool.z) > island.floor(pool.x, pool.z), `${seed}: a pool without water`);
+      assert.ok(Math.hypot(p.x - land.x, p.z - land.z) < 6, `${seed}: stuck in a pool`);
+    }
+  }
+});
+
 test('swimming far out leads into mist and back to the shore', () => {
   const s = scene('mist'), { island } = s, walker = makeWalker(s, () => tuning), p = newPlayer(island);
   p.yaw += Math.PI;

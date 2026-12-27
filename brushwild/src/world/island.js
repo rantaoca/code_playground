@@ -39,6 +39,8 @@ export function makeIsland(seed, spec, specs = []) {
   // Metres inland from the waterline. Negative out at sea. Where the coast runs slantwise, the way to it is shorter than the way
   // straight out from the middle: lean says by how much.
   const inland = (x, z) => { const way = wayOf(x, z); return (read(shore, way) - Math.sqrt(x * x + z * z)) / read(lean, way); };
+  // Points along the waterline all round the island, about so many metres apart.
+  const shoreline = (step) => { const list = []; let w = 0; while (w < TAU) { const ux = Math.cos(angle + w), uz = Math.sin(angle + w), way = w / TAU * WAYS, r = read(shore, way); list.push({ x: ux * r, z: uz * r }); w += step / (r * read(lean, way)); } return list; };
   // The place in the direction (ux, uz) from the middle that lies this many metres inland.
   const ashore = (ux, uz, far) => { const way = wayOf(ux, uz), r = read(shore, way) - far * read(lean, way); return { x: ux * r, z: uz * r }; };
 
@@ -132,7 +134,7 @@ export function makeIsland(seed, spec, specs = []) {
       y = mix(y, d < 46 ? mix(wall, top, smooth(12, 40, d)) : mix(top, y, smooth(46, 84, d)), c);
     }
     const flat = shelfAt(x, z, d);
-    if (flat > 0) y = mix(y, 0.5 + 0.16 * fine(x * 0.5, z * 0.5) + 0.1 * fine(x * 1.3, z * 1.3), flat);
+    if (flat > 0) y = mix(y, 0.8 + 0.22 * fine(x * 0.4, z * 0.4) + 0.12 * fine(x * 1.3, z * 1.3), flat);
     y = zones.height(x, z, y);
     return r < 90 ? mix(temple.base, y, smooth(temple.foot + 8, 88, r)) : y;
   };
@@ -150,7 +152,7 @@ export function makeIsland(seed, spec, specs = []) {
       if (p < 2) y = mix(level - 1.1, y, smooth(-5, 2, p));
     }
     const tide = tideEdge(x, z);
-    return tide < 0.25 ? mix(y - 0.62, y, smooth(-1.1, 0.25, tide)) : y;
+    return tide < 0.5 ? mix(Math.min(y, TIDE) - 0.5, y, smooth(-1, 0.35, tide)) : y;
   };
   // How high the water stands here, -100 where there is none.
   const waterAt = (x, z) => { const d = inland(x, z); return d < 12 && d > -9 && tideEdge(x, z) < 0 ? TIDE : d < 6 ? 0 : pondEdge(x, z) < 1 ? poolAt(x, z).level : zones.water(x, z); };
@@ -219,7 +221,7 @@ export function makeIsland(seed, spec, specs = []) {
 
   return {
     seed, spec, half, start, out, right, side, sun, pond, pools, shelves, zones, temple, path, trails, place, spot,
-    coast, ashore, inland, height, floor, normal, pondEdge, poolAt, waterAt, tideEdge, shelfAt, toPond, pathGap, cliffAt, patchNoise, fine,
+    coast, ashore, shoreline, inland, height, floor, normal, pondEdge, poolAt, waterAt, tideEdge, shelfAt, toPond, pathGap, cliffAt, patchNoise, fine,
     yaw: Math.atan2(out.x, out.z), // looking inland from the start
     knife: { ...knifeAt, y: height(knifeAt.x, knifeAt.z), yaw: Math.atan2(-out.z, out.x) + 0.3 },
   };
@@ -240,13 +242,13 @@ function makeGrid(cell) {
 }
 
 // Where the rocky shelves lie: { x, z, pools: [{ x, z, radius }] }, a stone's throw long, with steps between them of about 170 m.
-export const TIDE = 0.36; // how high the water stands in their pools
+export const TIDE = 0.45; // how high the water stands in their pools
 function makeShelves({ random, side, angle, ashore, crag, avoid }) {
   const list = [], add = (w) => {
     const ux = Math.cos(angle + w), uz = Math.sin(angle + w), at = ashore(ux, uz, 1.5), next = ashore(Math.cos(angle + w + 0.01), Math.sin(angle + w + 0.01), 1.5), l = Math.hypot(next.x - at.x, next.z - at.z), along = { x: (next.x - at.x) / l, z: (next.z - at.z) / l };
     if (crag(at.x, at.z) > 0 || list.some((one) => Math.hypot(one.x - at.x, one.z - at.z) < 90)) return;
     const inwards = { x: along.z, z: -along.x }, way = inwards.x * ux + inwards.z * uz > 0 ? -1 : 1, pools = [];
-    for (let k = -1.5; k < 2; k++) { const a = k * 7 + (random() - 0.5) * 3, b = (random() - 0.35) * 5; pools.push({ x: at.x + along.x * a + inwards.x * way * b, z: at.z + along.z * a + inwards.z * way * b, radius: 1.5 + 1.4 * random() }); }
+    for (let k = -1.5; k < 2; k++) { const a = k * 7 + (random() - 0.5) * 3, b = (random() - 0.35) * 5; pools.push({ x: at.x + along.x * a + inwards.x * way * b, z: at.z + along.z * a + inwards.z * way * b, radius: 1.9 + 1.7 * random() }); }
     list.push({ ...at, pools });
   };
   add(-side * 0.4);

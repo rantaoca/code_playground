@@ -41,14 +41,15 @@ export function landSource(scene, tiers) {
         const p = island.pondEdge(x, z);
         if (p < -1.2) return;
         const fine = island.fine(x * 0.35, z * 0.35), broad = island.patchNoise(x * 0.05, z * 0.05), gap = island.pathGap(x, z);
-        const cliff = island.cliffAt(x, z);
+        const cliff = island.cliffAt(x, z), shelf = island.shelfAt(x, z, d);
+        if (cliff > 0.3 && slope > 0.32 && d > -3 && d < 22) return; // the face of a cliff: coast.js
         const dark = size < 6 ? shade(x, z) : 0;
         const light = (n.x * island.sun.x + n.y * island.sun.y + n.z * island.sun.z) - island.sun.y;
         const paved = 1 - smooth(-3, 3.5, wall - temple.foot + fine * 2);
         const near = wall < temple.foot + 12 ? temple.local(x, z) : null, step = near ? (1 - smooth(2, 2.8, Math.abs(near.u) + fine * 0.6)) * (1 - smooth(temple.porch.out + 4, temple.porch.out + 7, near.v + fine)) * smooth(temple.porch.out - 2, temple.porch.out - 1, near.v) : 0; // bare ground before the door
         const path = Math.max(d > 7 ? (1 - smooth(1.05, 1.9, gap + fine * 0.55)) : 0, paved, step);
-        const grass = smooth(19, 30, d + fine * 6 + broad * 5) * (1 - path) * smooth(0.1, 1.1, p + fine * 0.5) * grows;
-        const rocky = Math.max(smooth(0.22, 0.4, slope), cliff * (1 - smooth(9, 15, d + fine * 3)), stony * (1 - path));
+        const grass = smooth(19, 30, d + cliff * 14 + fine * 6 + broad * 5) * (1 - path) * smooth(0.1, 1.1, p + fine * 0.5) * grows;
+        const rocky = Math.max(smooth(0.22, 0.4, slope), cliff * (1 - smooth(5, 9, d + fine * 3)), stony * (1 - path), smooth(0.25, 0.6, shelf + fine * 0.2));
 
         // Strokes on slopes and beaches run level, along the contour.
         let dx = -n.z, dz = n.x;
@@ -59,8 +60,13 @@ export function landSource(scene, tiers) {
 
         if (blades && (rocky > 0.4 || random() > grass || path > 0.3)) return;
         if (random() < rocky) {
-          const tone = mixColour(light > 0.02 ? c.rockSun : c.rock, c.rockShade, clamp(0.25 - light * 1.6 + fine * 0.3));
-          brush.colour(random() < 0.16 ? mixColour(tone, c.moss, 0.55) : tone).shift(random.bell() * 0.05, random.bell() * 0.02);
+          let tone = mixColour(light > 0.02 ? c.rockSun : c.rock, c.rockShade, clamp(0.25 - light * 1.6 + fine * 0.3));
+          if (shelf > 0.2) { // dark, wet rock with weed on it, and pale where barnacles sit
+            const wet = 1 - smooth(-3, 6, d + broad * 3); tone = mixColour(mixColour(c.rockShade, c.rock, clamp(0.35 + fine * 0.6 + light * 2)), c.shadow, 0.35 * wet);
+            if (random() < 0.3 && broad + fine > 0.1) tone = mixColour(tone, c.shadowGreen, 0.65); else if (random() < 0.1) tone = mixColour(tone, c.shell, 0.6);
+            const edge = island.tideEdge(x, z); if (edge < 0) tone = mixColour(tone, c.sandWarm, 0.45); else if (edge < 0.5 && random() < 0.6) tone = mixColour(tone, c.shadow, 0.5);
+          }
+          brush.colour(shelf < 0.2 && random() < 0.16 ? mixColour(tone, c.moss, 0.55) : tone).shift(random.bell() * 0.05, random.bell() * 0.02);
           // Down the face, with some level ledges. Where the ground ends above it, a stroke slides down, or seen from behind it
           // would stand over the edge like a ghost.
           const falls = random() < 0.62, l = Math.hypot(n.x, n.z), up = falls ? long * 0.8 : width, over = l > 0.3 ? y + l * up - island.height(x - n.x / l * n.y * up, z - n.z / l * n.y * up) : 0;
@@ -146,11 +152,11 @@ export function seaSource(scene, tiers) {
         const deep = -d + band;
         let tone = mixColour(c.seaShallow, c.sea, smooth(2, 20, deep));
         tone = mixColour(tone, c.seaDeep, smooth(17, 62, deep));
-        tone = mixColour(tone, c.seaFar, smooth(70, 230, -d) * 0.75);
         const mood = random();
         if (mood < 0.09) tone = mixColour(tone, c.foam, size > 8 ? 0.4 : 0.65); // Bare paper between strokes: sparkle.
         else if (mood > 0.82) tone = mixColour(tone, c.seaDeep, 0.35);
         else if (mood > 0.7) tone = mixColour(tone, c.seaShallow, 0.4);
+        tone = mixColour(tone, c.foam, smooth(48, 120, -d + band) * 0.8); // the mist lies low on the water: coast.js
         const alpha = mix(0.35, 1.2, smooth(-0.8, 5, -d));
         const lean = (random() - 0.5) * 0.24;
         brush.colour(tone).shift(random.bell() * 0.025);

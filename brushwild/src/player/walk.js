@@ -23,7 +23,9 @@ export function makeWalker(scene, tuning) {
   // Can the body stand at (x, z), coming from height y? (fx, fz) is the way it is heading.
   const open = (x, z, y, fx, fz) => {
     const { reach, climb, step } = tuning().body;
-    return island.floor(x + fx * reach, z + fz * reach) - y < reach * climb + step;
+    if (island.floor(x + fx * reach, z + fz * reach) - y > reach * climb + step) return false;
+    // Sliding along the face of a cliff would take you up it bit by bit.
+    return !(island.cliffAt(x, z) > 0.2 && island.floor(x, z) > y + 0.02 && island.normal(x, z).y < 0.55);
   };
   // Trunks and rocks are round pillars: get pushed out of them.
   const pushed = { x: 0, z: 0 };

@@ -35,6 +35,7 @@ export function makeScene(seed, spec, zones, quest = { floors: [], word: '' }) {
       const p = island.pondEdge(x, z);
       chance *= smooth(rule.pond[0], rule.pond[0] + 0.5, p) * (1 - smooth(rule.pond[1] - 1, rule.pond[1], p));
     } else if (island.pondEdge(x, z) < (rule.solid ? 2.5 : 1)) return 0;
+    if (rule.shelf) { if (island.tideEdge(x, z) < 1.1) return 0; chance *= smooth(0.3, 0.7, island.shelfAt(x, z, d)); }
     if (!rule.path && island.pathGap(x, z) < (rule.pathGap ?? 1.4)) return 0;
     if (Math.max(Math.abs(temple.local(x, z).u), Math.abs(temple.local(x, z).v)) < temple.foot + (rule.templeGap ?? 2)) return 0;
     { const { u, v } = temple.local(x, z), ahead = v - temple.porch.out; if (!rule.path && ahead > -1 && ahead < 8 && Math.abs(u) < 2.1 + ahead * 0.1) return 0; } // nothing hides what is carved in the door

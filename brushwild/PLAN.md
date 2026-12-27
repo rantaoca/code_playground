@@ -58,7 +58,8 @@ Kept short: what a later step needs and can't see at once in the code. How to ad
 **Step 8, while it is being built** (remove this list when it is finished)
 
 - Done: the 900 m island with bay, ponds, trails and a meadow, far land in wide strokes, saves from the small island, `perf --only across`.
-- Open: coast (cliffs, tide pools, mist), turtle, sea grapes and star kelp with effects, the boar's other patterns, zone borders for animals, the whole quest again, pictures, numbers.
+- Done: the coast with cliffs, tide pools and mist.
+- Open: turtle, sea grapes and star kelp with effects, the boar's other patterns, zone borders for animals, the whole quest again, pictures, numbers.
 
 **Checking**
 
