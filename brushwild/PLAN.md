@@ -102,7 +102,7 @@ From step 4:
 - To save something new: add it to `pack()` and `unpack()` in `src/save.js`, and call `core.emit('changed')` when it changes. The ending needs counts of drinking and of putting things down: those aren't kept yet.
 - The test helper `life()` in `tests/life.mjs` gives you a real island with animals and without a browser, about 200 times faster than real time.
 - `shots` makes 203 pictures and takes about 17 minutes. Its four parts (`--only survive`, `island`, `animals`, `fight`) cover all of it, and each can run on its own.
-- `tools/stay.mjs` holds the tester that stays alive. Its player can be taught the quest in step 5.
+- `tools/stay.mjs` holds the tester that stays alive. Its player can be taught the quest in step 5. It plans with a person's limits: animals never go onto the cliffs, so `mover.free()` finds no way down from there.
 - The speed of the computer that runs the checks changes from hour to hour. The same walk took 1.5 ms and 3.8 ms per picture. In a quick hour every `perf` row passed (6.5 ms while turning, 6.6 ms with six boars). In a slow one those two rows went over 8 ms, and so did the code of step 3. Measured in turns, four times each: turning took 8.8 ms in step 3 and 8.5 ms now, six boars 9.6 and 9.9 ms in their first second, and 6.8 and 7.7 ms after ten. To judge a change, always measure old and new in turns: `git archive` puts an old version in another folder.
 - Part of that last difference is the check itself. It holds the quality level, and then the detail jumps at once and land is planned again. The rest is two more drawing calls, for coconuts and their stars.
 - Seen from 15 m on an upright phone, a coconut is only a few pixels wide. Its star of light is what you notice.

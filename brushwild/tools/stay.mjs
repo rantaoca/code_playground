@@ -8,9 +8,17 @@ const SEEDS = ['stay 1', 'stay 2', 'stay 3', 'stay 4'], SLICE = 6; // seconds of
 
 // Runs in the page. brushwildBot.run(seconds) plays that long and tells what happened.
 export async function player([place, hunts]) {
-  const w = /** @type {any} */ (window), c = w.brushwild, { state, shared } = c, p = state.player, { island } = shared.scene, { Way } = await import(`${place}src/animals/way.js`), things = c.get('things'), input = c.get('input'), animals = c.get('animals'), { mover } = animals;
+  const w = /** @type {any} */ (window), c = w.brushwild, { state, shared } = c, p = state.player, { island } = shared.scene, { Way } = await import(`${place}src/animals/way.js`), things = c.get('things'), input = c.get('input'), animals = c.get('animals');
   const random = Math.random, far = (a) => Math.hypot(a.x - p.x, a.z - p.z), turned = (a) => { const d = Math.atan2(-(a.x - p.x), -(a.z - p.z)) - p.yaw; return Math.atan2(Math.sin(d), Math.cos(d)); };
-  const count = { ate: 0, drank: 0, baits: 0, fled: 0, beaten: 0, fallen: 0, fights: 0, found: 0, lured: 0, picked: 0 }, free = (x, z, room) => mover.free(x, z, Math.min(room, 0.45));
+  const count = { ate: 0, drank: 0, baits: 0, fled: 0, beaten: 0, fallen: 0, fights: 0, found: 0, lured: 0, picked: 0 };
+  // Where a person can walk. Animals keep off the cliffs, so their own rule would leave the tester stranded up there.
+  const { temple } = island, free = (x, z, room) => {
+    if (island.inland(x, z) < 3 || island.pondEdge(x, z) < 1) return false;
+    const { u, v } = temple.local(x, z);
+    if (Math.max(Math.abs(u), Math.abs(v)) < temple.foot + 1) return false;
+    let ok = true; shared.scene.solids(x, z, 3, (plant, wide) => { if (Math.hypot(plant.x - x, plant.z - z) < wide + Math.min(room, 0.45)) ok = false; });
+    return ok;
+  };
   let goal = null, way = null, at = 0, stuck = 0, best = 1e9, busy = 0, answered = 0, waits = 0, lowest = 100, walks = 0, lazy = {}, aside = 0;
   for (const [event, name] of [['fallen', 'fallen'], ['found', 'found']]) c.on(event, () => count[name]++);
   c.on('did', ({ what }) => { if (what === 'ate') count.ate++; if (what === 'gulp') count.drank++; if (what === 'made') count.baits++; if (what === 'picked') count.picked++; if (what === 'munch') lazy.munch = 1; });
@@ -23,7 +31,7 @@ export async function player([place, hunts]) {
   const walk = (dt) => {
     if (far(goal) < goal.near) { input.x = input.z = 0; p.yaw += turned(goal) * Math.min(1, dt * 8); return true; }
     let to = goal;
-    if (way && !way.done) { way.work(400); input.x = input.z = 0; if (!way.done) return false; if (!way.points) { bad.add(goal.id); goal = null; aside = 0.8; p.yaw = island.inland(p.x, p.z) < 8 ? p.yaw + turned({ x: 0, z: 0 }) : p.yaw + (random() - 0.5) * 5; return false; } } // in a tight spot: a few steps any way
+    if (way && !way.done) { way.work(400); input.x = input.z = 0; if (!way.done) return false; if (!way.points) { bad.add(goal.id); goal = null; aside = 0.8; p.yaw = island.inland(p.x, p.z) < 5 ? p.yaw + turned({ x: 0, z: 0 }) : p.yaw + (random() - 0.5) * 5; return false; } } // in a tight spot: a few steps any way
     if (way?.points) { while (at < way.points.length && far(way.points[at]) < 0.9) at++; to = way.points[at] ?? goal; }
     const left = far(to) + (way?.points ? (way.points.length - at) * 1.5 : 0);
     if (left < best - 0.2) { best = left; stuck = 0; } else if ((stuck += dt) > 5) { walks++; bad.add(goal.id); goal = null; return false; }
