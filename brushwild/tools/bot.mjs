@@ -57,7 +57,8 @@ const players = {
       async turn(angle) {
         const captured = await page.evaluate(() => Boolean(document.pointerLockElement));
         if (!captured) { x = 640; await page.mouse.move(x, 400); await page.mouse.down(); }
-        for (let i = 0; i < 3; i++) await page.mouse.move(x += angle / look / 3, 400);
+        const far = angle / look, steps = Math.max(3, Math.ceil(Math.abs(far) / 250)); // the game ignores jumps of more than 400 pixels
+        for (let i = 0; i < steps; i++) await page.mouse.move(x += far / steps, 400);
         if (!captured) await page.mouse.up();
       },
       async dodge() { await page.keyboard.down('KeyA'); await page.keyboard.press('Space'); await wait(30); await page.keyboard.up('KeyA'); },
@@ -136,18 +137,19 @@ async function play(browser, server, name, { minutes, seed }) {
 
   // The left hand, with real presses: pick a coconut, drop it, pick it up, eat it, cut the next one into bait and lay it, and drink.
   const hand = () => page.evaluate(() => { const c = /** @type {any} */ (window).brushwild, { left } = c.state.hands; return { holds: left ? `${left.kind}/${left.of}` : null, near: c.get('things').near?.what ?? null, doing: c.shared.doing?.what ?? null, health: c.state.player.health, water: c.state.player.water, lying: c.state.things.lying.length }; });
-  const becomes = async (what, yes, limit = 9000) => { const until = Date.now() + limit; for (;;) { const now = await hand(); if (yes(now)) return now; if (Date.now() > until) throw new Error(`${name}: ${what}: ${JSON.stringify(now)}`); await wait(50); } };
+  const becomes = async (what, yes, limit = 9000) => { const until = Date.now() + limit; for (;;) { const now = await hand(); if (yes(now)) return now; if (Date.now() > until) throw new Error(`${name}: ${what}: ${JSON.stringify({ ...now, ...(await page.evaluate(() => { const c = /** @type {any} */ (window).brushwild, p = c.state.player, near = c.get('things').near; return { you: [p.x, p.y, p.z, p.yaw, p.pitch].map((n) => n.toFixed(2)), offered: near && [near.x, near.y ?? 0, near.z].map((n) => n.toFixed(2)), lies: c.state.things.lying.map((one) => [one.x, one.y, one.z].map((n) => n.toFixed(2))) }; })) })}`); await wait(50); } };
   const toFruit = async () => {
     const fruit = await page.evaluate(() => { const c = /** @type {any} */ (window).brushwild, p = c.state.player, things = c.get('things'), all = []; for (const plant of things.plants) plant.fruits.forEach((one, i) => { if (things.grown(`${plant.id}/${i}`) >= 1) all.push({ x: one.x, z: one.z, far: Math.hypot(one.x - p.x, one.z - p.z) }); }); return all.sort((a, b) => a.far - b.far)[0]; });
     await go(fruit, 1.6); await becomes('no coconut in reach', (now) => now.near === 'fruit');
   };
   await page.evaluate(() => { const c = /** @type {any} */ (window).brushwild; c.speed = 1.5; c.state.player.health = 60; c.state.player.water = 50; });
   await toFruit(); await act.take(); await becomes('picking', (now) => now.holds === 'food/coconut' && !now.doing);
+  // A few steps away from the palm, or its next coconut hangs between your eyes and what you dropped.
+  await go(island.knife, Math.max(1.5, (await look(page, island.knife)).far - 4));
   await act.drop(); await becomes('dropping', (now) => !now.holds && now.lying === 1 && !now.doing);
-  // Look down at it, or the next one on the palm comes first.
   const spot = await page.evaluate(() => { const [{ x, z }] = /** @type {any} */ (window).brushwild.state.things.lying; return { x, z }; });
   for (let i = 0; i < 6; i++) { const { right } = await look(page, spot); if (Math.abs(right) < 0.15) break; await act.turn(right); await wait(80); }
-  await page.evaluate(() => { /** @type {any} */ (window).brushwild.state.player.pitch = -0.9; });
+  await page.evaluate(() => { const c = /** @type {any} */ (window).brushwild, p = c.state.player, [{ x, y, z }] = c.state.things.lying; p.pitch = Math.max(-1.3, Math.atan2(y - p.y - c.tuning.body.eyes, Math.hypot(x - p.x, z - p.z)) + 0.15); });
   await becomes('what was dropped is out of reach', (now) => now.near === 'lying'); await act.take(); await becomes('picking it up again', (now) => now.holds === 'food/coconut' && now.lying === 0 && !now.doing);
   await page.evaluate(() => { /** @type {any} */ (window).brushwild.state.player.pitch = 0; });
   const hungry = await hand(); await act.use(); const fed = await becomes('eating', (now) => !now.holds && !now.doing);

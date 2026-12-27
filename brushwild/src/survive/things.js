@@ -51,7 +51,7 @@ export default {
         if (d > far) return;
         // Up and down count too: next to a palm, look down for what you dropped and up for the fruit.
         const tilt = Math.atan2((more.y ?? p.y) - p.y - core.tuning.body.eyes, Math.max(d, 0.3));
-        const score = d + (d > 0.4 ? Math.abs(turnTo(p.yaw, Math.atan2(-dx, -dz))) * 1.1 : 0) + Math.abs(tilt - p.pitch) * 0.9;
+        const score = d + (d > 0.4 ? Math.abs(turnTo(p.yaw, Math.atan2(-dx, -dz))) * 1.1 : 0) + Math.abs(tilt - p.pitch) * 1.3;
         if (score < least) { least = score; best = { what, x, z, ...more }; }
       };
       const { knife } = things;

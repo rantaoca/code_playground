@@ -33,6 +33,8 @@ export async function player([place, hunts]) {
   const fight = (f, foe) => {
     const me = foe, note = f.note; input.x = input.z = 0; p.yaw += turned(me.at) * 0.2;
     if (f.phase === 'pattern' && note && note.ask !== 'still' && note.lands !== answered && note.lands - state.clock < 0.06) { answered = note.lands; if (random() < 0.82) press(note.ask, note.ask === 'dodge' ? { x: Math.cos(p.yaw), z: -Math.sin(p.yaw) } : null); return; }
+    // Weak: it backs off between the strikes, until the animal gives up, and goes to eat.
+    if (p.health < 50 && f.phase !== 'pattern') { p.yaw = Math.atan2(me.at.x - p.x, me.at.z - p.z); input.z = 1; return; }
     if (!['open', 'stun', 'yield'].includes(f.phase) || busy > 0) return;
     if (far(me.at) > c.tuning.fight.knife.reach + c.tuning.fight.knife.body * me.size - 0.2) input.z = 1; else press('attack', { x: 1, y: 0 });
   };
