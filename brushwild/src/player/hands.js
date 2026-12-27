@@ -5,7 +5,7 @@ import { clamp, hex, mix, mixColour, smooth, TAU } from '../lib/math.js';
 import { Figure, FigureShape } from '../look/figures.js';
 import { about } from '../survive/rules.js';
 import { addThing, placed } from '../survive/shapes.js';
-import { makeDoing, vec } from './doing.js';
+import { CUPPED, makeDoing, ONE_PALM, vec } from './doing.js';
 
 const SKIN = hex('#dba884'), NAIL = mixColour(SKIN, [1, 0.93, 0.9], 0.6), LINEN = hex('#f1e7d3'), SEAM = hex('#c7b59c'), STEEL = hex('#e3ebee'), CORD = hex('#7d4450'), CORD_LIGHT = hex('#b98a86'), BRASS = hex('#cdb27a');
 const VERT = 'src/look/shaders/figure.vert.glsl', FRAG = 'src/look/shaders/figure.frag.glsl';
@@ -25,8 +25,9 @@ const FINGERS = [
 const POSES = {
   rest: { thumb: [0.16, 0.53, -1.1, 0.3, 0.25], fingers: [[0.35, 0.45, 0.3], [0.45, 0.55, 0.35], [0.52, 0.62, 0.4], [0.6, 0.66, 0.4]] },
   grip: { thumb: [1, -0.32, -2, 0.75, 0.9], fingers: [[1.15, 1.25, 0.7], [1.22, 1.35, 0.75], [1.28, 1.38, 0.75], [1.32, 1.35, 0.7]] },
-  // A hand that scoops up water: close together, so nothing runs out.
-  scoop: { thumb: [0.62, 0.12, -0.7, 0.1, 0.15], fingers: [[0.3, 0.42, 0.3], [0.32, 0.46, 0.32], [0.34, 0.46, 0.32], [0.4, 0.48, 0.34]] },
+  // A hand that scoops up water. The fourth number of a finger spreads it sideways instead of its usual `out`: here they lie
+  // close together, and the outer side of the little finger is straight, so that it meets the other hand's (see CUPPED).
+  scoop: { thumb: [0.62, 0.12, -0.7, 0.1, 0.15], fingers: [[0.206, 0.3475, 0.261, -0.049], [0.248, 0.334, 0.251, 0.016], [0.256, 0.249, 0.187, 0.074], [0.252, 0.079, 0.059, 0.154]] },
   reach: { thumb: [0.05, 0.69, -1.1, 0.2, 0.1], fingers: [[0.15, 0.3, 0.2], [0.18, 0.32, 0.2], [0.22, 0.34, 0.2], [0.3, 0.36, 0.2]] },
 };
 
@@ -69,8 +70,11 @@ function knifeShape(shape, bone) {
 }
 
 // Everything a hand can hold has the same four parts: whole, cut open, its lid, and a piece on the tip of the knife.
+// Where the right elbow is, seen from your eyes. The left one mirrors it. When the knife works on what you hold, the elbow is
+// tucked in and low, so that your sleeve leaves the picture by the shortest way.
+const ELBOW = new THREE.Vector3(0.27, -0.44, 0.02), TUCKED = new THREE.Vector3(0.28, -0.54, -0.12);
 const PARTS = 9; // bones of a held thing. As many as src/survive/show.js has, so both share one shader.
-const WATER = { bright: '#d9f0f4', deep: '#9cd0d8' };
+const WATER = { rim: hex('#f4fbfa'), sheen: hex('#c9e8ec'), deep: hex('#93cbd5') };
 
 export default {
   name: 'hands',
@@ -98,9 +102,11 @@ export default {
       one.figure.sun.copy(figure.sun); one.figure.object.visible = false; figures.add(one.figure.object); made.set(key, one);
       return one;
     };
-    const drops = new FigureShape();
-    addThing(drops, 0, [{ a: [-0.012, 0, 0.004], b: [0.012, 0, -0.004], r: [0.03, 0.028], paint: 'deep', flat: 0.3 }, { a: [-0.008, 0.0042, -0.004], b: [0.01, 0.0042, -0.008], r: [0.02, 0.019], paint: 'bright', flat: 0.3 }], WATER);
-    const water = new Figure(drops, PARTS, shaders); water.sun.copy(figure.sun); water.object.visible = false; figures.add(water.object);
+    // Water in your hands: a flat surface with a pale rim (bone 0), and a ripple that runs over it: a pale ring (1) with water in it (2).
+    const drops = new FigureShape(), lay = (bone, high, long, wide, colour, x = 0, z = 0) => drops.disc(bone, x, high, z, 0, 1, 0, long, colour, { across: wide });
+    lay(0, 0, 0.0525, 0.042, WATER.rim); lay(0, 0.0003, 0.0483, 0.0378, WATER.deep); lay(0, 0.0006, 0.0065, 0.017, WATER.sheen, -0.008, 0.026); lay(0, 0.0006, 0.004, 0.009, WATER.sheen, 0.012, -0.034);
+    lay(1, 0.0009, 0.045, 0.035, WATER.rim); lay(2, 0.0012, 0.045, 0.035, WATER.deep);
+    const water = new Figure(drops, PARTS, shaders); water.object.visible = false; figures.add(water.object);
     // The things of this island are made now, so nothing stutters later.
     const plan = core.get('things');
     const soon = [...new Set(plan?.plants.map((plant) => plant.of))].flatMap((of) => [{ kind: 'food', of }, { kind: 'bait', of }]).concat(plan ? Object.keys(book().things).filter((kind) => kind !== 'bait').map((kind) => ({ kind, of: '' })) : []);
@@ -110,11 +116,11 @@ export default {
 
     const root = new THREE.Matrix4(), m = new THREE.Matrix4(), e = new THREE.Euler(), q = new THREE.Quaternion(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
     const make = (out, x, y, z, rx, ry, rz, order = 'YXZ', size = 1) => out.compose(v.set(x, y, z), q.setFromEuler(e.set(rx, ry, rz, /** @type {any} */ (order))), one.setScalar(size));
-    const bend = [0, 1].map(() => ({ thumb: [0.15, 0.5, -1.1, 0.3, 0.2], fingers: FINGERS.slice(1).map(() => [0.4, 0.5, 0.3]) }));
+    const bend = [0, 1].map(() => ({ thumb: [0.15, 0.5, -1.1, 0.3, 0.2], fingers: FINGERS.slice(1).map(({ out }) => [0.4, 0.5, 0.3, out]) }));
     const lag = { x: 0, y: 0 };
     // In a fight a hand moves freely: what it aims for, where it is shown, and how far the forearm bends away from the
     // hand (0 in line with it, 1 towards the elbow).
-    const arms = [0, 1].map(() => ({ to: new THREE.Vector3(), turn: new THREE.Quaternion(), at: new THREE.Vector3(), now: new THREE.Quaternion(), free: 0, calm: 9 }));
+    const arms = [0, 1].map(() => ({ to: new THREE.Vector3(), turn: new THREE.Quaternion(), at: new THREE.Vector3(), now: new THREE.Quaternion(), free: 0, calm: 9, elbow: ELBOW.clone() }));
     const T = new THREE.Vector3(), E = new THREE.Vector3(), N = new THREE.Vector3(), basis = new THREE.Matrix4(), fore = new THREE.Matrix4(), q2 = new THREE.Quaternion();
     // How the knife lies in the hand: across the palm, under the bent fingers and the thumb, its tip leaning away from you.
     const held = make(new THREE.Matrix4(), 0, -0.0265, -0.083, 0.175, 0, Math.PI / 2 + 0.06, 'ZXY');
@@ -125,12 +131,14 @@ export default {
       T.set(tx, ty, tz).normalize(); E.set(ex, ey, ez).addScaledVector(T, -T.dot(E.set(ex, ey, ez))).normalize(); N.crossVectors(T, E);
       arm.turn.setFromRotationMatrix(basis.makeBasis(T, E, N).multiply(HELD));
     };
-    // Points the blade along (tx, ty, tz) with its edge along (ex, ey, ez), so that the spot this far up the blade is at a point.
-    const reachWith = (arm, to) => {
-      const [x, y, z] = to.tip, [a, b, c] = to.edge;
-      aim(arm, x, y, z, a, b, c);
-      T.set(x, y, z).normalize();
-      arm.to.set(0, -0.0265, -0.083).applyQuaternion(arm.turn).negate().add(to.point).addScaledVector(T, -to.reach);
+    // Points the blade along `tip`, so that the spot this far up the blade is at a point. The hand turns around the blade until
+    // it goes on straight from the forearm, so the wrist is as natural as the blade allows, on any shape of screen.
+    const reachWith = (arm, { tip: [x, y, z], point, reach }) => {
+      arm.to.copy(point);
+      for (let i = 0; i < 4; i++) {
+        aim(arm, x, y, z, arm.to.x - TUCKED.x, arm.to.y - TUCKED.y, arm.to.z - TUCKED.z);
+        arm.to.set(0, -0.0265, -0.083).applyQuaternion(arm.turn).negate().add(point).addScaledVector(T, -reach);
+      }
     };
     let kick = 0, ache = 0;
     const undo = [core.on('fight', ({ name, detail }) => {
@@ -145,7 +153,7 @@ export default {
       bones[first].copy(root); bones[first + 1].copy(root);
       const arm = arms[hand];
       if (arm.free > 0.01) { // the forearm reaches from the wrist to the elbow, out of sight below
-        N.set(0.27 * mirror, -0.44, 0.02).sub(arm.at).normalize();
+        N.copy(arm.elbow).setX(arm.elbow.x * mirror).sub(arm.at).normalize();
         T.set(0, 1, 0).applyQuaternion(arm.now); T.addScaledVector(N, -T.dot(N)).normalize(); E.crossVectors(T, N);
         q2.setFromRotationMatrix(basis.makeBasis(E, T, N)); q.copy(arm.now).slerp(q2, arm.free * 0.92);
         T.set(0, 0, 0.02 * arm.free).applyQuaternion(arm.now).add(arm.at); // starts where the heel of the hand ends
@@ -153,10 +161,10 @@ export default {
       }
       FINGERS.forEach(({ at, long, out }, f) => {
         const from = f ? goal.fingers[f - 1] : goal.thumb, to = f ? now.fingers[f - 1] : now.thumb;
-        for (let j = 0; j < to.length; j++) to[j] += (from[j] - to[j]) * k;
+        for (let j = 0; j < to.length; j++) to[j] += ((from[j] ?? out) - to[j]) * k;
         for (let j = 0; j < 3; j++) {
           const bone = bones[first + 2 + f * 3 + j];
-          if (j === 0) make(m, at[0] * mirror, at[1], at[2], -to[0], (f ? out : to[1]) * mirror, f ? 0 : to[2] * mirror);
+          if (j === 0) make(m, at[0] * mirror, at[1], at[2], -to[0], to[f ? 3 : 1] * mirror, f ? 0 : to[2] * mirror);
           else make(m, 0, 0, -long[j - 1], -to[f ? j : j + 2], 0, 0);
           bone.multiplyMatrices(j === 0 ? root : bones[first + 1 + f * 3 + j], m);
         }
@@ -223,7 +231,7 @@ export default {
           }
           else if (kick > 0.02 || ache > 0.02) { arm.to.y += kick * 0.05 - ache * 0.09; arm.to.z += kick * 0.1 + ache * 0.05; arm.to.x += mirror * ache * 0.05; }
           const rate = fights ? (busy ? 70 : 48) : works ? 26 : arm.calm > 0.7 ? 1e3 : 10 + 30 * arm.calm, soon = 1 - Math.exp(-rate * dt);
-          arm.at.lerp(arm.to, soon); arm.now.slerp(arm.turn, soon); arm.free += ((fights || works?.tip || works?.bent ? 1 : 0) - arm.free) * soon;
+          arm.at.lerp(arm.to, soon); arm.elbow.lerp(works?.tip ? TUCKED : ELBOW, soon); arm.now.slerp(arm.turn, soon); arm.free += ((fights || works?.tip || works?.bent ? 1 : 0) - arm.free) * soon;
           root.multiplyMatrices(camera.matrixWorld, m.compose(arm.at, arm.now, one.setScalar(1)));
           const cups = act?.cups && works && !(hand && has);
           pose(hand, cups ? 'scoop' : hand === 1 && has && !act?.gone ? has.pose : grips ? 'grip' : r > 0.05 || (guarding && hand === 1) || (hand === 1 && now?.what === 'pick') ? 'reach' : 'rest', hand === 1 && heldFor < 0.3 ? 24 : 16, dt);
@@ -244,12 +252,17 @@ export default {
           }
           if (hand === 0 && has && act?.bite) knife.bones[0].decompose(T, q, one), has.figure.bones[3].compose(T.add(E.set(0, 0.222, 0).applyQuaternion(q)), q, one.setScalar(1));
         }
-        // The water between your hands.
+        // The water lies in the hollow of your hands and tilts with them. It sinks as you drink.
         water.object.visible = Boolean(act?.water && act.cups);
-        if (water.object.visible) {
+        if (act?.cups) {
           const { both } = act; target.copy(arms[0].at); if (both) target.lerp(arms[1].at, 0.5);
-          make(m, target.x - (both ? 0 : 0.004), target.y + 0.012 * act.water, target.z - 0.085, 0.1, 0, 0, 'YXZ', 0.55 + 0.45 * act.water);
-          water.bones[0].multiplyMatrices(camera.matrixWorld, m);
+          const { turn, roll } = both ? CUPPED : ONE_PALM, { water: full, ripple } = act, size = both ? 1 : 0.62, [surface, ring, inner] = water.bones;
+          q2.copy(arms[0].now).multiply(q.setFromEuler(e.set(0, turn, roll - Math.PI, 'XYZ')).invert()); // how the bowl as a whole is tilted
+          v.set(0, mix(both ? 0.012 : 0.0175, 0.019, full), -0.08).applyQuaternion(q2).add(target);
+          surface.multiplyMatrices(camera.matrixWorld, m.compose(v, q2, one.set(size * mix(0.3, 1, full), 1, size * mix(0.45, 1, full))));
+          water.sun.set(0.4, 0.9, 0.2).applyQuaternion(q2).transformDirection(camera.matrixWorld); // always lit the same, or its colour would jump as it tilts
+          (shared.cupped ??= vec()).setFromMatrixPosition(surface);
+          if (ripple > 0 && ripple < 1) { const wide = mix(0.2, 1, ripple), thin = wide * mix(0.6, 0.985, ripple); ring.copy(surface).scale(v.set(wide, 1, wide)); inner.copy(surface).scale(v.set(thin, 1, thin)); } else { ring.copy(none); inner.copy(none); }
         }
         const { knife: lying } = state.things;
         if (!holds && lying) make(knife.bones[0], lying.x, lying.y + 0.34, lying.z, Math.PI - 0.42, spot.yaw, 0, 'YXZ', 1.5); // point down, its tip in the sand

@@ -64,6 +64,8 @@ A first-person island survival game, painted with Gaussian splats. `PLAN.md` hol
 - **The left hand is `state.hands.left`: null or one thing,** `{ kind, of }`. Every rule about it is a plain function in `src/survive/rules.js`, so the tests can try any order of actions.
 - **Foods are data** (`data/foods.json`): shape, colours, how it is held, what it heals, and the moments of eating it. Leather, meat and bait are in `data/things.json`. A new food needs a line there and a plant that carries it, no code. The same list of simple limbs draws a thing in your hand, on the ground and on its plant.
 - **Each movement of the hands is a list of moments in time** (`src/player/doing.js`), and the rules, sounds and splashes follow the same clock. `core.on('did')` tells all of them, by the names in the data.
+- **Hands follow the elbow.** While the knife works, code gives only the blade's direction. The hand turns around the blade until it goes on straight from the forearm, so the wrist looks natural on any screen, and the sleeve leaves the picture by the shortest way.
+- **Two cupped hands are one bowl** (`CUPPED` in `doing.js`), moved and tilted as a whole. Moved one by one, their fingers crossed and left holes. They turn over out of sight.
 - **A dropped thing gets its resting place at once** (`src/survive/ground.js`), from the shape of the land. Nothing rolls, sinks or is simulated, so it lies in the same place after a reload.
 - **A small star of light marks ripe food and dropped things,** never orange. Coconuts hang low, on young palms, because fruit in tall crowns can't be reached or seen on a phone.
 - **Low health and thirst show at the edges of the picture:** torn paper for hits, cracked earth when you are dry.

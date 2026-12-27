@@ -107,11 +107,19 @@ export default {
     // Chips, juice and water from what your hands do. The colours are those of the food.
     const did = {
       knock: (c) => chips(4, [c.husk, c.fibre], 190), split: (c) => { chips(8, [c.husk, c.fibre, c.dark], 300); chips(9, [c.milk, c.flesh], 260); }, scoop: (c) => chips(3, [c.flesh], 130), chop: (c) => chips(6, [c.flesh, c.flesh, c.husk], 240),
-      cup: () => water(12, 260), gulp: () => water(5, 120),
+      cup: () => drops(7, 1), gulp: () => drops(3, 0.45),
       dropped: (_, { thing }) => { if (!thing.wet) return; const at = project(thing.x, thing.y, thing.z); if (at.inside) splash(at.x, at.y, 8, [WHITE, SEA], 170, { x: 0, y: -1 }, 0.8); },
     };
     const chips = (many, colours, force) => { const { leftHand: at } = shared; if (!at) return; const { x, y } = project(at.x, at.y, at.z); splash(x, y - 14, many, colours.filter(Boolean).map(hex), force, { x: 0.15, y: -1 }, 0.5); };
-    const water = (many, force) => splash(width / 2, height * 0.86, many, [WHITE, SEA, WHITE], force, { x: 0, y: -1 }, 0.6);
+    // A few small round drops that jump off the rim of the water in your hands and fall back, to both sides in turn.
+    const drops = (many, force) => {
+      const { cupped: at } = shared; if (!at) return;
+      const { x, y, ahead } = project(at.x, at.y, at.z), k = boost(), wide = (state.hands.left ? 0.03 : 0.05) * scale(ahead);
+      for (let i = 0; i < many; i++) {
+        const side = i % 2 ? 1 : -1, r = (2.1 + 2.6 * random()) * k;
+        add(DROP, x + side * wide * (0.35 + 0.6 * random()), y - r, r * 1.35, r, 0.38 + 0.2 * random(), { vx: side * (20 + 85 * random()) * force * k, vy: -(90 + 130 * random()) * force * k, fall: 640 * k, a: 1.1, b: 1, colour: i % 3 ? WHITE : SEA });
+      }
+    };
     const undo = [
       core.on('did', (one) => { if (!shared.stillness) did[one.what]?.(one.thing ? files['data/foods.json'][one.thing.of]?.colours ?? {} : {}, one); }),
       core.on('fight', ({ name, detail, foe }) => { if (name === 'begin') { its.me = foe; its.left = its.lost = foe.state.health / core.get('fight').now.full; its.balance = 0; } if (foe?.rig) seen[name]?.(detail, foe); }),

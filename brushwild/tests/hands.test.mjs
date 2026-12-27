@@ -19,7 +19,7 @@ function hold(wide) {
   state.things.knife = { x: 0, y: 0, z: 0, taken: true }; state.hands.right = 'knife'; state.mode = 'play';
   const live = hands.start(core), [hand, knife] = shared.figures.children.map((mesh) => {
     const { array } = mesh.geometry.getAttribute('place').data, discs = [];
-    for (let i = 0; i < array.length; i += 16) discs.push({ at: new THREE.Vector3(array[i], array[i + 1], array[i + 2]), bone: array[i + 7], limb: array[i + 15] });
+    for (let i = 0; i < array.length; i += 16) discs.push({ at: new THREE.Vector3(array[i], array[i + 1], array[i + 2]), r: array[i + 3], bone: array[i + 7], limb: array[i + 15] });
     return { discs, bones: mesh.material.uniforms.bones.value, limbs: mesh.material.uniforms.limbs.value.image.data };
   });
   // The three bones of the right thumb, as rounded sticks, in metres.
@@ -121,6 +121,95 @@ test('nothing you hold cuts into your fingers, and none of it floats', () => {
     }
   }
   console.log(`# from what you hold to thumb, four fingers and palm, in mm: ${lines.join(' | ')}`);
+});
+
+// Which parts of the picture these discs and the ink around them cover (see Ink in figures.js), as a grid with this many rows.
+const v = new THREE.Vector3();
+function covered({ discs, bones }, { fov, aspect }, rows) {
+  const across = Math.round(rows * aspect), grid = new Uint8Array(rows * across), high = Math.tan(fov * Math.PI / 360), k = rows / 2 / high, ink = Math.max(rows, across) * 0.0016;
+  for (const { at, r, bone } of discs) {
+    v.copy(at).applyMatrix4(bones[bone]);
+    if (v.z > -0.05) continue;
+    const x = across / 2 - v.x / v.z * k, y = rows / 2 - v.y / v.z * k, wide = r / -v.z * k + ink;
+    for (let i = Math.max(0, Math.ceil(x - wide)); i <= Math.min(across - 1, x + wide); i++) for (let j = Math.max(0, Math.ceil(y - wide)); j <= Math.min(rows - 1, y + wide); j++) if (Math.hypot(i - x, j - y) <= wide) grid[j * across + i] = 1;
+  }
+  return { grid, across };
+}
+// How many parts of the grid are empty but shut in on all sides. Less than 2 by 2 is only the grain of the grid, in a narrow corner.
+function holes({ grid, across }) {
+  const rows = grid.length / across, open = grid.slice(), todo = [];
+  const go = (i, j) => { if (i >= 0 && j >= 0 && i < across && j < rows && !open[j * across + i]) { open[j * across + i] = 1; todo.push([i, j]); } };
+  for (let i = 0; i < across; i++) { go(i, 0); go(i, rows - 1); }
+  for (let j = 0; j < rows; j++) { go(0, j); go(across - 1, j); }
+  while (todo.length) { const [i, j] = todo.pop(); for (let x = -1; x < 2; x++) for (let y = -1; y < 2; y++) go(i + x, j + y); }
+  return open.reduce((n, cell, i) => n + (cell || open[i + 1] || open[i + across] || open[i + across + 1] ? 0 : 1), 0);
+}
+
+test('two hands scoop up water without cutting into each other, and nothing shows between them', () => {
+  const lines = [], a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), d = new THREE.Vector3(), back = new THREE.Matrix4();
+  for (const wide of [390 / 844, 844 / 390, 1.6]) for (const thing of [null, { kind: 'leather', of: 'boar' }]) {
+    const { core, run, hand, live } = hold(wide), { shared, state } = core, { drink } = core.tuning.survive, { bones } = hand, name = `${wide.toFixed(1)}${thing ? ', one hand full' : ''}`;
+    state.hands.left = thing; run(1);
+    // Every bone of the fingers as a rounded stick, and points on the skin of every finger.
+    const sticks = [2, 19].map((first) => Array.from({ length: 15 }, (_, i) => first + i).map((bone) => { const l = hand.limbs.subarray(hand.discs.find((one) => one.bone === bone).limb * 16); return { bone, long: l[7], from: l[3], to: l[12] }; }));
+    const palm = [1, 18].map((bone) => { const l = hand.limbs.subarray(hand.discs.find((one) => one.bone === bone).limb * 16); return { a: new THREE.Vector3(l[0], l[1], l[2]), from: l[3], axis: new THREE.Vector3(l[4], l[5], l[6]), long: l[7], up: new THREE.Vector3(l[8], l[9], l[10]), flat: l[11], to: l[12] }; });
+    const skin = [2, 19].map((first) => hand.discs.filter((one, i) => one.bone >= first && one.bone < first + 15 && i % 5 === 0));
+    const measure = () => {
+      let fingers = 1, palms = 1;
+      for (const one of sticks[0]) for (const other of sticks[1]) {
+        a.set(0, 0, 0).applyMatrix4(bones[one.bone]); b.set(0, 0, -one.long).applyMatrix4(bones[one.bone]); c.set(0, 0, 0).applyMatrix4(bones[other.bone]); d.set(0, 0, -other.long).applyMatrix4(bones[other.bone]).sub(c);
+        for (let i = 0; i <= 6; i++) {
+          v.lerpVectors(a, b, i / 6); const t = Math.min(1, Math.max(0, v.clone().sub(c).dot(d) / d.lengthSq()));
+          fingers = Math.min(fingers, v.distanceTo(c.clone().addScaledVector(d, t)) - (one.from + (one.to - one.from) * i / 6) - (other.from + (other.to - other.from) * t));
+        }
+      }
+      // The palm is a flat round limb: how far a point is from its axis, along it, and up from its flat side.
+      for (const mine of [0, 1]) for (const { at, bone } of skin[mine]) {
+        const p = palm[mine ? 0 : 1];
+        v.copy(at).applyMatrix4(bones[bone]).applyMatrix4(back.copy(bones[mine ? 1 : 18]).invert()).sub(p.a);
+        const s = v.dot(p.axis), t = Math.min(1, Math.max(0, s / p.long)), end = s - t * p.long, up = v.dot(p.up), side = Math.sqrt(Math.max(0, v.lengthSq() - s * s - up * up)), far = Math.hypot(side, up / p.flat, end);
+        palms = Math.min(palms, (far - p.from - (p.to - p.from) * t) * far / Math.hypot(side, up / p.flat ** 2, end));
+      }
+      return [fingers * 1000, palms * 1000];
+    };
+    let fingers = 99, palms = 99, when = 0, shut = 0, frame = 0;
+    shared.doing = { what: 'drink', t: 0, long: drink.long, step: 0 };
+    run(drink.long + 0.5, (t) => {
+      if (t > drink.long) shared.doing = null; else shared.doing.t = t;
+      const [f, p] = measure();
+      if (Math.min(f, p) < Math.min(fingers, palms)) when = t;
+      fingers = Math.min(fingers, f); palms = Math.min(palms, p);
+      // Once they have met, no ground shows through between them.
+      if (!thing && f < 1.5 && frame++ % 3 === 0) shut = Math.max(shut, holes(covered(hand, shared.camera, 420)));
+      // Between scooping it up and drinking it, there is water in your hands, and they touch.
+      if (drink.cups.some((cup, i) => t > cup + 0.05 && t < drink.sips[i])) { assert.ok(live.parts.water.object.visible, `${name}: no water after ${t.toFixed(2)} s`); assert.ok(thing || f < 1.5, `${name}: a gap of ${f.toFixed(1)} mm after ${t.toFixed(2)} s`); }
+    });
+    lines.push(`${name}: ${fingers.toFixed(1)} and ${palms.toFixed(1)}, holes ${shut}`);
+    assert.ok(fingers > -1, `${name}: two fingers cut ${-fingers.toFixed(1)} mm into each other after ${when.toFixed(2)} s`);
+    assert.ok(palms > -1, `${name}: a finger is ${-palms.toFixed(1)} mm inside the other palm after ${when.toFixed(2)} s`);
+    assert.equal(shut, 0, `${name}: you can see through between your hands`);
+  }
+  console.log(`# drinking, from the fingers of one hand to the fingers and the palm of the other, in mm: ${lines.join(' | ')}`);
+});
+
+test('your right wrist bends no further than a real one while you eat and cut, and the sleeve stays small', () => {
+  const lines = [], a = new THREE.Vector3(), b = new THREE.Vector3();
+  for (const wide of [390 / 844, 844 / 390, 1.6]) for (const [of, food] of Object.entries(foods)) for (const what of ['eat', 'cut']) {
+    const { core, run, hand } = hold(wide), { shared, state } = core, { cut } = core.tuning.survive, long = what === 'eat' ? food.eat.long : cut.long, sleeve = { bones: hand.bones, discs: hand.discs.filter((one) => one.bone === 0) }, thing = { kind: 'food', of };
+    state.hands.left = thing; run(1);
+    let most = 0, share = 0, when = 0, frame = 0;
+    shared.doing = { what, t: 0, long, step: 0, thing };
+    run(long + 0.5, (t) => {
+      if (t > long) shared.doing = null; else { shared.doing.t = t; if (what === 'cut' && t > cut.done) shared.doing.made = true; }
+      const bend = a.setFromMatrixColumn(hand.bones[0], 2).angleTo(b.setFromMatrixColumn(hand.bones[1], 2)) * 180 / Math.PI;
+      if (bend > most) { most = bend; when = t; }
+      if (frame++ % 4 === 0) { const { grid } = covered(sleeve, shared.camera, 150); share = Math.max(share, grid.reduce((n, cell) => n + cell, 0) / grid.length); }
+    });
+    lines.push(`${what} ${of} at ${wide.toFixed(1)}: ${most.toFixed(0)}°, ${(share * 100).toFixed(1)}%`);
+    assert.ok(most < 35, `${what} ${of}: your wrist bends ${most.toFixed(0)}° after ${when.toFixed(2)} s`);
+    assert.ok(share < 0.07, `${what} ${of}: your sleeve covers ${(share * 100).toFixed(1)}% of the picture`);
+  }
+  console.log(`# how far the right wrist bends, and how much of the picture its sleeve covers: ${lines.join(' | ')}`);
 });
 
 test('no food has a colour near the orange that warns you', () => {
