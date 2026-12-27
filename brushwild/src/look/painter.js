@@ -30,6 +30,7 @@ export class Painter {
     this.seen = { x: 1e9, y: 0, z: 0, fx: 0, fy: 0, fz: 0, detail: 0 };
     this.around = { x: 1e9, z: 0, detail: 0, groups: 0, wait: 0, most: 1, ways: new Float64Array(24).fill(1) };
     this.planes = new Float32Array(12);
+    this.spares = new Float32Array(4);
     this.blockCount = 0;
     this.splatsHeld = 0;
     this.full = 0; // how often something didn't fit
@@ -194,6 +195,8 @@ export class Painter {
     const e = camera.matrixWorld.elements, s = this.seen, x = e[12], y = e[13], z = e[14], fx = -e[8], fy = -e[9], fz = -e[10];
     const moved = (x - s.x) ** 2 + (y - s.y) ** 2 + (z - s.z) ** 2;
     if (!this.changed && moved < 0.09 && fx * s.fx + fy * s.fy + fz * s.fz > AGAIN && detail < s.detail + 0.01 && detail > s.detail - 0.06) return false; // with a little less detail, what was chosen still covers all
+    // Which way you turn: above 0 to the right.
+    const way = s.fx * fz - s.fz * fx;
     s.x = x; s.y = y; s.z = z; s.fx = fx; s.fy = fy; s.fz = fz; s.detail = detail;
     this.changed = false;
 
@@ -203,37 +206,41 @@ export class Painter {
       const horizontal = i < 2, sign = i % 2 ? -1 : 1, t = horizontal ? tx : ty, l = 1 / Math.hypot(1, t), a = horizontal ? 0 : 4;
       P[i * 3] = (e[a] * sign + fx * t) * l; P[i * 3 + 1] = (e[a + 1] * sign + fy * t) * l; P[i * 3 + 2] = (e[a + 2] * sign + fz * t) * l;
     }
-    const spare = 0.13 + Math.min(0.26, turning * 0.1), data = this.copyData, radii = this.copyRadius, out = this.blockData;
+    // How far beyond each edge to choose, in radians: left, right, and up and down. The faster you turn, the more, or strokes
+    // would come late. Most of it on the side you turn towards, and some on the others, in case you turn back.
+    const REST = 0.13, more = Math.min(0.26, turning * 0.1), S = this.spares, side = Math.abs(way) < 0.01 ? 0 : way;
+    S[0] = REST + (side > 0 ? 0.45 : 1) * more; S[1] = REST + (side < 0 ? 0.45 : 1) * more; S[2] = S[3] = REST + 0.45 * more;
+    const data = this.copyData, radii = this.copyRadius, chosen = this.blockData;
     let n = 0;
     for (const group of this.groups) {
       const gx = group.x - x, gz = group.z - z, flat = Math.sqrt(gx * gx + gz * gz);
       if (flat - group.radius > group.reach * detail) continue;
       // A whole group beyond the edges of the view: none of its copies could pass the test below.
-      const gy = group.y - y, beyond = group.wide + (Math.sqrt(flat * flat + gy * gy) + group.wide) * (spare + group.margin);
-      if (gx * P[0] + gy * P[1] + gz * P[2] < -beyond || gx * P[3] + gy * P[4] + gz * P[5] < -beyond
-        || gx * P[6] + gy * P[7] + gz * P[8] < -beyond || gx * P[9] + gy * P[10] + gz * P[11] < -beyond) continue;
+      const gy = group.y - y, far3 = Math.sqrt(flat * flat + gy * gy) + group.wide;
+      let out = false;
+      for (let i = 0; i < 4 && !out; i++) out = gx * P[i * 3] + gy * P[i * 3 + 1] + gz * P[i * 3 + 2] < -group.wide - far3 * (S[i] + group.margin);
+      if (out) continue;
       for (const id of group.copies) {
         const patch = this.copyPatch[id];
         if (patch.waiting > 0 || this.hidden(id, x, z)) continue;
         const o = id * COPY_FLOATS, cx = data[o] - x, cy = data[o + 1] - y, cz = data[o + 2] - z, r = radii[id];
         const far = Math.sqrt(cx * cx + cy * cy + cz * cz), reach = data[o + 6] * detail;
         if (far - r > reach) continue;
-        const slack = r + far * (spare + group.margin);
-        if (cx * P[0] + cy * P[1] + cz * P[2] < -slack || cx * P[3] + cy * P[4] + cz * P[5] < -slack
-          || cx * P[6] + cy * P[7] + cz * P[8] < -slack || cx * P[9] + cy * P[10] + cz * P[11] < -slack) continue;
+        if (cx * P[0] + cy * P[1] + cz * P[2] < -r - far * (S[0] + group.margin) || cx * P[3] + cy * P[4] + cz * P[5] < -r - far * (S[1] + group.margin)
+          || cx * P[6] + cy * P[7] + cz * P[8] < -r - far * (S[2] + group.margin) || cx * P[9] + cy * P[10] + cz * P[11] < -r - far * (S[3] + group.margin)) continue;
         // The strokes of this copy that could show at its nearest point. The shader does the exact fade.
         const share = Math.min(1, (reach - Math.max(0, far - r)) / (0.32 * reach) * 1.3);
         const blocks = Math.ceil(patch.count * share / BLOCK);
         if (n + blocks > this.maxBlocks) { this.full++; break; }
         for (let b = 0; b < blocks; b++, n++) {
-          out[n * 2] = patch.pages[b >> 4] * PAGE + (b & 15) * BLOCK;
-          out[n * 2 + 1] = id | (b << 16);
+          chosen[n * 2] = patch.pages[b >> 4] * PAGE + (b & 15) * BLOCK;
+          chosen[n * 2 + 1] = id | (b << 16);
         }
       }
     }
     this.blockCount = n;
     const gl = /** @type {WebGL2RenderingContext} */ (this.renderer.getContext());
-    if (n) this.write(this.blocks, 0, 0, 256, Math.ceil(n / 256), gl.RG_INTEGER, gl.UNSIGNED_INT, out, 0);
+    if (n) this.write(this.blocks, 0, 0, 256, Math.ceil(n / 256), gl.RG_INTEGER, gl.UNSIGNED_INT, chosen, 0);
     this.object.numSplats = n * BLOCK;
     this.object.updateMappingVersion();
     return true;

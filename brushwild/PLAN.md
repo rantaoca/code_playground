@@ -101,8 +101,9 @@ From step 4:
 - `core.get('things')` gives `lay(thing, from, yaw)`, `plants`, `grown(id)`, `near` and `nameOf(thing)`. `state.hands.left` is what you hold. `core.on('did', ({ what, thing }) => …)` hears every small moment.
 - To save something new: add it to `pack()` and `unpack()` in `src/save.js`, and call `core.emit('changed')` when it changes. The ending needs counts of drinking and of putting things down: those aren't kept yet.
 - The test helper `life()` in `tests/life.mjs` gives you a real island with animals and without a browser, about 200 times faster than real time.
+- `shots` makes 203 pictures and takes about 17 minutes. Its four parts (`--only survive`, `island`, `animals`, `fight`) cover all of it, and each can run on its own.
 - `tools/stay.mjs` holds the tester that stays alive. Its player can be taught the quest in step 5.
-- The checks' speed changes by up to 1.5 ms from one hour to the next. To judge a change, run the same `perf` part on the old and the new code in turns: `git archive` puts an old version in another folder.
+- The speed of the computer that runs the checks changes from hour to hour. The same walk took 1.5 ms and 3.8 ms per picture, and the rows with drawing calls went from 5.6 to 9.5 ms. So a row that goes over may not be your fault. Run the same `perf` part on the old and the new code in turns to find out: `git archive` puts an old version in another folder. After step 4, both took 7.6 ms on average, and in the last full run every row passed (6.5 ms while turning, 6.6 ms with six boars).
 - Seen from 15 m on an upright phone, a coconut is only a few pixels wide. Its star of light is what you notice.
 
 ## Decisions
