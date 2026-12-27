@@ -8,6 +8,8 @@ import * as THREE from 'three';
 import { TAU } from '../lib/math.js';
 
 const corners = new THREE.BufferAttribute(new Float32Array([-1, -1, 1, -1, 1, 1, -1, 1]), 2);
+// Sheets of leather have no discs and share one shape, so this stands in for it while their shader is made ready.
+const NOTHING = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(3), 3));
 const COVER = 0.8; // Half a disc's size as a share of the distance between discs. Below 0.75 holes appear.
 const FINEST = 0.0005;
 
@@ -159,7 +161,7 @@ export class Ink {
       const { userData, geometry } = figure;
       if (!userData.fresh || (early.length >= most && !figure.visible)) continue;
       userData.fresh = false;
-      if (!figure.visible) { early.push([figure, geometry.instanceCount, geometry.drawRange.count]); geometry.instanceCount = 0; geometry.drawRange.count = 0; figure.visible = true; } // a sheet of leather has no discs, but corners
+      if (!figure.visible) { early.push([figure, geometry, geometry.instanceCount]); if (geometry.isInstancedBufferGeometry) geometry.instanceCount = 0; else figure.geometry = NOTHING; figure.visible = true; }
     }
     if (!this.mesh.visible && !early.length) return;
     const { target } = this, u = this.mesh.material.uniforms;
@@ -168,7 +170,7 @@ export class Ink {
     renderer.setRenderTarget(target);
     renderer.clear(true, true, false);
     renderer.render(this.scene, camera);
-    for (const [figure, count, corners] of early) { figure.visible = false; figure.geometry.instanceCount = count; figure.geometry.drawRange.count = corners; }
+    for (const [figure, geometry, count] of early) { figure.visible = false; figure.geometry = geometry; if (geometry.isInstancedBufferGeometry) geometry.instanceCount = count; }
     u.part.value.set(w / target.width, h / target.height);
     u.texel.value.set(1 / target.width, 1 / target.height);
     u.planes.value.set(camera.near, camera.far);

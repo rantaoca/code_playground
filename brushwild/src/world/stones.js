@@ -98,7 +98,8 @@ function room(temple, inside, quest, name) {
 
   for (const s of surfacesOf(inside, name)) {
     if (s.what === 'steps') continue;
-    stones.sheet(s.o, s.a, s.b, s.n, s.A, s.B, { block: BLOCK[s.what], holes: s.holes, step: s.what === 'floor' ? 0.5 : 0.8 });
+    const deep = stairs && s.what === 'wall' ? 0.5 : 0; // the walls beside steps go down behind them
+    stones.sheet([s.o[0], s.o[1], s.o[2] - deep], s.a, s.b, s.n, s.A, s.B + deep, { block: BLOCK[s.what], holes: s.holes, step: s.what === 'floor' ? 0.5 : 0.8 });
     // Heavy stones frame every opening. They reach through the wall and stand out a little on all sides.
     for (const [h0, h1, , top] of s.holes) {
       const v = s.o[1], way = s.n[1], [a, b] = way > 0 ? [v - 0.5, v + 0.13] : [v - 0.13, v + 0.5], back = way > 0 ? 'b' : 'f', n = Math.round(top / 0.5), left = s.o[0] + h0, right = s.o[0] + h1;

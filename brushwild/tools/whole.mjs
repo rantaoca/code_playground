@@ -62,6 +62,8 @@ async function jumps(browser, server) {
     const [shown, right] = await page.evaluate(() => { const goal = document.getElementById('goal'); return [goal.hidden ? null : goal.textContent, /** @type {any} */ (window).brushwild.get('quest').now.text]; });
     if (shown !== right) throw new Error(`at "${id}" the ? says "${shown}" instead of "${right}"`);
     await page.locator('#ask').tap(); seen.push(shown);
+    const bare = await page.evaluate(() => { let n = 0; /** @type {any} */ (window).brushwild.shared.figures.traverse((one) => { if (one.visible && one.geometry && one.geometry.instanceCount === 0) n++; }); return n; });
+    if (bare) throw new Error(`at "${id}" ${bare} things should be seen, but nothing of them is drawn`);
   }
   if (log.problems().length || log.outside.length) throw new Error([...log.problems(), ...log.outside].join('\n'));
   console.log(`drawn    ${((Date.now() - started) / 1000).toFixed(0).padStart(3)} s  went to all ${ids.length} objectives with ?test=quest, and the ? was right at each: ${seen.join(' | ')}`);

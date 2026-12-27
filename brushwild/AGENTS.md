@@ -7,7 +7,7 @@ A first-person island survival game, painted with Gaussian splats. `PLAN.md` hol
 - `node brushwild/dev.mjs` runs the game with live editing, on this computer only.
 - `node brushwild/tools/run.mjs test|shots|bot|perf|live|serve` runs the checks. Pictures go to `.out/`, which git ignores.
 - `?seed=` picks the island, `?debug` shows the numbers, `?quality=1` to `9` holds a quality level, `?test=perf` is the speed test for a real phone, `?test=zoo` shows every kind of animal, `?test=charge` sends one running at you, and `?test=rhythm` plays any attack pattern at any tempo. `?debug` also shows how many milliseconds early or late each parry and dodge was.
-- `shots --only island`, `--only animals`, `--only fight` or `--only survive` takes a part of the pictures, and `--only twenty,eating` takes some by name.
+- `shots --only island`, `--only animals`, `--only fight`, `--only survive` or `--only quest` takes a part of the pictures, and `--only twenty,eating` takes some by name.
 - `bot --only stay` plays 20 minutes on four islands with random reloads. `bot --only fight` or `--only walk`, and `--only touch`, `keys` or `pad`, use real presses. `perf --only load`, `walk`, `things`, `animals`, `fight` or `memory`, or `speed` for the first five. Run the speed parts on their own: other work changes their result.
 
 ## Structure
@@ -17,7 +17,7 @@ A first-person island survival game, painted with Gaussian splats. `PLAN.md` hol
 - **What must survive a swap lives in `core.state`,** as plain data. Services for other modules, such as the scene, go in `core.shared`.
 - **Numbers live in `tuning.json` and `data/`,** not in code, so they can be edited live.
 - **The game runs in fixed steps of 1/120 s** and draws in between, so walking and fighting feel the same at 30 and 120 fps.
-- **Game code asks for actions, never keys.** Touch, keyboard and controller each turn into the same actions in `src/input/`.
+- **Game code asks for actions, never keys.** Touch, keyboard and controller each turn into the same actions in `src/input/`. For a second after a touch, a mouse press doesn't count: Safari sends one after every tap, and keyboard buttons appeared on phones. `tools/taps.mjs` tries every button that way.
 - **Live editing isn't in the page.** `dev.mjs` adds it when it serves the page, so the public site has no trace of it.
 
 ## The world
@@ -31,6 +31,8 @@ A first-person island survival game, painted with Gaussian splats. `PLAN.md` hol
 - **Figures are sent to the graphics card before you see them,** all in the very first picture, without drawing a disc of them. Otherwise the first coconut you see makes the game stutter.
 - **Thin strands such as hair are a few long discs** (`FigureShape.strand()`), not limbs. As limbs, the hair of one coconut took 20,000 discs. `tests/hands.test.mjs` limits how many a thing may have.
 - **The ground lies a little deeper than it looks.** A splat has one depth, that of its middle, so wide strokes of ground would cover feet. The shader pushes land away from you along the line of sight and enlarges it to match, which looks the same.
+- **The temple's rooms and its porch are solid** (`src/world/stones.js`, made by the workers): splats have no sharp edge and one depth each, so wide strokes faded at corners, flickered on carvings and stuck out of the door. The painting is in `stone.glsl`: blocks, brush marks, joints and moss, in the light of each corner, with ink along the edges (`line.glsl`). `src/world/chamber.js` still paints what is loose with splats. No two surfaces may lie in the same place, which `tests/inside.test.mjs` checks.
+- **On the threshold nothing from outside is drawn behind you.** `shots --only doorway` walks through the door in small steps and compares neighbouring pictures.
 - **`.spz` models can be plants:** use a path such as `models/tree.spz` as the `kind` in `data/zones/`.
 
 ## Animals
@@ -69,12 +71,15 @@ A first-person island survival game, painted with Gaussian splats. `PLAN.md` hol
 - **Leather and map are one sheet** (`src/quest/hide.js`), held, bent and torn the same. So leather already looks like the map it will be, and scoring it changes nothing but the lines. Before, both were rolls, which looked like a tube.
 - **The thumb is short:** laid along the hand, its tip reaches the middle of the index finger's first bone. A longer one looked awkward in every pose.
 - **Each movement of the hands is a list of moments in time** (`src/player/doing.js`), and the rules, sounds and splashes follow the same clock. `core.on('did')` tells all of them, by the names in the data.
+- **Hands and head sway together** (`gait()` in `src/player/walk.js`), from one smooth pace that doesn't depend on the frame rate, and the camera's place is worked out before the hands follow it. Otherwise the map jumped up and down while you walked. `tests/steady.test.mjs` limits how fast anything you hold may change its speed on the screen.
 - **Hands follow the elbow.** While the knife works, code gives only the blade's direction. The hand turns around the blade until it goes on straight from the forearm, so the wrist looks natural on any screen, and the sleeve leaves the picture by the shortest way.
 - **Two cupped hands are one bowl** (`CUPPED` in `doing.js`), moved and tilted as a whole. Moved one by one, their fingers crossed and left holes. They turn over out of sight.
 - **A dropped thing gets its resting place at once** (`src/survive/ground.js`), from the shape of the land. Nothing rolls, sinks or is simulated, so it lies in the same place after a reload.
 - **A small star of light marks ripe food and dropped things,** never orange. Coconuts hang low, on young palms, so there is food before you have the knife.
 - **Tall palms give their coconuts to the knife,** with two blows against the trunk. The nut only leaves the palm when it lands in your hand, so breaking off never costs one. The trunk you stand at stays solid, while other plants close to your eyes fade.
-- **Water is offered all around the pond,** not only where you look at it. The button used to be missing in the middle of the pond and when you weren't thirsty, although an objective asks you to drink.
+- **Water is offered all around the pond,** not only where you look at it. From the shore you walk to the water first (`src/survive/shore.js`), or you would drink out of the dirt.
+- **Hints teach once** (`src/ui/teach.js`). Each is shown once per player, goes when you have done it, and waits for a quiet moment. What was taught is kept in the settings, not in the island's save.
+- **There is one map.** `mapExists()` in `src/quest/rules.js` decides it, and `src/quest/where.js` says where it lies. A second map confused people, and leather has no other use, so animals stop leaving it.
 - **Low health and thirst show at the edges of the picture:** torn paper for hits, cracked earth when you are dry.
 
 ## Bait and flight

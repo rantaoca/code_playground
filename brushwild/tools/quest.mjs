@@ -34,6 +34,7 @@ const play = (page, scene) => page.evaluate(async (scene) => {
   else if (scene === 'running' || scene === 'ending') { from('mend'); await run(1); await press('touch', scene === 'running' ? 4 : 7); }
   else if (scene === 'ask') { from('totems'); await run(1); await press('ask', 0.4); } else if (scene === 'asklong') { from('offer 1'); q.seen = [1]; q.given = [1]; await run(1); await press('ask', 0.4); }
   await /** @type {any} */ (window).brushwildStill();
+  if (shared.sheet && !shared.figures.children.some((one) => one.visible && !one.geometry.isInstancedBufferGeometry && one.geometry.index?.count > 1000)) throw new Error(`${scene}: the sheet in the hand isn't drawn`);
   return { holds: state.hands.left?.kind ?? 'nothing', does: shared.doing?.what ?? 'nothing', room: p.room ?? 'outside', says: core.get('quest').now.text, near: core.get('things').near?.label ?? '', splats: shared.spark.activeSplats };
 }, scene);
 

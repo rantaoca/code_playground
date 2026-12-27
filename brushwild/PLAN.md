@@ -151,6 +151,9 @@ From step 4:
 - Step 4: after a reload you come back to the first screen, not to the pause menu. It says “Keep going” and that your island is as you left it.
 - Step 4: dying while the page closes counts too. You wake on the beach, as you would have.
 
+- Asked for by the user in step 5: one map, hints that come once, drinking and healing taught when they are needed, walking to the water before you drink, sharp edges inside the temple, and a map that hangs still while you walk.
+- Step 5: the walls, floors, steps, frames and the altar are solid shapes with painted stone on them, not splats. Splats have no edge and only one depth each, so wide strokes faded out at corners, flickered against carvings and reached out of the door. The brush marks, joints, chips and moss are painted in the shader, and ink runs along the edges. Splats still paint what is loose: moss, roots, rubble, dust, light and the cloth. The plan's rule about modelled meshes is about drawing things by hand elsewhere: code makes all of these shapes.
+
 ## Problems left open
 
 - Step 4: the water in the cupped hands looks a little like a flat plate. For step 6.
@@ -173,7 +176,7 @@ Never merge a pull request. Never touch a database, the workflows or another pro
 
 A first-person 3D survival action game. You wake on the beach of an unknown island with nothing. The first thing you find is a knife. At the island’s centre, a huge stepped temple in the Maya style rises above every tree.
 
-There is one clear line from start to end: drink, forage, fight animals, make a map, find four totems, and open the temple one floor at a time. Each floor’s wall tells a little more about the island and what happened to the rest of the world. The bottom floor explains all of it, and a playable epilogue follows with the credits.
+There is one clear line from start to end: forage, fight animals, make a map, find four totems, and open the temple one floor at a time. Each floor’s wall tells a little more about the island and what happened to the rest of the world. The bottom floor explains all of it, and a playable epilogue follows with the credits.
 
 The land is soft and painterly, made of Gaussian splats. The animals look like anime characters: flat colour, ink outlines and expressive eyes. Both are generated from a seed, so no two islands and no two animals are the same.
 
@@ -247,6 +250,7 @@ Each zone has two kinds of animal that live nowhere else, and one totem. No kind
 - Food follows the same rule. To eat, drop what you hold, pick the food, eat it, then go back and pick up what you dropped.
 - A dropped thing stays where it lands until you return, is saved with the game, glints softly, and never sinks, rolls away or falls out of reach.
 - The map and the machine parts can’t be stolen or destroyed, so the quest can never get stuck.
+- There is only ever one map. Once it exists, animals leave no more leather, since it has no other use, and trying to make another says where the map is: “You already have a map. It lies near the pond.” Its star shows from about 160 m away, much further than those of other things.
 
 ### Health and food
 
@@ -333,7 +337,8 @@ The rest of this section is the lead’s design for it. Where an older line in t
 
 - A thirst meter sits beside the health bar and drains all the time, faster when you run or fight. Starting guess: full to empty in 8 minutes of walking.
 - At zero, health drains slowly until you drink. Dry edges on the view and heavier breathing warn you before that.
-- Drink at ponds and streams: anywhere in the water and up to about 3 m from its edge, whichever way you look, thirsty or not. If a thing lies there too, the button shows the thing while you look at it, and water otherwise. You kneel, cup the water and drink for a few seconds with your guard down. It works with a full left hand. Sea water doesn’t help.
+- Drink at ponds and streams: anywhere in the water and up to about 3 m from its edge, whichever way you look, thirsty or not. If a thing lies there too, the button shows the thing while you look at it, and water otherwise. From the shore you first walk to the water’s edge by yourself, at walking speed and around what is in the way. Then you kneel, cup the water and drink for a few seconds with your guard down. Moving, dodging or being hit breaks it off. It works with a full left hand. Sea water doesn’t help.
+- Drinking isn’t an objective. The first time thirst falls below half, outside of a fight, a small arrow points at the thirst bar and one line says: “You’re getting thirsty. Drink at the pond.” Low health is taught the same way, once: “You’re hurt. Only food heals you. Coconuts grow on palms.” Never both at the same time.
 
 ### Dying
 
@@ -407,9 +412,10 @@ The pause between patterns shrinks from about 2.5 seconds on floor 1 to under 1 
 
 - Lock-on is soft: in a fight the view gently follows the target, until you turn it yourself.
 - A drag on the right side always turns the view, in fights too, and never attacks. Whether a finger taps or drags is decided when it lifts, by time and distance.
-- A double tap on the left hand, or on what it holds, opens a small menu beside it with what is possible now: eat, make bait, make a map, open or close the map, lay the bait down, drop. Choosing, tapping elsewhere or about 4 seconds closes it, and the game keeps running. The area is generous. A double tap there never walks, dodges or attacks, and dragging from there still walks. The first time you hold something, one line says how.
+- A double tap on the left hand, or on what it holds, opens a small menu beside it with what is possible now: eat, make bait, make a map, open or close the map, lay the bait down, drop. Choosing, tapping elsewhere or about 4 seconds closes it, and the game keeps running. The area is generous. A double tap there never walks, dodges or attacks, and dragging from there still walks.
+- Each hint about the controls (walking, the knife, the left hand) shows once per player, not per island, and goes as soon as you have done what it says. After that, only the pause menu lists the controls.
 - Buttons on phones are small to look at, but at least 44 px to press.
-- Show the controls for whichever input is being used.
+- Show the controls for whichever input is being used. Only a real mouse, key or controller switches away from touch, and a touch always switches back at once. Phones also send a made-up mouse press after each tap, which doesn’t count.
 - Stop the page from scrolling, zooming or selecting text. Ignore swipes that start at the very edge of the screen, where phones use them to go back.
 
 ### Feel
@@ -450,7 +456,6 @@ The game has one quest, on rails: a single line of objectives in a fixed order, 
 | Objective | Done when |
 | --- | --- |
 | Find something sharp. | You pick up the knife |
-| Find fresh water. | You drink from a pond |
 | Beat an animal and take its leather. | Your left hand holds a piece of leather |
 | Make a map from the leather. | You hold the use button, and the knife scores the leather into a map |
 | Carry the map and find the four totems. | All four letters are on the map |
