@@ -34,9 +34,11 @@ export function rng(seed) {
 const GX = new Float64Array(64), GY = new Float64Array(64);
 for (let i = 0; i < 64; i++) { GX[i] = Math.cos(i / 64 * Math.PI * 2); GY[i] = Math.sin(i / 64 * Math.PI * 2); }
 
-// Smooth noise over a plane, from about -1 to 1. Features are about one unit across.
-export function noise(seed) {
+// Smooth noise over a plane, from about -1 to 1. Features are about one unit across. With every, it repeats after that many
+// units without a seam (for x and y from 0 up).
+export function noise(seed, every = 0) {
   const corner = (ix, iy, x, y) => {
+    if (every) { ix %= every; iy %= every; }
     let h = Math.imul(ix, 0x27d4eb2d) ^ Math.imul(iy, 0x165667b1) ^ seed;
     h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
     h = (h ^ (h >>> 13)) & 63;

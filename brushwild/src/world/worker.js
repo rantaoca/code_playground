@@ -1,16 +1,15 @@
 // Paints pieces of the island, makes animals and sounds, away from the main thread, so nothing stutters while they load.
-import { buildAnimal } from '../animals/build.js';
-import { INSTRUMENTS } from '../sound/instruments.js';
+// The code for animals and sounds arrives with the first of them, so it doesn't hold up the first land.
 import { makeStudio } from './studio.js';
 
 let studio;
 
-onmessage = ({ data }) => {
+onmessage = async ({ data }) => {
   try {
     if (data.type === 'island') { studio = makeStudio(data.seed, data.spec, data.zones, data.layers, data.quest); return; }
-    if (data.type === 'sound') { const result = data.names.map((name) => INSTRUMENTS[name]()); postMessage({ id: data.id, result }, { transfer: result.map((samples) => samples.buffer) }); return; }
+    if (data.type === 'sound') { const { INSTRUMENTS } = await import('../sound/instruments.js'), result = data.names.map((name) => INSTRUMENTS[name]()); postMessage({ id: data.id, result }, { transfer: result.map((samples) => samples.buffer) }); return; }
     if (data.type === 'animal') {
-      const animal = buildAnimal(data.kind, data.seed);
+      const { buildAnimal } = await import('../animals/build.js'), animal = buildAnimal(data.kind, data.seed);
       postMessage({ id: data.id, result: animal }, { transfer: [...animal.discs.map((d) => d.buffer), animal.coat.data.buffer, animal.coat.form.buffer] });
       return;
     }

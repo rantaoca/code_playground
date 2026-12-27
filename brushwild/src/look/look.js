@@ -207,7 +207,11 @@ export default {
 // A small repeating texture: soft clouds of pigment, paper tooth and fibres, two sizes of each.
 function makeGrain() {
   const n = 256, data = new Uint8Array(n * n * 4);
-  const layers = [[3, 11], [23, 12], [61, 13], [7, 14]].map(([cells, seed]) => tiling(noise(seed), n, cells));
+  const layers = [[3, 11], [23, 12], [61, 13], [7, 14]].map(([cells, seed]) => {
+    const at = noise(seed, cells), k = cells / n, list = new Float32Array(n * n);
+    for (let i = 0, y = 0; y < n; y++) for (let x = 0; x < n; x++) list[i++] = at(x * k, y * k);
+    return list;
+  });
   for (let i = 0; i < n * n; i++) {
     const speck = ((Math.imul(i, 2654435761) >>> 24) / 255 - 0.5) * 0.5;
     data[i * 4] = 128 + 127 * Math.max(-1, Math.min(1, layers[0][i] * 0.8 + layers[3][i] * 0.2));
@@ -221,15 +225,4 @@ function makeGrain() {
   t.generateMipmaps = true;
   t.needsUpdate = true;
   return t;
-}
-
-function tiling(make, n, cells) {
-  const out = new Float32Array(n * n), at = (x, y) => make(x, y);
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-    const u = x / n, v = y / n, a = u * cells, b = v * cells;
-    // Blend four copies, so that the edges meet.
-    out[y * n + x] = (at(a, b) * (1 - u) * (1 - v) + at(a - cells, b) * u * (1 - v) + at(a, b - cells) * (1 - u) * v + at(a - cells, b - cells) * u * v)
-      / Math.sqrt(((1 - u) ** 2 + u * u) * ((1 - v) ** 2 + v * v));
-  }
-  return out;
 }

@@ -1,0 +1,138 @@
+// Has the workers make the island, nearest pieces first, and says which pieces are needed around a place.
+// It draws nothing and needs no library, so it begins while those are still on their way (see main.js): what is made in the
+// meantime waits here until the world module takes it with connect().
+import { hashText } from '../lib/random.js';
+import { PLANT_CELL } from './island.js';
+import { EXTRA } from './plants.js';
+import { makeScene } from './scene.js';
+import { makeSources } from './studio.js';
+
+const PLANTS_FAR = 64; // Tall plants load in big cells, for the whole island. Small ones in cells of 16 m.
+const QUEUE = 2, FIRST = 12; // jobs a worker has at most, in play and while the first land is made
+
+// The part of the data files that the island is made from. When it changes, the island is made anew.
+export const recipe = (files) => JSON.stringify([files['tuning.json'].island, files['tuning.json'].layers, zonesOf(files), files['data/quest.json']]);
+export const zonesOf = (files) => files['data/zones.json'].map((name) => files[`data/zones/${name}.json`]);
+
+export function makeSupply({ files, seed: named, onError }) {
+  const seed = typeof named === 'number' ? named : hashText(String(named));
+  const { island: spec, layers } = files['tuning.json'], zones = zonesOf(files), quest = files['data/quest.json'];
+  const scene = makeScene(seed, spec, zones, quest), sources = makeSources(scene, layers, quest), { island, inside } = scene, porch = inside.world(0, island.temple.porch.out);
+  const waiting = new Map(), arrived = [];
+  let nextId = 1, most = FIRST, stopped = false, sink = null;
+
+  // A few jobs for each worker, so it is never idle, but a new request never waits behind a long queue.
+  const count = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 4) - 1));
+  const workers = Array.from({ length: count }, () => {
+    const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }), entry = { worker, jobs: 0 };
+    worker.onmessage = ({ data }) => {
+      entry.jobs--;
+      const job = waiting.get(data.id);
+      waiting.delete(data.id);
+      if (data.error) onError(new Error(data.error), 'world worker');
+      else if (!stopped) job?.done(data.result);
+      if (most === FIRST) more();
+    };
+    worker.onerror = (event) => onError(new Error(event.message), 'world worker');
+    worker.postMessage({ type: 'island', seed, spec, zones, layers, quest });
+    return entry;
+  });
+  // item says which piece of land it is for. Other work, such as an animal, says so with true.
+  const ask = (message, done, item = null) => {
+    const entry = workers.reduce((a, b) => (b.jobs < a.jobs ? b : a));
+    if (entry.jobs >= (item === true ? QUEUE : most)) return false;
+    entry.jobs++;
+    waiting.set(nextId, { done, item });
+    entry.worker.postMessage({ ...message, id: nextId++ });
+    return true;
+  };
+  const deliver = (kind, thing, result) => { if (sink) sink[kind](thing, result); else arrived.push([kind, thing, result]); };
+
+  // Plant templates: painted once, shared by every copy.
+  const kinds = [], templates = new Set();
+  for (const zone of zones) for (const { kind, variants = 1, sway } of zone.plants) for (let v = 0; v < variants; v++) if (!kinds.some((k) => k.key === kind + v)) kinds.push({ key: kind + v, kind, v, sway });
+  for (const [kind, variants] of Object.entries(EXTRA)) for (let v = 0; v < variants; v++) kinds.push({ key: kind + v, kind, v, sway: undefined });
+
+  const asked = new Map(); // id -> piece, for all that are here or on their way
+  let wanted = [], checked = { x: 1e9, z: 1e9, detail: 0 };
+  // The inside of the temple is loaded as a whole when you come near its door.
+  const all = new Set(inside.spaces.map((space) => space.name)), roomsAt = (x, z, room, far) => (room || (inside.way.wakes && Math.hypot(x - porch.x, z - porch.z) < far) ? all : null);
+
+  const pieces = (x, z, detail, rooms) => {
+    const list = [];
+    for (const source of Object.values(sources)) source.tiers.forEach((tier, t) => {
+      const radius = tier.reach >= 1e4 ? island.half + layers.mist : tier.reach * detail + 5;
+      for (const key of tier.keys(x, z, radius, rooms)) {
+        const far = source.inner ? 20 : Math.hypot(key.x - x, key.z - z);
+        // Coarse layers first, near before far.
+        list.push({ id: `${source.name}/${t}/${key.key}`, source: source.name, tier: t, key, spec: tier, order: far / Math.min(tier.reach, 600) + t * 0.35 });
+      }
+    });
+    const near = 46 * detail, c = PLANT_CELL;
+    for (let i = Math.floor((x - near) / c); i <= (x + near) / c; i++) for (let j = Math.floor((z - near) / c); j <= (z + near) / c; j++) {
+      const far = Math.hypot((i + 0.5) * c - x, (j + 0.5) * c - z);
+      if (far < near + c) list.push({ id: `small/${i},${j}`, small: true, cells: [[i, j]], x: (i + 0.5) * c, z: (j + 0.5) * c, half: c * 0.71, order: 0.5 + far / 50 });
+    }
+    const f = PLANTS_FAR, edge = Math.ceil(island.half * 1.12 / f);
+    for (let i = -edge; i < edge; i++) for (let j = -edge; j < edge; j++) {
+      const cx = (i + 0.5) * f, cz = (j + 0.5) * f, far = Math.hypot(cx - x, cz - z);
+      if (Math.hypot(cx, cz) > island.half * 1.12 + f * 0.71) continue;
+      const cells = [];
+      for (let a = 0; a < f / c; a++) for (let b = 0; b < f / c; b++) cells.push([i * f / c + a, j * f / c + b]);
+      list.push({ id: `tall/${i},${j}`, cells, x: cx, z: cz, half: f * 0.71, order: 0.2 + far / 300 });
+    }
+    return list;
+  };
+
+  const plan = (x, z, detail, room) => {
+    const list = pieces(x, z, detail, roomsAt(x, z, room, 34)), keep = new Set(list.map((item) => item.id));
+    // Keep a margin before dropping land, so walking back and forth over a border loads nothing.
+    for (const { id } of pieces(x, z, detail * 1.25, roomsAt(x, z, room, 46))) keep.add(id);
+    for (const id of asked.keys()) if (!keep.has(id)) { asked.delete(id); sink?.drop(id); }
+    wanted = list.filter((item) => !asked.has(item.id)).sort((a, b) => b.order - a.order);
+  };
+
+  // Hands out work until every worker has enough.
+  function more() {
+    if (stopped) return;
+    while (kinds.length) {
+      const { key, kind, v, sway } = kinds[kinds.length - 1], keep = (list) => { templates.add(key); deliver('template', key, list); };
+      if (kind.endsWith('.spz')) {
+        const id = nextId++;
+        waiting.set(id, {});
+        import('./model.js').then(({ loadModel }) => loadModel(new URL(`../../${kind}`, import.meta.url).href, { sway })).catch((error) => { onError(error, kind); return []; }).then((list) => { waiting.delete(id); if (!stopped) keep(list); });
+      } else if (!ask({ type: 'template', kind, variant: v }, keep)) break;
+      kinds.pop();
+    }
+    const templatesReady = !kinds.length && templates.size && [...waiting.values()].every((job) => job.item);
+    while (wanted.length) {
+      let item = wanted[wanted.length - 1];
+      if (item.cells && !templatesReady) { item = wanted.findLast((w) => !w.cells); if (!item) break; }
+      if (!ask(item.cells ? { type: 'plants', cells: item.cells } : { type: 'patch', source: item.source, tier: item.tier, key: item.key }, (result) => { if (asked.get(item.id) === item) deliver('piece', item, result); }, item)) break;
+      wanted.splice(wanted.indexOf(item), 1);
+      asked.set(item.id, item);
+    }
+  }
+
+  return {
+    scene, recipe: recipe(files), workers: count,
+    // Has a worker make something else. False when all of them are busy: ask again later.
+    ask: (message, done) => ask(message, done, true),
+    // What is still missing.
+    get pending() { return wanted.length + waiting.size + kinds.length; },
+    // Enough is there to walk around: only far pieces are missing.
+    get near() { return !kinds.length && wanted.length + waiting.size < 40; },
+    // Call it whenever you may have moved.
+    feed({ x, z, room = null }, detail) {
+      if (Math.hypot(x - checked.x, z - checked.z) > 2.5 || Math.abs(detail - checked.detail) > 0.06) { checked = { x, z, detail }; plan(x, z, detail, room); }
+      more();
+    },
+    // The first land is there: from now on, short queues.
+    settle() { most = QUEUE; },
+    // Where everything goes: { template(key, layers), piece(item, result), drop(id) }. First what has arrived already.
+    connect(to) { sink = to; for (const [kind, thing, result] of arrived.splice(0)) if (kind !== 'piece' || asked.get(thing.id) === thing) sink[kind](thing, result); },
+    // There was no room for this piece: ask for it again once you have moved on.
+    forget(id) { asked.delete(id); },
+    stop() { stopped = true; for (const { worker } of workers) worker.terminate(); },
+  };
+}

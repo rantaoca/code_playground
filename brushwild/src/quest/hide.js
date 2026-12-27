@@ -59,17 +59,35 @@ export function hideGeometry() {
   return g;
 }
 
-// How far each point is from the edge, as a small picture.
-function edgePicture() {
-  const wide = 132, tall = Math.round(wide * FULL.tall / FULL.wide), data = new Uint8Array(wide * tall);
-  for (let j = 0; j < tall; j++) for (let i = 0; i < wide; i++) data[j * wide + i] = Math.round(clamp(insideHide(((i + 0.5) / wide - 0.5) * FULL.wide, ((j + 0.5) / tall - 0.5) * FULL.tall) / REACH * 0.5 + 0.5) * 255);
+// How far each point is from the edge, as a small picture: the same as insideHide(), but quicker, because further in than
+// REACH it is all the same. Half of the range is outside, half inside.
+export function edgePicture(wide = 132) {
+  const tall = Math.round(wide * FULL.tall / FULL.wide), far = new Float32Array(wide * tall).fill(REACH), data = new Uint8Array(wide * tall);
+  const X = (i) => ((i + 0.5) / wide - 0.5) * FULL.wide, Y = (j) => ((j + 0.5) / tall - 0.5) * FULL.tall, I = (x) => (x / FULL.wide + 0.5) * wide - 0.5, J = (y) => (y / FULL.tall + 0.5) * tall - 0.5;
+  const crossings = Array.from({ length: tall }, () => /** @type {number[]} */ ([]));
+  OUTLINE.forEach(([bx, by], n) => {
+    const [ax, ay] = OUTLINE.at(n - 1), dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy;
+    for (let j = Math.max(0, Math.ceil(J(Math.min(ay, by) - REACH))); j <= Math.min(tall - 1, J(Math.max(ay, by) + REACH)); j++) {
+      const y = Y(j);
+      if ((ay > y) !== (by > y)) crossings[j].push(dx * (y - ay) / dy + ax);
+      for (let i = Math.max(0, Math.ceil(I(Math.min(ax, bx) - REACH))); i <= Math.min(wide - 1, I(Math.max(ax, bx) + REACH)); i++) {
+        const x = X(i), t = clamp(((x - ax) * dx + (y - ay) * dy) / l), d = Math.hypot(x - ax - dx * t, y - ay - dy * t), k = j * wide + i;
+        if (d < far[k]) far[k] = d;
+      }
+    }
+  });
+  for (let j = 0; j < tall; j++) for (let i = 0; i < wide; i++) { const x = X(i), k = j * wide + i; let side = -0.5; for (const c of crossings[j]) if (x < c) side = -side; data[k] = Math.round((far[k] / REACH * side + 0.5) * 255); }
+  return { data, wide, tall };
+}
+function edgeTexture() {
+  const { data, wide, tall } = edgePicture();
   const texture = new THREE.DataTexture(data, wide, tall, THREE.RedFormat); texture.minFilter = texture.magFilter = THREE.LinearFilter; texture.unpackAlignment = 1; texture.needsUpdate = true;
   return texture;
 }
 
 // The material of one sheet. All of them share the same two pictures.
 export function makeHides({ shader, colours, picture, sun, texel }) {
-  const [vertexShader, fragmentShader] = shader.split('//--'), geometry = hideGeometry(), edge = { value: edgePicture() }, V = (name) => new THREE.Vector3(...hex(colours[name])), made = [];
+  const [vertexShader, fragmentShader] = shader.split('//--'), geometry = hideGeometry(), edge = { value: edgeTexture() }, V = (name) => new THREE.Vector3(...hex(colours[name])), made = [];
   const shared = { picture: { value: picture }, edge, suede: { value: V('suede') }, hide: { value: V('hide') }, hair: { value: V('dark') }, ink: { value: new THREE.Vector3(...hex('#5a3d44')) }, sun: { value: sun }, texel: { value: texel }, size: { value: new THREE.Vector2(FULL.wide, FULL.tall) }, reach: { value: REACH } };
   const material = (more = {}) => { const one = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader, fragmentShader, side: THREE.DoubleSide, uniforms: { ...shared, you: { value: new THREE.Vector3(9, 9, 0) }, done: { value: 1 }, blank: { value: 0 }, low: { value: 0 }, ...more } }); made.push(one); return one; };
   const mesh = (of) => { const one = new THREE.Mesh(geometry, of); one.frustumCulled = false; one.matrixAutoUpdate = false; one.visible = false; one.userData.fresh = true; return one; };

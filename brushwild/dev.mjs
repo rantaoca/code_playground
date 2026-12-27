@@ -25,12 +25,14 @@ export async function startDev({ port = 0, root = ROOT } = {}) {
   // Modules that core.use() can swap: they export a default with a name and a start().
   const nameOf = (file) => /export default \{\s*(?:\/\/.*\n\s*)*name: '(\w+)'/.exec(read(file) ?? '')?.[1];
 
+  // main.js uses this one only for the first land. After that the world module makes its own.
+  const once = (file, used) => file === 'src/main.js' && used === 'src/world/supply.js';
   // The plug-ins that must be replaced when a file changes, or null if the whole page has to reload.
   const affected = (changed) => {
     const files = graph(), dirty = new Set([changed]), plugins = new Map();
     for (let grew = true; grew;) {
       grew = false;
-      for (const [file, uses] of files) if (!dirty.has(file) && uses.some((u) => dirty.has(u) && !nameOf(u))) { dirty.add(file); grew = true; }
+      for (const [file, uses] of files) if (!dirty.has(file) && uses.some((u) => dirty.has(u) && !nameOf(u) && !once(file, u))) { dirty.add(file); grew = true; }
     }
     for (const file of dirty) { versions.set(file, (versions.get(file) ?? 0) + 1); const name = nameOf(file); if (name) plugins.set(name, file); }
     if (dirty.has('src/main.js') || !files.has(changed)) return null;

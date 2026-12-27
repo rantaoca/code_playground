@@ -124,6 +124,11 @@ From step 5:
 - `tests/play.test.mjs` plays the quest with real buttons but without a browser, in under a second. `tools/whole.mjs` does it in the browser on five islands. A whole game took the tester 6 to 32 minutes of game time. Most of that is hunting for the part.
 - All three sheets (leather, map in the hand, map on the altar) share one shape. Never change its `drawRange`: once, that made the map vanish from the hand.
 
+From step 6 (being built; this list goes when it is finished):
+
+- Done: a faster start.
+- Open: `shots` in parts under 10 minutes, the open problems, the hunt, playing it through in pictures, settings, one place for each part of a zone and an animal, the two made-up tests, the guide, tidying, shorter notes, the quality bar in numbers.
+
 ## Decisions
 
 - Asked for by the user: push to the pull request after every step, and keep the home page card linking to the game.
