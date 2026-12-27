@@ -60,7 +60,8 @@ Kept short: what a later step needs and can't see at once in the code. How to ad
 - Done: the 900 m island with bay, ponds, trails and a meadow, far land in wide strokes, saves from the small island, `perf --only across`.
 - Done: the coast with cliffs, tide pools and mist.
 - Done: the sea turtle with its track, more boars around the island, and animals that never leave their zone.
-- Open: sea grapes and star kelp with effects, the boar's other patterns, the whole quest again, pictures, numbers.
+- Done: sea grapes and star kelp with Wader and the effect line.
+- Open: the boar's other patterns, the whole quest again, pictures, numbers.
 
 **Checking**
 
@@ -87,7 +88,7 @@ Kept short: what a later step needs and can't see at once in the code. How to ad
 
 - To hold something new: build it from `FigureShape.limb()`, add its `object` to `core.shared.figures`, and give the hand a pose (`POSES` in `src/player/hands.js`). `tests/hands.test.mjs` measures fingers against things, holes, wrists and sleeves at every moment, on three shapes of screen.
 - To let people do something at a place: `core.get('things').add({ targets(offer) { … } })`. `offer(what, x, z, reach, { label, act, holds, gain })` puts a button on the screen. `holds: true` makes it one you hold, and `gain` lets something large win against a thing at your feet.
-- `core.get('things')` also gives `lay()`, `plants`, `grown(id)`, `near` and `nameOf()`. `core.on('did', …)` hears every small moment. Eating moments (`moves` in the food's file) are heard by name, so `"bite"` needs an instrument called `bite`. Food effects have no code yet.
+- `core.get('things')` also gives `lay()`, `plants`, `grown(id)`, `near` and `nameOf()`. `core.on('did', …)` hears every small moment. Eating moments (`moves` in the food's file) are heard by name, so `"bite"` needs an instrument called `bite`. A food's `effect` ends up in `state.player.effect`, and `did` says `effect` and `faded`.
 - To save something new: add it to `pack()` and `unpack()` in `src/save.js`, and call `core.emit('changed')` when it changes.
 - To add a sound: write it in `src/sound/instruments.js` and call `core.get('sound').play(name, { side, pitch, loud })`. All animals still share the boar's voice.
 - All three sheets (leather, map in the hand, map on the altar) share one shape. Never change its `drawRange`: once, that made the map vanish from the hand.

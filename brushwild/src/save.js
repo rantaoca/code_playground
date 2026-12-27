@@ -7,6 +7,7 @@
 //   state.from is then the version it was, and world/rescue.js moves whatever no longer stands at a sensible place.
 import { clamp } from './lib/math.js';
 import { newQuest, questBook, settle } from './quest/rules.js';
+import { effectOf } from './survive/rules.js';
 
 export const VERSION = 2, EVERY = 10, KEPT = 3; // islands to remember
 
@@ -26,7 +27,7 @@ export function pack(state) {
   const { player: p, things, hands, tally, known, animals } = state;
   return {
     v: VERSION, seed: state.seed, clock: round(state.clock),
-    player: { x: round(p.x), z: round(p.z), ...(p.room ? { room: p.room } : {}), yaw: round(p.yaw), pitch: round(p.pitch), health: round(p.health), water: round(p.water) },
+    player: { x: round(p.x), z: round(p.z), ...(p.room ? { room: p.room } : {}), yaw: round(p.yaw), pitch: round(p.pitch), health: round(p.health), water: round(p.water), ...(p.effect ? { effect: { of: p.effect.of, left: round(p.effect.left) } } : {}) },
     hands: { right: hands.right, left: hands.left && { kind: hands.left.kind, of: hands.left.of } },
     things: { knife: Boolean(things.knife?.taken), lying: (things.lying ?? []).map((one) => some(one, LYING)), picked: { ...things.picked } },
     animals: Object.fromEntries(Object.entries(animals ?? {}).map(([id, me]) => [id, some(me, ANIMAL)])),
@@ -61,6 +62,7 @@ export function unpack(data, state, files) {
   // Saved in the moment you fell: you wake on the beach, as you would have. The player module knows where that is.
   // Without a good place you start on the beach too, but as well as you were.
   state.player = health > 0 ? { ...(place(p) ? { x: p.x, z: p.z, ...roomOf(p), yaw: number(p.yaw, -1e4, 1e4, 0), pitch: number(p.pitch, -1.35, 1.35, 0) } : {}), health, water } : { health: wake.health, water: Math.max(water, wake.water) };
+  if (health > 0 && isObject(p.effect) && text(p.effect.of) && Object.hasOwn(foods, p.effect.of) && isNumber(p.effect.left)) { const effect = effectOf(p.effect.of, foods, files['tuning.json'].survive.effect); if (effect) state.player.effect = { ...effect, left: clamp(p.effect.left, 1, effect.lasts) }; }
   const armed = isObject(was) && (was.knife === true || (isObject(hands) && hands.right === 'knife'));
   if (armed) state.hands.right = 'knife';
   state.hands.left = isObject(hands) ? thing(hands.left) : null;

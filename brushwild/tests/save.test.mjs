@@ -27,6 +27,15 @@ function busy(seed) {
 }
 const again = (state) => { const store = memory(), saves = makeSaves(store), next = newState(state.seed); saves.write(state); return { ok: saves.restore(next, files), next, store }; };
 
+test('what a food does to you goes on after a reload, but only what the game knows', () => {
+  const { state, p } = life('save 4', newState('save 4'));
+  p.effect = { of: 'seagrapes', word: 'Wader', wades: true, lasts: 90, left: 41.5 }; state.known.starkelp = true;
+  const { next, store } = again(state); assert.equal(next.player.effect.left, 41.5); assert.equal(next.player.effect.wades, true); assert.equal(next.known.starkelp, true);
+  const kept = JSON.parse(store.kept.get('saves')), one = kept.islands?.[0] ?? kept[0], put = (effect) => { const now = JSON.parse(JSON.stringify(kept)); (now.islands?.[0] ?? now[0]).player.effect = effect; store.set('saves', now); const fresh = newState('save 4'); makeSaves(store).restore(fresh, files); return fresh.player.effect; };
+  assert.ok(one.player.effect && !('wades' in one.player.effect), 'only which and how long is kept');
+  assert.equal(put({ of: 'seagrapes', left: 9999 }).left, 90); for (const bad of [{ of: 'coconut', left: 5 }, { of: 'toString', left: 5 }, { of: 'seagrapes', left: 'x' }, 7, null, []]) assert.equal(put(bad) ?? null, null, JSON.stringify(bad));
+});
+
 test('a reload brings everything back: you, your hand, what lies around, and every animal', () => {
   for (const seed of ['save 1', 'save 2', 'save 3']) {
     const { state, p, list } = busy(seed), { ok, next, store } = again(state);

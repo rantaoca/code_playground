@@ -134,7 +134,7 @@ export function woodsSource(scene, tiers) {
     },
   };
 }
-const FAR = { tree: { high: 5.6, wide: 4.4 }, palm: { high: 8.2, wide: 3.6, stem: true }, lowpalm: { high: 1.4, wide: 1.5 }, bush: { high: 1, wide: 1.6 }, rock: { high: 0.9, wide: 1.4, stone: true } }; // metres at size 1
+const FAR = { tree: { high: 5.6, wide: 4.4 }, palm: { high: 8.2, wide: 3.6, stem: true }, lowpalm: { high: 1.4, wide: 1.5 }, bush: { high: 1, wide: 1.6 }, rock: { high: 0.9, wide: 1.4, stone: true }, graperock: { high: 0.8, wide: 1.6, stone: true } }; // metres at size 1
 
 // The sea: strokes along the coast that swell gently. Past the shallows it sinks into the mist.
 export function seaSource(scene, tiers) {

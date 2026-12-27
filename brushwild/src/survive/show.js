@@ -30,6 +30,9 @@ export default {
     // One figure for each kind of thing. Those of this island are made now, so nothing stutters later.
     const kinds = new Map(), figureOf = (thing) => { const key = about(thing, book) === book.things[thing.kind] ? thing.kind : `${thing.kind}/${thing.of}`; if (!kinds.has(key)) kinds.set(key, make(thing)); return kinds.get(key); };
     for (const of of new Set(live.plants.map((plant) => plant.of))) for (const kind of ['food', 'bait']) figureOf({ kind, of }).count = 0;
+    // What looks different while it grows, such as a ribbon that floats.
+    const growing = new Map();
+    for (const of of new Set(live.plants.map((plant) => plant.of))) if (book.foods[of].grows.shape) { const figure = new Copies(addThing(new FigureShape(), 0, book.foods[of].grows.shape, book.foods[of].colours, 0.55).repeat(MOST), MOST, shaders); figure.sun.set(sun.x, sun.y + 0.25, sun.z).normalize(); figures.add(figure.object); figure.count = 0; growing.set(of, figure); }
     for (const kind of Object.keys(book.things)) if (kind !== 'bait' && !flat(kind)) figureOf({ kind, of: '' }).count = 0;
 
     const high = new Map();
@@ -37,7 +40,7 @@ export default {
       const { colours, grows } = book.foods[of], figure = new Copies(addThing(new FigureShape(), 0, grows.high.shape, colours, 0.55).repeat(CROWNS), CROWNS, shaders);
       figure.sun.set(sun.x, sun.y + 0.25, sun.z).normalize(); figures.add(figure.object); figure.count = 0; high.set(of, figure);
     }
-    const drawn = () => [...kinds.values(), ...high.values()];
+    const drawn = () => [...kinds.values(), ...high.values(), ...growing.values()];
     // A palm that is hit shakes for a while, and everything in its crown with it. The shader moves its strokes the same way.
     const shook = shared.painter.uniforms.shook.value, shaken = { t: 9, x: 0, z: 0, dx: 0, dz: 0, much: 0 };
     const shake = (dt) => {
@@ -94,14 +97,13 @@ export default {
       frame(dt) {
         if ((wait -= dt) <= 0) { wait = 0.2; choose(); }
         lit = 0; shake(dt);
-        for (const figure of kinds.values()) figure.next = 0;
-        for (const figure of high.values()) figure.next = 0;
+        for (const figure of drawn()) figure.next = 0;
         const sheets = core.get('map'); let laid = 0;
         const { clock } = state, still = shared.stillness;
         for (const one of shown) {
           const { thing, x, z, id, plant } = one, facts = about(thing, book);
           if (!facts) continue;
-          const sheet = !plant && flat(thing.kind), figure = sheet ? null : plant?.high ? high.get(thing.of) : figureOf(thing);
+          const sheet = !plant && flat(thing.kind), figure = sheet ? null : plant?.high ? high.get(thing.of) : (plant && growing.get(thing.of)) || figureOf(thing);
           if (figure ? figure.next >= (plant?.high ? CROWNS : MOST) : laid >= MOST) continue; // the nearest come first
           const seed = seedOf(id ?? thing.id);
           let { y } = one, size;
@@ -113,11 +115,17 @@ export default {
               const { loose, caught } = core.tuning.survive.whack, t = clamp((doing.t - loose) / (caught - loose));
               if (t > 0) { at.set(x + (shared.palm.x - x) * smooth(0.1, 0.95, t), y + (shared.palm.y - y) * t * t, z + (shared.palm.z - z) * smooth(0.1, 0.95, t)); size += (1 - size) * t * t; q.setFromEuler(e.set(t * 5, seed * TAU, t * 2)); }
             } else if (one.first && ripe >= 1 && one.d < SPARKLE) star(at.x, at.y - 0.1, at.z, 1.6, 2.4, seed, 0);
+          } else if (plant && facts.grows.flat) { // it floats, and rises and turns a little with the water
+            const ripe = live.grown(id), rock = still ? 0 : Math.sin(clock * 1.1 + seed * TAU);
+            size = facts.grows.size * plant.size * (0.25 + 0.75 * ripe); q.setFromEuler(e.set(0.03 * rock, seed * TAU + 0.08 * rock, 0.04 * rock)); at.set(x, y + 0.012 * rock, z);
+            if (ripe >= 1 && one.d < SPARKLE) star(at.x, at.y + 0.1, at.z, 1.1, 2.4, seed, 0);
           } else if (plant) {
             // It hangs from its stalk and sways a little.
-            const ripe = live.grown(id), swing = still ? 0 : 0.09 * Math.sin(clock * 1.5 + seed * TAU) + 0.03 * Math.sin(clock * 3.7 + seed * 40), hangs = 0.1;
+            const ripe = live.grown(id), swing = still ? 0 : (facts.grows.swing ?? 1) * (0.09 * Math.sin(clock * 1.5 + seed * TAU) + 0.03 * Math.sin(clock * 3.7 + seed * 40)), hangs = 0.1;
             size = facts.grows.size * (0.25 + 0.75 * ripe);
-            e.set(swing, seed * TAU, swing * 0.7); q.setFromEuler(e); v.set(0, -hangs, 0).applyQuaternion(q);
+            e.set(swing, seed * TAU, swing * 0.7); q.setFromEuler(e);
+            if (facts.grows.lean) { const dx = x - plant.x, dz = z - plant.z, l = span(dx, dz) || 1; q.premultiply(own.setFromAxisAngle(v.set(-dz / l, 0, dx / l), facts.grows.lean)); } // it lies on the side of a rock
+            v.set(0, -hangs, 0).applyQuaternion(q);
             at.set(x + v.x, y + hangs + v.y, z + v.z);
             if (ripe >= 1 && one.d < SPARKLE) star(at.x + 0.05 - 0.1 * seed, at.y + 0.07, at.z, 1.1, 2.4, seed, 0);
           } else {
@@ -138,8 +146,7 @@ export default {
           if (figure) figure.bones[figure.next++].copy(m); else sheets?.lay(laid++, thing.kind, m);
         }
         sheets?.lay(laid);
-        for (const figure of kinds.values()) if (figure.count !== figure.next) figure.count = figure.next;
-        for (const figure of high.values()) if (figure.count !== figure.next) figure.count = figure.next;
+        for (const figure of drawn()) if (figure.count !== figure.next) figure.count = figure.next;
         const { knife } = state.things;
         if (knife && !knife.taken) star(knife.x, knife.y + 0.5, knife.z, 1, 1.82, 0, 0.35);
         geometry.instanceCount = lit; stars.visible = lit > 0;

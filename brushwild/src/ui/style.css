@@ -78,6 +78,10 @@ body:has(#goal:not([hidden])) #say, body:has(#read:not([hidden])) #say { display
 #parry svg path:first-child { fill: currentColor; stroke-width: 2.4; }
 #parry.down { background: #0a0a0a; color: #fff; }
 /* Above the button for what is near you: both can show in a fight beside a palm. */
+/* What a food does to you for a while, below the bars: one word and a line that gets shorter. */
+#effect { position: absolute; left: calc(20px + var(--left)); display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; line-height: 18px; color: #1c1a22; pointer-events: none; }
+#effect b { -webkit-text-stroke: 4px #fffdf6; paint-order: stroke fill; }
+#effect i { width: 58px; height: 4px; background: #1c1a22; box-shadow: 0 0 0 2px #fffdf6; transform-origin: left; }
 #word { position: absolute; left: 50%; top: 57%; transform: translate(-50%, 6px); padding: 5px 14px; background: #fff; color: #0a0a0a; border: 2px solid #0a0a0a; font-size: 17px; font-weight: 700; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.25s, transform 0.25s; }
 #word.on { opacity: 1; transform: translate(-50%, 0); transition-duration: 0.05s; }
 #mute { position: absolute; top: calc(18px + var(--top)); right: calc(74px + var(--right)); width: 48px; padding: 0; border: 0; }

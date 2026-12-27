@@ -40,7 +40,7 @@ export function life(seed = 'life', state = newState(seed), more = {}, { herd = 
   const run = (seconds, each) => { for (let t = 0; t < seconds; t += STEP) { if (n++ % 12 === 0) wake(); state.clock += STEP; core.each('step', STEP); if (each?.() === true) return true; } return false; };
   const press = (action, seconds = 4) => { core.emit('press', action); run(seconds); };
   const go = (x, z, yaw = p.yaw) => { Object.assign(p, { x, z, yaw, y: shared.scene.island.floor(x, z), vx: 0, vz: 0 }); run(0.1); };
-  // Stands in front of the nearest ripe coconut.
-  const toFood = (n = 0) => { const plant = live.plants.filter((one) => !one.high && one.fruits.some((_, i) => live.grown(`${one.id}/${i}`) >= 1)).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[n]; go(plant.x + 1.2, plant.z, Math.PI / 2); return plant; };
+  // Stands in front of the nearest ripe fruit of a low palm, or of another food.
+  const toFood = (n = 0, of = '') => { const plant = live.plants.filter((one) => !one.high && (of ? one.of === of : !['seagrapes', 'starkelp'].includes(one.of)) && one.fruits.some((_, i) => live.grown(`${one.id}/${i}`) >= 1)).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[n]; const [f] = plant.fruits; if (of) go(f.x + (f.x - plant.x) * 1.2, f.z + (f.z - plant.z) * 1.2, Math.atan2(f.x - plant.x, f.z - plant.z)); else go(plant.x + 1.2, plant.z, Math.PI / 2); return plant; };
   return { core, state, p, live, said, did, told, run, press, go, toFood, input, list, scene: shared.scene };
 }

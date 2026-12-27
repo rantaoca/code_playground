@@ -103,16 +103,18 @@ test('nothing you hold cuts into your fingers, and none of it floats', () => {
     const still = gaps(discs), deep = Math.min(...still), touching = still.filter((g) => g < 2.5).length;
     lines.push(`${name} ${still.map((g) => g.toFixed(1)).join(' ')}`);
     assert.ok(deep > -3, `${name}: ${deep.toFixed(1)} mm inside your hand (${still.map((g) => g.toFixed(1))})`);
-    assert.ok(touching >= (thing.kind === 'bait' ? 1 : 3), `${name}: only ${touching} fingers touch it (${still.map((g) => g.toFixed(1))})`);
+    assert.ok(touching >= (thing.kind === 'bait' ? 1 : food?.hold.way === 'hang' ? 2 : 3), `${name}: only ${touching} fingers touch it (${still.map((g) => g.toFixed(1))})`);
     if (thing.kind !== 'food') continue;
     // Eating it and cutting it up: neither the blade nor the thing goes into a finger on the way.
     for (const [what, long] of [['eat', food.eat.long], ['cut', core.tuning.survive.cut.long]]) {
+      // What you wind up goes into your fist, so it only has to fit again once it is rolled up and your fingers have opened around it.
+      const wound = what === 'eat' ? food.eat.moves.find(([move]) => move === 'roll')?.[1] ?? 0 : 0;
       let blades = 99, whole = still, when = 0;
       core.shared.doing = { what, t: 0, long, step: 0, thing };
       run(long, (t) => {
         core.shared.doing.t = t; if (what === 'cut' && t > core.tuning.survive.cut.done) core.shared.doing.made = true;
         const near = Math.min(...gaps(blade, knife.bones[0])); if (near < blades) { blades = near; when = t; }
-        whole = gaps(discs).map((g, i) => Math.min(g, whole[i]));
+        if (!wound || t > wound + 0.15) whole = gaps(discs).map((g, i) => Math.min(g, whole[i]));
       });
       core.shared.doing = null; run(0.5);
       lines.push(`${what} ${name}: blade ${blades.toFixed(1)} at ${when.toFixed(2)} s, the thing ${whole.map((g) => g.toFixed(1)).join(' ')}`);

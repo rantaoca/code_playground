@@ -3,7 +3,7 @@
 import { clamp, hex, mix, smooth } from '../lib/math.js';
 import { hash, hashText } from '../lib/random.js';
 import { makeInside } from './inside.js';
-import { makeIsland, PLANT_CELL } from './island.js';
+import { makeIsland, PLANT_CELL, TIDE } from './island.js';
 import { trunkOf } from './palm.js';
 import { totemsOf } from './totem.js';
 
@@ -35,6 +35,7 @@ export function makeScene(seed, spec, zones, quest = { floors: [], word: '' }) {
       const p = island.pondEdge(x, z);
       chance *= smooth(rule.pond[0], rule.pond[0] + 0.5, p) * (1 - smooth(rule.pond[1] - 1, rule.pond[1], p));
     } else if (island.pondEdge(x, z) < (rule.solid ? 2.5 : 1)) return 0;
+    if (rule.tide) { const t = island.tideEdge(x, z); return t < rule.tide[0] || t > rule.tide[1] ? 0 : chance; } // in the pools of the tide
     if (rule.shelf) { if (island.tideEdge(x, z) < 1.1) return 0; chance *= smooth(0.3, 0.7, island.shelfAt(x, z, d)); }
     if (!rule.path && island.pathGap(x, z) < (rule.pathGap ?? 1.4)) return 0;
     if (Math.max(Math.abs(temple.local(x, z).u), Math.abs(temple.local(x, z).v)) < temple.foot + (rule.templeGap ?? 2)) return 0;
@@ -52,7 +53,7 @@ export function makeScene(seed, spec, zones, quest = { floors: [], word: '' }) {
     const light = (r(3) - 0.5) * 2 * (rule.vary ?? 0.08), warm = (r(4) - 0.5) * (rule.vary ?? 0.08);
     return {
       kind: rule.kind, variant: given.variant ?? hash(h, 5) % (rule.variants ?? 1), rule,
-      x, z, y: (rule.floats ? island.poolAt(x, z).level : island.height(x, z)) - (rule.sink ?? 0) * size, yaw: given.yaw ?? r(2) * Math.PI * 2, size,
+      x, z, y: (rule.tide ? TIDE : rule.floats ? island.poolAt(x, z).level : island.height(x, z)) - (rule.sink ?? 0) * size, yaw: given.yaw ?? r(2) * Math.PI * 2, size,
       tint: [1 + light + warm, 1 + light, 1 + light - warm],
     };
   };
@@ -113,8 +114,9 @@ export function makeScene(seed, spec, zones, quest = { floors: [], word: '' }) {
     };
     for (const rule of rules) {
       if (!foods[rule.food]) continue;
-      const s = rule.spacing, edge = Math.ceil(island.half * 1.2 / s);
-      for (let i = -edge; i <= edge; i++) for (let j = -edge; j <= edge; j++) if (grows(rule, spotOf(rule, i, j))) bear(make(rule, spot.h, spot.x, spot.z), rule.food, `${rule.zone ? `${areas.list[rule.zone].id} ` : ''}${rule.kind}/${i},${j}`, spot.h);
+      // What grows on the shelves is only looked for there, or this would take most of the start.
+      const s = rule.spacing, places = rule.shelf || rule.tide ? island.shelves.map(({ x, z }) => [x, z, 26]) : [[0, 0, island.half * 1.2]], done = new Set();
+      for (const [cx, cz, far] of places) for (let i = Math.floor((cx - far) / s); i <= (cx + far) / s; i++) for (let j = Math.floor((cz - far) / s); j <= (cz + far) / s; j++) if (!done.has(i * 1e5 + j) && done.add(i * 1e5 + j) && grows(rule, spotOf(rule, i, j))) bear(make(rule, spot.h, spot.x, spot.z), rule.food, `${rule.zone ? `${areas.list[rule.zone].id} ` : ''}${rule.kind}/${i},${j}`, spot.h);
       for (const plant of placed) if (plant.rule === rule) bear(plant, rule.food, `${rule.kind}/placed ${plant.n}`, hash(seed, 78, plant.n));
     }
     return bearing;

@@ -8,7 +8,7 @@ const ANGLES = [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.4, -1.4];
 
 export function newPlayer(island) {
   const { x, z } = island.start;
-  return { x, z, y: island.floor(x, z), room: null, yaw: island.yaw, pitch: 0, vx: 0, vz: 0, vy: 0, dodge: null, depth: 0, speed: 0, pace: 0, stride: 0, veil: 0, ...newMoves() };
+  return { x, z, y: island.floor(x, z), room: null, yaw: island.yaw, pitch: 0, vx: 0, vz: 0, vy: 0, dodge: null, depth: 0, speed: 0, pace: 0, stride: 0, veil: 0, effect: null, ...newMoves() };
 }
 
 // Head and hands sway with your steps. pace is your speed without its jumps at obstacles and slopes, and stride the way walked
@@ -68,7 +68,8 @@ export function makeWalker(scene, tuning) {
         used = true;
       }
 
-      const swims = p.depth > tuning().body.swimDepth, slow = mix(1, wade, smooth(0.25, 1, p.depth)) * (p.room ? 1 : island.zones.slow(p.x, p.z)), top = swims ? swim : run * slow;
+      // With the effect of some foods, water and mud don't slow you: you wade and swim as fast as you run.
+      const wades = Boolean(p.effect?.wades), swims = p.depth > tuning().body.swimDepth, slow = wades ? 1 : mix(1, wade, smooth(0.25, 1, p.depth)) * (p.room ? 1 : island.zones.slow(p.x, p.z)), top = swims && !wades ? swim : run * slow;
       const go = toWorld(wish.x, wish.z);
       const hold = 1 - Math.exp(-grip * dt);
       p.vx += (go.x * top - p.vx) * hold; p.vz += (go.z * top - p.vz) * hold;
@@ -77,7 +78,7 @@ export function makeWalker(scene, tuning) {
         // Fast at first, then easing out.
         const d = p.dodge, before = clamp(d.t / dodgeTime);
         d.t += dt;
-        const after = clamp(d.t / dodgeTime), ease = (t) => 1 - (1 - t) ** 3, far = (ease(after) - ease(before)) * dodgeFar * (swims ? 0.4 : slow);
+        const after = clamp(d.t / dodgeTime), ease = (t) => 1 - (1 - t) ** 3, far = (ease(after) - ease(before)) * dodgeFar * (swims && !wades ? 0.4 : slow);
         dx = dx * 0.25 + d.x * far; dz = dz * 0.25 + d.z * far;
         if (d.t > dodgeTime + dodgeRest) p.dodge = null;
       }

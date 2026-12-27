@@ -116,9 +116,10 @@ test('the coast has cliffs that stop you from both sides, and tide pools you can
     }
     assert.ok(island.shelves.length >= 6, `${seed}: shelves`);
     for (const shelf of island.shelves) for (const pool of shelf.pools) {
-      const out = Math.hypot(pool.x, pool.z), land = island.ashore(pool.x / out, pool.z / out, 16), p = go(pool.x, pool.z, land.x, land.z, 16);
+      const out = Math.hypot(pool.x, pool.z), land = island.ashore(pool.x / out, pool.z / out, 16);
       assert.ok(island.waterAt(pool.x, pool.z) > island.floor(pool.x, pool.z), `${seed}: a pool without water`);
-      assert.ok(Math.hypot(p.x - land.x, p.z - land.z) < 6, `${seed}: stuck in a pool`);
+      // Straight to the beach, or a little to one side if a rock stands right in the way.
+      assert.ok([0, 6, -6, 12, -12].some((side) => { const x = land.x - side * pool.z / out, z = land.z + side * pool.x / out, p = go(pool.x, pool.z, x, z, 16); return Math.hypot(p.x - x, p.z - z) < 6; }), `${seed}: stuck in a pool`);
     }
   }
 });

@@ -31,9 +31,9 @@ export default {
     const { state, shared } = core, title = $('title'), pause = $('pause'), prompt = $('prompt'), start = /** @type {HTMLButtonElement} */ ($('start')), say = $('say'), menu = $('menu');
     const view = /** @type {HTMLInputElement} */ ($('view')), bob = /** @type {HTMLInputElement} */ ($('bob')), undo = [];
     const listen = (on, name, run) => { on.addEventListener(name, run); undo.push(() => on.removeEventListener(name, run)); };
-    const parry = $('parry'), word = $('word'), held = $('held'), use = $('use'), bait = $('bait'), drop = $('drop');
+    const parry = $('parry'), word = $('word'), effect = $('effect'), held = $('held'), use = $('use'), bait = $('bait'), drop = $('drop');
     let holds = null, open = 0, pressing = false, filled = -1; // open: until when the menu of the left hand shows on touch
-    let sayUntil = 0, showing = null, wordUntil = 0, lesson = null, dim = false, reads = false, writes = false;
+    let feels = '', lasts = -1, sayUntil = 0, showing = null, wordUntil = 0, lesson = null, dim = false, reads = false, writes = false;
 
     const tell = (text, seconds = 5) => { say.textContent = text; say.classList.add('on'); sayUntil = performance.now() + seconds * 1000; };
     const card = $('lesson'), gesture = $('gesture'), skip = $('skip'), mute = $('mute'), sound = /** @type {HTMLInputElement} */ ($('sound')), relaxed = /** @type {HTMLInputElement} */ ($('relaxed'));
@@ -144,6 +144,10 @@ export default {
           use.hidden = !does; bait.hidden = !food; drop.lastElementChild.textContent = facts?.lay ?? 'Drop';
           use.lastElementChild.textContent = does ?? '';
         }
+        // The effect of what you ate, for as long as it lasts.
+        const now = state.mode === 'play' ? state.player.effect : null, feel = now?.word ?? '', rest = now ? Math.round(now.left / now.lasts * 116) / 116 : -1;
+        if (feel !== feels) { feels = feel; effect.hidden = !feel; effect.firstElementChild.textContent = feel; if (feel && shared.bars) effect.style.top = `${Math.round(shared.bars.water.y + 9)}px`; }
+        if (rest !== lasts) { lasts = rest; /** @type {HTMLElement} */ (effect.lastElementChild).style.transform = `scaleX(${Math.max(0, rest)})`; }
         const bar = works ? shared.doing.share ?? 0 : 0;
         if (bar !== filled) { filled = bar; /** @type {HTMLElement} */ (prompt.firstElementChild).style.transform = `scaleX(${bar})`; }
         const fights = state.mode === 'play' && Boolean(shared.foe) && shared.using === 'touch';

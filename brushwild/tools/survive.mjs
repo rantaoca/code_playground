@@ -17,7 +17,7 @@ const play = (page, scene) => page.evaluate(async (scene) => {
   const stand = (ahead, across, turn = 0, pitch = -0.1) => { const at = island.place(ahead, across * island.side); Object.assign(p, { x: at.x, z: at.z, y: island.floor(at.x, at.z), yaw: island.yaw - turn * island.side, pitch }); };
   // So far in front of the nearest palm with coconuts, looking at them.
   const palm = (far, pitch) => {
-    const start = island.place(14, -3 * island.side), one = things.plants.filter((plant) => !plant.high).sort((a, b) => Math.hypot(a.x - start.x, a.z - start.z) - Math.hypot(b.x - start.x, b.z - start.z))[0], fruit = one.fruits[0], way = Math.atan2(island.start.x - one.x, island.start.z - one.z);
+    const start = island.place(14, -3 * island.side), one = things.plants.filter((plant) => plant.of === 'coconut' && !plant.high).sort((a, b) => Math.hypot(a.x - start.x, a.z - start.z) - Math.hypot(b.x - start.x, b.z - start.z))[0], fruit = one.fruits[0], way = Math.atan2(island.start.x - one.x, island.start.z - one.z);
     p.x = one.x + Math.sin(way) * far; p.z = one.z + Math.cos(way) * far; p.y = island.floor(p.x, p.z); p.yaw = Math.atan2(p.x - fruit.x, p.z - fruit.z); p.pitch = pitch;
   };
   core.setMode('play'); core.emit('changed');

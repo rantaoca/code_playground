@@ -5,6 +5,7 @@ import { hashText, rng } from '../src/lib/random.js';
 import { makeWalker } from '../src/player/walk.js';
 import { lieAt, restingPlace } from '../src/survive/ground.js';
 import { about } from '../src/survive/rules.js';
+import { TIDE } from '../src/world/island.js';
 import { makeScene } from '../src/world/scene.js';
 import { island, life, read, scenes } from './life.mjs';
 
@@ -14,14 +15,14 @@ const holds = (state) => state.hands.left && `${state.hands.left.kind}/${state.h
 test('coconuts grow on every island, near where you wake, and the same ones for the same seed', () => {
   const counts = [];
   for (let n = 0; n < 8; n++) {
-    const scene = makeScene(hashText(`food ${n}`), tuning.island, zones, quest), all = scene.foodPlants(foods), plants = all.filter((one) => !one.high), { start } = scene.island;
+    const scene = makeScene(hashText(`food ${n}`), tuning.island, zones, quest), food = scene.foodPlants(foods), all = food.filter((one) => one.of === 'coconut'), plants = all.filter((one) => !one.high), { start } = scene.island;
     counts.push(`${plants.length} low and ${all.length - plants.length} tall`);
     assert.ok(plants.length >= 30 && plants.length < 260, `${plants.length} palms`);
     assert.ok(plants.some((one) => Math.hypot(one.x - start.x, one.z - start.z) < 20), 'one close to where you wake');
-    assert.equal(new Set(all.map((one) => one.id)).size, all.length);
+    assert.equal(new Set(food.map((one) => one.id)).size, food.length);
     const again = makeScene(hashText(`food ${n}`), tuning.island, zones, quest);
     again.plantsIn(0, 0); // the order in which land is looked at doesn't matter
-    assert.deepEqual(again.foodPlants(foods), all);
+    assert.deepEqual(again.foodPlants(foods), food);
     // Each one is a plant that is really drawn there, and its fruit hangs within reach.
     for (const one of plants) {
       let found = false;
@@ -224,6 +225,44 @@ test('a dropped thing lies within reach on dry ground or on the water, wherever 
   console.log(`# dropped ${many} things, ${wet} on water and ${steep} on slopes, at most ${furthest.toFixed(2)} m from where you stood`);
 });
 
+test('sea grapes grow on the rocks of every tidal shelf, star kelp floats in its pools, and both can be picked', () => {
+  const few = [];
+  for (let n = 0; n < 6; n++) {
+    const scene = makeScene(hashText(`tide ${n}`), tuning.island, zones, quest), { island } = scene, all = scene.foodPlants(foods), of = (name) => all.filter((one) => one.of === name);
+    const [grapes, kelp, coconuts] = [of('seagrapes'), of('starkelp'), of('coconut')]; few.push(`${grapes.length} and ${kelp.length}`);
+    assert.ok(grapes.length >= 18 && kelp.length >= 18 && grapes.length < coconuts.length && kelp.length < coconuts.length, few.at(-1));
+    for (const shelf of island.shelves) assert.ok([...grapes, ...kelp].some((one) => Math.hypot(one.x - shelf.x, one.z - shelf.z) < 27), 'something to eat at every shelf');
+    for (const one of grapes) for (const f of one.fruits) assert.ok(f.y - one.y > 0.35 && f.y - one.y < 1 && island.floor(f.x, f.z) < f.y, 'the string hangs free at the side of its rock');
+    for (const one of kelp) for (const f of one.fruits) { assert.ok(island.tideEdge(f.x, f.z) < 0, 'in a pool'); assert.ok(Math.abs(f.y - TIDE) < 0.03 && island.floor(f.x, f.z) < TIDE, `on its water: ${f.y}`); }
+  }
+  console.log(`# rocks with sea grapes and pools with star kelp: ${few.join(', ')}`);
+  for (const name of ['seagrapes', 'starkelp']) for (let k = 0; k < 6; k++) {
+    const { live, state, toFood, press } = life(`shelf ${k % 2}`), plant = toFood(k, name); assert.equal(live.near?.what, 'fruit', `${name} ${k} is in reach`); assert.ok(live.near.id.startsWith(plant.id) || live.near.of === name);
+    press('touch', 1); assert.equal(holds(state), `food/${name}`);
+  }
+});
+
+test('sea grapes let you run through water for a while, star kelp fills you up and dries you out, and neither needs a knife', () => {
+  const { core, state, p, press, live, said, run, did, input, scene } = life('wader'), { island } = scene, lasts = tuning.survive.effect;
+  const speed = () => { // how fast you get in water up to your chest
+    let x = 0, z = 0; for (let far = 0; far < 400; far += 0.5) { const at = island.place(-far, 0); if (island.waterAt(at.x, at.z) - island.floor(at.x, at.z) > 0.95) { ({ x, z } = at); break; } }
+    Object.assign(p, { x, z, y: island.floor(x, z), vx: 0, vz: 0, yaw: island.yaw + Math.PI / 2 }); input.z = 1; run(1); const from = [p.x, p.z]; run(1); input.z = 0; return Math.hypot(p.x - from[0], p.z - from[1]);
+  };
+  const slow = speed(); assert.ok(slow < tuning.walk.run * 0.6, `${slow} m/s`);
+  state.hands.right = null; p.health = 50; p.water = 50; state.hands.left = { kind: 'food', of: 'seagrapes' };
+  press('use', 0.8); assert.equal(live.guardDown, true); run(2.2); assert.equal(state.hands.left, null);
+  assert.equal(p.health, 58); assert.ok(p.water > 58 && p.water <= 60); assert.equal(p.effect.word, 'Wader'); assert.ok(p.effect.left > lasts - 3); assert.ok(said.includes(foods.seagrapes.says));
+  assert.deepEqual(did.map((d) => d.what).filter((w) => ['pop', 'ate', 'effect', 'faded'].includes(w)), ['pop', 'pop', 'pop', 'ate', 'effect']);
+  const fast = speed(); assert.ok(fast > slow * 1.6 && fast > tuning.walk.run * 0.9, `${fast} instead of ${slow} m/s`);
+  // Star kelp has no effect of its own, so what you have goes on. Healing and salt work at once.
+  const { left } = p.effect, { water } = p; state.hands.left = { kind: 'food', of: 'starkelp' }; press('use', 3); assert.equal(p.health, 83); assert.ok(p.water < water - 19 && p.water > water - 23); assert.ok(p.effect.left < left && p.effect.left > left - 5);
+  // Eating it again starts it anew instead of adding to it, and it ends with a sound.
+  state.hands.left = { kind: 'food', of: 'seagrapes' }; press('use', 3); assert.ok(p.effect.left <= lasts && p.effect.left > lasts - 3); run(lasts); assert.equal(p.effect, null); assert.equal(did.filter((d) => d.what === 'faded').length, 1);
+  assert.ok(Math.abs(speed() - slow) < 0.2, 'slow again');
+  // Dying ends it.
+  state.hands.left = { kind: 'food', of: 'seagrapes' }; press('use', 3); assert.ok(p.effect); core.emit('fallen'); assert.equal(p.effect, null);
+});
+
 test('when you die, what you held lies where you fell', () => {
   const { state, p, core, go, toFood, press } = life();
   toFood(); press('touch', 1); go(p.x + 3, p.z);
@@ -233,7 +272,7 @@ test('when you die, what you held lies where you fell', () => {
 
 test('another food needs nothing but data', () => {
   const plum = { ...structuredClone(foods.coconut), name: 'plum', heals: 7, water: -10, says: 'Sour.', eat: { long: 1.2, moves: [['bite', 0.5]] } };
-  const zone = structuredClone(zones[0]); for (const rule of zone.plants) if (rule.food) rule.food = 'plum';
+  const zone = structuredClone(zones[0]); for (const rule of zone.plants) if (rule.food === 'coconut') rule.food = 'plum'; zone.plants = zone.plants.filter((rule) => !rule.food || rule.food === 'plum');
   const scene = makeScene(5, tuning.island, [zone], quest);
   scenes.set('plum', scene);
   const { state, p, press, toFood, said, did } = life('plum', newState('plum'), { 'data/foods.json': { plum } });

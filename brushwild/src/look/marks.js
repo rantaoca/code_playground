@@ -106,7 +106,7 @@ export default {
     };
     // Chips, juice and water from what your hands do. The colours are those of the food.
     const did = {
-      knock: (c) => chips(4, [c.husk, c.fibre], 190), split: (c) => { chips(8, [c.husk, c.fibre, c.dark], 300); chips(9, [c.milk, c.flesh], 260); }, scoop: (c) => chips(3, [c.flesh], 130), chop: (c) => chips(6, [c.flesh, c.flesh, c.husk], 240),
+      knock: (c) => chips(4, [c.husk, c.fibre], 190), split: (c) => { chips(8, [c.husk, c.fibre, c.dark], 300); chips(9, [c.milk, c.flesh], 260); }, scoop: (c) => chips(3, [c.flesh], 130), pop: (c) => chips(8, [c.glow, c.glass, c.shine], 230, 0.13), chew: (c) => chips(5, [c.ribbon, c.edge, c.gloss], 180), effect: () => { wades = 0; spray(1.4, 14); }, chop: (c) => chips(6, c.flesh ? [c.flesh, c.flesh, c.husk] : Object.values(c).slice(0, 3), 240),
       whack: (_, { at }) => { const { x, y, inside } = project(at.x, at.y, at.z); if (inside) splash(x, y, 13, BARK, 330, { x: 0.4, y: -0.8 }, 0.75); },
       // Dust along the foot of a heavy door that sinks into the ground.
       grind: (_, { gate }) => { if (gate.name === 'way') dusty = core.tuning.quest.door * 0.85; }, scrape: () => { const tip = shared.knifeTip; if (tip) { const at = project(tip.x, tip.y, tip.z); if (at.inside) splash(at.x, at.y, 4, [MIST, WHITE], 90, { x: 0, y: 1 }, 0.4); } },
@@ -121,7 +121,7 @@ export default {
       if (!at.inside) return;
       if (high) add(DROP, at.x, at.y, big * 0.16, big * 0.05, 0.7, { vy: 40, fall: 900, turn: 1.57, colour: DUST }); else add(PUFF, at.x, at.y, big * 1.4, big, 0.9 + 0.5 * random(), { vx: side * big * 0.9, vy: -big * (0.3 + 0.7 * random()), turn: random() * TAU, alpha: 0.8, colour: DUST });
     };
-    const chips = (many, colours, force) => { const { leftHand: at } = shared; if (!at) return; const { x, y } = project(at.x, at.y, at.z); splash(x, y - 14, many, colours.filter(Boolean).map(hex), force, { x: 0.15, y: -1 }, 0.5); };
+    const chips = (many, colours, force, below = 0) => { const { leftHand: at } = shared; if (!at) return; const { x, y } = project(at.x, at.y - below, at.z); splash(x, y - 14, many, colours.filter(Boolean).map(hex), force, { x: 0.15, y: -1 }, 0.5); };
     // A few small round drops that jump off the rim of the water in your hands and fall back, to both sides in turn.
     const drops = (many, force) => {
       const { cupped: at } = shared; if (!at) return;
@@ -129,6 +129,15 @@ export default {
       for (let i = 0; i < many; i++) {
         const side = i % 2 ? 1 : -1, r = (2.1 + 2.6 * random()) * k;
         add(DROP, x + side * wide * (0.35 + 0.6 * random()), y - r, r * 1.35, r, 0.38 + 0.2 * random(), { vx: side * (20 + 85 * random()) * force * k, vy: -(90 + 130 * random()) * force * k, fall: 640 * k, a: 1.1, b: 1, colour: i % 3 ? WHITE : SEA });
+      }
+    };
+    // Water that flies up on both sides of you as you run through it. Only with the effect that makes you that fast.
+    let wades = 0;
+    const spray = (force, many) => {
+      const k = boost();
+      for (let i = 0; i < many; i++) {
+        const side = i % 2 ? 1 : -1, r = (4 + 7 * random()) * k;
+        add(DROP, width / 2 + side * width * (0.16 + 0.3 * random()), height - 4, r * 1.7, r * 0.8, 0.45 + 0.25 * random(), { vx: side * (60 + 190 * random()) * force * k, vy: -(260 + 330 * random()) * force * k, fall: 1250 * k, turn: -side * 1.1, a: 1.1, b: 1, colour: i % 3 ? WHITE : SEA });
       }
     };
     const undo = [
@@ -250,6 +259,8 @@ export default {
           put(kind, one.x, one.y, one.w * k, one.h * k, t, one.alpha * (kind === SLASH ? 1 : kind === INKRING ? 1 - smooth(0.7, 1, t) : 1 - smooth(0.6, 1, t)), turn, one.a, one.b, one.c, one.d, one.colour, one.seed);
         }
         bars(dt);
+        const p = state.player;
+        if (!still && state.mode === 'play' && p.effect?.wades && p.depth > 0.25 && p.pace > 2.6 && Math.floor(p.stride * 0.9) !== wades) { wades = Math.floor(p.stride * 0.9); spray(0.6 + 0.4 * Math.min(1, p.depth), 9); }
         if (still && hurt > 0.8) hurt = 0.8;
         mesh.visible = core.drawing && n > 0 && (shared.plain !== undefined || core.ready);
         if (!mesh.visible) return;

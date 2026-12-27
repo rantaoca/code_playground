@@ -18,7 +18,7 @@ export default {
     /** @type {[string, () => void][]} */ const steps = [
       ['knife', () => { Object.assign(state.things.knife, { taken: false }); state.hands.right = null; const at = island.place(0, 0); stand(at.x, at.z, island.knife); }],
       ['door', () => { state.things.knife.taken = true; state.hands.right = 'knife'; atDoor(9); }],
-      ['leather', () => { state.quest.looked = true; const at = island.place(20, 0); stand(at.x, at.z, { x: 0, z: 0 }); const [me] = [...core.get('animals').list].filter((one) => one.at).sort((a, b) => Math.hypot(a.at.x - p.x, a.at.z - p.z) - Math.hypot(b.at.x - p.x, b.at.z - p.z)); if (me) { const n = Math.hypot(me.at.x, me.at.z) || 1; stand(me.at.x - me.at.x / n * 9, me.at.z - me.at.z / n * 9, me.at); } }],
+      ['leather', () => { state.quest.looked = true; const at = island.place(20, 0); stand(at.x, at.z, { x: 0, z: 0 }); const [me] = [...core.get('animals').list].filter((one) => one.at && one.state.kind === book.floors[0].animal).sort((a, b) => Math.hypot(a.at.x - p.x, a.at.z - p.z) - Math.hypot(b.at.x - p.x, b.at.z - p.z)); if (me) { const n = Math.hypot(me.at.x, me.at.z) || 1; stand(me.at.x - me.at.x / n * 9, me.at.z - me.at.z / n * 9, me.at); } }],
       ['copy', () => { hold('leather'); atDoor(3.4); }],
       ['totems', () => { hold('map'); const [totem] = totems; stand(totem.x + totem.face.x * 7, totem.z + totem.face.z * 7, totem, null, 0.12); }],
       ['carve', () => { state.quest.letters = notches(0, book.totems).sort(); atDoor(4); }],
@@ -37,8 +37,13 @@ export default {
       for (const [, run] of steps.slice(0, last + 1)) run();
       core.use(core.modules.get('quest').module); core.emit('changed'); return true;
     };
-    list.parentElement.hidden = false; list.replaceChildren(...[['', 'Jump to …'], ...steps.map(([id]) => [String(id), String(id)])].map(([value, text]) => { const one = document.createElement('option'); one.value = value; one.textContent = text; return one; }));
-    const pick = () => { if (list.value) to(list.value); list.value = ''; list.blur(); if (state.mode !== 'play') core.setMode('play'); };
+    // Places to look at. The quest stays as it is.
+    const places = {
+      'tide pools': () => { const [shelf] = island.shelves; stand(shelf.x, shelf.z, core.get('things').plants.filter((one) => one.of === 'starkelp').sort((a, b) => Math.hypot(a.x - shelf.x, a.z - shelf.z) - Math.hypot(b.x - shelf.x, b.z - shelf.z))[0], null, -0.2); },
+      'a sea turtle': () => { const me = core.get('animals').list.find((one) => one.state.kind === 'turtle'); if (me) stand(me.state.x + 6, me.state.z + 6, me.state, null, -0.15); },
+    };
+    list.parentElement.hidden = false; list.replaceChildren(...[['', 'Jump to …'], ...[...steps, ...Object.entries(places)].map(([id]) => [String(id), String(id)])].map(([value, text]) => { const one = document.createElement('option'); one.value = value; one.textContent = text; return one; }));
+    const pick = () => { if (places[list.value]) places[list.value](); else if (list.value) to(list.value); list.value = ''; list.blur(); if (state.mode !== 'play') core.setMode('play'); };
     list.addEventListener('change', pick);
     return { to, ids: steps.map(([id]) => id), stop() { list.removeEventListener('change', pick); list.parentElement.hidden = true; } };
   },

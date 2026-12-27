@@ -10,6 +10,7 @@ const UP = [0, 1, 0];
 export const C = Object.fromEntries(Object.entries({
   leafSun: '#d3d878', leaf: '#93b356', leafMid: '#6a9652', leafDeep: '#3f7459', leafCool: '#3d6a72', leafShade: '#405f7c',
   bark: '#b59a84', barkSun: '#dcc6a8', barkShade: '#7d6f7d', husk: '#8a7358',
+  grape: '#6fb57c', grapeSun: '#c4ecae', grapeDeep: '#3f7f64', kelp: '#335f52', kelpSun: '#6da387',
   rock: '#b1a69f', rockSun: '#e9dfcf', rockShade: '#7a778f', rockDeep: '#5f6080', moss: '#8fa566',
   wood: '#cbb9a6', woodSun: '#ece0cd', woodShade: '#928799',
   straw: '#e6d596', white: '#fffaf0', cream: '#fbeecb', pink: '#e8879f', rose: '#c9587c', lilac: '#a99ad6', blue: '#7fa2dd', yellow: '#f2d15c',
@@ -158,11 +159,14 @@ function bush(random, layer, variant) {
   }
 }
 
-function rock(random, layer, variant) {
+function rock(random, layer, variant) { boulder(random, layer, [[0.95, 0.62, 0.75], [0.75, 0.5, 0.8], [1.15, 0.85, 0.85]][variant]); }
+
+// A rock of this size: half of its width, height and depth. Returns where its surface lies in a direction, and which way it faces there.
+function boulder(random, layer, /** @type {number[]} */ S, wet = false) {
   // The widest strokes go as you come near, or it would be a soft heap in front of you. The next ones lie a little deeper and
   // fill it, and the fine ones on them make its faces.
   const far = layer(6, { reach: 1e4, inner: 15, still: true }), mid = layer(5, { reach: 40, still: true }), near = layer(3, { reach: 13, still: true });
-  /** @type {number[]} */ const S = [[0.95, 0.62, 0.75], [0.75, 0.5, 0.8], [1.15, 0.85, 0.85]][variant]; const lift = S[1] * 0.25;
+  const lift = S[1] * 0.25;
   // Flat faces: points on a ball are pulled towards a few random planes.
   const planes = Array.from({ length: 9 }, () => { const n = unit([random() * 2 - 1, random() * 1.4 - 0.35, random() * 2 - 1]); return { n, d: 0.72 + random() * 0.22, tone: random() - 0.5 }; });
   const face = (/** @type {number[]} */ n) => { // the plane a ray through n meets first, and the next one
@@ -193,6 +197,7 @@ function rock(random, layer, variant) {
       // Bright above, grey-violet at the sides, dark where it meets the ground.
       let tone = up > 0.62 ? mixColour(C.rock, C.rockSun, Math.min(1, (up - 0.62) * 3)) : mixColour(C.rockShade, C.rock, Math.max(0, up + 0.25) / 0.87 * 0.85);
       if (y < 0) tone = mixColour(tone, C.rockDeep, Math.min(0.7, -y * 2.2));
+      if (wet) tone = mixColour(tone, C.rockDeep, 0.5);
       if (detail && random() < 0.12) tone = mixColour(tone, up > 0.4 ? C.moss : C.rockDeep, 0.45);
       brush.colour(tone).shift(brush.random.bell() * 0.03);
       const d = Math.abs(f.n[1]) > 0.75 ? [1, 0, random() - 0.5] : [random() * 0.5 - 0.25, 1, random() * 0.5 - 0.25];
@@ -212,6 +217,39 @@ function rock(random, layer, variant) {
   paint(far, 20, S[0] * 0.62, 0.78, 1.7, 1, false);
   paint(mid, 66, S[0] * 0.42, 0.75, 1.7, 0.93, false);
   paint(near, 170, S[0] * 0.27, 0.6, 1.5, 1, true); edges(near, 30, S[0] * 0.3, S[0] * 0.034);
+  return (/** @type {number[]} */ way) => { const n = unit(way.map((v, i) => v / S[i])), f = face(n), at = n.map((v, i) => v * f.k * S[i]); return { at: [at[0], at[1] + lift, at[2]], n: f.n }; };
+}
+
+// A rock on a tidal shelf, with runners of sea grapes over its top. The strings of beads are solid things (data/foods.json says
+// where they hang), so a picked rock is left with its runners.
+function graperock(random, layer) {
+  const surface = boulder(random, layer, [0.86, 0.72, 0.82], true), mid = layer(4, { reach: 40, still: true }), near = layer(3, { reach: 14, still: true });
+  for (let i = 0; i < 11; i++) {
+    const a = i * 2.39996 + random() * 0.5, c = Math.cos(a), s = Math.sin(a), long = 0.55 + 0.5 * random();
+    let last = null;
+    for (let k = 0; k < 7; k++) { // from the top down its side
+      const t = k / 6 * long, w = a + 0.35 * Math.sin(k * 1.3 + i), { at, n } = surface([Math.cos(w) * t * 1.6, 1.05 - t * 0.9, Math.sin(w) * t * 1.6]);
+      if (last) {
+        const d = at.map((v, j) => v - last[j]), l = Math.hypot(...d), m = at.map((v, j) => (v + last[j]) / 2 + n[j] * 0.014);
+        mid.colour(mixColour(C.grapeDeep, C.grape, random() * 0.6)).stroke(m[0], m[1], m[2], ...d, ...n, l * 1.25, 0.09, 1.3);
+        near.colour(C.grapeDeep).stroke(m[0], m[1] + 0.004, m[2], ...d, ...n, l * 1.2, 0.026, 1.4);
+        for (let j = 0; j < 3; j++) { const b = random() * 6.283, o = 0.03 + 0.03 * random(), side = [d[1] * n[2] - d[2] * n[1], d[2] * n[0] - d[0] * n[2], d[0] * n[1] - d[1] * n[0]].map((v) => v / (l || 1)); near.colour(mixColour(C.grape, C.grapeSun, random())).dab(m[0] + side[0] * o * Math.cos(b) + n[0] * 0.012, m[1] + side[1] * o * Math.cos(b) + n[1] * 0.012, m[2] + side[2] * o * Math.cos(b) + n[2] * 0.012, ...n, 0.02 + 0.012 * random(), 1.5, 1.1); }
+      }
+      last = at;
+    }
+    mid.colour(C.grape).dab(c * 0.25, surface([c * 0.3, 1, s * 0.3]).at[1] + 0.03, s * 0.25, 0, 1, 0, 0.13, 1.2, 1.4);
+  }
+}
+
+// Star kelp in a tide pool: dark blades that stand and lean in the water. The ribbons that float on it are solid things.
+function kelp(random, layer) {
+  const far = layer(5, { reach: 60, sway: 0.05 }), near = layer(3, { reach: 16, sway: 0.05 });
+  for (let i = 0; i < 7; i++) {
+    const a = i * 2.39996 + random() * 0.6, r = 0.1 + 0.42 * Math.sqrt(i / 7), x = Math.cos(a) * r, z = Math.sin(a) * r, d = [Math.cos(a), 0.12, Math.sin(a)], long = 0.42 + 0.25 * random();
+    far.colour(mixColour(C.kelp, C.kelpSun, random() * 0.5)).stroke(x, -0.015, z, ...d, 0, 1, 0, long, 0.13, 1.15);
+    near.colour(C.kelpSun).stroke(x, 0.004, z, ...d, 0, 1, 0, long * 0.9, 0.018, 1);
+    near.colour(mixColour(C.kelp, C.rockDeep, 0.3)).stroke(x - d[2] * 0.045, 0.002, z + d[0] * 0.045, ...d, 0, 1, 0, long * 0.8, 0.014, 1);
+  }
 }
 
 function log(random, layer, variant) {
@@ -354,4 +392,4 @@ function drift(random, layer) {
 // Templates no zone asks for by name: { kind: how many variants }.
 export const EXTRA = { prints: 2, drift: 3 };
 
-export const PLANTS = { palm, lowpalm, tree, bush, rock, log, grass, tallgrass, flower, leafy, reed, lily, shells, prints, haul, drift };
+export const PLANTS = { palm, lowpalm, tree, bush, rock, log, grass, tallgrass, flower, leafy, reed, lily, shells, graperock, kelp, prints, haul, drift };

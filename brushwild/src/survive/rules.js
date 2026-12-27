@@ -16,7 +16,7 @@ export function about(thing, { foods, things }) {
   if (thing.kind === 'bait') {
     const food = foods[thing.of];
     if (!food) return null;
-    if (baits.get(food)?.from !== things.bait) baits.set(food, { ...things.bait, name: `${food.name} bait`, colours: food.colours, shape: food.bait, from: things.bait });
+    if (baits.get(food)?.from !== things.bait) baits.set(food, { ...things.bait, name: food.baitName ?? `${food.name} bait`, colours: food.colours, shape: food.bait, from: things.bait });
     return baits.get(food);
   }
   return things[thing.kind] ?? null;
@@ -32,14 +32,20 @@ export function hold(state, { kind, of }) {
 // Empties the left hand, and says what was in it.
 export function letGo(state) { const thing = state.hands.left; state.hands.left = null; return thing; }
 
-// The only thing that makes you healthier. Returns the food, or null if you hold none.
-export function eat(state, foods) {
+// The only thing that makes you healthier. Returns the food, or null if you hold none. Some foods change you for a while:
+// what an effect does is in the food's file, and only the last one works. p.effect is { of, word, left, ... } or null.
+export function eat(state, foods, lasts = 90) {
   const { left } = state.hands, food = left?.kind === 'food' ? foods[left.of] : null, p = state.player;
   if (!food) return null;
   letGo(state);
   p.health = clamp(p.health + food.heals, 0, FULL); p.water = clamp(p.water + food.water, 0, WATER);
+  if (food.effect) p.effect = effectOf(left.of, foods, lasts);
   return food;
 }
+
+export const effectOf = (of, foods, lasts, left) => { const { effect } = foods[of] ?? {}; return effect ? { of, ...effect, lasts: effect.lasts ?? lasts, left: left ?? effect.lasts ?? lasts } : null; };
+// Time passes. True in the step in which the effect ends.
+export function wear(p, dt) { if (!p.effect || (p.effect.left -= dt) > 0) return false; p.effect = null; return true; }
 
 // Cuts the food you hold into bait.
 export function cut(state) {

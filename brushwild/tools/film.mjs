@@ -12,7 +12,7 @@ import { still } from './survive.mjs';
 
 const SIZES = { phone: PHONE, side: PHONE_SIDE, computer: COMPUTER };
 // How long each moment lasts, in seconds.
-const SCENES = { drink: 3.6, drinkfull: 3.6, eat: 3.4, cut: 1.6, whack: 2.4, pick: 0.9, drop: 0.8, map: 1.6, walk: 4, mapwalk: 3, climb: 6, down: 4, up: 4, leave: 4, copy: 5, carve: 6, engrave: 4, altar: 2.4, meats: 2, flee: 8, bait: 14, die: 7, fight: 16, lost: 9 };
+const SCENES = { drink: 3.6, drinkfull: 3.6, eat: 3.4, cut: 1.6, whack: 2.4, pick: 0.9, drop: 0.8, map: 1.6, walk: 4, mapwalk: 3, climb: 6, down: 4, up: 4, leave: 4, copy: 5, carve: 6, engrave: 4, altar: 2.4, meats: 2, flee: 8, bait: 14, die: 7, fight: 16, lost: 9, grapes: 3, kelp: 3.2, wade: 3, cutgrapes: 1.7, cutkelp: 1.7, pickgrapes: 1, pickkelp: 1 };
 
 // Runs in the page: sets the moment up and returns. window.film(seconds) then lets time pass and draws.
 async function stage(scene) {
@@ -35,13 +35,19 @@ async function stage(scene) {
   if (!fled) for (const one of [...animals.list]) animals.remove(one);
   core.setMode('play'); core.emit('changed');
   const walk = (z = 1, x = 0) => { each = () => { input.z = z; input.x = x; }; };
-  const palm = (high, far) => { const from = island.place(14, -3 * island.side), one = things.plants.filter((plant) => Boolean(plant.high) === high).sort((a, b) => Math.hypot(a.x - from.x, a.z - from.z) - Math.hypot(b.x - from.x, b.z - from.z))[0], to = high ? one : one.fruits[0], way = Math.atan2(island.start.x - one.x, island.start.z - one.z); stand(one.x + Math.sin(way) * far, one.z + Math.cos(way) * far, 0, -0.03); p.yaw = Math.atan2(p.x - to.x, p.z - to.z); };
+  const palm = (high, far) => { const from = island.place(14, -3 * island.side), one = things.plants.filter((plant) => plant.of === 'coconut' && Boolean(plant.high) === high).sort((a, b) => Math.hypot(a.x - from.x, a.z - from.z) - Math.hypot(b.x - from.x, b.z - from.z))[0], to = high ? one : one.fruits[0], way = Math.atan2(island.start.x - one.x, island.start.z - one.z); stand(one.x + Math.sin(way) * far, one.z + Math.cos(way) * far, 0, -0.03); p.yaw = Math.atan2(p.x - to.x, p.z - to.z); };
   const indoors = (room, u, v, to) => { const a = inside.world(u, v), b = inside.world(...to); Object.assign(p, { ...a, room, y: inside.floorAt(room, a.x, a.z), yaw: Math.atan2(a.x - b.x, a.z - b.z), pitch: -0.05 }); };
   if (scene.startsWith('drink')) {
     const { pond } = island, way = Math.atan2(p.x - pond.x, p.z - pond.z); let far = pond.radius + 5;
     for (; far > 4; far -= 0.1) if (island.pondEdge(pond.x + Math.sin(way) * far, pond.z + Math.cos(way) * far) < 1.6) break;
     stand(pond.x + Math.sin(way) * far, pond.z + Math.cos(way) * far, way, -0.12); p.water = 30; if (scene === 'drinkfull') hold('leather', 'boar'); await run(0.5); press('touch');
-  } else if (scene === 'eat' || scene === 'cut') { hold('food', 'coconut'); await run(1); press(scene === 'eat' ? 'use' : 'bait'); }
+  } else if (['pickgrapes', 'pickkelp', 'wade'].includes(scene)) { // on the nearest tidal shelf
+    const [shelf] = island.shelves, of = scene === 'pickgrapes' ? 'seagrapes' : 'starkelp', from = (one) => Math.hypot(one.x - shelf.x, one.z - shelf.z);
+    const [one] = things.plants.filter((plant) => plant.of === of).sort((a, b) => from(a) - from(b)), [f] = one.fruits, way = of === 'seagrapes' ? Math.atan2(f.x - one.x, f.z - one.z) : island.yaw;
+    stand(f.x + Math.sin(way) * 1.6, f.z + Math.cos(way) * 1.6, way, -0.5); if (scene === 'wade') { p.effect = { of: 'seagrapes', word: 'Wader', wades: true, lasts: 90, left: 60 }; stand(shelf.x, shelf.z, way + Math.PI, -0.1); while (island.inland(p.x, p.z) > -4) { p.x -= Math.sin(p.yaw) * 0.2; p.z -= Math.cos(p.yaw) * 0.2; } p.yaw += 1.35; }
+    await run(0.8); if (scene === 'wade') walk(); else press('touch');
+  } else if (scene.endsWith('grapes') || scene.endsWith('kelp')) { hold('food', scene.endsWith('kelp') ? 'starkelp' : 'seagrapes'); await run(1); press(scene.startsWith('cut') ? 'bait' : 'use'); }
+  else if (scene === 'eat' || scene === 'cut') { hold('food', 'coconut'); await run(1); press(scene === 'eat' ? 'use' : 'bait'); }
   else if (scene === 'whack') { palm(true, 1.7); await run(1); press('touch'); } else if (scene === 'pick') { palm(false, 1.5); await run(0.5); press('touch'); } else if (scene === 'drop') { hold('food', 'coconut'); p.pitch = -0.6; await run(1); press('drop'); }
   else if (scene === 'map' || scene === 'mapwalk') { hold('map', ''); await run(1); press('use'); if (scene === 'mapwalk') { await run(1); walk(); } }
   else if (scene === 'walk') { await run(0.5); walk(); } else if (scene === 'climb') { // the steepest free way uphill, 14 m long

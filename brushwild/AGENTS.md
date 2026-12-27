@@ -84,7 +84,7 @@ A zone is one data file, plus one module if data can't say it. `tests/made/marsh
    - `air`: any of `mist`, `warm`, `middle`, `zenith` (colours), `mistReach` (metres) and `light` (three factors for hands, things and animals). It changes slowly at the border.
    - `slow` and `thirst`: factors for walking and for the water bar, 1 is as usual.
    - `pools`: `[{ ahead, across, radius }]`, round water to drink from. `level` is optional.
-   - `plants`: rules like the shore's. A kind may be one of the shore's, one of your own (step 3) or a `.spz` file. `placed` puts single plants at fixed spots. `food` names what a plant bears.
+   - `plants`: rules like the shore's. A kind may be one of the shore's, one of your own (step 3) or a `.spz` file. `placed` puts single plants at fixed spots. `shelf` keeps them on tidal rock, `tide` in its pools. `food` names what a plant bears.
    - `totem`: `{ around, inland, gate }`, with `gate` `"arch"`, `"own"` (step 3) or nothing. Each totem gets the next letter of the word in `data/quest.json`, so there can be four. The zone's floor, part and room go in that file too.
    - `animals`: `[{ kind, ahead, across, roam }]`.
    - `ahead` and `across` are metres from the middle of the zone, towards the temple and away from the pond. Only the first zone counts from where you wake.
@@ -128,6 +128,11 @@ An animal is one data file, plus one module if its body or its day is new. `test
 
 **A food** is an entry in `data/foods.json`, and `"food": "<name>"` on a plant rule in its zone's file. `grows.at` says where it hangs, in metres from the plant's foot. Only `palm` can bear it out of reach, with `"bears"`.
 
+- `shape`, `open` and `bait` are lists of parts, explained at the top of `src/survive/shapes.js`: limbs, plates, hair, beads, ribbons, stars. A part with `"bite": 2` is gone after the second bite. `grows.shape` is for what looks different while it grows, and `grows.flat` for what floats.
+- `hold.way` is `cup`, `grip` or `hang` (from thumb and finger). `hold.open` is another grip for the `open` shape. `tests/hands.test.mjs` tells you by how many millimetres it misses your fingers.
+- `eat.moves` are the moments of eating. Known ones: `knock`, `split`, `scoop`, `sip`, `bite`, `pop`, `roll`, `chew`. A new one needs a movement in `doing.js` and an instrument of the same name. `bare`: no knife needed. `all`: nothing is left to throw away. `torn`: chopped into bait in your palm.
+- `effect`: `{ "word": "Wader", "wades": true }`, and `lasts` if it isn't 90 seconds. The word shows below the water bar. What it does is read from `state.player.effect` where it matters, such as `effect?.wades` in `walk.js`. `says` is the one line about it.
+
 ## Fights
 
 - **The rules know no browser** (`src/fight/fight.js`), so the tests can fight whole fights. Drawing, sound and the page only listen to `core.on('fight')`.
@@ -156,6 +161,9 @@ An animal is one data file, plus one module if its body or its day is new. `test
 - **Hands follow the elbow.** While the knife works, code gives only the blade's direction. The hand turns around the blade until it goes on straight from the forearm, so the wrist looks natural on any screen, and the sleeve leaves the picture by the shortest way.
 - **Two cupped hands are one bowl** (`CUPPED` in `doing.js`), moved and tilted as a whole. Moved one by one, their fingers crossed and left holes. They turn over out of sight.
 - **A dropped thing gets its resting place at once** (`src/survive/ground.js`), from the shape of the land. Nothing rolls, sinks or is simulated, so it lies in the same place after a reload.
+- **Only one effect at a time, and a food without one leaves it alone.** Star kelp heals most and dries you out, so it goes well before a fight at a pond, with Wader still running. An effect never adds up, ends when you die, and is saved.
+- **You feel an effect with every sense:** two notes and spray when it starts, spray at both sides while you run through water, one soft note when it ends.
+- **Shore foods grow where the tide leaves pools** (`"shelf"` and `"tide"` on a plant rule), about as many plants of each on every island, so a walk along the coast has a reason. They are pulled off by hand, so they work before you have the knife.
 - **A small star of light marks ripe food and dropped things,** never orange. Coconuts hang low, on young palms, so there is food before you have the knife.
 - **Tall palms give their coconuts to the knife,** with two blows against the trunk. The nut only leaves the palm when it lands in your hand, so breaking off never costs one. The trunk you stand at stays solid, while other plants close to your eyes fade.
 - **Water is offered all around the pond,** not only where you look at it. From the shore you walk to the water first (`src/survive/shore.js`), or you would drink out of the dirt. In the water you drink where you stand.

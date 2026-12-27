@@ -7,7 +7,7 @@
 // start something with begin(what, seconds, { go(now), busy, slow, again }).
 import { clamp, span, turnTo } from '../lib/math.js';
 import { lieAt, lieIn, restingPlace } from './ground.js';
-import { about, cut, eat, hold, letGo, ripe, thirst, WATER } from './rules.js';
+import { about, cut, eat, hold, letGo, ripe, thirst, WATER, wear } from './rules.js';
 import { shoreFrom } from './shore.js';
 
 const BUSY = new Set(['eat', 'cut', 'drink']); // both hands are needed, so your guard is down
@@ -117,7 +117,8 @@ export default {
         if (!hands.left) return;
         for (const { uses } of learned) if (uses?.[hands.left.kind]) { uses[hands.left.kind](); return; }
         if (hands.left.kind !== 'food') { say(about(hands.left, book())?.use ?? 'Nothing happens.'); return; }
-        if (armed()) begin('eat', book().foods[hands.left.of].eat.long, { thing: { ...hands.left } });
+        const { eat: how } = book().foods[hands.left.of];
+        if (how.bare || armed()) begin('eat', how.long, { thing: { ...hands.left } });
       },
       drop() { if (hands.left) begin('drop', rules().hand.drop, { thing: { ...hands.left } }); },
       bait() {
@@ -151,8 +152,9 @@ export default {
         while (now.step < moves.length && now.t >= moves[now.step][1]) { did(moves[now.step][0], { thing: now.thing }); now.step++; }
         if (now.eaten || now.step < moves.length || now.t < moves.at(-1)[1] + 0.25) return;
         now.eaten = true;
-        if (!eat(state, book().foods)) return;
+        if (!eat(state, book().foods, rules().effect)) return;
         did('ate', { food });
+        if (food.effect) did('effect', { effect: p.effect });
         if (!state.known[now.thing.of]) { state.known[now.thing.of] = true; say(food.says); }
         core.emit('changed');
       },
@@ -205,7 +207,7 @@ export default {
       core.on('dodge', stop),
       core.on('fight', ({ name }) => { if ((name === 'wound' && busy()) || (name === 'begin' && shared.doing?.what === 'walk')) stop(); }),
       // What you held lies where you fell.
-      core.on('fallen', () => { stop(); if (hands.left) lay(letGo(state), p, p.yaw, { mine: true }); core.emit('changed'); }),
+      core.on('fallen', () => { stop(); p.effect = null; if (hands.left) lay(letGo(state), p, p.yaw, { mine: true }); core.emit('changed'); }),
       // A beaten animal leaves its leather and meat.
       core.on('leaves', (me) => {
         const from = { x: me.at.x, y: island.floor(me.at.x, me.at.z), z: me.at.z };
@@ -225,6 +227,7 @@ export default {
       // How fast you can walk right now, as a share.
       get slow() { return shared.doing ? shared.doing.slow ?? rules().slow[shared.doing.what] : 1; },
       step(dt) {
+        if (wear(p, dt)) did('faded');
         if (p.health > 0) thirst(p, dt * (p.room ? 1 : island.zones.thirst(p.x, p.z)), Boolean(shared.foe), rules().thirst);
         const now = shared.doing;
         if (now) {

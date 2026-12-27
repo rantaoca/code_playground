@@ -5,7 +5,7 @@
 //   food, plate   where it eats, and what it looks at while it does
 //   tracks        its track in pieces, the oldest first: x, z and yaw of each print. src/animals/trail.js paints them
 import { clamp, ease, smooth, span } from '../../lib/math.js';
-import { follow, forget } from '../way.js';
+import { follow, forget, Way } from '../way.js';
 
 const CLOSE = 2.6, SAFE = 4.6, PRINT = 0.62, PIECE = 26, PIECES = 6; // metres, and prints in a piece of its track
 const SWIMS = 0.5; // it swims in water this deep, for one of normal size
@@ -112,18 +112,20 @@ function sea(island, mover, at, size) {
 turtle.settle = (state, { scene, mover, shelf }) => {
   const { island } = scene, size = 1;
   let plant = null, near = 1e9;
-  scene.near(shelf.x, shelf.z, 14, (one) => { const d = span(one.x - shelf.x, one.z - shelf.z); if (FOOD.includes(one.food) && d < near && island.inland(one.x, one.z) > -1) { plant = one; near = d; } });
+  scene.near(shelf.x, shelf.z, 14, (one) => { const d = span(one.x - shelf.x, one.z - shelf.z); if (FOOD.includes(one.rule.food) && d < near && island.inland(one.x, one.z) > -1) { plant = one; near = d; } });
   const at = plant ?? shelf, way = inlandWay(island, at.x, at.z);
-  // On dry, even ground beside it.
-  let food = mover.spot(at.x + way.x * 1.2, at.z + way.z * 1.2, 0.5), least = 1e9;
-  for (let i = 0; i < 60; i++) {
-    const w = i * 2.4, r = 1.1 + i * 0.09, x = at.x + Math.cos(w) * r, z = at.z + Math.sin(w) * r, rough = 1 - island.normal(x, z, 0.5).y, score = rough * 40 + r + (island.tideEdge(x, z) < 0.9 || island.inland(x, z) < 1.5 ? 100 : 0);
-    if (score < least && mover.free(x, z, 0.5)) { least = score; food = { x, z }; }
+  // On dry, even ground beside it, from where there is a way down to the sea: rocks stand close together there.
+  const places = [];
+  for (let i = 0; i < 90; i++) {
+    const w = i * 2.4, r = 1.1 + i * 0.08, x = at.x + Math.cos(w) * r, z = at.z + Math.sin(w) * r, rough = 1 - island.normal(x, z, 0.5).y;
+    if (mover.free(x, z, 0.5)) places.push({ x, z, score: rough * 40 + r + (island.tideEdge(x, z) < 0.9 || island.inland(x, z) < 1.5 ? 100 : 0) + (mover.free(x, z, 1.2) ? 0 : 4) });
   }
-  Object.assign(state, food, { food: { x: round(food.x, 100), z: round(food.z, 100) }, home: { ...food }, plate: { x: round(at.x, 10), z: round(at.z, 10) }, doing: 'eat', left: 40, tracks: [] });
+  const leads = (from) => { const to = sea(island, mover, from, size), way = to && new Way(mover.free, from, to, { room: 0.35 * size, most: 900 }); return Boolean(way?.work(1200) && way.points); };
+  const food = places.sort((a, b) => a.score - b.score).slice(0, 12).find(leads) ?? places[0] ?? mover.spot(at.x + way.x * 1.2, at.z + way.z * 1.2, 0.5);
+  Object.assign(state, { x: food.x, z: food.z, food: { x: round(food.x, 100), z: round(food.z, 100) }, home: { x: food.x, z: food.z }, plate: { x: round(at.x, 10), z: round(at.z, 10) }, doing: 'eat', left: 40, tracks: [] });
   // Backwards from the food along the beach, towards where you wake.
   const { start } = island, towards = (one) => span(one.x - start.x, one.z - start.z), a = along(island, food, 1, 6, 6), b = along(island, food, -1, 6, 6), side = towards(a) < towards(b) ? 1 : -1, points = [];
-  let one = { ...food }, long = 0;
+  let one = { x: food.x, z: food.z }, long = 0;
   const most = Math.min(PIECE * PIECES * PRINT * 0.95, Math.max(34, towards(food) < 170 ? towards(food) - 16 : 0));
   while (long < most) {
     const next = along(island, one, side, PRINT * size, clamp(4.5 + 1.8 * Math.sin(long * 0.11) + 1.2 * Math.sin(long * 0.29 + 1), 2, long * 0.5 + island.inland(food.x, food.z)));

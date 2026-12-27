@@ -15,6 +15,7 @@
     "whack": { "long": 1.3, "hits": [0.34, 0.66], "loose": 0.68, "caught": 1.14, "reach": 2.3, "turn": 1.25 },
     "cut": { "long": 1.5, "chops": [0.3, 0.6, 0.88, 1.14], "done": 1.22 },
     "grows": { "after": 420, "ripens": 40 },
+    "effect": 90,
     "wake": { "health": 50, "water": 50 },
     "slow": { "eat": 0.4, "cut": 0.4, "drink": 0, "pick": 0.6, "drop": 0.8 },
     "most": 60
