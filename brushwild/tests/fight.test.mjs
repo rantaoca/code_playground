@@ -175,24 +175,49 @@ test('it arrives exactly when it strikes, at every size and tempo, also when you
   }
 });
 
-test('an attack can be cut short at any time, and a press while you are busy is remembered for a moment', () => {
-  const { memory } = tuning.input;
-  for (const wait of [10, 60, 110, 200, 400]) for (const action of ['parry', 'dodge']) {
-    const a = arena();
-    a.press('attack', a.now + 5); a.press(action, a.now + 5 + wait);
-    const from = a.now;
+test('only a dodge breaks off a swing, no parry counts during one, and a press shortly before its end is remembered', () => {
+  const { memory } = tuning.input, { hit, length } = tuning.moves.swing, long = length * 1000;
+  for (let wait = 40; wait < long + 60; wait += 25) for (const fps of [30, 60]) {
+    const a = arena({ fps }), from = a.now, swung = () => a.p.attack && !a.p.guard && a.p.guardAt < 0;
+    a.press('attack', from + 5); a.press('parry', from + 5 + wait);
+    a.until(() => a.now > from + wait + 40);
+    if (wait < long - 60) assert.ok(swung(), `parry ${wait} ms into the swing, ${fps} fps`);
+    a.until(() => a.now > from + long + 90);
+    // It counts from the end of the swing, never from before.
+    const early = long - wait;
+    if (early > memory + 15) assert.ok(!a.p.guard && a.p.guardAt < 0, `forgotten: ${early} ms before the end`);
+    if (early < memory - 15) { assert.ok(a.p.guard, `remembered: ${early} ms before the end`); assert.ok(a.core.until(a.p.guardAt) >= from + 5 + long - 1000 * STEP - 1, 'and never counts from inside it'); }
+  }
+  for (const wait of [10, 60, 110, 200, 400, 560]) {
+    const a = arena(), from = a.now;
+    a.press('attack', from + 5); a.press('dodge', from + 5 + wait);
     a.until(() => a.now > from + wait + 30);
-    assert.equal(a.p.attack, null, `${action} ${wait} ms into the swing`);
-    assert.ok(action === 'parry' ? a.p.guard : a.p.dodge);
+    assert.equal(a.p.attack, null, `dodge ${wait} ms into the swing`); assert.ok(a.p.dodge);
   }
   // Attack again too early: it comes as soon as the first one allows. Much too early: it is forgotten.
-  const { hit, next } = tuning.moves.swing;
   for (const [early, swings] of [[memory - 15, 2], [memory + 40, 1]]) {
     const a = arena(), from = a.now;
-    a.press('attack', from + 5); a.press('attack', from + 5 + next * 1000 - early);
-    a.until(() => a.now > from + (next + hit) * 1000 + 60);
+    a.press('attack', from + 5); a.press('attack', from + 5 + length * 1000 - early);
+    a.until(() => a.now > from + (length + hit) * 1000 + 60);
     assert.equal(a.p.swings, swings, `${early} ms early`);
   }
+});
+
+test('you can always attack: whatever the boar does, and whether or not the last blow did much, each tap swings', () => {
+  const a = arena({ gentle: true }), seen = new Set(), { length } = tuning.moves.swing;
+  let taps = 0;
+  a.p.z = -4 + 2.2;
+  while (a.core.state.clock < 40) {
+    a.foe.state.health = a.fight.full;
+    if (a.p.stagger || a.p.attack) { a.picture(); continue; }
+    const before = a.p.swings, phase = a.fight.note?.warned ? 'warning' : a.fight.phase;
+    a.press('attack'); a.picture(); a.picture();
+    if (a.p.stagger && a.p.swings === before) continue; // hit in the same moment
+    assert.equal(a.p.swings, before + 1, `a tap in ${phase}, ${(a.core.state.clock).toFixed(2)} s`); seen.add(phase); taps++;
+    a.wish.z = a.fight.far > 1.8 ? 1 : 0;
+  }
+  assert.ok(taps > 40 / length * 0.6 && ['rise', 'rest', 'pattern', 'warning'].every((one) => seen.has(one)), `${taps} taps in ${[...seen]}`);
+  assert.ok(a.hits.filter((how) => how === 'glance').length > 5);
 });
 
 // A player made of rules: answers each strike with a chance to be good, and hits when it is open.
@@ -223,9 +248,9 @@ test('someone who answers well wins, someone who only attacks loses, against sma
   }
 });
 
-test('attacking in any rhythm loses, and a parry pressed in between does not shorten the recovery of a hit that bounced off', () => {
+test('attacking in any rhythm loses, with or without a parry pressed in between', () => {
   const left = {};
-  for (const size of [0.7, 1, 1.5]) for (const every of [90, 200, 330, 500, 800, 1200]) for (const cut of [false, true]) {
+  for (const size of [0.7, 1, 1.5]) for (const every of [90, 200, 330, 500, 620, 800, 1000, 1500]) for (const cut of [false, true]) {
     const a = arena({ size });
     let next = 0, n = 0;
     a.p.x = 0; a.p.z = -4 + 1.75 + 0.5 * size; // it starts with a hit, as in the game
@@ -236,7 +261,7 @@ test('attacking in any rhythm loses, and a parry pressed in between does not sho
   }
   const [worst, share] = Object.entries(left).sort((x, y) => x[1] - y[1])[0];
   assert.ok(share > 0.2, `${worst}: ${Object.entries(left).filter(([, s]) => s <= 0.2).map(([name, s]) => `${name} ${s.toFixed(2)}`).join('; ')}`);
-  console.log(`# attacking in 36 ways loses, with at least ${(share * 100).toFixed(0)}% of the boar left (${worst})`);
+  console.log(`# attacking in 48 ways loses, with at least ${(share * 100).toFixed(0)}% of the boar left (${worst})`);
 });
 
 test('hits at the wrong time do half damage and leave you open, hits on a stunned animal do triple', () => {

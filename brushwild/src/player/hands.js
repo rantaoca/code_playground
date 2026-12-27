@@ -196,8 +196,7 @@ export default {
         const wide = Math.tan(camera.fov * Math.PI / 360) * camera.aspect, spread = clamp(wide * 0.3, 0.118, 0.25), low = mix(-0.285, -0.178, smooth(0.45, 1.1, wide)), back = mix(-0.47, -0.41, smooth(0.45, 1.1, wide));
         const reach = taking ? Math.sin(clamp(taking.t / 0.95) * Math.PI) ** 1.2 : 0, hide = (1 - shown) * 0.32, dodge = p.dodge ? Math.sin(clamp(p.dodge.t / 0.4) * Math.PI) : 0;
         kick *= Math.exp(-8 * dt); ache *= Math.exp(-3.2 * dt);
-        const swinging = p.attack && holds ? p.attack.t + (state.mode === 'play' ? blend * STEP : 0) : 9, bounced = p.attack?.length > core.tuning.moves.swing.length + 0.01, guarding = holds && p.guard;
-        const busy = swinging < 0.27 || (bounced && swinging < 0.42);
+        const swinging = p.attack && holds ? p.attack.t + (state.mode === 'play' ? blend * STEP : 0) : 9, { hit, length } = core.tuning.moves.swing, through = length * 0.68, busy = swinging < through, guarding = holds && p.guard;
 
         // What the left hand holds, and what both hands are doing with it.
         const now = shared.doing ?? null, thing = now?.thing && now.what !== 'drop' && now.what !== 'pick' ? (now.made ? state.hands.left : now.thing) : state.hands.left;
@@ -230,8 +229,8 @@ export default {
           if (hand === 1 && has) arm.to.y -= sunk;
           if (hand === 0 && flat && !works) { arm.to.x += 0.05; arm.to.y -= 0.06; } // the knife leaves the map in view
           if (hand === 0 && busy) {
-            // The blade swings from behind the way of the swipe to beyond it, and points ahead when it arrives.
-            const { x: dx, y: dy } = p.attack, { hit } = core.tuning.moves.swing, a = swinging < 0.03 ? -1.15 : bounced && swinging > hit ? mix(-0.05, -0.95, smooth(0, 0.2, swinging - hit)) : mix(-1.15, 1.35, smooth(0.03, hit * 2 - 0.02, swinging)), sin = Math.sin(a), cos = Math.cos(a), along = mix(-0.12, 0.15, (a + 1.15) / 2.5);
+            // The blade is drawn back, swings past you, and points ahead when it arrives. A hit at the wrong time throws it back.
+            const { x: dx, y: dy, bounced } = p.attack, a = bounced && swinging > hit ? mix(-0.05, -0.95, smooth(0, 0.2, swinging - hit)) : mix(-1.2, 1.35, smooth(hit - 0.09, hit + 0.1, swinging)) + 0.2 * smooth(hit + 0.1, through, swinging), sin = Math.sin(a), cos = Math.cos(a), along = mix(-0.12, 0.15, (a + 1.15) / 2.5);
             arm.to.set(spread * 0.4 + dx * along * 1.25 + lag.x, low * 0.62 + dy * along, -0.5 - 0.1 * cos);
             aim(arm, dx * sin, dy * sin + 0.85 * cos, -0.62 * cos, dx * cos, dy * cos - 0.5 * sin, -0.55);
           } else if (guarding && hand === 0) {
@@ -243,7 +242,7 @@ export default {
             else arm.to.copy(works.at);
           }
           else if (kick > 0.02 || ache > 0.02) { arm.to.y += kick * 0.05 - ache * 0.09; arm.to.z += kick * 0.1 + ache * 0.05; arm.to.x += mirror * ache * 0.05; }
-          const rate = hand === 1 && open > 0 && open < 1 ? 60 : fights ? (busy ? 70 : 48) : works ? works.rate ?? 26 : arm.calm > 0.7 ? 1e3 : 10 + 30 * arm.calm, soon = 1 - Math.exp(-rate * dt);
+          const rate = hand === 1 && open > 0 && open < 1 ? 60 : fights ? (busy ? (swinging < hit - 0.09 ? 34 : 70) : 48) : works ? works.rate ?? 26 : arm.calm > 0.7 ? 1e3 : 10 + 30 * arm.calm, soon = 1 - Math.exp(-rate * dt);
           arm.at.lerp(arm.to, soon); arm.elbow.lerp(works?.tip ? TUCKED : ELBOW, soon); arm.now.slerp(arm.turn, soon); arm.free += ((fights || works?.tip || works?.bent || (hand === 1 && flat) ? 1 : 0) - arm.free) * soon;
           root.multiplyMatrices(camera.matrixWorld, m.compose(arm.at, arm.now, one.setScalar(1)));
           const cups = act?.cups && works && !(hand && has);

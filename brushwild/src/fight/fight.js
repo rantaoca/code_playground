@@ -209,7 +209,7 @@ export class Fight {
 
   _flee(dt, clock, t) { this.foe.watch(null); this.face(dt, 6, this.toYou + Math.PI); this.slide(dt, t < 0.25 ? -3.4 : 1.5, 12); if (t > 0.5) this.end('fled'); }
 
-  _beaten(dt, clock, t) { this.slide(dt, 0, 9); this.foe.watch(null); if (t > 1.6) this.end('beaten'); }
+  _beaten(dt, clock, t) { this.slide(dt, 0, 9); this.foe.watch(null); if (t > 0.65) this.end('beaten'); }
 
   end(how) { if (this.over) return; this.over = how; this.time.thaw(); this.time.setPace(1); this.foe.led = false; this.foe.stop(); this.tell('over', how); }
 
@@ -274,7 +274,7 @@ export class Fight {
     note.answered = true;
     if (answer.did === 'parry') { you.guard = null; you.guardAt = -9; } else you.dodgeAt = -9;
     this.judged(c, answer);
-    you.numb = you.exposed = 0; // a good answer makes up for it
+    you.exposed = 0; // a good answer makes up for it
     if (answer.did === 'parry') {
       this.stopped = true;
       if (perfect) { foe.play('parried'); foe.mood('alert'); time.freeze(feel.freeze); } else { this.wound(note, feel.block); this.knock(feel.blockKnock); }
@@ -348,7 +348,7 @@ export class Fight {
     this.struck = true;
     const harm = knife[how] * (this.practice && how !== 'glance' ? 0.34 : 1), { yields } = this.kind.fight, left = state.health - harm;
     if (how === 'glance') {
-      attack.length = Math.max(attack.length, knife.bounce); you.numb = knife.bounce; you.exposed = this.tuning.fight.feel.exposedFor;
+      attack.bounced = true; you.exposed = this.tuning.fight.feel.exposedFor;
       if (phase === 'rest') this.until = this.clock; // and it comes for you at once
     }
     if (how === 'open') { this.left--; this.tip(knife.tip); }

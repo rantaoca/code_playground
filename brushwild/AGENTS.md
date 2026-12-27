@@ -43,7 +43,7 @@ A first-person island survival game, painted with Gaussian splats. `PLAN.md` hol
 - **The face is painted in the shader,** not made of discs, so it stays sharp and can change shape.
 - **The fastest pictures of a strike stretch the head** along its path, by bending the line of sight. Moving the discs apart tore it.
 - **Far animals cost less:** three levels of detail, and a new pose only every 2, 4 or 8 pictures.
-- **A beaten animal loses its colour** and stays as a line drawing.
+- **A beaten animal loses its colour,** is a line drawing for a moment and dissolves. All of that takes 2 s, so nobody waits for what it leaves.
 
 ## Fights
 
@@ -51,7 +51,10 @@ A first-person island survival game, painted with Gaussian splats. `PLAN.md` hol
 - **Attack patterns are data in the animal's file, counted in beats** (`src/fight/score.js` explains them). That gives every kind its own rhythm, and strikes off the beat or a new tempo halfway need no new code.
 - **A press counts from the moment the finger touched,** worked out with `core.when()`. Freezes and slow motion are taken off the time that has passed, not off a picture. So an answer is judged the same at 30, 60 and 120 fps. A hit is undone if a press that was made in time arrives up to 0.12 s late.
 - **The animal arrives on the beat,** not when it happens to reach you. It speeds up or slows down so that its snout touches you exactly then.
-- **A hit at the wrong time bounces off.** It does half damage, for 2 s hits hurt you twice as much, and you can't attack for 2.2 s. A right answer clears both. Without this, attacking without looking could win.
+- **A hit at the wrong time bounces off.** It does half damage, and for 1.2 s hits hurt you three times as much. A right answer clears that. Nothing else holds you back: every tap swings, because a knife that refuses felt broken on a phone.
+- **A swing takes 0.6 s, and no parry counts during it.** Only a dodge breaks it off. So attacking at the wrong time costs you the next parry, and hammering on the screen never wins. The tests try 48 rhythms.
+- **On touch a tap attacks and a drag looks,** decided when the finger lifts. Telling swipes from drags by speed got in the way of turning the view.
+- **What the left hand can do is a menu, opened with a double tap on the hand.** Buttons beside it covered the place where the left thumb walks.
 - **Health and balance belong to the animal, not to the fight,** so a fight can break off and be picked up again.
 - **Ring means parry, burst means dodge,** so shape says it as well as colour and sound. Both keep clear of the animal's eyes. When its head fills the screen, the burst moves up to the brow.
 - **After a perfect dodge the view turns faster for a moment.** The animal rushes past, and without this the slow motion showed only grass.

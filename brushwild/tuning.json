@@ -4,12 +4,12 @@
   "touch": { "far": 2.3 },
   "input": {
     "memory": 150,
-    "touch": { "edge": 18, "look": 0.0052, "flickFar": 62, "flickTime": 110, "heldFar": 84, "liftFar": 26, "liftTime": 190, "swipeFar": 26, "swipeSpeed": 0.55, "lookAfter": 70, "tapTime": 220 },
+    "touch": { "edge": 18, "look": 0.0052, "flickFar": 62, "flickTime": 110, "heldFar": 84, "liftFar": 26, "liftTime": 190, "tapFar": 14, "tapTime": 260, "twice": 420 },
     "mouse": { "look": 0.0022 },
     "pad": { "dead": 0.16, "lookX": 3.1, "lookY": 2.0 }
   },
   "survive": {
-    "hand": { "pick": 0.6, "picked": 0.3, "drop": 0.5, "dropped": 0.22, "falls": 0.32, "reach": 1.9, "hold": 420 },
+    "hand": { "pick": 0.6, "picked": 0.3, "drop": 0.5, "dropped": 0.22, "falls": 0.32, "reach": 1.9 },
     "thirst": { "lasts": 480, "still": 0.75, "run": 1.35, "fight": 1.6, "hurts": 0.45, "dry": 30 },
     "drink": { "long": 3.7, "cups": [1.0, 2.5], "sips": [1.6, 3.1], "water": 55, "enough": 96 },
     "cut": { "long": 1.5, "chops": [0.3, 0.6, 0.88, 1.14], "done": 1.22 },
@@ -24,15 +24,15 @@
     "engrave": { "long": 3.6, "cuts": [0.75, 1.2, 1.65, 2.1], "done": 2.6 },
     "give": { "long": 0.8, "gives": 0.38 }, "slab": 3.2, "carve": 3.4, "hum": 4.2
   },
-  "animals": { "lies": 5, "fades": 2.2, "back": 150 },
+  "animals": { "lies": 0.7, "fades": 0.6, "back": 150 },
   "bait": { "smells": 60, "arrives": 19, "wary": 5.5, "eats": 5, "stays": 60, "scorns": 14, "alone": 18, "from": [36, 50], "unseen": 30, "reach": 1.6 },
   "flee": { "far": 40, "tired": 0.86, "print": 1.5, "found": 8, "fades": 3 },
   "timing": { "parry": { "perfect": 130, "normal": 300 }, "dodge": { "perfect": 150, "normal": 360 }, "perfectAfter": 0.3, "normalAfter": 0.2, "touch": 1.2, "relaxed": 1.6 },
-  "moves": { "swing": { "hit": 0.11, "next": 0.42, "length": 0.5 }, "guard": { "rest": 0.22 } },
+  "moves": { "swing": { "hit": 0.17, "length": 0.6 }, "guard": { "rest": 0.22 } },
   "fight": {
-    "knife": { "first": 1, "open": 1, "stun": 3, "glance": 0.5, "bounce": 2.2, "reach": 1.75, "body": 0.62, "arc": 0.95, "tip": 5, "step": 0.9 },
+    "knife": { "first": 1, "open": 1, "stun": 3, "glance": 0.5, "reach": 1.75, "body": 0.62, "arc": 0.95, "tip": 5, "step": 0.9 },
     "balance": { "parry": { "perfect": 45, "normal": 10 }, "dodge": { "perfect": 25, "normal": 0 } },
-    "feel": { "freeze": 0.09, "slow": 0.35, "slowFor": 0.3, "block": 0.3, "blockKnock": 0.35, "knock": 0.8, "stagger": 0.45, "exposed": 2, "exposedFor": 2, "shake": 1 },
+    "feel": { "freeze": 0.09, "slow": 0.35, "slowFor": 0.3, "block": 0.3, "blockKnock": 0.35, "knock": 0.8, "stagger": 0.45, "exposed": 3, "exposedFor": 1.2, "shake": 1 },
     "view": { "turn": 5.5, "most": 4.2, "wait": 0.55, "swift": 2.6, "swiftFor": 0.4 }
   },
   "quality": {

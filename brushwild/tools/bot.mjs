@@ -14,9 +14,16 @@ const players = {
   async touch({ page, cdp }) {
     // Test touches can't lift one finger of several, so the thumbs take turns, except in a short check that both work at once.
     const send = (type, ...points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([id, x, y]) => ({ id, x, y })) });
-    const { w, h, look, lookAfter } = await page.evaluate(() => ({ w: innerWidth, h: innerHeight, ...(/** @type {any} */ (window).brushwild.tuning.input.touch) }));
+    const { w, h, look } = await page.evaluate(() => ({ w: innerWidth, h: innerHeight, ...(/** @type {any} */ (window).brushwild.tuning.input.touch) }));
     const X = w * 0.25, Y = h * 0.75, V = w * 0.75, U = h * 0.5;
     let walking = false;
+    // What the left hand can do: a double tap on it opens the menu, and then one tap chooses.
+    const menu = async (button) => {
+      await wait(350); // until the hand is back at rest
+      const [x, y] = await page.evaluate(() => { const c = /** @type {any} */ (window).brushwild, at = c.shared.leftHand.clone().project(c.shared.camera); return [(at.x + 1) / 2 * innerWidth, (1 - at.y) / 2 * innerHeight]; });
+      await Promise.all([send('touchStart', [8, x, y]), send('touchEnd'), send('touchStart', [8, x + 5, y - 4]), send('touchEnd')]); // in one go: waiting for each answer would make it slow
+      await page.locator(button).tap({ timeout: 3000 });
+    };
     const push = async () => { await send('touchStart', [1, X, Y]); await wait(125); await send('touchMove', [1, X, Y - 60]); };
     return {
       begin: () => page.locator('#start').tap(),
@@ -25,27 +32,25 @@ const players = {
         const far = Math.max(-150, Math.min(150, angle / look));
         if (walking) { await wait(80); await send('touchEnd'); }
         await send('touchStart', [2, V - far / 2, U]);
-        await wait(lookAfter + 25); // a quick swipe would be an attack
         for (const t of [0.33, 0.66, 1]) await send('touchMove', [2, V - far / 2 + far * t, U]);
         await send('touchEnd');
         if (walking) await push();
       },
       async both() {
         await send('touchStart', [1, X, Y]); await wait(125); await send('touchMove', [1, X, Y - 60]);
-        await send('touchStart', [1, X, Y - 60], [2, V - 40, U]); await wait(lookAfter + 25); await send('touchMove', [1, X, Y - 60], [2, V + 40, U]); await wait(300); await send('touchEnd');
+        await send('touchStart', [1, X, Y - 60], [2, V - 40, U]); await wait(40); await send('touchMove', [1, X, Y - 60], [2, V + 40, U]); await wait(300); await send('touchEnd');
       },
       // A quick flick to the left, down and up again. Sent in one go: waiting for each answer would make it slow.
       dodge: () => Promise.all([send('touchStart', [3, X, Y]), send('touchMove', [3, X - 30, Y]), send('touchMove', [3, X - 68, Y]), send('touchEnd')]),
       take: () => page.locator('#prompt').tap(),
-      use: () => page.locator('#use').tap(), bait: () => page.locator('#bait').tap(),
-      async drop() { const { x, y, width, height } = await page.locator('#use').boundingBox(); await send('touchStart', [8, x + width / 2, y + height / 2]); await wait(650); await send('touchEnd'); },
+      use: () => menu('#use'), bait: () => menu('#bait'), drop: () => menu('#drop'),
       async parry() { const { x, y, width, height } = await page.locator('#parry').boundingBox(); await send('touchStart', [4, x + width / 2, y + height / 2]); await wait(40); await send('touchEnd'); },
-      // Taps and swipes in turn.
-      async attack(n) { await send('touchStart', [5, V, U]); if (n % 2) { await send('touchMove', [5, V - 12, U]); await send('touchMove', [5, V - 50, U + 10]); } await send('touchEnd'); },
+      // Taps on the right, some with a thumb that trembles.
+      async attack(n) { await send('touchStart', [5, V, U]); if (n % 2) await send('touchMove', [5, V - 4, U + 3]); await send('touchEnd'); },
       skip: () => page.locator('#skip').tap(), mute: () => page.locator('#mute').tap(),
       pause: () => page.locator('#menu').tap(), resume: () => page.locator('#resume').tap(),
-      // Two fingers look around, also in a fight.
-      async look2() { await send('touchStart', [6, V - 50, U]); await send('touchStart', [6, V - 50, U], [7, V - 50, U + 90]); await wait(40); for (const d of [20, 45, 70]) { await send('touchMove', [6, V - 50 + d, U], [7, V - 50 + d, U + 90]); await wait(16); } await send('touchEnd'); },
+      // Looks around quickly, in the middle of a fight.
+      async glance() { await send('touchStart', [6, V - 50, U]); for (const d of [25, 60, 95]) { await send('touchMove', [6, V - 50 + d, U]); await wait(16); } await send('touchEnd'); },
     };
   },
   async keys({ page }) {
@@ -260,7 +265,7 @@ async function fight(browser, server, name, { seed }) {
       if (good && (!open || now.practice && !['open', null].includes(now.phase))) { await walk(false); await wait(25); continue; }
       if (Math.abs(now.right) > 0.25 && !now.phase) { await walk(false); await act.turn(now.right); await wait(40); continue; }
       if (now.far > -0.15) { await walk(true); await wait(30); continue; }
-      await walk(false); await act.attack(n++); await wait(good ? 330 : 200);
+      await walk(false); await act.attack(n++); await wait(good ? 430 : 200);
     }
   };
   const count = (what) => told.filter((one) => one === what).length;
@@ -308,13 +313,13 @@ async function fight(browser, server, name, { seed }) {
   const before = now.sound;
   await act.mute(); await wait(150); now = await state();
   must(now.sound !== before && now.saved.sound === now.sound && now.mode === 'play', 'mute', now);
-  if (act.look2) {
+  if (act.glance) {
     const view = () => page.evaluate(() => { const c = /** @type {any} */ (window).brushwild; return { yaw: c.state.player.yaw, swings: c.state.player.swings }; });
-    const a = await view(); await act.look2(); const b = await view();
-    must(b.swings === a.swings, 'two fingers should look, not attack', b);
-    must(Math.abs(b.yaw - a.yaw) > 0.1, 'two fingers should turn the view in a fight', { a, b });
+    const a = await view(); await act.glance(); const b = await view();
+    must(b.swings === a.swings, 'a quick drag should look, not attack', b);
+    must(Math.abs(b.yaw - a.yaw) > 0.1, 'a drag should turn the view in a fight', { a, b });
   }
-  say(`paused, skipped the practice${act.look2 ? ', looked with two fingers' : ''} and muted in the middle of a fight`);
+  say(`paused, skipped the practice${act.glance ? ', looked around' : ''} and muted in the middle of a fight`);
   const slow = await page.evaluate(() => /** @type {any} */ (window).slow);
   say(`every press was answered within ${slow.toFixed(0)} ms`);
   if (slow > 100) throw new Error(`${name}: a press took ${slow.toFixed(0)} ms`);

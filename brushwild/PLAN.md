@@ -90,7 +90,7 @@ From step 3:
 - Checks that run the game on a made-up clock must also set `core.now = () => core.lastTime`, or presses are judged against the real clock. `stage()` and `playTo()` in `tools/fight.mjs` stop a fight at any moment for a picture.
 - To hold something else: a hand pose has five numbers for the thumb, and three for each finger (`POSES` in `src/player/hands.js`). Copy `tests/hands.test.mjs` to check that thumb and thing don't cut into each other.
 - To add a sound: write it in `src/sound/instruments.js` and call `core.get('sound').play(name, { side, pitch, loud })`.
-- With the knife in hand, a quick swipe on the right attacks and a slower drag looks around. Scripts with test touches must rest for 70 ms before they drag.
+- On touch, `src/input/touch.js` tells taps from drags when the finger lifts, and `src/input/aim.js` says what a finger touches: an animal, or your left hand. `tests/touch.test.mjs` tries thousands of made-up fingers without a browser.
 - A fight in tall grass costs the main thread about 1 ms, or 3.5 ms with drawing calls, on the slowed processor. Single pictures reach about 30 ms.
 - On a phone, a large boar's head fills the screen at the moment of a strike. Marks there have to be placed by where the eyes are, not by the middle of the head.
 
@@ -130,7 +130,8 @@ From step 4:
 - Step 3: a boar fights if you hit it, or if you keep following it after it has warned you. Before you hold the knife, none of them does. Only one fights at a time. One you have let go is never angry by itself again.
 - Step 3: a beaten boar fades, and another one wanders in after about 150 s, once you are more than 40 m away. One that got away keeps the health it had left.
 - Step 3: a parry counts within 300 ms and is perfect within 130 ms, a dodge within 360 and 150 ms. Touch gets 1.2 times as much, relaxed timing 1.6 times. Most of each window lies before the strike.
-- Step 3: a hit at the wrong time also keeps you from attacking for 2.2 s, unless you answer a strike. The plan asks only for half damage and being exposed, but then attacking without looking won some fights.
+- Step 5: nothing blocks the knife after a hit at the wrong time any more. So that attacking without looking still never wins, hits hurt three times as much while you are exposed (1.2 s, before: twice, 2 s), and a boar has 9 health instead of 6. 48 rhythms of attacking, with and without a parry in between, all lose with at least 22% of the boar left. Answering well still wins after two patterns.
+- Step 5: being hit still makes you reel for 0.45 s, or 1.2 s after a charge, and you can't attack during that.
 - Step 3: if you answer none of a pattern's strikes, the opening after it is shorter and allows one hit.
 - Step 3: the practice is the first real fight, so it needs no place of its own. Nothing hurts until it is over.
 - Step 3: M mutes on a keyboard. A controller mutes with Y in the pause menu, and Y skips the practice.
@@ -246,7 +247,7 @@ Each zone has two kinds of animal that live nowhere else, and one totem. No kind
 
 - Health never comes back by itself. Only foraged food heals.
 - Raw meat can’t be eaten. It is only for the temple.
-- To eat, hold the food in your left hand, then hold the use button for a moment. Your guard is down while you eat.
+- To eat, hold the food in your left hand and choose “Eat”. Your guard is down while you eat.
 
 - Each food heals a different amount and does one thing no other food does. With one free hand, carrying a food for its effect is a real choice.
 - Healing and water work at once. An effect lasts 90 seconds unless the table says otherwise. Only one effect works at a time, and a new one replaces the old.
@@ -339,9 +340,9 @@ Combat is first person and fully real time. There are no turns, no choosing move
 
 ### Moves
 
-- **Attack:** one light knife attack, with nothing else to choose from. Tap or swipe, and the knife follows the direction of your swipe. The direction only changes how it looks.
-- **Parry:** a normal parry cuts the damage. A perfect parry takes no damage and fills a large part of the animal’s balance bar.
-- **Dodge:** a quick sidestep or backstep with brief safety. A perfect dodge takes no damage, slows the world for a moment and fills a smaller part of the balance bar.
+- **Attack:** one light knife attack, with nothing else to choose from. One tap is one swing, and swings go back and forth by themselves. A swing takes about 0.6 seconds, and the next one can only start after it. You can always attack, also while the animal winds up or charges.
+- **Parry:** a normal parry cuts the damage. A perfect parry takes no damage and fills a large part of the animal’s balance bar. No parry counts during a swing, and the parry button looks dimmed. A press in the last 150 ms of a swing counts right after it.
+- **Dodge:** a quick sidestep or backstep with brief safety. It can break off a swing. A perfect dodge takes no damage, slows the world for a moment and fills a smaller part of the balance bar.
 - **Opening:** every pattern ends with the animal open for two or three hits. Hits at any other time do half damage and leave you exposed.
 - **Stun:** when the balance bar is full, the animal is stunned for a few seconds and your hits do triple damage.
 - **Mercy:** an animal on its last health stops fighting and backs away. You can let it go. The game says nothing about it until the ending.
@@ -388,24 +389,26 @@ The pause between patterns shrinks from about 2.5 seconds on floor 1 to under 1 
 | --- | --- | --- | --- |
 | Move | Floating thumbstick, left side | WASD | Left stick |
 | Look | Drag, right side | Mouse | Right stick |
-| Attack | Tap or quick swipe, right side | Click | X |
-| Parry | Large button | Right click | LB |
+| Attack | Tap the animal, or anywhere on the right side | Click | X |
+| Parry | Button at the right thumb | Right click | LB |
 | Dodge | Quick flick, left side | Space | B |
 | Pick up, drink, touch | Button that appears when close | E | A |
-| Use what you hold: eat, make, raise the map | Button by the left hand | F | D-pad up |
-| Drop | Hold the button by the left hand | Q | D-pad down |
-| Make bait, while holding a food | Second button by the left hand | R | D-pad left |
+| Use what you hold: eat, make, raise the map | Double tap the left hand, then choose | F | D-pad up |
+| Drop, lay bait down | Double tap the left hand, then choose | Q | D-pad down |
+| Make bait, while holding a food | Double tap the left hand, then choose | R | D-pad left |
 | Switch target | Tap an animal | Tab | Click right stick |
 | Show objective | Tap the `?` | H | View button |
 
-- Lock-on is soft: in a fight the view gently follows the target, so the right side of the screen is free for swipes. Two fingers look around during a fight.
-- Tell a swipe from a look by its speed, and act as soon as its direction is clear, not when the finger lifts.
+- Lock-on is soft: in a fight the view gently follows the target, until you turn it yourself.
+- A drag on the right side always turns the view, in fights too, and never attacks. Whether a finger taps or drags is decided when it lifts, by time and distance.
+- A double tap on the left hand, or on what it holds, opens a small menu beside it with what is possible now: eat, make bait, make a map, open or close the map, lay the bait down, drop. Choosing, tapping elsewhere or about 4 seconds closes it, and the game keeps running. The area is generous. A double tap there never walks, dodges or attacks, and dragging from there still walks. The first time you hold something, one line says how.
+- Buttons on phones are small to look at, but at least 44 px to press.
 - Show the controls for whichever input is being used.
 - Stop the page from scrolling, zooming or selecting text. Ignore swipes that start at the very edge of the screen, where phones use them to go back.
 
 ### Feel
 
-- Controls respond at once. Any attack can be cancelled into a dodge or parry, and a button pressed slightly early still counts.
+- Controls respond at once. A dodge breaks off any attack, and a button pressed slightly early still counts.
 - Run the fight on a fixed time step, so timing is equally fair at any frame rate.
 - Starting guesses, all in `tuning.json`: perfect parry 130 ms, normal parry 300 ms, perfect dodge 150 ms, early-press memory 150 ms. Give touch slightly wider windows, and add a “Relaxed timing” setting that widens them all.
 - A perfect parry gets a very short freeze, a burst ring of ink and a sharp sound. A perfect dodge gets slow motion. Normal hits get a splash of splats and light camera shake.
@@ -423,7 +426,7 @@ The pause between patterns shrinks from about 2.5 seconds on floor 1 to under 1 
 - **You:** a health bar drawn as one ink stroke that wears away, with the thirst meter beside it. Both are always visible.
 - **Animals:** a health bar with a thinner balance bar under it, floating above them once they notice you or are locked on. Bars fade out after the fight.
 - When health drops, the lost part lingers briefly before it drains, so the size of the hit is clear.
-- A beaten animal loses its colour until only its ink outline is left, then fades and leaves its leather and meat on the ground, where they stay until you come back for them. No blood or gore.
+- A beaten animal loses its colour until only its ink outline is left. It lies like that for well under a second and dissolves in about 0.6 seconds. Its leather and meat are there as soon as it begins to dissolve, at most 1.5 seconds after the last blow, and stay until you come back for them. No blood or gore.
 - Bars stay readable at 390 px wide and never sit under a thumb.
 
 ## The quest

@@ -52,9 +52,9 @@ test('the blade never touches the thumb, and the thumb stays on the handle, in e
     p.speed = 5; note('walking', run(1.5, () => { p.stride += 5 / 60; })); p.speed = 0;
     note('turning', run(1.5, (t) => { p.yaw += 0.09 * Math.sin(t * 5); p.pitch = 0.5 * Math.sin(t * 7); })); p.pitch = 0;
     note('dodging', run(0.6, (t) => { p.dodge = t < 0.28 ? { t } : null; }));
-    for (let i = 0; i < 12; i++) for (const long of [length, 1.6]) {
+    for (let i = 0; i < 12; i++) for (const bounced of [false, true]) {
       const w = i / 12 * Math.PI * 2;
-      note(long > length ? 'attack that bounces off' : 'attack', run(0.8, (t) => { p.attack = t < long ? { t, x: Math.cos(w), y: Math.sin(w), n: 0, struck: t > hit, next: 0.4, length: long } : null; }));
+      note(bounced ? 'attack that bounces off' : 'attack', run(0.9, (t) => { p.attack = t < length ? { t, x: Math.cos(w), y: Math.sin(w), n: 0, struck: t > hit, bounced: bounced && t > hit } : null; }));
       p.attack = null;
     }
     note('parry', run(0.5, (t) => { p.guard = t < 0.4 ? { from: core.state.clock - t } : null; if (Math.abs(t - 0.2) < 0.01) core.emit('fight', { name: 'judged', detail: { did: 'parry', how: 'perfect' } }); }));

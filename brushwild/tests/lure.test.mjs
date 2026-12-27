@@ -173,10 +173,15 @@ test('a baited boar never runs from the fight that follows, at any stage of its 
 test('a beaten boar leaves its leather and meat once, where it lay, and a new one can come later', () => {
   const a = life('loot', undefined, {}, { herd: true }), { state, p, list, run } = a, me = list[0], { lies, fades, back } = tuning.animals;
   run(1); me.state.baited = 1e9; Object.assign(p, { x: me.at.x + 1.2, z: me.at.z });
-  fightOn(a, me); me.state.lies === undefined && a.core.get('fight').now.strike({ next: 0, length: 0 });
-  run(3); assert.ok(me.state.lies > 0, 'beaten'); assert.equal(state.tally.beaten, 1);
-  const { x, z } = me.at;
-  run(lies + fades);
+  fightOn(a, me); a.core.get('fight').now.strike({});
+  // The last blow. After at most 1.5 s its loot can be picked up, right when it begins to fade, and soon it is gone.
+  const blow = state.clock, { x, z } = me.at;
+  assert.ok(run(4, () => state.things.lying.length === 2)); const after = state.clock - blow;
+  assert.ok(after < 1.5, `loot after ${after.toFixed(2)} s`); assert.ok(me.rig.gone < 0.1); assert.equal(state.tally.beaten, 1);
+  const [spot] = state.things.lying; Object.assign(p, { x: spot.x + 0.7, z: spot.z, yaw: Math.PI / 2, pitch: -0.8 }); run(0.06);
+  assert.equal(a.live.near?.what, 'lying'); a.press('touch', 1); assert.ok(state.hands.left, 'and picked up'); a.press('drop', 1);
+  run(lies + fades); assert.equal(me.rig?.gone ?? 1, 1, 'gone');
+  console.log(`# loot ${after.toFixed(2)} s after the last blow, gone after ${(after + fades).toFixed(1)} s`);
   assert.deepEqual(state.things.lying.map((one) => one.kind).sort(), ['leather', 'meat']);
   for (const one of state.things.lying) { assert.ok(far(one, { x, z }) < 2.2 && one.of === 'boar'); }
   p.x = p.z = 999; run(back + 5);

@@ -25,7 +25,7 @@ export function newState(seed) {
     player: null, // where you are and how you move. Set by the player module.
     hands: { right: null, left: null },
     things: {}, // things lying in the world, by name
-    settings: { view: 1, bob: true, relaxed: false, sound: true, practised: false },
+    settings: { view: 1, bob: true, relaxed: false, sound: true, practised: false, handy: false },
     quest: newQuest(), // letters, offerings, walls and parts: see src/quest/rules.js
     tally: { beaten: 0, spared: 0, fled: 0, woken: 0, drunk: 0, dropped: 0 }, // kept quietly
   };

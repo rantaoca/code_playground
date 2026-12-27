@@ -88,14 +88,15 @@ export default {
       stand() { calmDown(this); }
       done() { lure.release(this); }
 
-      // Beaten: it lies there as a drawing, then fades and leaves its leather and meat. Much later another one wanders in.
+      // Beaten: it lies there as a drawing for a moment. As soon as it begins to fade, its leather and meat are there. Much later
+      // another one wanders in.
       lie(dt) {
         const { state: me, rig } = this, { lies, fades, back } = core.tuning.animals;
         me.lies += dt; this.want = null;
         rig.watch = null;
         if (!rig.act && me.lies < lies + fades) { rig.play('beaten', { fade: 0.001 }); rig.act.t = 10; } // found lying after a reload
         rig.gone = clamp((me.lies - lies) / fades);
-        if (!me.gave && me.lies > lies + fades * 0.4) { me.gave = true; core.emit('leaves', this); }
+        if (!me.gave && me.lies > lies) { me.gave = true; core.emit('leaves', this); }
         if (me.lies < back || this.far < 40) return;
         renew(this, me.born ?? me.home);
       }

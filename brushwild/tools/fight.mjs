@@ -56,16 +56,16 @@ export const playTo = (page, moment) => page.evaluate(async (moment) => {
   else if (moment === 'swing' || moment === 'hit') {
     last = 0.5; run(heardOf('open'), good);
     run(() => f().far < 2.2 + 0.4 * me.size, () => { input.z = 1; p.vz += 0; const k = 0.05, d = f().far; p.x += (me.at.x - p.x) / d * k; p.z += (me.at.z - p.z) / d * k; });
-    input.press('attack', now, { x: -0.94, y: -0.34 });
+    input.press('attack', now);
     if (moment === 'swing') { run(() => p.attack && p.attack.t > 0.1); } else { last = 0.05; run(heardOf('hit')); }
   } else if (moment === 'stun') { last = 0.7; run(heardOf('stun'), good); }
   else if (moment === 'yield' || moment === 'beaten') {
     last = 0.5; run(heardOf('open'), good);
     me.state.health = 1.5;
     run(() => f().far < 2.2 + 0.4 * me.size, () => { const k = 0.05, d = f().far; p.x += (me.at.x - p.x) / d * k; p.z += (me.at.z - p.z) / d * k; });
-    input.press('attack', now, null);
+    input.press('attack', now);
     last = 1.1; run(heardOf('yield'));
-    if (moment === 'beaten') { me.state.health = 0; f().foe.play('beaten'); f().enter('beaten'); run(() => me.state.lies > 1.2); }
+    if (moment === 'beaten') { me.state.health = 0; f().foe.play('beaten'); f().enter('beaten'); run(() => me.state.lies > 0.4); }
   }
   off();
   // Some frames without moving on, so that land and grass arrive, then draw until the order of the splats is final.

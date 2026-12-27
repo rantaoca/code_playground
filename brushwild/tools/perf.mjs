@@ -169,7 +169,7 @@ export async function perf({ options }) {
           for (let i = 0; strikes < 4 && i < 3000; i++) {
             const note = fights.now?.note;
             if (note && !done.has(note) && c.until(note.lands) - 30 <= now) { done.add(note); input.press(note.ask, now, { x: 1, z: 0 }); }
-            if (fights.now?.phase === 'open' && i % 30 === 0) input.press('attack', now, null);
+            if (fights.now?.phase === 'open' && i % 30 === 0) input.press('attack', now);
             c.drawing = i % 12 === 0;
             c.frame(now += 16.7);
             (c.drawing ? drawn : plain).push(c.work);
