@@ -187,6 +187,7 @@ Measured on December 27, 2026, in a headless browser without a graphics card. Be
 - Step 6 was only checked in a headless browser. Speed, warmth and Safari's memory on a real phone still have to be measured, with `?test=perf`.
 - Step 7: nobody has used the prompt box with the real tool. First check that it takes the options, that it refuses commands and edits outside the four places, and that it finds the conversation again. Your own settings for the tool count too: hooks in them run as always.
 - Step 7: a replay doesn't restore what is only for show, such as the pose of your hands or splashes. After a change that reloads the page, the recording is gone.
+- After step 7, `perf --only speed` showed two rows over 8 ms, both with drawing calls: things at 8.5 and the first second with six boars at 8.7. Measured in turns with step 6, three times each: things 6.4 ms against 6.4, boars 8.2 against 8.0 (step 6 itself once took 9.5). So step 7 isn't the cause, but the boars still sit right at the limit.
 
 ### Running without me
 
