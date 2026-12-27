@@ -1,7 +1,7 @@
 // Your two hands and what they hold, drawn as solid figures. The knife in the sand uses the same shape as the one in your hand.
 import * as THREE from 'three';
 import { STEP } from '../core.js';
-import { clamp, hex, mix, mixColour, smooth, TAU } from '../lib/math.js';
+import { clamp, hex, mix, mixColour, smooth } from '../lib/math.js';
 import { Figure, FigureShape } from '../look/figures.js';
 import { cutAt, tipOf } from '../quest/chart.js';
 import { about } from '../survive/rules.js';

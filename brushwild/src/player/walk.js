@@ -13,7 +13,7 @@ export function newPlayer(island) {
 
 // Head and hands sway with your steps. pace is your speed without its jumps at obstacles and slopes, and stride the way walked
 // at that pace. blend is how far the picture is into the last step of the game, as everywhere. phase grows by half a turn per step.
-export const SWAY = 2.05;
+const SWAY = 2.05;
 const walked = (p, dt) => { p.pace = (p.pace ?? 0) + (Math.min(6, p.speed) - (p.pace ?? 0)) * (1 - Math.exp(-7 * dt)); p.stride += p.pace * dt; };
 export const gait = (p, blend = 1) => { const pace = p.pace ?? 0; return { much: smooth(0, 4, pace), phase: (p.stride - pace * STEP * (1 - blend)) * SWAY }; };
 

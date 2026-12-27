@@ -3,7 +3,7 @@
 //              "inland": metres from the water, "gate": "arch" for a natural arch of rock over it, "own" for what the zone's
 //              module has as its gate, or nothing }
 // src/quest/scenery.js cuts the letter and the notches into the side that faces you when you come from there.
-import { clamp, hex, mix, mixColour, smooth } from '../lib/math.js';
+import { clamp, mix, mixColour, smooth } from '../lib/math.js';
 import { GLYPHS } from '../quest/glyphs.js';
 import { notches } from '../quest/rules.js';
 

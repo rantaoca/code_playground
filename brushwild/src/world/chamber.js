@@ -1,13 +1,13 @@
 // Paints what is loose inside the temple: moss, roots, rubble and light in the dusty air. Walls, floors and everything with
 // an edge are solid (src/world/stones.js).
-import { clamp, hex, mix, mixColour, smooth } from '../lib/math.js';
+import { clamp, hex, mix, mixColour } from '../lib/math.js';
 import { WOOD, lightIn } from './surfaces.js';
 
 const shades = (ramp, k) => { const t = clamp(k / 1.2) * 4, i = Math.min(3, Math.floor(t)); return mixColour(ramp[i], ramp[i + 1], t - i); };
 const unit = (a) => { const l = Math.hypot(...a) || 1; return a.map((x) => x / l); };
 
 export function chamberSource(scene, tiers, quest) {
-  const { inside, island } = scene, { spots } = inside, lights = new Map();
+  const { inside, island } = scene, lights = new Map();
   const lightOf = (name) => { if (!lights.has(name)) lights.set(name, lightIn(inside, quest, name)); return lights.get(name); };
   const list = inside.rooms.map((space, i) => ({ key: String(i), i, j: 0, space: space.name, ...inside.world((space.u0 + space.u1) / 2, (space.v0 + space.v1) / 2), y: space.y0 + 2 }));
   return {

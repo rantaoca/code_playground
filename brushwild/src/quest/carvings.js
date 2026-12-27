@@ -117,7 +117,7 @@ export function drawNiche({ shape }, size, place) {
 
 // What an animal looks like from the side: lists of circles along lines, in metres, x to the front and y up. The neck bends
 // until the mouth is just over the food. Pure, so a test can look at it.
-export function sideOf(kind, food, { wide = 1.36 } = {}) {
+function sideOf(kind, food, { wide = 1.36 } = {}) {
   const parent = new Map(kind.bones.map((bone) => [bone.name, bone])), under = (name, top) => { for (let bone = parent.get(name); bone; bone = parent.get(bone.in)) if (bone.name === top) return true; return false; };
   const neck = parent.get('neck') ?? parent.get('head'), head = parent.get('head'), root = [neck.at[2], neck.at[1]], nod = [head.at[2], head.at[1]];
   const snout = kind.flesh.filter((one) => one.bone === 'head').reduce((best, one) => (one.to[2] > best.to[2] ? one : best)), tip = [snout.to[2] + snout.r[1] * 0.7, snout.to[1]];

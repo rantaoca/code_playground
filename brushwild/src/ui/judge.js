@@ -1,5 +1,5 @@
 // Turns the numbers of a speed test into a pass or a fail. The limits are the phone budgets of the plan.
-export const BUDGET = { frame: 33.4, freeze: 100, splats: 500000, memory: 400e6 };
+const BUDGET = { frame: 33.4, freeze: 100, splats: 500000, memory: 400e6 };
 
 export function judge({ times, freeze, memory, memoryStart, splats, scale, level, seconds, locked }) {
   const sorted = Float32Array.from(times).sort(), n = sorted.length || 1, add = (list) => list.reduce((a, b) => a + b, 0);

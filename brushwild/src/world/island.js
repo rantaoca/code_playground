@@ -147,7 +147,7 @@ export function makeIsland(seed, spec, specs = []) {
 }
 
 // A stepped pyramid: square terraces with a stair up the middle of each side and a small shrine on top.
-export function makeTemple(spec, turn) {
+function makeTemple(spec, turn) {
   const { templeHeight: tall, templeHalf: wide } = spec;
   const levels = 9, shrineTall = tall * 0.2, step = (tall - shrineTall) / levels, topHalf = wide * 0.29;
   const base = 4.2, stairHalf = wide * 0.16, foot = wide + 4;

@@ -10,7 +10,7 @@ import { clamp, ease, span, turnTo } from '../lib/math.js';
 import { nextBeat, score } from './score.js';
 import { judge } from './timing.js';
 
-export const HOOK = 0.12; // a press can reach us this late and still undo a hit
+const HOOK = 0.12; // a press can reach us this late and still undo a hit
 const DASH = 1.35; // how gently a dash starts
 
 export const fullHealth = (kind, size) => kind.fight.health * (0.75 + 0.25 * size);

@@ -3,7 +3,7 @@
 // - The face shows its mood, blinks and looks around.
 // - A body plan (plans/) carries the body over the ground and turns the bones. It may use bone(), p() and Spring.
 // Lengths are in metres of an animal of normal size, in its own space: x right, y up, -z ahead.
-import { clamp, ease, mix, smooth, span, turnTo } from '../lib/math.js';
+import { clamp, ease, smooth, span, turnTo } from '../lib/math.js';
 import { hash, rng } from '../lib/random.js';
 
 // What a pose can change. Metres and radians, 0 is at rest. hop lifts everything, front the front hooves, paw the right
@@ -12,7 +12,7 @@ export const POSE = ['up', 'ahead', 'side', 'pitch', 'roll', 'yaw', 'arch', 'ben
 const LOOSE = POSE.indexOf('loose'), HOP = POSE.indexOf('hop');
 // What a face can change: how far the eyes open, their slant, the lower lid, the pupil, the brows, a smile (or the
 // opposite), spinning eyes. The last three set how the ears, bristles and tail are carried.
-export const FACE = ['open', 'slant', 'low', 'pupil', 'brow', 'frown', 'thick', 'smile', 'spin', 'ears', 'mane', 'tail'];
+const FACE = ['open', 'slant', 'low', 'pupil', 'brow', 'frown', 'thick', 'smile', 'spin', 'ears', 'mane', 'tail'];
 
 export const swing = (w) => w * w * (3 - 2 * w);
 

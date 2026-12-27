@@ -3,9 +3,10 @@
 // Before both, a tester stays alive for 20 minutes of game time on four islands, see stay.mjs, and another plays the whole
 // quest on five islands, see whole.mjs.
 // It draws nothing, so it runs fast.
-// Options: --only touch,keys,pad (devices) or stay,quest,walk,fight   --minutes 30 (game time to keep walking, watching memory)
+// Options: --only touch,keys,pad (devices) or stay,quest,sizes,walk,fight   --minutes 30 (game time to keep walking, watching memory)
 import { COMPUTER, launch, PHONE } from './browser.mjs';
 import { openGame, place, startServer } from './game.mjs';
+import { sizes } from './sizes.mjs';
 import { stay } from './stay.mjs';
 import { wholeGame } from './whole.mjs';
 
@@ -331,13 +332,13 @@ async function fight(browser, server, name, { seed }) {
 
 export async function bot({ options }) {
   const only = options.only ? String(options.only).split(',') : [], some = Object.keys(players).filter((name) => only.includes(name)), names = some.length ? some : Object.keys(players);
-  const parts = ['stay', 'quest', 'walk', 'fight'], asked = parts.filter((part) => only.includes(part)), [stays, quests, walks, fights] = parts.map((part) => (asked.length ? asked.includes(part) : !['stay', 'quest'].includes(part) || !some.length));
-  const alive = stays ? await stay({ minutes: Number(options.minutes ?? 20) }) : true, played = quests ? await wholeGame(options.seed ? { seeds: String(options.seed).split(','), drawn: false } : {}) : true;
+  const parts = ['stay', 'quest', 'sizes', 'walk', 'fight'], asked = parts.filter((part) => only.includes(part)), [stays, quests, measures, walks, fights] = parts.map((part) => (asked.length ? asked.includes(part) : !['stay', 'quest', 'sizes'].includes(part) || !some.length));
+  const alive = stays ? await stay({ minutes: Number(options.minutes ?? 20) }) : true, played = quests ? await wholeGame(options.seed ? { seeds: String(options.seed).split(','), drawn: false } : {}) : true, fits = measures ? await sizes(options) : true;
   const seed = options.seed ?? 'bot', server = await startServer(), browser = await launch();
   // Walking is quick. The fights come after it, with the processor to themselves, because they are about timing.
   const results = walks ? await Promise.allSettled(names.map((name) => play(browser, server, name, { minutes: Number(options.minutes ?? 0), seed }))) : [];
   if (fights) results.push(...await Promise.allSettled(names.map((name) => fight(browser, server, name, { seed }))));
   await browser.close(); await server.close();
   for (const r of results) if (r.status === 'rejected') console.error(r.reason?.message ?? r.reason);
-  return alive && played && results.every((r) => r.status === 'fulfilled') ? 0 : 1;
+  return alive && played && fits && results.every((r) => r.status === 'fulfilled') ? 0 : 1;
 }

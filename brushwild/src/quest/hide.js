@@ -10,7 +10,7 @@ export const FULL = { wide: SHEET.wide + 0.026, tall: SHEET.tall + 0.03 };
 const REACH = 0.016; // how far from the edge the shape is known, in metres
 
 // The torn edge, once around: long bays, small jags, and a few deep tears at the corners, where no line of the map runs.
-export const OUTLINE = (() => {
+const OUTLINE = (() => {
   const random = rng(31), points = [], n = 168, wide = SHEET.wide / 2 + 0.0045, tall = SHEET.tall / 2 + 0.0075, waves = Array.from({ length: 3 }, () => random() * TAU), tears = [0.86, 2.2, 2.52, 5.42, 0.62].map((w) => [w, 0.011 + random() * 0.008]);
   for (let i = 0; i < n; i++) {
     const w = i / n * TAU, c = Math.cos(w), s = Math.sin(w), r = 1 / (Math.abs(c / wide) ** 7 + Math.abs(s / tall) ** 7) ** (1 / 7);
@@ -45,7 +45,7 @@ export function bend(x, y, low) {
   return curl - low * (1.75 * far * far + 1.5 * side * side + 0.35 * far * side);
 }
 
-export function hideGeometry() {
+function hideGeometry() {
   const nx = 30, ny = 34, uv = [], index = [], g = new THREE.BufferGeometry(), at = (low) => {
     const out = [];
     for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const x = (i / nx - 0.5) * FULL.wide, y = (j / ny - 0.5) * FULL.tall; out.push(x, y, bend(x, y, low)); }
@@ -61,7 +61,7 @@ export function hideGeometry() {
 
 // How far each point is from the edge, as a small picture: the same as insideHide(), but quicker, because further in than
 // REACH it is all the same. Half of the range is outside, half inside.
-export function edgePicture(wide = 132) {
+function edgePicture(wide = 132) {
   const tall = Math.round(wide * FULL.tall / FULL.wide), far = new Float32Array(wide * tall).fill(REACH), data = new Uint8Array(wide * tall);
   const X = (i) => ((i + 0.5) / wide - 0.5) * FULL.wide, Y = (j) => ((j + 0.5) / tall - 0.5) * FULL.tall, I = (x) => (x / FULL.wide + 0.5) * wide - 0.5, J = (y) => (y / FULL.tall + 0.5) * tall - 0.5;
   const crossings = Array.from({ length: tall }, () => /** @type {number[]} */ ([]));

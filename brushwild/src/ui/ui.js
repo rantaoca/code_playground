@@ -103,7 +103,7 @@ export default {
       open = performance.now() + MENU; holds = null;
       // Right above the hand, where the finger that opened it doesn't cover it. On its side a phone has more room beside it.
       const flat = innerHeight < 480, x = Math.max(18, Math.min(innerWidth - 190, flat ? area.x + 44 : area.x - 62)), low = innerHeight - area.y + (flat ? -30 : 62);
-      held.style.cssText = `left: ${x}px; bottom: ${Math.max(18, Math.min(innerHeight - 260, low))}px`;
+      held.style.cssText = `left: max(${x}px, 18px + var(--left)); bottom: max(${Math.min(innerHeight - 260, low)}px, 18px + var(--bottom))`;
     }));
     // Tapping elsewhere closes it, and does nothing else, unless you are fighting.
     undo.push(core.on('finger', (finger) => { if (open) { open = 0; finger.used = !shared.foe; } }));
@@ -125,7 +125,9 @@ export default {
       frame() {
         if (start.disabled && core.ready) { start.disabled = false; start.textContent = state.awake ? 'Keep going' : 'Start'; }
         // While you hold it to make something, it stays, and fills.
-        const works = state.mode === 'play' && shared.doing?.what === 'score' && !shared.doing.made, things = core.get('things'), near = state.mode === 'play' && !shared.taking && (!shared.doing || works) ? things?.near : null;
+        const { left } = state.hands, touch = shared.using === 'touch';
+        if (open && performance.now() > open) open = 0;
+        const works = state.mode === 'play' && shared.doing?.what === 'score' && !shared.doing.made, things = core.get('things'), near = state.mode === 'play' && !open && !shared.taking && (!shared.doing || works) ? things?.near : null;
         const name = works ? showing ?? 'Copy the map' : near ? near.label ?? TOUCH[near.what](near.thing && near.what !== 'knife' ? things.nameOf(near.thing) : '') : null;
         if (name !== showing) {
           showing = name; prompt.hidden = !name; prompt.classList.toggle('holds', Boolean(near?.holds || works)); prompt.classList.toggle('low', Boolean(shared.reads) && !near?.holds && !works);
@@ -134,8 +136,6 @@ export default {
             title.textContent = name; more.textContent = food; prompt.querySelector('kbd').textContent = NAMES[shared.using].touch;
           }
         }
-        const { left } = state.hands, touch = shared.using === 'touch';
-        if (open && performance.now() > open) open = 0;
         const has = state.mode === 'play' && left && !shared.doing && !lesson && (!touch || open) ? `${left.kind}${shared.raised ? ' open' : ''}` : null;
         if (has !== holds) {
           holds = has; held.hidden = !has;

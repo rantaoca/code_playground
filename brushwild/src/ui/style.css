@@ -70,7 +70,7 @@ body:has(#goal:not([hidden])) #say, body:has(#read:not([hidden])) #say { display
 #ending .card { pointer-events: auto; left: 50%; top: 50%; transform: translate(-50%, -50%); }
 #jump select { position: absolute; left: calc(22px + var(--left)); top: calc(92px + var(--top)); height: 34px; border-radius: 8px; border: 0; font: 600 14px system-ui; }
 /* Big enough to hit without looking, and clear of the bar at the bottom of a phone. The thumb rests here, so nothing else does. */
-#parry { position: absolute; right: calc(20px + var(--right)); bottom: calc(30px + var(--bottom)); width: 72px; height: 72px; padding: 0; border-radius: 50%; border: 3px solid #0a0a0a; box-shadow: 0 0 0 3px #fff; background: #fff; color: #0a0a0a; flex-direction: column; gap: 1px; font-size: 12.5px; touch-action: none; transition: opacity 0.08s; }
+#parry { position: absolute; right: calc(20px + var(--right)); bottom: calc(30px + var(--bottom)); width: 72px; height: 72px; padding: 0; border-radius: 50%; border: 3px solid #0a0a0a; box-shadow: 0 0 0 3px #fff; background: #fff; color: #0a0a0a; flex-direction: column; gap: 1px; font-size: 14px; touch-action: none; transition: opacity 0.08s; }
 /* Its edge can be hit too. During a swing no parry counts. */
 #parry::after { content: ''; position: absolute; inset: -10px; border-radius: 50%; }
 #parry.dim { opacity: 0.42; }
@@ -111,7 +111,6 @@ kbd:empty { display: none; }
 #prompt small:empty { display: none; }
 /* On a phone it sits by the right thumb, so the left one can walk. */
 body[data-using=touch] #prompt { left: auto; right: calc(20px + var(--right)); transform: none; bottom: calc(19% + var(--bottom)); min-height: 46px; padding: 0 16px; font-size: 15px; }
-body[data-using=touch] #prompt small { font-size: 13px; }
 /* Before writing on a door or wall it keeps to the bottom, out of the lines. */
 body #prompt.low, body[data-using=touch] #prompt.low { bottom: calc(16px + var(--bottom)); }
 /* While the map is raised, the button stands above it, or beside it on a wide screen. Not while you copy it from the door. */

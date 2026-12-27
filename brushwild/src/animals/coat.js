@@ -15,13 +15,13 @@ export function toHsl([r, g, b]) {
   return [(high === r ? ((g - b) / d + 6) % 6 : high === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60, d / (1 - Math.abs(2 * l - 1)), l];
 }
 /** @param {number[]} hsl */
-export function fromHsl([h, s, l]) {
+function fromHsl([h, s, l]) {
   const c = (1 - Math.abs(2 * l - 1)) * s, at = (n) => { const k = (n + h / 30) % 12; return l - c / 2 * Math.max(-1, Math.min(k - 3, 9 - k, 1)); };
   return [at(0), at(8), at(4)];
 }
 
 // The warning colour belongs to danger alone. Anything near it turns grey instead.
-export function awayFromOrange(rgb) {
+function awayFromOrange(rgb) {
   const [h, s, l] = toHsl(rgb), near = Math.min(Math.abs(h - 21), 360 - Math.abs(h - 21));
   return fromHsl([h, Math.min(s, 0.2 + 0.8 * smooth(14, 32, near)), l]);
 }
