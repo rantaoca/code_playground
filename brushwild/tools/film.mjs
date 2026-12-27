@@ -20,9 +20,10 @@ async function stage(scene) {
   const wait = () => new Promise((r) => { setTimeout(r); }), dt = 1000 / 60;
   let now = core.lastTime || 1000, each = null;
   core.halt(); core.now = () => core.lastTime;
-  const run = async (seconds) => { core.drawing = false; while (!core.get('scenery').ready) { core.frame(now += 0.02); await wait(); } for (let i = 0; i < Math.round(seconds * 60); i++) { each?.(); core.frame(now += dt); if (i % 30 === 0) await wait(); } };
+  const run = async (seconds) => { core.drawing = false; while (!core.get('scenery').ready) { core.frame(now += 0.02); await wait(); } for (let i = 0; i < Math.round(seconds * 60); i++) { core.frame(now += dt); if (i % 30 === 0) await wait(); } };
   w.film = async (seconds) => { await run(seconds); await w.brushwildStill(); now = core.lastTime; };
   if (!scene) return;
+  core.use({ name: 'lead', order: 11, start: () => ({ step() { each?.(); } }) }); // right after the input, which forgets it every time
   Object.assign(state.settings, { practised: true }); for (const key of Object.keys(state.settings.taught)) state.settings.taught[key] = true;
   Object.assign(state.settings.taught, { walk: true, knife: true, hand: true, thirst: true, hurt: true });
   state.awake = true; state.things.knife.taken = true; state.hands.right = 'knife';
@@ -43,9 +44,18 @@ async function stage(scene) {
   } else if (scene === 'eat' || scene === 'cut') { hold('food', 'coconut'); await run(1); press(scene === 'eat' ? 'use' : 'bait'); }
   else if (scene === 'whack') { palm(true, 1.7); await run(1); press('touch'); } else if (scene === 'pick') { palm(false, 1.5); await run(0.5); press('touch'); } else if (scene === 'drop') { hold('food', 'coconut'); p.pitch = -0.6; await run(1); press('drop'); }
   else if (scene === 'map' || scene === 'mapwalk') { hold('map', ''); await run(1); press('use'); if (scene === 'mapwalk') { await run(1); walk(); } }
-  else if (scene === 'walk') { await run(0.5); walk(); } else if (scene === 'climb') { at(60, 26, -0.6); walk(); }
-  else if (scene === 'down') { await run(0.5); walk(); } else if (scene === 'up') { indoors('floor 1', 0, inside.byName.get('stairs 1').v0 + 2.4, [0, 20]); await run(0.5); walk(); } else if (scene === 'leave') { indoors('hall', 0, 32, [0, 40]); await run(0.5); walk(); }
-  else if (scene === 'copy' || scene === 'carve' || scene === 'altar' || scene === 'meats') { if (scene === 'copy') input.hold('touch', true); await run(1); press('touch'); }
+  else if (scene === 'walk') { await run(0.5); walk(); } else if (scene === 'climb') { // the steepest free way uphill, 14 m long
+    const { solids } = shared.scene, best = { rise: 0, x: 0, z: 0, way: 0 };
+    for (let i = 0; i < 3000; i++) {
+      const way = i * 2.4, r = Math.sqrt(i / 3000) * 110, x = Math.sin(i * 1.7) * r, z = Math.cos(i * 1.7) * r, dx = -Math.sin(way), dz = -Math.cos(way); let free = true, last = island.floor(x, z), rise = 0;
+      for (let d = 0; free && d <= 14; d += 1) { const a = x + dx * d, b = z + dz * d, y = island.floor(a, b); solids(a, b, 2, () => { free = false; }); if (island.inland(a, b) < 8 || island.pondEdge(a, b) < 2 || Math.abs(y - last) > 0.7) free = false; rise += y - last; last = y; }
+      if (free && rise > best.rise) Object.assign(best, { rise, x, z, way });
+    }
+    stand(best.x, best.z, best.way, 0); await run(0.5); walk();
+  }
+  else if (scene === 'down') { await run(0.5); walk(); } else if (scene === 'up') { const { lane, v0, v1 } = inside.byName.get('stairs 1'); indoors('stairs 1', lane, v0 + 0.6, [lane, v1]); await run(0.5); walk(); } else if (scene === 'leave') { indoors('hall', 0, 32, [0, 40]); await run(0.5); walk(); }
+  else if (scene === 'altar') { indoors('hall', 0.3, 24.8, [0.2, 23.2]); p.pitch = -0.4; await run(1); press('touch'); }
+  else if (scene === 'copy' || scene === 'carve' || scene === 'meats') { if (scene === 'copy') input.hold('touch', true); await run(1); press('touch'); }
   else if (scene === 'engrave') { const [t] = totems; stand(t.x + t.face.x * 1.9, t.z + t.face.z * 1.9, Math.atan2(t.face.x, t.face.z), 0.02); await run(1); press('touch'); }
   else if (scene === 'die') { await run(0.5); core.get('player').hurt?.(200); p.health = 0; }
   else {

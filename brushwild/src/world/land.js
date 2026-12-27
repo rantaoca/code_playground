@@ -56,9 +56,12 @@ export function landSource(scene, tiers) {
         if (random() < rocky) {
           const tone = mixColour(light > 0.02 ? c.rockSun : c.rock, c.rockShade, clamp(0.25 - light * 1.6 + fine * 0.3));
           brush.colour(random() < 0.16 ? mixColour(tone, c.moss, 0.55) : tone).shift(random.bell() * 0.05, random.bell() * 0.02);
-          // Down the face, with some level ledges.
-          if (random() < 0.62) brush.stroke(X, Y, Z, n.x * n.y, -(n.x * n.x + n.z * n.z) - 0.01, n.z * n.y, n.x, n.y, n.z, long * 0.8, width * 1.25, 1.35);
-          else brush.stroke(X, Y, Z, dx, 0, dz, n.x, n.y, n.z, long, width, 1.3);
+          // Down the face, with some level ledges. Where the ground ends above it, a stroke slides down, or seen from behind it
+          // would stand over the edge like a ghost.
+          const falls = random() < 0.62, l = Math.hypot(n.x, n.z), up = falls ? long * 0.8 : width, over = l > 0.3 ? y + l * up - island.height(x - n.x / l * n.y * up, z - n.z / l * n.y * up) : 0;
+          const s = Math.max(0, over) / Math.max(l, 0.3), a = X + n.x / (l || 1) * n.y * s, b = Y - l * s, e = Z + n.z / (l || 1) * n.y * s;
+          if (falls) brush.stroke(a, b, e, n.x * n.y, -(n.x * n.x + n.z * n.z) - 0.01, n.z * n.y, n.x, n.y, n.z, long * 0.8, width * 1.25, 1.35);
+          else brush.stroke(a, b, e, dx, 0, dz, n.x, n.y, n.z, long, width, 1.3);
           return;
         }
         if (random() < grass) {

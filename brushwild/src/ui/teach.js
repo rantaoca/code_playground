@@ -2,7 +2,7 @@
 // A hint goes as soon as you have done what it says. What you were told is kept in the settings, so it never comes again,
 // on no island. After that the pause menu lists the controls.
 const HOW = {
-  touch: 'Left thumb walks, right thumb looks. Flick left to dodge.',
+  touch: 'Left thumb walks, right thumb looks. Flick the left one to dodge.',
   keys: 'WASD to walk, mouse to look, Space to dodge.',
   pad: 'Left stick walks, right stick looks, B to dodge.',
 };

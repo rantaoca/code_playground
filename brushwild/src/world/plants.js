@@ -50,24 +50,34 @@ function fronds(random, { far, mid, near }, crown, { count, short, full }) {
   }
 }
 
+// A trunk you stand right in front of: strokes that lie on it all around, so its sides are sharp. It takes over from the long,
+// wide strokes of the same piece, which are a layer of their own and go as you come near.
+function bark(brush, random, at, radius, from, to, rings, per, up = false) {
+  for (let i = 0; i < rings; i++) {
+    const t = mix(from, to, (i + 0.5) / rings), m = at(t), high = (at(to)[1] - at(from)[1]) / rings, r = radius(t), turn = random() * 6.283;
+    for (let k = 0; k < per; k++) {
+      const a = turn + k / per * 6.283, x = Math.cos(a), z = Math.sin(a), light = x * -0.6 + z * 0.8 + brush.random.bell() * 0.25, tone = light > 0 ? mixColour(C.bark, C.barkSun, Math.min(1, light)) : mixColour(C.bark, C.barkShade, Math.min(1, -light * 1.2));
+      const round = r * 6.283 / per;
+      brush.colour(tone).shift(brush.random.bell() * 0.03);
+      if (up) brush.stroke(m[0] + x * r, m[1], m[2] + z * r, (random() - 0.5) * 0.15, 1, (random() - 0.5) * 0.15, x, 0, z, high * 2.6, round * 1.35, 1.5);
+      else brush.stroke(m[0] + x * r, m[1], m[2] + z * r, -z, 0, x, x, 0, z, round * 1.7, high * 1.6, 1.5);
+      if (random() < 0.3) brush.colour(random() < 0.75 ? C.barkShade : C.barkSun).stroke(m[0] + x * (r + 0.008), m[1] - high * 0.4, m[2] + z * (r + 0.008), ...(up ? [(random() - 0.5) * 0.2, 1, (random() - 0.5) * 0.2] : [-z, 0.05, x]), x, 0, z, up ? high * 1.6 : round * 1.2, 0.028, 1.2);
+    }
+  }
+}
+
 function palm(random, layer, variant) {
   const trunk = trunkOf(variant), crown = trunk(1);
-  const far = layer(7, { reach: 1e4, sway: 0.011 }), mid = layer(4, { reach: 62, sway: 0.011 }), near = layer(4, { reach: 22, sway: 0.011 });
+  const far = layer(7, { reach: 1e4, sway: 0.011 }), mid = layer(4, { reach: 62, sway: 0.011 }), near = layer(4, { reach: 22, sway: 0.011 }), low = layer(7, { reach: 1e4, inner: 9, sway: 0.011 });
   for (let i = 0; i < 7; i++) {
+    const into = i < 3 ? low : far;
     const a = trunk(i / 7), b = trunk((i + 1) / 7), d = minus(b, a), m = trunk((i + 0.5) / 7), wide = mix(0.44, 0.24, i / 7);
-    far.colour(mixColour(C.barkSun, C.bark, 0.35 + 0.3 * random()));
-    far.stroke(m[0] - 0.05, m[1], m[2] + 0.04, ...d, 0.6, 0, 0.8, 1.6, wide, 1.4);
-    far.colour(C.barkShade);
-    far.stroke(m[0] + wide * 0.3, m[1], m[2] - 0.06, ...d, 0.8, 0, -0.5, 1.5, wide * 0.6, 1.1);
+    into.colour(mixColour(C.barkSun, C.bark, 0.35 + 0.3 * random()));
+    into.stroke(m[0] - 0.05, m[1], m[2] + 0.04, ...d, 0.6, 0, 0.8, 1.6, wide, 1.4);
+    into.colour(C.barkShade);
+    into.stroke(m[0] + wide * 0.3, m[1], m[2] - 0.06, ...d, 0.8, 0, -0.5, 1.5, wide * 0.6, 1.1);
   }
-  // The lowest part again in short pieces, because you stand right in front of it to knock a coconut down. Long strokes are
-  // cut off there: no stroke is drawn larger than look.js allows.
-  for (let i = 0; i < 9; i++) for (const way of [0, 1]) {
-    const m = trunk((i + 0.5) / 9 * 0.29), wide = 0.42 - i * 0.008, [nx, nz] = way ? [0.8, -0.6] : [0.6, 0.8];
-    near.colour(mixColour(C.barkSun, C.bark, 0.3 + 0.5 * random())).shift(near.random.bell() * 0.03);
-    near.stroke(m[0] - 0.03, m[1], m[2] + 0.03, 0.05 * near.random.bell(), 1, 0, nx, 0, nz, 0.42, wide, 1.5);
-    near.colour(mixColour(C.barkShade, C.bark, 0.25 * random())).stroke(m[0] + wide * 0.34 * nz, m[1], m[2] - wide * 0.34 * nx, 0, 1, 0, nx, 0, nz, 0.4, 0.13, 0.9);
-  }
+  bark(near, random, trunk, (t) => mix(0.215, 0.165, t / 0.44), 0, 0.44, 26, 6);
   for (let i = 0; i < 26; i++) { // Rings on the trunk.
     const m = trunk((i + random()) / 27), a = random() * 6.28, w = mix(0.2, 0.12, i / 26);
     near.colour(random() < 0.6 ? C.barkShade : C.barkSun).shift(near.random.bell() * 0.05);
@@ -84,13 +94,14 @@ function palm(random, layer, variant) {
 // A young palm no taller than you, so its coconuts hang within reach. The coconuts are solid things, drawn elsewhere
 // (data/foods.json says where they hang). Its fronds rise steeply, which leaves the view on them open.
 function lowpalm(random, layer, variant) {
-  const far = layer(6, { reach: 95, sway: 0.018 }), mid = layer(4, { reach: 42, sway: 0.018 }), near = layer(4, { reach: 14, sway: 0.018 });
+  const far = layer(6, { reach: 95, sway: 0.018 }), mid = layer(4, { reach: 42, sway: 0.018 }), near = layer(4, { reach: 14, sway: 0.018 }), low = layer(6, { reach: 95, inner: 7, sway: 0.018 });
   const lean = [0.16, -0.12][variant], crown = [lean, 1.9, 0.04];
   for (let i = 0; i < 4; i++) {
     const t = (i + 0.5) / 4, x = lean * t * t, y = 1.82 * t, wide = mix(0.36, 0.2, t);
-    far.colour(mixColour(C.barkSun, C.bark, 0.35 + 0.3 * random())).stroke(x - 0.03, y, 0.03, lean * t, 1, 0, 0.6, 0, 0.8, 0.6, wide, 1.4);
-    far.colour(C.barkShade).stroke(x + wide * 0.3, y, -0.05, lean * t, 1, 0, 0.8, 0, -0.5, 0.5, wide * 0.6, 1.1);
+    low.colour(mixColour(C.barkSun, C.bark, 0.35 + 0.3 * random())).stroke(x - 0.03, y, 0.03, lean * t, 1, 0, 0.6, 0, 0.8, 0.6, wide, 1.4);
+    low.colour(C.barkShade).stroke(x + wide * 0.3, y, -0.05, lean * t, 1, 0, 0.8, 0, -0.5, 0.5, wide * 0.6, 1.1);
   }
+  bark(near, random, (t) => [lean * t * t, 1.86 * t, 0], (t) => mix(0.17, 0.1, t), 0, 1, 17, 5);
   for (let i = 0; i < 16; i++) { // the rough stumps of old fronds
     const t = (i + random()) / 17, a = i * 2.4, w = mix(0.17, 0.11, t);
     near.colour(random() < 0.55 ? C.barkShade : C.barkSun).stroke(lean * t * t + Math.cos(a) * w, 1.82 * t, Math.sin(a) * w, -Math.sin(a), 0.5, Math.cos(a), Math.cos(a), 0.2, Math.sin(a), 0.2, 0.07, 1.1);
@@ -112,15 +123,16 @@ function clump(brush, random, cx, cy, cz, rx, ry, count, size, options = {}) {
 
 function tree(random, layer, variant) {
   const tall = [7.2, 9.4, 6.2][variant], spread = [3.6, 3.9, 4.2][variant];
-  const far = layer(6, { reach: 1e4, sway: 0.006 }), mid = layer(4, { reach: 58, sway: 0.008 }), near = layer(3, { reach: 20, sway: 0.009 });
+  const far = layer(6, { reach: 1e4, sway: 0.006 }), mid = layer(4, { reach: 58, sway: 0.008 }), near = layer(3, { reach: 20, sway: 0.009 }), low = layer(6, { reach: 1e4, inner: 11, sway: 0.006 });
   const bough = (from, to, wide, into = far) => {
     const d = minus(to, from), m = [0, 1, 2].map((i) => (from[i] + to[i]) / 2), long = Math.hypot(...d);
     into.colour(mixColour(C.bark, C.barkSun, random() * 0.6)).stroke(m[0], m[1], m[2] + 0.03, ...d, 0.5, 0, 0.8, long * 1.15, wide, 1.4);
     into.colour(C.barkShade).stroke(m[0] + wide * 0.32, m[1], m[2] - 0.03, ...d, 0.8, 0, -0.4, long * 1.1, wide * 0.55, 1.2);
   };
   const fork = [0.3, tall * 0.42, 0.1];
-  bough([0, -0.3, 0], [0.16, tall * 0.22, 0.02], 0.72);
-  bough([0.16, tall * 0.2, 0.02], fork, 0.55);
+  bough([0, -0.3, 0], [0.16, tall * 0.22, 0.02], 0.72, low);
+  bough([0.16, tall * 0.2, 0.02], fork, 0.55, low);
+  bark(near, random, (t) => [mix(0, fork[0], t * t), tall * 0.44 * t - 0.1, fork[2] * t], (t) => mix(0.34, 0.25, t), 0, 1, 18, 9, true);
   const tops = variant === 1 ? 9 : 8;
   for (let i = 0; i < tops; i++) {
     const a = i * 2.39996 + 0.4, ring = i === 0 ? 0.15 : Math.sqrt(i / tops) * 1.02;
@@ -134,41 +146,72 @@ function tree(random, layer, variant) {
 }
 
 function bush(random, layer, variant) {
-  const far = layer(6, { reach: 130, sway: 0.012 }), mid = layer(4, { reach: 42, sway: 0.016 }), near = layer(3, { reach: 13, sway: 0.02 });
+  const far = layer(6, { reach: 130, inner: 14, sway: 0.012 }), mid = layer(4, { reach: 42, sway: 0.016 }), near = layer(3, { reach: 13, sway: 0.02 });
   const look = [{}, { sun: C.leaf, body: C.leafDeep, dark: C.leafShade }, { sun: C.straw, body: C.leaf }][variant];
   const lumps = [[0, 0.62, 0, 0.95], [0.75, 0.42, 0.25, 0.66], [-0.62, 0.4, -0.35, 0.72], [0.1, 0.36, -0.78, 0.6]];
   for (const [x, y, z, r] of lumps.slice(0, variant === 2 ? 3 : 4)) {
     clump(far, random, x, y, z, r * 0.8, r * 0.7, 7, r * 0.72, { ...look, shell: 0.65, alpha: 1.35 });
-    clump(mid, random, x, y, z, r, r * 0.86, 26, r * 0.27, look);
-    clump(near, random, x, y, z, r * 1.04, r * 0.92, 40, 0.1, { ...look, long: 1.6 });
+    // Near you, the soft middle is dark and lies deeper, and leaves cover it.
+    clump(mid, random, x, y, z, r * 0.68, r * 0.6, 8, r * 0.62, { dark: C.leafShade, body: C.leafDeep, sun: C.leafDeep, shell: 0.7, alpha: 1.3 });
+    clump(mid, random, x, y, z, r, r * 0.86, 44, r * 0.25, { ...look, shell: 0.88 });
+    clump(near, random, x, y, z, r * 1.04, r * 0.92, 80, 0.115, { ...look, shell: 0.92, long: 1.9 });
   }
 }
 
 function rock(random, layer, variant) {
-  const far = layer(6, { reach: 1e4, still: true }), mid = layer(5, { reach: 40, still: true }), near = layer(3, { reach: 13, still: true });
-  const [sx, sy, sz] = [[0.95, 0.62, 0.75], [0.75, 0.5, 0.8], [1.15, 0.85, 0.85]][variant];
+  // The widest strokes go as you come near, or it would be a soft heap in front of you. The next ones lie a little deeper and
+  // fill it, and the fine ones on them make its faces.
+  const far = layer(6, { reach: 1e4, inner: 15, still: true }), mid = layer(5, { reach: 40, still: true }), near = layer(3, { reach: 13, still: true });
+  /** @type {number[]} */ const S = [[0.95, 0.62, 0.75], [0.75, 0.5, 0.8], [1.15, 0.85, 0.85]][variant]; const lift = S[1] * 0.25;
   // Flat faces: points on a ball are pulled towards a few random planes.
-  const planes = Array.from({ length: 9 }, () => { const n = unit([random() * 2 - 1, random() * 1.4 - 0.35, random() * 2 - 1]); return [...n, 0.72 + random() * 0.22]; });
-  const face = (n) => {
-    let best = 1.02, out = n;
-    for (const p of planes) { const d = p[0] * n[0] + p[1] * n[1] + p[2] * n[2]; if (d > 0.05 && p[3] / d < best) { best = p[3] / d; out = p; } }
-    return { k: best, n: unit([out[0], out[1] + 0.1, out[2]]) };
+  const planes = Array.from({ length: 9 }, () => { const n = unit([random() * 2 - 1, random() * 1.4 - 0.35, random() * 2 - 1]); return { n, d: 0.72 + random() * 0.22, tone: random() - 0.5 }; });
+  const face = (/** @type {number[]} */ n) => { // the plane a ray through n meets first, and the next one
+    let best = 1.02, next = 1e9; /** @type {any} */ let plane = null, other = null;
+    for (const p of planes) { const c = p.n[0] * n[0] + p.n[1] * n[1] + p.n[2] * n[2], k = c > 0.05 ? p.d / c : 1e9; if (k < best) { next = best; other = plane; best = k; plane = p; } else if (k < next) { next = k; other = p; } }
+    return { k: best, n: unit((plane?.n ?? n).map((v, i) => v / S[i])), tone: plane?.tone ?? 0, plane, other: next < best * 1.045 ? other : null };
   };
-  const paint = (brush, count, size, alpha, detail) => {
+  const lay = (brush, /** @type {number[]} */ n, d, normal, /** @type {number} */ long, /** @type {number} */ wide, alpha, deep = 1) => {
+    const lean = d[0] * normal[0] + d[1] * normal[1] + d[2] * normal[2], along = unit(d.map((v, i) => v - normal[i] * lean)), side = unit([normal[1] * d[2] - normal[2] * d[1], normal[2] * d[0] - normal[0] * d[2], normal[0] * d[1] - normal[1] * d[0]]);
+    let at = n.map((v, i) => v * S[i]);
+    // No end of a stroke sticks out over the edge of the rock: it moves in, and gets shorter if that isn't enough.
+    for (let turn = 0; turn < 8; turn++) {
+      let most = 0; const move = [0, 0, 0];
+      for (const [way, half] of /** @type {[number[], number][]} */ ([[along, long * 0.46], [along, -long * 0.46], [side, wide * 0.46], [side, -wide * 0.46]])) {
+        const u = at.map((v, i) => (v + way[i] * half) / S[i]), size = Math.hypot(...u), out = size - face(u.map((v) => v / size)).k;
+        if (out > 0.012) { most = Math.max(most, out); for (let i = 0; i < 3; i++) move[i] -= way[i] * Math.sign(half) * out; }
+      }
+      if (!most) break;
+      if (turn > 1) { long *= 0.8; wide *= 0.85; }
+      const u = at.map((v, i) => (v + move[i]) / S[i]), size = Math.hypot(...u), k = face(u.map((v) => v / size)).k; at = u.map((v, i) => v / size * k * S[i]);
+    }
+    brush.stroke(at[0] * deep, at[1] * deep + lift, at[2] * deep, ...along, ...normal, long, wide, alpha);
+  };
+  const paint = (brush, count, size, wide, alpha, deep, detail) => {
     for (let i = 0; i < count; i++) {
       const y = 1 - 1.35 * ((i + 0.5) / count), r = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.39996 + random() * 0.5;
-      const n = [Math.cos(a) * r, y, Math.sin(a) * r], f = face(n), up = f.n[1] + brush.random.bell() * 0.12;
-      let tone = up > 0.25 ? mixColour(C.rock, C.rockSun, Math.min(1, (up - 0.25) * 1.5)) : mixColour(C.rockDeep, C.rock, Math.max(0, (up + 0.5) / 0.75));
-      if (detail && random() < 0.3) tone = mixColour(tone, C.moss, 0.65);
-      if (detail && random() < 0.25) tone = C.rockDeep;
-      brush.colour(tone).shift(brush.random.bell() * 0.035);
+      const n = [Math.cos(a) * r, y, Math.sin(a) * r], f = face(n), up = f.n[1] + brush.random.bell() * 0.04 + f.tone * 0.5;
+      // Bright above, grey-violet at the sides, dark where it meets the ground.
+      let tone = up > 0.62 ? mixColour(C.rock, C.rockSun, Math.min(1, (up - 0.62) * 3)) : mixColour(C.rockShade, C.rock, Math.max(0, up + 0.25) / 0.87 * 0.85);
+      if (y < 0) tone = mixColour(tone, C.rockDeep, Math.min(0.7, -y * 2.2));
+      if (detail && random() < 0.12) tone = mixColour(tone, up > 0.4 ? C.moss : C.rockDeep, 0.45);
+      brush.colour(tone).shift(brush.random.bell() * 0.03);
       const d = Math.abs(f.n[1]) > 0.75 ? [1, 0, random() - 0.5] : [random() * 0.5 - 0.25, 1, random() * 0.5 - 0.25];
-      brush.stroke(n[0] * f.k * sx, n[1] * f.k * sy + sy * 0.25, n[2] * f.k * sz, ...d, ...f.n, size * (1 + random() * 0.6), size * (detail ? 0.3 : 0.75), alpha);
+      lay(brush, n.map((v) => v * f.k), d, f.n, size * (1 + random() * 0.6), size * wide, alpha, deep);
     }
   };
-  paint(far, 18, sx * 0.58, 1.6, false);
-  paint(mid, 60, sx * 0.3, 1.45, false);
-  paint(near, 80, sx * 0.15, 1.3, true);
+  // Where two faces meet, the light catches the edge above, and below it lies a dark crack.
+  const edges = (brush, count, long, wide) => {
+    for (let i = 0; i < 900 && count > 0; i++) {
+      const y = 0.95 - 1.1 * random(), a = random() * 6.283, r = Math.sqrt(1 - y * y), n = [Math.cos(a) * r, y, Math.sin(a) * r], f = face(n); if (!f.plane || !f.other) continue;
+      const p = f.plane.n, q = f.other.n, d = [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]].map((v, k) => v * S[k]); if (Math.hypot(...d) < 0.2) continue;
+      const lit = Math.max(p[1], q[1]) > 0.35; count--;
+      brush.colour(lit ? mixColour(C.rockSun, C.white, 0.3) : C.rockDeep).shift(brush.random.bell() * 0.03);
+      lay(brush, n.map((v) => v * f.k * 1.006), d, unit([0, 1, 2].map((k) => (p[k] + q[k]) / S[k])), long * (0.7 + 0.6 * random()), wide, 1.3);
+    }
+  };
+  paint(far, 20, S[0] * 0.62, 0.78, 1.7, 1, false);
+  paint(mid, 66, S[0] * 0.42, 0.75, 1.7, 0.93, false);
+  paint(near, 170, S[0] * 0.27, 0.6, 1.5, 1, true); edges(near, 30, S[0] * 0.3, S[0] * 0.034);
 }
 
 function log(random, layer, variant) {

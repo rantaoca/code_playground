@@ -8,6 +8,7 @@ import { makeChart } from './chart.js';
 import { FULL, makeHides } from './hide.js';
 
 const SHADER = 'src/look/shaders/sheet.glsl', WIDE = 700, TALL = Math.round(WIDE * FULL.tall / FULL.wide), MOST = 9; // sheets that lie around at once
+const OLD = 0.1; // times below this belong to lines that were there before, with some room for what the picture mixes
 
 export default {
   name: 'map',
@@ -37,10 +38,12 @@ export default {
       const stroke = (points, colour, wide) => { cutter.strokeStyle = colour; cutter.lineWidth = wide; cutter.beginPath(); points.forEach(([x, y], i) => (i ? cutter.lineTo(px(x), py(y)) : cutter.moveTo(px(x), py(y)))); cutter.stroke(); };
       cutter.globalCompositeOperation = 'source-over'; cutter.fillStyle = 'rgb(0 0 255)'; cutter.fillRect(0, 0, WIDE, TALL); cutter.lineCap = cutter.lineJoin = 'round';
       // First the times, a little wider than the lines so that their soft edges have the right one. Where two lines cross, the earlier one counts.
-      for (const { points, wide, from, to } of lines.toReversed()) {
+      const times = (list, more) => { for (const { points, wide, from, to } of list.toReversed()) {
         const parts = to > from ? points.length - 1 : 1;
-        for (let k = parts - 1; k >= 0; k--) stroke(parts > 1 ? points.slice(k, k + 2) : points, `rgb(0 0 ${Math.round((from + (to - from) * (k + 0.5) / parts) * 250)})`, wide / FULL.wide * WIDE + 5);
-      }
+        for (let k = parts - 1; k >= 0; k--) stroke(parts > 1 ? points.slice(k, k + 2) : points, `rgb(0 0 ${to > from ? Math.round((OLD + (1 - OLD) * (from + (to - from) * (k + 0.5) / parts)) * 250) : 0})`, wide / FULL.wide * WIDE + more);
+      } };
+      // Lines that are there already get a wide rim: in a small picture they would mix with what surrounds them and be gone until the end.
+      times(lines.filter((one) => one.to <= one.from), 16); times(lines, 5);
       cutter.globalCompositeOperation = 'lighten';
       for (const { points, wide, pale } of lines) stroke(points, `rgb(0 ${pale ? 62 : 255} 0)`, wide / FULL.wide * WIDE);
       pen.globalCompositeOperation = 'source-over'; pen.drawImage(grain, 0, 0); pen.globalCompositeOperation = 'lighten'; pen.drawImage(marks, 0, 0);
@@ -68,6 +71,7 @@ export default {
         uniforms.low.value = shared.sheetLow;
         uniforms.done.value = doing?.made ? 1 : doing?.what === 'engrave' ? doing.share ?? 0 : making ? doing?.share ?? shared.quest?.share ?? 0 : 1;
         uniforms.blank.value = making && !uniforms.done.value ? 1 : 0;
+        uniforms.done.value = OLD * 0.9 + (1 - OLD * 0.9) * uniforms.done.value;
         chart.you(state.player, spot); uniforms.you.value.set(spot.x, spot.y, spot.turn);
       },
       stop() { for (const one of [mesh, ...lying]) one.removeFromParent(); hides.dispose(); texture.dispose(); shared.chart = shared.chartLines = null; },
