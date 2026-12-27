@@ -99,6 +99,8 @@ From step 4:
 - To add a food: copy the coconut in `data/foods.json`, and give a plant in the zone's file `"food": "its name"` with the spots its fruit hangs at (see `lowpalm` in `src/world/plants.js`). Its eating moments (`moves`) are heard by name, so `"bite"` needs an instrument called `bite`. Food effects have no code yet.
 - To add an animal that needs bait: `"bait": "a food"` in its file, moves called `scent` and `eat`, and `"flees"` in its fight. An animal that runs as soon as it notices you can call `me.flee()` from its behaviour. The painted trail has prints for hoofs only.
 - `core.get('things')` gives `lay(thing, from, yaw)`, `plants`, `grown(id)`, `near` and `nameOf(thing)`. `state.hands.left` is what you hold. `core.on('did', ({ what, thing }) => …)` hears every small moment.
+- A plant with `"bears": 0.45` carries fruit on that share only, high in its crown, where `grows.high` in the food's file says. `foodPlants()` marks those with `high: true`: tests and bots that want to pick by hand must skip them.
+- No stroke is drawn larger than `maxPixelRadius` in `look.js`. Long strokes within 1.5 m of your eyes come out short and leave holes, so paint what you stand right in front of in short pieces.
 - To save something new: add it to `pack()` and `unpack()` in `src/save.js`, and call `core.emit('changed')` when it changes. The ending needs counts of drinking and of putting things down: those aren't kept yet.
 - The test helper `life()` in `tests/life.mjs` gives you a real island with animals and without a browser, about 200 times faster than real time.
 - A new way to use the knife or both hands: `tests/hands.test.mjs` measures fingers against fingers, holes between the hands, the bend of the wrist and how much of the picture the sleeve covers, at every moment and on three shapes of screen. Look at the whole movement too: each problem with the hands so far was missed in a single picture.
@@ -139,7 +141,7 @@ From step 4:
 - Drafts of the seven other animals and of the jungle, marsh and volcano were started early at the user’s request, then paused by the user. They are unfinished, unchecked and outside this repo. The lead hands each one over at its step, if it is good enough. Until then, build in the planned order and don’t look for them.
 - Step 4: eating starts with a press, not by holding the button for a moment. On a phone, holding that same button drops what you hold, and the 2 to 3 seconds of eating are already a risk. The same button or a dodge breaks it off, and nothing is lost.
 - Step 4: attack and parry don't work while both hands are busy. Dodging does, so you are never helpless.
-- Step 4: coconuts hang on low, young palms. The tall palms keep theirs, too high to reach.
+- Step 5: coconuts hang on low, young palms, because you need food before you have the knife. A bit less than half of the tall palms carry a cluster under the crown too.
 - Step 4: a boar breaks off in the instant a blow takes it below half health, not at the end of the opening. It runs a little faster than you, and can't be hit until it stops.
 - Step 4: after eating, a boar stays unafraid for about a minute. Hit it in that time and it won't run at all.
 - Step 4: bait on water or a cliff calls nobody, and the game says “No animal can get to it there.” It doesn't say anything about which animal.
@@ -274,6 +276,7 @@ Each zone has two kinds of animal that live nowhere else, and one totem. No kind
 
 - Draw foods in the same solid anime style as the animals: simple bold shapes, two or three flat tones and an ink outline. Keep the warning orange out of all of them.
 - Ripe food sways a little and catches the light, so it can be spotted from about 15 m away. A picked plant visibly stays bare until it grows back.
+- Some tall palms carry coconuts high under their crown. Close to the trunk, the touch button offers one: the knife whacks the trunk twice, the palm shakes, and the coconut falls into your left hand, all in about 1.3 seconds with your guard down. A dodge or a hit breaks that off, and nothing is lost.
 - In the left hand, each food is held the way a person would hold it: a fig between the fingers, a string of sea grapes hanging down, a coconut cupped in the palm. Each has its own bite sound.
 - Pick one food, then eat it or drop it before you pick another.
 - Describe the foods as data in one `foods` file, so adding or changing one needs no new code.
@@ -327,7 +330,7 @@ The rest of this section is the lead’s design for it. Where an older line in t
 
 - A thirst meter sits beside the health bar and drains all the time, faster when you run or fight. Starting guess: full to empty in 8 minutes of walking.
 - At zero, health drains slowly until you drink. Dry edges on the view and heavier breathing warn you before that.
-- Drink at ponds and streams. You kneel, cup the water and drink for a few seconds with your guard down. It works with a full left hand. Sea water doesn’t help.
+- Drink at ponds and streams: anywhere in the water and up to about 3 m from its edge, whichever way you look, thirsty or not. If a thing lies there too, the button shows the thing while you look at it, and water otherwise. You kneel, cup the water and drink for a few seconds with your guard down. It works with a full left hand. Sea water doesn’t help.
 
 ### Dying
 

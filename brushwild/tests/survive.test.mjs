@@ -14,14 +14,14 @@ const holds = (state) => state.hands.left && `${state.hands.left.kind}/${state.h
 test('coconuts grow on every island, near where you wake, and the same ones for the same seed', () => {
   const counts = [];
   for (let n = 0; n < 8; n++) {
-    const scene = makeScene(hashText(`food ${n}`), tuning.island, zones, quest), plants = scene.foodPlants(foods), { start } = scene.island;
-    counts.push(plants.length);
+    const scene = makeScene(hashText(`food ${n}`), tuning.island, zones, quest), all = scene.foodPlants(foods), plants = all.filter((one) => !one.high), { start } = scene.island;
+    counts.push(`${plants.length} low and ${all.length - plants.length} tall`);
     assert.ok(plants.length >= 8 && plants.length < 90, `${plants.length} palms`);
     assert.ok(plants.some((one) => Math.hypot(one.x - start.x, one.z - start.z) < 20), 'one close to where you wake');
-    assert.equal(new Set(plants.map((one) => one.id)).size, plants.length);
+    assert.equal(new Set(all.map((one) => one.id)).size, all.length);
     const again = makeScene(hashText(`food ${n}`), tuning.island, zones, quest);
     again.plantsIn(0, 0); // the order in which land is looked at doesn't matter
-    assert.deepEqual(again.foodPlants(foods), plants);
+    assert.deepEqual(again.foodPlants(foods), all);
     // Each one is a plant that is really drawn there, and its fruit hangs within reach.
     for (const one of plants) {
       let found = false;
@@ -29,6 +29,11 @@ test('coconuts grow on every island, near where you wake, and the same ones for 
       assert.ok(found, `${one.id} is drawn`);
       for (const fruit of one.fruits) assert.ok(fruit.y - one.y > 0.9 && fruit.y - one.y < 1.8 && Math.hypot(fruit.x - one.x, fruit.z - one.z) < 0.6);
     }
+    // Some of the tall palms carry a cluster under their crown, far out of reach. The rest are bare.
+    let palms = 0, bearing = 0; const { x0, x1, z0, z1 } = { x0: -200, x1: 200, z0: -200, z1: 200 };
+    for (let x = x0; x < x1; x += 16) for (let z = z0; z < z1; z += 16) for (const plant of scene.plantsIn(Math.floor(x / 16), Math.floor(z / 16))) if (plant.kind === 'palm') { palms++; if (all.some((one) => one.high && one.x === plant.x && one.z === plant.z)) bearing++; }
+    assert.equal(bearing, all.length - plants.length); assert.ok(bearing / palms > 0.3 && bearing / palms < 0.6, `${bearing} of ${palms} tall palms`);
+    for (const one of all.filter((plant) => plant.high)) for (const fruit of one.fruits) assert.ok(fruit.y - one.y > 4, `${one.id} hangs ${fruit.y - one.y} m high`);
   }
   console.log(`# palms with coconuts on 8 islands: ${counts.join(', ')}`);
 });
@@ -61,7 +66,7 @@ test('in any order of actions the hand holds at most one thing, nothing gets los
     // Every thing that exists: in the hand, on the ground, and hanging on a palm.
     const count = () => (state.hands.left ? 1 : 0) + state.things.lying.length;
     let made = 0, used = 0, health = p.health, ate = false;
-    core.on('did', ({ what, from }) => { if (what === 'picked' && from === 'fruit') made++; if (what === 'ate') { used++; eaten++; ate = true; } if (what === 'left') made += 2; });
+    core.on('did', ({ what, from }) => { if (what === 'picked' && (from === 'fruit' || from === 'palm')) made++; if (what === 'ate') { used++; eaten++; ate = true; } if (what === 'left') made += 2; });
     p.health = 30;
     health = 30;
     for (let k = 0; k < 160; k++) {
@@ -137,7 +142,51 @@ test('thirst runs out in about 8 minutes of walking, then health drains slowly, 
   assert.equal(live.near?.what, 'water');
   const { health } = p; core.emit('press', 'touch'); run(1); assert.equal(live.guardDown, true); input.z = 1; const at = p.x; run(1); assert.ok(Math.abs(p.x - at) < 0.3, 'you kneel'); input.z = 0; run(2.5);
   assert.ok(p.water > 95); assert.ok(p.health <= health); assert.equal(holds(state), 'leather/boar');
-  press('touch', 1); assert.equal(core.shared.doing, null, 'not thirsty any more');
+  press('touch', 1); assert.equal(core.shared.doing?.what, 'drink', 'also when you are not thirsty');
+});
+
+test('anywhere in the pond and up to 2.5 m around it you can drink, whichever way you look, thirsty or not', () => {
+  let spots = 0;
+  for (let n = 0; n < 4; n++) {
+    const { p, run, go, scene, live, press, core, state } = life(`drink ${n}`), { pond, pondEdge, floor } = scene.island;
+    // Nothing else lies or hangs there.
+    for (const plant of live.plants) for (let i = 0; i < plant.fruits.length; i++) state.things.picked[`${plant.id}/${i}`] = Math.round(state.clock);
+    for (let r = 0; r < pond.radius + 9; r += 0.8) for (let k = 0; k < 12; k++) {
+      const w = k / 12 * Math.PI * 2 + r, x = pond.x + Math.cos(w) * r, z = pond.z + Math.sin(w) * r;
+      if (pondEdge(x, z) > 2.5) continue;
+      go(x, z, k * 1.7 + r); Object.assign(p, { water: k % 2 ? 100 : 20, pitch: (k % 5 - 2) * 0.5 }); run(0.1);
+      assert.equal(live.near?.what, 'water', `${pondEdge(x, z).toFixed(1)} m from the edge, looking ${p.yaw.toFixed(1)}`); spots++;
+      if (spots % 9) continue;
+      press('touch', 0.1); assert.equal(core.shared.doing?.what, 'drink'); run(4); assert.ok(p.water > 60 || k % 2, `${p.water} water after drinking at ${floor(x, z).toFixed(1)}`);
+    }
+    // A thing that lies there is offered while you look at it, and water otherwise.
+    const lies = { id: 9001, kind: 'meat', of: 'boar', x: pond.x + pond.radius * 0.4, y: floor(pond.x + pond.radius * 0.4, pond.z), z: pond.z, yaw: 0 };
+    state.things.lying.push(lies); go(lies.x + 1.1, lies.z, Math.PI / 2); p.pitch = Math.atan2(lies.y - p.y - tuning.body.eyes, 1.1); run(0.1);
+    const seen = live.near?.what; p.yaw = -Math.PI / 2; run(0.1); assert.equal(live.near?.what, 'water');
+    assert.equal(seen, 'lying');
+  }
+  assert.ok(spots > 200, `${spots} spots`);
+});
+
+test('the knife knocks a coconut down from a tall palm into your hand, and nothing is lost if that is broken off', () => {
+  let tried = 0;
+  for (let n = 0; n < 8; n++) {
+    const { p, state, press, go, live, said, core, run, did } = life(`tall ${n % 4}`), high = live.plants.filter((one) => one.high), plant = high[n * 7 % high.length], w = n * 1.3;
+    const stand = () => { state.things.lying.length = 0; go(plant.stem.x + Math.sin(w) * 1.6, plant.stem.z + Math.cos(w) * 1.6, w); return live.near; };
+    if (stand()?.what !== 'palm') continue; // a low palm or another thing is closer
+    tried++; const ripe = () => plant.fruits.filter((_, i) => live.grown(`${plant.id}/${i}`) >= 1).length, all = ripe();
+    state.hands.left = { kind: 'leather', of: 'boar' }; press('touch', 2); assert.equal(said.at(-1), 'Hand full. Drop the leather first.'); assert.equal(holds(state), 'leather/boar');
+    state.hands.left = null; state.hands.right = null; press('touch', 2); assert.equal(said.at(-1), 'You need the knife for that.'); assert.equal(state.hands.left, null); state.hands.right = 'knife';
+    for (const end of [() => core.emit('dodge'), () => core.emit('fight', { name: 'wound', detail: { share: 1 } })]) for (const after of [0.2, 0.7, 1.0]) {
+      stand(); press('touch', after); assert.equal(core.shared.doing?.what, 'whack'); assert.equal(live.guardDown, true); end(); run(2);
+      assert.equal(state.hands.left, null); assert.equal(ripe(), all, 'nothing is lost');
+    }
+    stand(); did.length = 0; press('touch', 1.35); assert.equal(holds(state), 'food/coconut'); assert.equal(ripe(), all - 1); assert.equal(core.shared.doing, null, 'over within 1.3 s'); assert.equal(did.filter((one) => one.what === 'whack').length, 2);
+    // One after another, until the palm is bare.
+    for (let k = 1; k < all; k++) { state.hands.left = null; stand(); press('touch', 1.4); assert.equal(holds(state), 'food/coconut'); }
+    state.hands.left = null; assert.notEqual(stand()?.plant, plant); assert.equal(ripe(), 0);
+  }
+  assert.ok(tried >= 5, `${tried} tall palms tried`);
 });
 
 test('a dropped thing lies within reach on dry ground or on the water, wherever you drop it, and never moves', () => {
@@ -176,7 +225,7 @@ test('when you die, what you held lies where you fell', () => {
 
 test('another food needs nothing but data', () => {
   const plum = { ...structuredClone(foods.coconut), name: 'plum', heals: 7, water: -10, says: 'Sour.', eat: { long: 1.2, moves: [['bite', 0.5]] } };
-  const zone = structuredClone(zones[0]); zone.plants.find((rule) => rule.food).food = 'plum';
+  const zone = structuredClone(zones[0]); for (const rule of zone.plants) if (rule.food) rule.food = 'plum';
   const scene = makeScene(5, tuning.island, [zone], quest);
   scenes.set('plum', scene);
   const { state, p, press, toFood, said, did } = life('plum', newState('plum'), { 'data/foods.json': { plum } });

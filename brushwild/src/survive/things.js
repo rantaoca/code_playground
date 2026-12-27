@@ -1,11 +1,11 @@
 // What you do with your left hand, and what lies in the world: picking up, dropping, eating, cutting bait and drinking.
 // Here is only what happens. src/survive/show.js draws what lies and grows, and src/player/hands.js your hands.
-//   shared.doing   what your hands are busy with: { what, t, long, ... }, or null. what is pick, drop, eat, cut or drink
+//   shared.doing   what your hands are busy with: { what, t, long, ... }, or null. what is pick, drop, eat, cut, drink or whack
 //   core.on('did', ({ what, ... }) => ...)   each small moment of it, for sounds and splashes
 //   core.on('changed')                       something lasting changed: a good moment to save
 // Other modules add more to do with add({ targets(offer), uses: { kind() {} } }): a target has a label and act(), and may
 // start something with begin(what, seconds, { go(now), busy, slow, again }).
-import { span, turnTo } from '../lib/math.js';
+import { clamp, span, turnTo } from '../lib/math.js';
 import { lieAt, lieIn, restingPlace } from './ground.js';
 import { about, cut, eat, hold, letGo, ripe, thirst, WATER } from './rules.js';
 
@@ -47,9 +47,20 @@ export default {
       return one;
     };
 
+    const looksAt = ({ x, y, z }) => {
+      const d = span(x - p.x, z - p.z), tilt = Math.atan2((y ?? p.y) - p.y - core.tuning.body.eyes, Math.max(d, 0.3));
+      return (d < 0.4 || Math.abs(turnTo(p.yaw, Math.atan2(p.x - x, p.z - z))) < 0.6) && Math.abs(tilt - p.pitch) < 1.1;
+    };
+    // Turns you to a place, and walks you closer until you are this far away. Your own steps don't count meanwhile.
+    const approach = (x, z, near, dt) => {
+      const off = turnTo(p.yaw, Math.atan2(p.x - x, p.z - z)), far = span(x - p.x, z - p.z), gap = far - near;
+      if (Math.abs(off) > 0.12) p.yaw += clamp(off * 9, -4, 4) * dt;
+      if (gap > 0.02) { const v = Math.min(4.2, gap * 9); p.vx = (x - p.x) / far * v; p.vz = (z - p.z) / far * v; }
+    };
+
     // What you could touch from where you stand. Things you look at come first.
     const reachable = () => {
-      const { hand, drink } = rules(), sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
+      const { hand, drink, whack } = rules();
       let best = null, least = 1e9;
       const offer = (what, x, z, far, more) => {
         const dx = x - p.x, dz = z - p.z, d = span(dx, dz);
@@ -64,10 +75,16 @@ export default {
       for (const one of things.lying) if (!(one.by && one.left < 1) && Math.abs(one.y - p.y) < 2.4) offer('lying', one.x, one.z, hand.reach, { thing: one, y: one.y }); // not out of an animal's mouth
       for (const plant of plants) {
         if (Math.abs(plant.x - p.x) > 4 || Math.abs(plant.z - p.z) > 4) continue;
+        if (plant.high) { // out of reach: the knife can knock one down, if you stand in front of the trunk
+          const i = plant.fruits.findIndex((_, k) => grown(`${plant.id}/${k}`) >= 1);
+          if (i >= 0 && Math.abs(turnTo(p.yaw, Math.atan2(p.x - plant.x, p.z - plant.z))) < whack.turn) offer('palm', plant.stem.x, plant.stem.z, whack.reach, { thing: { kind: 'food', of: plant.of }, id: `${plant.id}/${i}`, plant, y: p.y + core.tuning.body.eyes });
+          continue;
+        }
         plant.fruits.forEach((fruit, i) => { const id = `${plant.id}/${i}`; if (grown(id) >= 1) offer('fruit', fruit.x, fruit.z, hand.reach, { thing: { kind: 'food', of: plant.of }, id, y: fruit.y }); });
       }
       for (const { targets } of learned) targets?.(offer);
-      if (!best && p.water < drink.enough && !p.room && island.inland(p.x, p.z) > 6 && (island.pondEdge(p.x - sin * 1.1, p.z - cos * 1.1) < 0.7 || island.pondEdge(p.x, p.z) < 0.4)) best = { what: 'water', x: p.x - sin, z: p.z - cos };
+      // In the pond and around it you can always drink, unless you look at something else you could touch.
+      if (!p.room && !(best && looksAt(best)) && island.pondEdge(p.x, p.z) < drink.near) best = { what: 'water', ...island.pond };
       return best;
     };
 
@@ -85,6 +102,7 @@ export default {
         if (target.what === 'water') { begin('drink', rules().drink.long); return; }
         if (target.act && !(target.takes && hands.left)) { target.act(); return; }
         if (hands.left) { say(`Hand full. Drop the ${nameOf(hands.left)} first.`); did('full'); return; }
+        if (target.what === 'palm') { if (armed()) begin('whack', rules().whack.long, { busy: true, slow: 0, id: target.id, plant: target.plant, target: { x: target.x, y: p.y + 1.36, z: target.z } }); return; }
         begin('pick', rules().hand.pick, { target });
       },
       use() {
@@ -137,8 +155,22 @@ export default {
         now.made = true;
         if (cut(state)) { did('made', { thing: hands.left }); core.emit('changed'); }
       },
-      drink(now) {
-        const { cups, sips, water } = rules().drink;
+      // Two blows against the trunk, and a coconut falls into your hand. Until then it still hangs there.
+      whack(now, dt) {
+        const { hits, caught } = rules().whack, { plant, id } = now, { stem } = plant, wide = 0.24 * plant.size, far = Math.max(0.01, span(p.x - stem.x, p.z - stem.z));
+        approach(stem.x, stem.z, wide + 0.78, dt);
+        const front = 0.8 * wide / far, side = 0.6 * wide / far, dx = p.x - stem.x, dz = p.z - stem.z;
+        Object.assign(now.target, { x: stem.x + dx * front + dz * side, y: p.y + 1.42, z: stem.z + dz * front - dx * side });
+        while (now.step < hits.length && now.t >= hits[now.step]) { did('whack', { at: { ...now.target }, plant, n: now.step }); now.step++; }
+        if (now.caught || now.t < caught) return;
+        now.caught = true;
+        if (grown(id) < 1 || !hold(state, { kind: 'food', of: plant.of })) return;
+        things.picked[id] = Math.round(state.clock);
+        did('picked', { thing: hands.left, from: 'palm' }); core.emit('changed');
+      },
+      drink(now, dt) {
+        const { cups, sips, water, edge } = rules().drink, { pond } = island, out = island.pondEdge(p.x, p.z);
+        if (now.t < 0.95 && out > 0) approach(pond.x, pond.z, span(p.x - pond.x, p.z - pond.z) - Math.max(0, out - edge), dt);
         const n = now.step, next = n % 2 ? sips[n >> 1] : cups[n >> 1];
         if (next === undefined || now.t < next) return;
         now.step++;
@@ -179,7 +211,7 @@ export default {
         const now = shared.doing;
         if (now) {
           now.t += dt;
-          (now.go ?? go[now.what])(now);
+          (now.go ?? go[now.what])(now, dt);
           if (shared.doing === now && now.t >= now.long) { shared.doing = null; did('done', { was: now.what }); }
         }
         if ((look -= dt) < 0) { look = 0.05; near = shared.doing || p.health <= 0 ? null : reachable(); }

@@ -83,8 +83,8 @@ export default {
         const up = smooth(0, 1, rise);
         camera.position.set(x + Math.cos(p.yaw) * sway, y + mix(0.42, eyes, up) + bob - dip, z - Math.sin(p.yaw) * sway);
         const back = state.mode === 'play' ? 1 - blend : 0, down = shared.stillness ? 0 : smooth(0, 0.8, clamp(p.veil) * (p.health <= 0 ? 1 : 0)), floored = shared.stillness ? 0 : smooth(0.45, 0.9, p.stagger) * 0.35;
-        // Down on one knee to drink.
-        const { doing } = shared, low = doing?.what === 'drink' ? smooth(0, 0.7, doing.t) * (1 - smooth(doing.long - 0.6, doing.long, doing.t)) : 0;
+        // Down on one knee to drink, unless you stand in the water.
+        const { doing } = shared, low = doing?.what === 'drink' ? smooth(0, 0.7, doing.t) * (1 - smooth(doing.long - 0.6, doing.long, doing.t)) * (1 - smooth(0.15, 0.85, p.depth)) : 0;
         kneel = ease(kneel, low, 14, dt);
         camera.position.y -= down * 0.9 + floored + kneel * 0.86;
         shake *= Math.exp(-8 * dt); shook += dt;

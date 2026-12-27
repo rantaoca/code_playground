@@ -3,7 +3,7 @@
 import path from 'node:path';
 import { openGame, OUT, settle } from './game.mjs';
 
-export const SCENES = ['coconuts', 'palm', 'holdcoconut', 'holdleather', 'holdmeat', 'holdbait', 'picking', 'crack', 'open', 'scoop', 'sip', 'cutting', 'dropped', 'cup', 'drinking', 'drinkfull', 'thirsty', 'loot', 'coming', 'eating', 'trail', 'spent'];
+export const SCENES = ['coconuts', 'palm', 'holdcoconut', 'holdleather', 'holdmeat', 'holdbait', 'picking', 'tall', 'crown', 'whack', 'falling', 'crack', 'open', 'scoop', 'sip', 'cutting', 'dropped', 'cup', 'drinking', 'drinkfull', 'thirsty', 'loot', 'coming', 'eating', 'trail', 'spent'];
 
 const play = (page, scene) => page.evaluate(async (scene) => {
   const core = /** @type {any} */ (window).brushwild, { state } = core, { island } = core.shared.scene, p = state.player, things = core.get('things'), animals = core.get('animals'), input = core.get('input');
@@ -17,7 +17,7 @@ const play = (page, scene) => page.evaluate(async (scene) => {
   const stand = (ahead, across, turn = 0, pitch = -0.1) => { const at = island.place(ahead, across * island.side); Object.assign(p, { x: at.x, z: at.z, y: island.floor(at.x, at.z), yaw: island.yaw - turn * island.side, pitch }); };
   // So far in front of the nearest palm with coconuts, looking at them.
   const palm = (far, pitch) => {
-    const start = island.place(14, -3 * island.side), one = [...things.plants].sort((a, b) => Math.hypot(a.x - start.x, a.z - start.z) - Math.hypot(b.x - start.x, b.z - start.z))[0], fruit = one.fruits[0], way = Math.atan2(island.start.x - one.x, island.start.z - one.z);
+    const start = island.place(14, -3 * island.side), one = things.plants.filter((plant) => !plant.high).sort((a, b) => Math.hypot(a.x - start.x, a.z - start.z) - Math.hypot(b.x - start.x, b.z - start.z))[0], fruit = one.fruits[0], way = Math.atan2(island.start.x - one.x, island.start.z - one.z);
     p.x = one.x + Math.sin(way) * far; p.z = one.z + Math.cos(way) * far; p.y = island.floor(p.x, p.z); p.yaw = Math.atan2(p.x - fruit.x, p.z - fruit.z); p.pitch = pitch;
   };
   core.setMode('play'); core.emit('changed');
@@ -26,7 +26,11 @@ const play = (page, scene) => page.evaluate(async (scene) => {
   const begin = async (action, seconds) => { input.press(action, core.lastTime); await run(seconds); };
   if (scene === 'coconuts') palm(15, 0.02);
   else if (scene === 'palm') palm(3.2, 0.02);
-  else if (scene === 'picking') { palm(1.5, -0.05); await run(0.3); await begin('touch', 0.29); }
+  else if (['tall', 'crown', 'whack', 'falling'].includes(scene)) {
+    const start = island.place(14, 0), one = things.plants.filter((plant) => plant.high).sort((a, b) => Math.hypot(a.x - start.x, a.z - start.z) - Math.hypot(b.x - start.x, b.z - start.z))[0], way = Math.atan2(island.start.x - one.x, island.start.z - one.z), far = { tall: 26, crown: 6 }[scene] ?? 1.7;
+    p.x = one.x + Math.sin(way) * far; p.z = one.z + Math.cos(way) * far; p.y = island.floor(p.x, p.z); p.yaw = way; p.pitch = { tall: 0.12, crown: 0.75 }[scene] ?? 0.02;
+    if (far < 2) { await run(1); await begin('touch', scene === 'whack' ? 0.35 : 1.1); }
+  } else if (scene === 'picking') { palm(1.5, -0.05); await run(0.3); await begin('touch', 0.29); }
   else if (scene === 'holdcoconut') { state.known.coconut = true; hold('food', 'coconut'); } else if (scene === 'holdleather') hold('leather', 'boar'); else if (scene === 'holdmeat') hold('meat', 'boar'); else if (scene === 'holdbait') hold('bait', 'coconut');
   else if (['crack', 'open', 'scoop', 'sip'].includes(scene)) { hold('food', 'coconut'); await run(1); await begin('use', { crack: 0.74, open: 0.98, scoop: 1.5, sip: 2.36 }[scene]); }
   else if (scene === 'cutting') { hold('food', 'coconut'); await run(1); await begin('bait', 0.84); }

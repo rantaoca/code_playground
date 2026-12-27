@@ -8,6 +8,7 @@ uniform vec3 mistColour;
 uniform float detail, clock, wind, mistReach, painted, farPlants;
 uniform vec4 shades[8];              // animals: where they stand, and the way they face divided by half their length
 uniform int shadeCount;
+uniform vec4 shook;                  // the palm you can hit: where it stands, and how far its top is off its place
 uniform vec4 lane;                   // a fight: where the animal stands, how much room it needs, and 0 to 1 how much this applies
 
 uniform vec3 frame[4];               // the doorway of the temple as you see it: four planes through your eyes
@@ -52,6 +53,7 @@ void paint(int index, out Gsplat splat) {
     float reachUp = more.z * tall * wind;
     world.xz += vec2(0.9, 0.45) * gust * reachUp;
     world.y -= abs(gust) * reachUp * 0.12;
+    if (abs(shook.z) + abs(shook.w) > 0.0 && distance(place.xz, shook.xy) < 0.05) { float up = tall / 8.0; world.xz += shook.zw * up * up; }
   } else if (kind == 2) {     // Open water: a slow swell.
     world.y += (sin(clock * 0.55 + world.x * 0.09 + world.z * 0.05) + sin(clock * 0.8 - world.x * 0.04 + world.z * 0.13)) * 0.045 * wind;
   } else if (kind == 3) {     // Foam: washes up the beach and slides back.
@@ -120,7 +122,7 @@ void paint(int index, out Gsplat splat) {
   // The first time land appears, it is painted in from near to far.
   grown *= smoothstep(0.0, 1.0, painted * 1.3 - far * 0.0025 - rank * 0.25);
   // Things right in front of your eyes thin out, so they never cover the view.
-  if (kind == 1) grown *= smoothstep(mix(0.45, 0.9, lane.w), mix(1.9, 2.8, lane.w), far);
+  if (kind == 1) grown *= distance(place.xz, shook.xy) < 0.05 ? 1.0 : smoothstep(mix(0.45, 0.9, lane.w), mix(1.9, 2.8, lane.w), far);
   if (kind == 4) grown *= smoothstep(0.35, 1.5, far);
   grown *= thin;
   alpha *= grown;

@@ -39,6 +39,6 @@ export function life(seed = 'life', state = newState(seed), more = {}, { herd = 
   const press = (action, seconds = 4) => { core.emit('press', action); run(seconds); };
   const go = (x, z, yaw = p.yaw) => { Object.assign(p, { x, z, yaw, y: shared.scene.island.floor(x, z), vx: 0, vz: 0 }); run(0.1); };
   // Stands in front of the nearest ripe coconut.
-  const toFood = (n = 0) => { const plant = live.plants.filter((one) => one.fruits.some((_, i) => live.grown(`${one.id}/${i}`) >= 1)).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[n]; go(plant.x + 1.2, plant.z, Math.PI / 2); return plant; };
+  const toFood = (n = 0) => { const plant = live.plants.filter((one) => !one.high && one.fruits.some((_, i) => live.grown(`${one.id}/${i}`) >= 1)).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[n]; go(plant.x + 1.2, plant.z, Math.PI / 2); return plant; };
   return { core, state, p, live, said, did, told, run, press, go, toFood, input, list, scene: shared.scene };
 }

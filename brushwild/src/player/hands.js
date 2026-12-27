@@ -246,8 +246,9 @@ export default {
           arm.at.lerp(arm.to, soon); arm.elbow.lerp(works?.tip ? TUCKED : ELBOW, soon); arm.now.slerp(arm.turn, soon); arm.free += ((fights || works?.tip || works?.bent || (hand === 1 && flat) ? 1 : 0) - arm.free) * soon;
           root.multiplyMatrices(camera.matrixWorld, m.compose(arm.at, arm.now, one.setScalar(1)));
           const cups = act?.cups && works && !(hand && has);
-          pose(hand, cups ? 'scoop' : hand === 1 && flat ? 'pinch' : hand === 1 && has && !act?.gone ? has.pose : grips ? 'grip' : r > 0.05 || (guarding && hand === 1) || (hand === 1 && now?.what === 'pick') ? 'reach' : 'rest', hand === 1 && heldFor < 0.3 ? 24 : 16, dt);
+          pose(hand, cups ? 'scoop' : hand === 1 && flat ? 'pinch' : hand === 1 && has && !act?.gone ? has.pose : grips ? 'grip' : r > 0.05 || (guarding && hand === 1) || (hand === 1 && (now?.what === 'pick' || act?.catches)) ? 'reach' : 'rest', hand === 1 && heldFor < 0.3 ? 24 : 16, dt);
           if (hand === 0 && holds) knife.bones[0].multiplyMatrices(root, held);
+          if (hand === 1) shared.palm = act?.catches ? (shared.palm ?? vec()).set(0, -0.06, -0.065).applyMatrix4(root) : null; // where something falls into it
           if (hand === 1 && has) {
             const { bones } = has.figure;
             for (let i = 0; i < 4; i++) bones[i].copy(none);

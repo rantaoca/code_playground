@@ -70,7 +70,9 @@ A first-person island survival game, painted with Gaussian splats. `PLAN.md` hol
 - **Hands follow the elbow.** While the knife works, code gives only the blade's direction. The hand turns around the blade until it goes on straight from the forearm, so the wrist looks natural on any screen, and the sleeve leaves the picture by the shortest way.
 - **Two cupped hands are one bowl** (`CUPPED` in `doing.js`), moved and tilted as a whole. Moved one by one, their fingers crossed and left holes. They turn over out of sight.
 - **A dropped thing gets its resting place at once** (`src/survive/ground.js`), from the shape of the land. Nothing rolls, sinks or is simulated, so it lies in the same place after a reload.
-- **A small star of light marks ripe food and dropped things,** never orange. Coconuts hang low, on young palms, because fruit in tall crowns can't be reached or seen on a phone.
+- **A small star of light marks ripe food and dropped things,** never orange. Coconuts hang low, on young palms, so there is food before you have the knife.
+- **Tall palms give their coconuts to the knife,** with two blows against the trunk. The nut only leaves the palm when it lands in your hand, so breaking off never costs one. The trunk you stand at stays solid, while other plants close to your eyes fade.
+- **Water is offered all around the pond,** not only where you look at it. The button used to be missing in the middle of the pond and when you weren't thirsty, although an objective asks you to drink.
 - **Low health and thirst show at the edges of the picture:** torn paper for hits, cracked earth when you are dry.
 
 ## Bait and flight

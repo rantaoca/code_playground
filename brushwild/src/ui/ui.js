@@ -29,7 +29,7 @@ const LESSON = {
 // Why a hit got through. Too late is only known a moment after it.
 const WHY = { early: 'Too early', late: 'Too late', wrong: 'Dodge that one' };
 // What the button says when you can touch something.
-const TOUCH = { knife: () => 'Pick up the knife', lying: (name) => `Pick up the ${name}`, fruit: (name) => `Pick the ${name}`, water: () => 'Drink' };
+const TOUCH = { knife: () => 'Pick up the knife', lying: (name) => `Pick up the ${name}`, fruit: (name) => `Pick the ${name}`, water: () => 'Drink', palm: (name) => `Knock down a ${name}` };
 
 export default {
   name: 'ui',

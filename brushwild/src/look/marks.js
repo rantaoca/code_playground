@@ -9,7 +9,7 @@ import { FULL } from '../player/moves.js';
 
 const SHADER = 'src/look/shaders/marks.glsl', MOST = 96, FLOATS = 16;
 const RING = 0, BURST = 1, INKRING = 2, SLASH = 3, DROP = 4, BAR = 5, STAR = 6, WEDGE = 7, PUFF = 8;
-const ORANGE = hex('#ea580c'), INK = [0.11, 0.09, 0.14], WHITE = [1, 0.995, 0.97], MIST = [0.93, 0.95, 0.96], BALANCE = hex('#5f74ad'), WATER = hex('#2f8fb8'), DRY = hex('#9a6b52'), SEA = hex('#9cd0d8'), GRASS = ['#8fbf4a', '#5d9440', '#c7cf6a'].map(hex);
+const ORANGE = hex('#ea580c'), INK = [0.11, 0.09, 0.14], WHITE = [1, 0.995, 0.97], MIST = [0.93, 0.95, 0.96], BALANCE = hex('#5f74ad'), WATER = hex('#2f8fb8'), DRY = hex('#9a6b52'), SEA = hex('#9cd0d8'), GRASS = ['#8fbf4a', '#5d9440', '#c7cf6a'].map(hex), BARK = ['#dcc6a8', '#b59a84', '#7d6f7d'].map(hex);
 
 export default {
   name: 'marks',
@@ -107,6 +107,7 @@ export default {
     // Chips, juice and water from what your hands do. The colours are those of the food.
     const did = {
       knock: (c) => chips(4, [c.husk, c.fibre], 190), split: (c) => { chips(8, [c.husk, c.fibre, c.dark], 300); chips(9, [c.milk, c.flesh], 260); }, scoop: (c) => chips(3, [c.flesh], 130), chop: (c) => chips(6, [c.flesh, c.flesh, c.husk], 240),
+      whack: (_, { at }) => { const { x, y, inside } = project(at.x, at.y, at.z); if (inside) splash(x, y, 13, BARK, 330, { x: 0.4, y: -0.8 }, 0.75); },
       cup: () => drops(7, 1), gulp: () => drops(3, 0.45),
       dropped: (_, { thing }) => { if (!thing.wet) return; const at = project(thing.x, thing.y, thing.z); if (at.inside) splash(at.x, at.y, 8, [WHITE, SEA], 170, { x: 0, y: -1 }, 0.8); },
     };

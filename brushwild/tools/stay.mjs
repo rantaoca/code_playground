@@ -84,7 +84,7 @@ export async function player([place, hunts]) {
     if (lazy.prey && lazy.prey.state.lies === undefined && p.health > 60) { if (goal?.kind === 'hunt' && far(goal) < 6) { goal.x = lazy.prey.at.x; goal.z = lazy.prey.at.z; way = null; } set('hunt', lazy.prey.at, 1.7, { id: 'hunt' }); if (walk(dt)) press('attack', { x: 1, y: 0 }); return; }
     if (goal?.kind === 'hunt') goal = null;
     if (!left) {
-      const palms = []; for (const plant of things.plants) plant.fruits.forEach((fruit, i) => { const id = `${plant.id}/${i}`; if (things.grown(id) >= 1 && !bad.has(id)) palms.push({ x: fruit.x, z: fruit.z, id }); });
+      const palms = []; for (const plant of things.plants) if (!plant.high) plant.fruits.forEach((fruit, i) => { const id = `${plant.id}/${i}`; if (things.grown(id) >= 1 && !bad.has(id)) palms.push({ x: fruit.x, z: fruit.z, id }); });
       const lying = state.things.lying.filter((one) => one.kind === 'food' && !bad.has(one.id)), [spot] = [...palms, ...lying].sort((a, b) => far(a) - far(b));
       if (goal?.kind === 'food' && !palms.some((one) => one.id === goal.id) && !lying.some((one) => one.id === goal.id)) goal = null;
       if (!spot) { bad.clear(); return; }

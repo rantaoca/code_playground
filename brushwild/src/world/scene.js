@@ -4,6 +4,7 @@ import { clamp, hex, mix, smooth } from '../lib/math.js';
 import { hash, hashText } from '../lib/random.js';
 import { makeInside } from './inside.js';
 import { makeIsland, PLANT_CELL } from './island.js';
+import { trunkOf } from './palm.js';
 import { totemsOf } from './totem.js';
 
 // quest is data/quest.json: how many floors the temple has, and the word on the totems.
@@ -61,7 +62,7 @@ export function makeScene(seed, spec, zones, quest = { floors: [], word: '' }) {
   // The ones the zone's file puts at a fixed place, seen from where you wake.
   const placed = (zone.placed ?? []).map((piece, n) => {
     const at = island.place(piece.ahead, piece.across * side), rule = rules.find((r) => r.kind === piece.kind);
-    return make(rule, hash(seed, 77, n), at.x, at.z, { ...piece, yaw: piece.yaw === undefined ? undefined : island.yaw + piece.yaw * side });
+    return { ...make(rule, hash(seed, 77, n), at.x, at.z, { ...piece, yaw: piece.yaw === undefined ? undefined : island.yaw + piece.yaw * side }), ...(piece.bears === undefined ? {} : { bears: piece.bears }) };
   });
 
   const cells = new Map();
@@ -86,20 +87,24 @@ export function makeScene(seed, spec, zones, quest = { floors: [], word: '' }) {
   };
 
   // Every plant that bears food, on the whole island, worked out once. Each has an id that lasts as long as the seed does,
-  // and fruits: where each one hangs. foods is data/foods.json.
+  // and fruits: where each one hangs. foods is data/foods.json. On a rule that `bears` only a share of its plants do, and
+  // their fruit hangs high up in the crown, out of reach: high is true.
   /** @type {any[] | null} */ let bearing = null;
   const foodPlants = (foods) => {
     if (bearing) return bearing;
     bearing = [];
-    const bear = (plant, of, id) => {
-      const { at } = foods[of].grows, c = Math.cos(plant.yaw), s = Math.sin(plant.yaw), k = plant.size;
-      bearing.push({ id, of, x: plant.x, y: plant.y, z: plant.z, yaw: plant.yaw, fruits: at.map(([x, y, z]) => ({ x: plant.x + (c * x + s * z) * k, y: plant.y + y * k, z: plant.z + (c * z - s * x) * k })) });
+    const bear = (plant, of, id, h) => {
+      const { bears } = plant.rule, high = bears !== undefined;
+      if (high && !(plant.bears ?? (hash(h, 13) & 0xffff) / 0xffff < bears)) return;
+      const { grows } = foods[of], [cx, cy, cz] = high ? trunkOf(plant.variant)(1) : [0, 0, 0], c = Math.cos(plant.yaw), s = Math.sin(plant.yaw), k = plant.size;
+      const [sx, , sz] = high ? trunkOf(plant.variant)(0.16) : [0, 0, 0]; // the trunk leans: where it is as high as your eyes
+      bearing.push({ id, of, high, stem: { x: plant.x + (c * sx + s * sz) * k, z: plant.z + (c * sz - s * sx) * k }, x: plant.x, y: plant.y, z: plant.z, yaw: plant.yaw, size: k, fruits: (high ? grows.high : grows).at.map(([x, y, z]) => ({ x: plant.x + (c * (x + cx) + s * (z + cz)) * k, y: plant.y + (y + cy) * k, z: plant.z + (c * (z + cz) - s * (x + cx)) * k })) });
     };
     for (const rule of rules) {
       if (!foods[rule.food]) continue;
       const s = rule.spacing, edge = Math.ceil(island.half * 1.2 / s);
-      for (let i = -edge; i <= edge; i++) for (let j = -edge; j <= edge; j++) if (grows(rule, spotOf(rule, i, j))) bear(make(rule, spot.h, spot.x, spot.z), rule.food, `${rule.kind}/${i},${j}`);
-      placed.forEach((plant, n) => { if (plant.rule === rule) bear(plant, rule.food, `${rule.kind}/placed ${n}`); });
+      for (let i = -edge; i <= edge; i++) for (let j = -edge; j <= edge; j++) if (grows(rule, spotOf(rule, i, j))) bear(make(rule, spot.h, spot.x, spot.z), rule.food, `${rule.kind}/${i},${j}`, spot.h);
+      placed.forEach((plant, n) => { if (plant.rule === rule) bear(plant, rule.food, `${rule.kind}/placed ${n}`, hash(seed, 78, n)); });
     }
     return bearing;
   };

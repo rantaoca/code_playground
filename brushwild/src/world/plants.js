@@ -4,6 +4,7 @@
 // Each function gets a variant's random numbers and `layer(perStroke, options)`, which starts a new layer of strokes.
 // Layers add up: the first is seen from far away, the later ones only close by. reach is in metres.
 import { hex, mix, mixColour } from '../lib/math.js';
+import { trunkOf } from './palm.js';
 
 const UP = [0, 1, 0];
 const C = Object.fromEntries(Object.entries({
@@ -50,9 +51,7 @@ function fronds(random, { far, mid, near }, crown, { count, short, full }) {
 }
 
 function palm(random, layer, variant) {
-  const tall = [8.6, 7.4, 9.6][variant], lean = [1.5, 2.9, 0.9][variant], bend = [0.6, 1.5, -0.7][variant];
-  const trunk = (t) => [lean * t * t, tall * t, bend * Math.sin(t * 2.6) * 0.5];
-  const crown = trunk(1);
+  const trunk = trunkOf(variant), crown = trunk(1);
   const far = layer(7, { reach: 1e4, sway: 0.011 }), mid = layer(4, { reach: 62, sway: 0.011 }), near = layer(4, { reach: 22, sway: 0.011 });
   for (let i = 0; i < 7; i++) {
     const a = trunk(i / 7), b = trunk((i + 1) / 7), d = minus(b, a), m = trunk((i + 0.5) / 7), wide = mix(0.44, 0.24, i / 7);
@@ -60,6 +59,14 @@ function palm(random, layer, variant) {
     far.stroke(m[0] - 0.05, m[1], m[2] + 0.04, ...d, 0.6, 0, 0.8, 1.6, wide, 1.4);
     far.colour(C.barkShade);
     far.stroke(m[0] + wide * 0.3, m[1], m[2] - 0.06, ...d, 0.8, 0, -0.5, 1.5, wide * 0.6, 1.1);
+  }
+  // The lowest part again in short pieces, because you stand right in front of it to knock a coconut down. Long strokes are
+  // cut off there: no stroke is drawn larger than look.js allows.
+  for (let i = 0; i < 9; i++) for (const way of [0, 1]) {
+    const m = trunk((i + 0.5) / 9 * 0.29), wide = 0.42 - i * 0.008, [nx, nz] = way ? [0.8, -0.6] : [0.6, 0.8];
+    near.colour(mixColour(C.barkSun, C.bark, 0.3 + 0.5 * random())).shift(near.random.bell() * 0.03);
+    near.stroke(m[0] - 0.03, m[1], m[2] + 0.03, 0.05 * near.random.bell(), 1, 0, nx, 0, nz, 0.42, wide, 1.5);
+    near.colour(mixColour(C.barkShade, C.bark, 0.25 * random())).stroke(m[0] + wide * 0.34 * nz, m[1], m[2] - wide * 0.34 * nx, 0, 1, 0, nx, 0, nz, 0.4, 0.13, 0.9);
   }
   for (let i = 0; i < 26; i++) { // Rings on the trunk.
     const m = trunk((i + random()) / 27), a = random() * 6.28, w = mix(0.2, 0.12, i / 26);
@@ -69,7 +76,7 @@ function palm(random, layer, variant) {
   fronds(random, { far, mid, near }, crown, { count: 13, short: 2.9, full: 3.7 });
   for (let i = 0; i < 5; i++) {
     const a = i * 1.35 + variant, x = crown[0] + Math.cos(a) * 0.24, z = crown[2] + Math.sin(a) * 0.24;
-    mid.colour(mixColour(C.husk, C.leafDeep, random() * 0.7)).dab(x, crown[1] - 0.28, z, Math.cos(a), 0.2, Math.sin(a), 0.27, 1.5, 1.1);
+    mid.colour(mixColour(C.leafMid, C.leafDeep, random())).dab(x, crown[1] - 0.28, z, Math.cos(a), 0.2, Math.sin(a), 0.27, 1.5, 1.1);
     near.colour(C.cream).dab(x + Math.cos(a) * 0.1, crown[1] - 0.2, z + Math.sin(a) * 0.1, Math.cos(a), 0.6, Math.sin(a), 0.08, 1);
   }
 }

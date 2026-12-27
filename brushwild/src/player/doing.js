@@ -28,7 +28,7 @@ const blow = (t) => (t < -0.3 ? 0.055 : t < -0.09 ? mix(0.055, 0.105, smooth(-0.
 export function makeDoing() {
   // What the hands should do now, and how the thing looks: cut open, its lid (0 to 1 on its way), a piece on the knife, gone.
   /** @type {any} */
-  const out = { left: null, right: null, knife: true, open: false, lid: 0, bite: 0, water: 0, ripple: 0, cups: false, both: true, gone: false };
+  const out = { left: null, right: null, knife: true, open: false, lid: 0, bite: 0, water: 0, ripple: 0, cups: false, both: true, gone: false, catches: false };
   /** @type {any[]} */ const hands = [{ at: vec(), turn: [0, 0, 0], tip: null, reach: 0, rate: 26, point: vec() }, { at: vec(), turn: [0, 0, 0], reach: 0 }];
   const work = vec(), spot = vec();
 
@@ -37,7 +37,7 @@ export function makeDoing() {
   // sheet: where the open map is, and tip: where on it the knife cuts now, { x, y, up }.
   return function doing(now, { thing, frame, food, tuning, lefty, target, sheet, tip }) {
     const { spread, low, back } = frame, { t } = now, [right, left] = hands;
-    out.left = out.right = null; out.knife = true; out.open = false; out.lid = out.bite = out.water = out.ripple = 0; out.cups = false; out.gone = false;
+    out.left = out.right = null; out.knife = true; out.open = false; out.lid = out.bite = out.water = out.ripple = 0; out.cups = false; out.gone = out.catches = false;
     right.tip = null; right.bent = left.bent = false; right.reach = 0; right.rate = 26;
     // In front of you, where both hands meet to work. Wide screens show less below, so there it is lower down.
     const wide = clamp((spread - 0.12) / 0.13);
@@ -79,6 +79,17 @@ export function makeDoing() {
       let near = chops[0];
       for (const one of chops) if (Math.abs(t - one) < Math.abs(t - near) || (one > near && t > near + 0.13)) near = one;
       if (t < done + 0.12) { knock(blow(t - near) * 0.8 - (near > chops[0] ? 0.036 : 0.004), 0.06); left.at.y -= 0.01 * Math.max(0, 1 - Math.abs(t - near - 0.03) / 0.06); }
+    } else if (now.what === 'whack' && target) {
+      // The blade is drawn back to the side and strikes the trunk, twice. Then the left hand opens for what falls.
+      const { hits, loose, caught } = tuning.whack, n = t > hits[0] + 0.1 ? 1 : 0, from = t - hits[n], ready = n ? smooth(-0.22, -0.1, from) : smooth(0.02, hits[0] - 0.1, t);
+      const away = from < -0.09 ? ready : from < 0 ? 1 - ((from + 0.09) / 0.09) ** 2 : 0.35 * smooth(0, 0.12, from);
+      if (t < hits[1] + 0.3) {
+        // Along the line of sight the hand goes only as far as the arm is long.
+        out.right = right; right.point.copy(target).multiplyScalar(Math.min(1, 0.56 / Math.max(0.01, -target.z))).add(spot.set(0.26 * away, 0.08 * away, 0.12 * away)); right.reach = 0.15; right.rate = from > -0.1 && from < 0.03 ? 90 : 34;
+        right.tip = [-0.9 + 1.3 * away, 0.34 + 0.5 * away, -0.3 - 0.1 * away];
+      }
+      const up = smooth(hits[1] - 0.05, loose + 0.22, t) * (1 - smooth(caught + 0.04, now.long, t)), dips = Math.max(0, 1 - Math.abs(t - caught - 0.05) / 0.09);
+      if (t > hits[1] - 0.05) { out.left = left; left.at.set(mix(-spread, -spread * 0.62, up), mix(low, low * 0.6, up) - 0.035 * dips, mix(back, back - 0.03, up)); left.turn = [0.36, -0.34, Math.PI - 0.3]; out.catches = true; }
     } else if (now.what === 'drink') {
       // The knife goes to your belt, and your hands meet in the water.
       const { cups, sips } = tuning.drink, { long } = now, away = smooth(0, 0.28, t) * (1 - smooth(long - 0.22, long, t)), hidden = t > 0.3 && t < long - 0.24;

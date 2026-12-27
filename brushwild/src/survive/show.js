@@ -9,6 +9,7 @@ import { addThing, Copies } from './shapes.js';
 
 const VERT = 'src/look/shaders/figure.vert.glsl', FRAG = 'src/look/shaders/figure.frag.glsl', STAR = 'src/look/shaders/star.glsl';
 const MOST = 9, STARS = 20, FAR = 55, SPARKLE = 24; // of one kind at once, stars at once, metres to see a thing, metres at which ripe food glints
+const CROWNS = 60, SKY = 80; // fruit high up in the crowns: simpler, more of them at once, and seen from further away
 
 export default {
   name: 'show',
@@ -26,6 +27,20 @@ export default {
     const kinds = new Map(), figureOf = (thing) => { const key = about(thing, book) === book.things[thing.kind] ? thing.kind : `${thing.kind}/${thing.of}`; if (!kinds.has(key)) kinds.set(key, make(thing)); return kinds.get(key); };
     for (const of of new Set(live.plants.map((plant) => plant.of))) for (const kind of ['food', 'bait']) figureOf({ kind, of }).count = 0;
     for (const kind of Object.keys(book.things)) if (kind !== 'bait') figureOf({ kind, of: '' }).count = 0;
+
+    const high = new Map();
+    for (const { of } of live.plants.filter((plant) => plant.high)) if (!high.has(of)) {
+      const { colours, grows } = book.foods[of], figure = new Copies(addThing(new FigureShape(), 0, grows.high.shape, colours, 0.55).repeat(CROWNS), CROWNS, shaders);
+      figure.sun.set(sun.x, sun.y + 0.25, sun.z).normalize(); figures.add(figure.object); figure.count = 0; high.set(of, figure);
+    }
+    const drawn = () => [...kinds.values(), ...high.values()];
+    // A palm that is hit shakes for a while, and everything in its crown with it. The shader moves its strokes the same way.
+    const shook = shared.painter.uniforms.shook.value, shaken = { t: 9, x: 0, z: 0, dx: 0, dz: 0, much: 0 };
+    const shake = (dt) => {
+      const { near } = live; if (shaken.t > 1.8 && near?.what === 'palm' && (near.x !== shaken.x || near.z !== shaken.z)) { Object.assign(shaken, near.plant && { x: near.plant.x, z: near.plant.z }); shook.set(shaken.x, shaken.z, 0, 0); }
+      shaken.t += dt; const { t, x, z } = shaken, k = t > 1.8 ? 0 : shaken.much * Math.exp(-2.6 * t) * Math.sin(t * 21) * (1 - t / 1.8);
+      if (k || shook.z || shook.w) shook.set(x, z, shaken.dx * k, shaken.dz * k);
+    };
 
     // The stars.
     const data = new Float32Array(STARS * 6), buffer = new THREE.InstancedInterleavedBuffer(data, 6).setUsage(THREE.DynamicDrawUsage), geometry = new THREE.InstancedBufferGeometry();
@@ -46,7 +61,8 @@ export default {
     const seeds = new Map(), seedOf = (id) => { if (!seeds.has(id)) seeds.set(id, (hashText(String(id)) % 1000) / 1000); return seeds.get(id); };
     const m = new THREE.Matrix4(), e = new THREE.Euler(0, 0, 0, 'YXZ'), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(), at = new THREE.Vector3(), own = new THREE.Quaternion();
     const falls = new Map(); // id -> { t, from }
-    const undo = [core.on('did', ({ what, thing }) => { if (what === 'dropped' && shared.leftHand) falls.set(thing.id, { t: 0, from: shared.leftHand.clone() }); })];
+    const undo = [core.on('did', ({ what, thing }) => { if (what === 'dropped' && shared.leftHand) falls.set(thing.id, { t: 0, from: shared.leftHand.clone() }); }),
+      core.on('did', ({ what, plant, n }) => { if (what === 'whack') { const { yaw } = state.player; Object.assign(shaken, { t: 0, x: plant.x, z: plant.z, dx: -Math.cos(yaw), dz: Math.sin(yaw), much: (shared.stillness ? 0.06 : 0.3) * (1 + 0.4 * n) }); } })];
     let shown = [], wait = 0;
 
     // What is near enough to draw, and in front of you.
@@ -61,28 +77,38 @@ export default {
       // What stands in its place, such as meat on the altar: src/quest/scenery.js says where.
       for (const one of shared.placed ?? []) if (seen(one.room)) see(one.x, one.z, FAR, one);
       for (const plant of live.plants) {
-        if (Math.abs(plant.x - p.x) > FAR || Math.abs(plant.z - p.z) > FAR) continue;
-        plant.fruits.forEach((fruit, i) => { const id = `${plant.id}/${i}`; if (live.grown(id) > 0) see(fruit.x, fruit.z, FAR, { thing: { kind: 'food', of: plant.of }, id, plant, x: fruit.x, y: fruit.y, z: fruit.z }); });
+        const far = plant.high ? SKY : FAR;
+        if (Math.abs(plant.x - p.x) > far || Math.abs(plant.z - p.z) > far) continue;
+        plant.fruits.forEach((fruit, i) => { const id = `${plant.id}/${i}`; if (live.grown(id) > 0) see(fruit.x, fruit.z, far, { first: !i, thing: { kind: 'food', of: plant.of }, id, plant, x: fruit.x, y: fruit.y, z: fruit.z }); });
       }
       shown = near.sort((a, b) => a.d - b.d);
     };
     undo.push(core.on('changed', () => { wait = 0; }), core.on('did', () => { wait = 0; }));
 
     return {
-      get discs() { let n = 0; for (const figure of kinds.values()) n += figure.discs; return n; },
+      get discs() { let n = 0; for (const figure of drawn()) n += figure.discs; return n; },
       frame(dt) {
         if ((wait -= dt) <= 0) { wait = 0.2; choose(); }
-        lit = 0;
+        lit = 0; shake(dt);
         for (const figure of kinds.values()) figure.next = 0;
+        for (const figure of high.values()) figure.next = 0;
         const { clock } = state, still = shared.stillness;
         for (const one of shown) {
           const { thing, x, z, id, plant } = one, facts = about(thing, book);
           if (!facts) continue;
-          const figure = figureOf(thing);
-          if (figure.next >= MOST) continue; // the nearest come first
+          const figure = plant?.high ? high.get(thing.of) : figureOf(thing);
+          if (figure.next >= (plant?.high ? CROWNS : MOST)) continue; // the nearest come first
           const seed = seedOf(id ?? thing.id);
           let { y } = one, size;
-          if (one.turn) { at.set(x, y, z); q.setFromEuler(e.set(one.turn[0], one.turn[1], one.turn[2])).multiply(own.setFromEuler(e.set(0, one.turn[3] ?? 0, 0))); ({ size } = one); } else if (plant) {
+          if (one.turn) { at.set(x, y, z); q.setFromEuler(e.set(one.turn[0], one.turn[1], one.turn[2])).multiply(own.setFromEuler(e.set(0, one.turn[3] ?? 0, 0))); ({ size } = one); } else if (plant?.high) {
+            const { doing } = shared, ripe = live.grown(id), { size: big } = facts.grows.high, moves = plant.x === shaken.x && plant.z === shaken.z, swing = still ? 0 : 0.05 * Math.sin(clock * 1.3 + seed * TAU);
+            size = big * (0.3 + 0.7 * ripe); q.setFromEuler(e.set(swing, seed * TAU, swing)); at.set(x + (moves ? shook.z : 0), y, z + (moves ? shook.w : 0));
+            // The one that was knocked down falls into your hand.
+            if (doing?.what === 'whack' && doing.id === id && shared.palm) {
+              const { loose, caught } = core.tuning.survive.whack, t = clamp((doing.t - loose) / (caught - loose));
+              if (t > 0) { at.set(x + (shared.palm.x - x) * smooth(0.1, 0.95, t), y + (shared.palm.y - y) * t * t, z + (shared.palm.z - z) * smooth(0.1, 0.95, t)); size += (1 - size) * t * t; q.setFromEuler(e.set(t * 5, seed * TAU, t * 2)); }
+            } else if (one.first && ripe >= 1 && one.d < SPARKLE) star(at.x, at.y - 0.1, at.z, 1.6, 2.4, seed, 0);
+          } else if (plant) {
             // It hangs from its stalk and sways a little.
             const ripe = live.grown(id), swing = still ? 0 : 0.09 * Math.sin(clock * 1.5 + seed * TAU) + 0.03 * Math.sin(clock * 3.7 + seed * 40), hangs = 0.1;
             size = facts.grows.size * (0.25 + 0.75 * ripe);
@@ -103,16 +129,17 @@ export default {
           figure.bones[figure.next++].copy(m.compose(at, q, s.setScalar(size)));
         }
         for (const figure of kinds.values()) if (figure.count !== figure.next) figure.count = figure.next;
+        for (const figure of high.values()) if (figure.count !== figure.next) figure.count = figure.next;
         const { knife } = state.things;
         if (knife && !knife.taken) star(knife.x, knife.y + 0.5, knife.z, 1, 1.82, 0, 0.35);
         geometry.instanceCount = lit; stars.visible = lit > 0;
         if (lit) { buffer.clearUpdateRanges(); buffer.addUpdateRange(0, lit * 6); buffer.needsUpdate = true; }
       },
       file(path) {
-        if (path === VERT || path === FRAG) for (const figure of kinds.values()) figure.setShaders(files[VERT], files[FRAG]);
+        if (path === VERT || path === FRAG) for (const figure of drawn()) figure.setShaders(files[VERT], files[FRAG]);
         if (path === STAR || path.startsWith('data/foods') || path.startsWith('data/things')) core.use(core.modules.get('show').module);
       },
-      stop() { for (const run of undo) run(); for (const figure of kinds.values()) figure.dispose(); stars.removeFromParent(); geometry.dispose(); stars.material.dispose(); },
+      stop() { for (const run of undo) run(); for (const figure of drawn()) figure.dispose(); stars.removeFromParent(); geometry.dispose(); stars.material.dispose(); },
     };
   },
 };
