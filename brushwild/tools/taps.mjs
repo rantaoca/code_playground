@@ -38,6 +38,13 @@ export async function taps(browser, server) {
   await tap('#prompt'); await wait(1300); await check('picked it up again', { left: 'map', menu: false });
   await to('totems', { kind: 'food', of: 'coconut' }); await hand(); await tap('#drop', { menu: false }); await wait(1200); await check('a while after dropping a coconut', { left: null, menu: false });
   await to('totems', { kind: 'food', of: 'coconut' }); await hand(); await tap('#bait'); await wait(3000); await check('made bait', { left: 'bait' }); await to('totems', { kind: 'food', of: 'coconut' }); await hand(); await tap('#use'); await wait(4000); await check('ate it', { menu: false });
+  // At the door: leather can only be dropped from its menu, a finger held on the button copies the map, a short tap only starts it, and one tap cuts the letter.
+  await to('copy'); await hand(); if (await page.locator('#use').isVisible()) wrong.push('leather offers more than to be dropped'); await tap('#drop', { menu: false }); await wait(1200); await to('copy');
+  await tap('#prompt', { left: 'leather' }); await wait(400); await check('a short tap on the door', { left: 'leather' });
+  { const box = await page.locator('#prompt').boundingBox(), finger = await context.newCDPSession(page), touchPoints = [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }]; await finger.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints });
+    for (let i = 0; i < 90 && (await facts()).left !== 'map'; i++) await wait(100); await finger.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await check('a finger held on the button at the door', { left: 'map', raised: true, menu: false }); }
+  await to('carve'); await tap('#prompt'); for (let i = 0; i < 120 && !await page.evaluate(() => /** @type {any} */ (window).brushwild.state.quest.open); i++) await wait(100);
+  if (!await page.evaluate(() => /** @type {any} */ (window).brushwild.state.quest.open)) wrong.push('a tap at the door doesn’t cut the letter'); await check('the letter in the door', { left: 'map' }); await to('totems');
   await page.touchscreen.tap(300, 400); await check('an attack');
   // A real mouse or key still changes it, and a touch changes it back.
   await wait(1100); await page.keyboard.press('KeyW'); if ((await facts()).using !== 'keys') wrong.push('a real key changes nothing'); await tap('#ask'); await tap('#ask');

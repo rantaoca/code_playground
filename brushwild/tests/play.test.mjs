@@ -106,7 +106,7 @@ test('leather becomes a map only at the door, after a look at it, for as long as
   leather(); me.out(8, 60, { x: 0, z: 0 }); assert.equal(a.live.does, null, 'away from the door it can only be dropped'); me.make(6); a.press('use', 5); assert.equal(me.s.hands.left.kind, 'leather');
   // Before you have looked, you can only look. Then the idea is said once, and copying is offered at once.
   me.door(); assert.equal(me.near?.label, 'Look'); const read = []; a.core.on('read', ({ text }) => read.push(text)); a.said.length = 0; me.touch(3);
-  assert.deepEqual(read, ['This door wants a word.\n\nIts letters stand where the crosses are.']); assert.deepEqual(a.said, ['I could copy this map onto some leather.']); assert.ok(me.q.looked);
+  assert.deepEqual(read, [`${book.entrance}\n\n\n\nThis door wants a word.\n\nIts letters stand where the crosses are.`]); assert.deepEqual(a.said, ['I could copy this map onto some leather.']); assert.ok(me.q.looked);
   assert.equal(me.near?.label, 'Copy the map'); me.reload(); me.door(); assert.equal(me.near?.label, 'Copy the map'); a.said.length = 0; a.run(3); assert.deepEqual(a.said, []);
   // Letting go keeps what is cut.
   me.make(1.6); assert.equal(me.s.hands.left.kind, 'leather'); const { score } = me.a.core.shared.quest; assert.ok(score > 1.4 && score < 1.8, String(score));

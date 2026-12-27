@@ -6,9 +6,9 @@ A first-person island survival game, painted with Gaussian splats. `PLAN.md` hol
 
 - `node brushwild/dev.mjs` runs the game with live editing, on this computer only.
 - `node brushwild/tools/run.mjs test|shots|bot|perf|live|serve` runs the checks. Pictures go to `.out/`, which git ignores.
-- `?seed=` picks the island, `?debug` shows the numbers, `?quality=1` to `9` holds a quality level, `?test=perf` is the speed test for a real phone, `?test=zoo` shows every kind of animal, `?test=charge` sends one running at you, and `?test=rhythm` plays any attack pattern at any tempo. `?debug` also shows how many milliseconds early or late each parry and dodge was.
+- `?seed=` picks the island, `?debug` shows the numbers, `?quality=1` to `9` holds a quality level, `?test=perf` is the speed test for a real phone, `?test=zoo` shows every kind of animal, `?test=charge` sends one running at you, `?test=rhythm` plays any attack pattern at any tempo, and `?test=quest` jumps to any objective, on this computer only. `?debug` also shows how many milliseconds early or late each parry and dodge was.
 - `shots --only island`, `--only animals`, `--only fight`, `--only survive` or `--only quest` takes a part of the pictures, and `--only twenty,eating` takes some by name.
-- `bot --only stay` plays 20 minutes on four islands with random reloads. `bot --only fight` or `--only walk`, and `--only touch`, `keys` or `pad`, use real presses. `perf --only load`, `walk`, `things`, `animals`, `fight` or `memory`, or `speed` for the first five. Run the speed parts on their own: other work changes their result.
+- `bot --only quest` plays the whole game on five islands with random reloads, and `--only stay` 20 minutes of survival on four. `bot --only fight` or `--only walk`, and `--only touch`, `keys` or `pad`, use real presses. `perf --only load`, `walk`, `things`, `animals`, `fight`, `temple` or `memory`, or `speed` for the first six. Run the speed parts on their own: other work changes their result.
 
 ## Structure
 
@@ -81,6 +81,16 @@ A first-person island survival game, painted with Gaussian splats. `PLAN.md` hol
 - **Hints teach once** (`src/ui/teach.js`). Each is shown once per player, goes when you have done it, and waits for a quiet moment. What was taught is kept in the settings, not in the island's save.
 - **There is one map.** `mapExists()` in `src/quest/rules.js` decides it, and `src/quest/where.js` says where it lies. A second map confused people, and leather has no other use, so animals stop leaving it.
 - **Low health and thirst show at the edges of the picture:** torn paper for hits, cracked earth when you are dry.
+
+## The quest
+
+- **The quest is plain rules** (`src/quest/rules.js`) over one small object in the save. The sentence of the `?` is worked out from it each time and never stored, so no order of doing things can lead it astray. `tests/quest.test.mjs` plays thousands of random games and always finds a way to the end.
+- **All of it is data:** `data/quest.json` holds every sentence, floor, part and look of a room, and the zones say which totems there are. The door's slots, the map, the altar and the `?` read the same lists.
+- **The temple's door gives the map its reason.** It asks for a word and shows where its letters are, so you copy its map onto leather. That works only in front of it.
+- **The door is drawn from the same lines as the map** (`src/quest/chart.js`, `door.js`), so what you copy is what you see. The knife follows those lines, in the leather and in the stone.
+- **Behind the closed door there is nothing.** The rooms are made when the last letter is on the map. Until then nobody can see or reach them (`tests/play.test.mjs` tries).
+- **Whatever can be read in the world can be read as text too,** with a button. The `?`, bars and hands may lie over a stone, but not over that text. While you look at writing, your hands sink out of the way.
+- **Nothing the quest needs can be lost.** The map stays where it fell and the game says where. Lost machine parts turn up in their niche.
 
 ## Bait and flight
 

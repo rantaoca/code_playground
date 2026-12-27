@@ -65,6 +65,7 @@ body:has(#goal:not([hidden])) #say, body:has(#read:not([hidden])) #say { display
 #read { position: absolute; left: 50%; top: calc(80px + var(--top)); transform: translateX(-50%); width: max-content; max-width: min(620px, calc(100% - 36px - var(--left) - var(--right))); max-height: calc(100% - 100px - var(--top) - var(--bottom)); overflow: auto; padding: 18px 22px; background: var(--paper); color: var(--ink); font: 19px/1.5 ui-serif, Georgia, 'Times New Roman', serif; text-wrap: pretty; touch-action: pan-y; }
 #read p { margin: 0; }
 #read p + p { margin-top: 12px; }
+#read p:empty + p { margin-top: 24px; } /* a gap between two stones */
 #ending { position: absolute; inset: 0; pointer-events: none; }
 #ending .card { pointer-events: auto; left: 50%; top: 50%; transform: translate(-50%, -50%); }
 #jump select { position: absolute; left: calc(22px + var(--left)); top: calc(92px + var(--top)); height: 34px; border-radius: 8px; border: 0; font: 600 14px system-ui; }

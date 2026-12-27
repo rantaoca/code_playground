@@ -151,6 +151,14 @@ From step 4:
 - Step 4: after a reload you come back to the first screen, not to the pause menu. It says “Keep going” and that your island is as you left it.
 - Step 4: dying while the page closes counts too. You wake on the beach, as you would have.
 
+- Asked for by the user in step 5: a closed door that asks for a word, so that the map has a reason. An X for each totem, no other marks, and the map lies upright on the altar.
+- Step 5, the door: it sinks into the ground behind the frame, so nothing swings into your way. It is darker than the porch, or it looked like one more wall from the beach. Copying the map takes as long as you hold the button, and what is cut stays if you let go. To cut a letter you are walked to its slot first.
+- Step 5, the door: the rooms are made ready only when all letters are on the map, so the inside costs nothing before. That the door is open is saved by itself: another zone with a new letter never closes it again.
+- Step 5: while only one floor exists, the machine stands in a room right below it. Its slab opens once the last wall has been read.
+- Step 5: the altar takes meat before the map, one piece at a time. The `?` still names the map first.
+- Step 5: after you have seen a bait carving, the `?` adds the food: “Bring boar meat to the altar: 1 of 3. Bait: coconut.”
+- Step 5: the placeholder ending comes when the machine has run for about 4 seconds: “The end, for now.” and “Keep playing”. Nothing changes after that.
+- Step 5: a part that you put in its niche also lies on the workbench below, and can be taken from both. A part left lying or lost by dying turns up in its niche.
 - Asked for by the user in step 5: one map, hints that come once, drinking and healing taught when they are needed, walking to the water before you drink, sharp edges inside the temple, and a map that hangs still while you walk.
 - Step 5: the walls, floors, steps, frames and the altar are solid shapes with painted stone on them, not splats. Splats have no edge and only one depth each, so wide strokes faded out at corners, flickered against carvings and reached out of the door. The brush marks, joints, chips and moss are painted in the shader, and ink runs along the edges. Splats still paint what is loose: moss, roots, rubble, dust, light and the cloth. The plan's rule about modelled meshes is about drawing things by hand elsewhere: code makes all of these shapes.
 
@@ -176,7 +184,7 @@ Never merge a pull request. Never touch a database, the workflows or another pro
 
 A first-person 3D survival action game. You wake on the beach of an unknown island with nothing. The first thing you find is a knife. At the island’s centre, a huge stepped temple in the Maya style rises above every tree.
 
-There is one clear line from start to end: forage, fight animals, make a map, find four totems, and open the temple one floor at a time. Each floor’s wall tells a little more about the island and what happened to the rest of the world. The bottom floor explains all of it, and a playable epilogue follows with the credits.
+There is one clear line from start to end: forage, look at the temple's closed door, fight an animal for its leather, copy the map from the door onto it, find four totems, carve their letters into the door, and open the temple one floor at a time. Each floor’s wall tells a little more about the island and what happened to the rest of the world. The bottom floor explains all of it, and a playable epilogue follows with the credits.
 
 The land is soft and painterly, made of Gaussian splats. The animals look like anime characters: flat colour, ink outlines and expressive eyes. Both are generated from a seed, so no two islands and no two animals are the same.
 
@@ -245,7 +253,7 @@ Each zone has two kinds of animal that live nowhere else, and one totem. No kind
 
 - The left hand is the whole inventory. It holds exactly one thing: a piece of leather, the map, a piece of meat, one food, one bait, or one machine part. Nothing stacks, and nothing can be carried any other way.
 - There is no inventory screen, icon or picture. You see your hand physically holding the thing in 3D, drawn in the same solid anime style as the animals.
-- Leather is an open, flat piece of hide with a torn, jagged edge, pale on its flesh side and dark on its hair side, and blank. The map is the very same sheet with lines cut into it: nothing changes when the knife is done, neither shape nor size nor its place in your hand. You hold it by its edge, the thumb in front and the fingers behind. It hangs low while you walk, and comes up to be scored or read. On the ground it lies flat and follows the slope.
+- Leather is an open, flat piece of hide with a torn, jagged edge, pale on its flesh side and dark on its hair side, and blank. The map is the very same sheet with lines cut into it: nothing changes when the knife is done, neither shape nor size nor its place in your hand. You hold it by its edge, the thumb in front and the fingers behind. It hangs low while you walk, and comes up to be scored or read. It is scored only in front of the temple's door, where you copy the map that is carved there. Anywhere else, leather can only be dropped. On the ground it lies flat and follows the slope.
 - To pick up anything else, you must first drop what you hold. If the hand is full, say so: “Hand full. Drop the leather first.”
 - Food follows the same rule. To eat, drop what you hold, pick the food, eat it, then go back and pick up what you dropped.
 - A dropped thing stays where it lands until you return, is saved with the game, glints softly, and never sinks, rolls away or falls out of reach.
@@ -404,7 +412,7 @@ The pause between patterns shrinks from about 2.5 seconds on floor 1 to under 1 
 | Parry | Button at the right thumb | Right click | LB |
 | Dodge | Quick flick, left side | Space | B |
 | Pick up, drink, touch | Button that appears when close | E | A |
-| Use what you hold: eat, make, raise the map | Double tap the left hand, then choose | F | D-pad up |
+| Use what you hold: eat, make bait, raise the map | Double tap the left hand, then choose | F | D-pad up |
 | Drop, lay bait down | Double tap the left hand, then choose | Q | D-pad down |
 | Make bait, while holding a food | Double tap the left hand, then choose | R | D-pad left |
 | Switch target | Tap an animal | Tab | Click right stick |
@@ -412,7 +420,7 @@ The pause between patterns shrinks from about 2.5 seconds on floor 1 to under 1 
 
 - Lock-on is soft: in a fight the view gently follows the target, until you turn it yourself.
 - A drag on the right side always turns the view, in fights too, and never attacks. Whether a finger taps or drags is decided when it lifts, by time and distance.
-- A double tap on the left hand, or on what it holds, opens a small menu beside it with what is possible now: eat, make bait, make a map, open or close the map, lay the bait down, drop. Choosing, tapping elsewhere or about 4 seconds closes it, and the game keeps running. The area is generous. A double tap there never walks, dodges or attacks, and dragging from there still walks.
+- A double tap on the left hand, or on what it holds, opens a small menu beside it with what is possible now: eat, make bait, open or close the map, lay the bait down, drop. Choosing, tapping elsewhere or about 4 seconds closes it, and the game keeps running. The area is generous. A double tap there never walks, dodges or attacks, and dragging from there still walks.
 - Each hint about the controls (walking, the knife, the left hand) shows once per player, not per island, and goes as soon as you have done what it says. After that, only the pause menu lists the controls.
 - Buttons on phones are small to look at, but at least 44 px to press.
 - Show the controls for whichever input is being used. Only a real mouse, key or controller switches away from touch, and a touch always switches back at once. Phones also send a made-up mouse press after each tap, which doesn’t count.
@@ -447,27 +455,41 @@ The game has one quest, on rails: a single line of objectives in a fixed order, 
 
 ### The ? button
 
-- A `?` sits at the top centre of the screen at all times. Tap it to see the current objective in one short sentence, with progress such as “Totems found: 2 of 4”. Tap again to close it. The game keeps running.
+- A `?` sits at the top centre of the screen at all times. Tap it to see the current objective in one short sentence, with progress such as “Letters found: 2 of 4”. Tap again to close it. The game keeps running.
 - It pulses once when the objective changes.
 - Never remove it, rename it or explain it. The story depends on it.
 
 ### Objectives, in order
 
+Asked for by the user in step 5: the map needs a reason, so the temple's door comes first.
+
 | Objective | Done when |
 | --- | --- |
 | Find something sharp. | You pick up the knife |
-| Beat an animal and take its leather. | Your left hand holds a piece of leather |
-| Make a map from the leather. | You hold the use button, and the knife scores the leather into a map |
-| Carry the map and find the four totems. | All four letters are on the map |
-| Take the map to the temple. | The map lies on the altar |
+| Look at the temple door. | You use the “Look” button at the door |
+| Get leather from a boar. | Your left hand holds leather |
+| Take the leather to the temple door and copy the map. | At the door, the knife scores the map into the leather |
+| Find the four totems at the X marks. Letters found: 2 of 4. With one totem: “Find the totem at the X. Letters found: 0 of 1.” | All letters are on the map |
+| Carve the letters into the temple door. | The door opens |
+| Lay the map on the altar. | The map lies on the altar |
 | Bring boar meat to the altar: 1 of 3. | Floor 1 opens. The boar’s bait shows beside the altar from the start of this objective |
 | Go down and read the wall on floor 1. | You read it. The offering for the next floor and the bait for its animal are carved beside it |
 | The same two objectives for floors 2 to 4 | Floor 4, the bottom floor, opens and is read |
 | Mend the machine. Parts: 2 of 4. | All four parts sit in the right sockets |
 
+- Every order works. The `?` skips what is done already and names the next thing that is possible. If the map or the leather lies somewhere, or your hand is empty again, it goes back to what you need now.
+- Fighting is learned in the first fight. Thirst and wounds are explained when they come, each once.
+
+### The door
+
+- The entrance is closed by a stone door that is clearly a door from the beach. On it, from top to bottom: “This door wants a word.”, one empty slot for each totem’s letter with its notches, the map of the island with an X for each totem, and “Its letters stand where the crosses are.” All of it can be read from where you stand, on an upright phone too.
+- “Look” shows the text over the entrance and both lines of the door as text, again and again if you like. On a phone on its side the `?` lies over that stone, and this way nothing hides any of it. While you look at writing, your hands sink out of its way. After the first look, one line comes once: “I could copy this map onto some leather.” If you hold leather, copying is offered at once.
+- With the map in your hand, the knife cuts each letter you have found into its slot, in the order of the notches. If some are missing, it cuts those you have. Without the map in hand it says: “The letters are on the map.”
+- When the last slot is filled, the door sinks into the ground within about 3 seconds, and light comes out of it. You can move the whole time. It stays open for good. Nobody gets in earlier, and nothing of the inside is painted before all letters are found.
+
 ### The map and the totems
 
-- Raise the map to look at it. It is a real piece of leather in your hand, showing the coast, the temple, where you are, and a rough circle around each totem you haven’t found.
+- Raise the map to look at it. It is a real piece of leather in your hand, showing the coast, the temple, where you are, which way you look, and an X at each totem. An X turns pale once you have its letter.
 - Four stone totems, each about 4 m tall: exactly one in each of the four zones, near its middle and in a memorable spot such as a sea cave, a waterfall or an arch. Its stone and carving suit the zone.
 - Each has one large letter engraved in it, and one to four notches that give its place in order. Touch it with the map in your hand, and the letter is cut into the map in that place.
 - Without the map in hand, it says: “Nothing to write on.” You must go back for the map.
@@ -591,7 +613,7 @@ Build small first, then widen. Stage 1 makes one plain, working version of every
 
 - **Systems before content.** In stage 1, build exactly one of each thing, even where the rest of this plan describes four. Plain is fine. Broken is not.
 - **The game is always whole.** After step 5 it can be played from waking on the beach to an ending, and every later step keeps it that way.
-- **The quest grows by itself.** One data file lists the finished zones. The number of totems, map letters, temple floors, offerings, machine parts and sockets all come from that list. A zone joins the list only when everything about it works.
+- **The quest grows by itself.** One data file lists the finished zones. The number of totems, map letters, slots in the temple’s door, temple floors, offerings, machine parts and sockets all come from that list. A zone joins the list only when everything about it works.
 - **Until all four zones exist,** the map uses the first letters of its word, and the machine room sits under the last finished floor. When the parts so far are in place, a short placeholder ending shows: a door of daylight and “The end, for now.”
 - **Content is data.** Zones, animals, patterns, foods, totems, floors and parts are data files plus, where needed, one behaviour module. Adding a zone must not mean rewriting a system.
 - **New systems arrive with the first animal that needs them,** such as running away with the deer, and are built plainly for reuse.
@@ -639,12 +661,12 @@ Build small first, then widen. Stage 1 makes one plain, working version of every
 #### Step 5: One quest, start to finish
 
 - The `?` button and the objectives in order.
-- Leather into a map, one totem with one letter, the altar, 3 boar meat, and one temple floor with its wall text.
+- The temple’s door with the map carved on it, leather into a map in front of it, one totem with one letter, the letter in the door, the altar, 3 boar meat, and one temple floor with its wall text.
 - The boar’s bait, carved by the altar once the map lies on it, and shown by the `?` after it has been read. No other text gives it away.
 - One machine part from the boar, with its odds, its niche, the machine with one socket, and the placeholder ending.
 - `?test=quest` jumps to any objective, on localhost only.
 
-**Done when:** a tester bot plays from waking up to the placeholder ending on five seeds, the `?` always shows the right sentence, the totem can’t be engraved without the map in hand, 10,000 simulated hunts match the odds for parts and never need more than 30 animals, and no order of dropping, dying or reloading can get the quest stuck.
+**Done when:** a tester bot plays from waking up to the placeholder ending on five seeds, the `?` always shows the right sentence, leather becomes a map only at the door, the totem can’t be engraved without the map in hand, nobody gets into the temple before its door has its letters, 10,000 simulated hunts match the odds for parts and never need more than 30 animals, and no order of dropping, dying or reloading can get the quest stuck.
 
 #### Step 6: Make the small game good
 
@@ -682,12 +704,12 @@ Every step from 8 to 11 delivers the same list for its zone:
 - The neighbour animal, and how the two react to each other.
 - Its three foods, with their looks and effects.
 - The bait for its temple animal, how that animal gets away without it, and the carving that shows it one floor earlier.
-- Its totem and letter.
+- Its totem and letter, which adds an X and a slot to the temple’s door and to the map.
 - Its temple floor, with its look, offering, wall text, and the bait carving for the next animal.
 - Its machine part, niche and socket.
 - Its animals on the zoo page, then the zone added to the list of finished zones.
 
-**Done when, for each of these steps:** everything on the list works, screenshots show a place clearly different from the zones before it, every pattern can be answered without taking damage, a bot of steady skill finds the new temple animal harder than the last one, no animal leaves its zone, anything that runs can be found by its trail, deer, toads and lizards can’t be fought without the right bait and always can with it, the phone budgets still hold at the zone’s busiest spot, and the bot plays the longer quest from waking up to the end on three seeds.
+**Done when, for each of these steps:** everything on the list works, screenshots show a place clearly different from the zones before it, every pattern can be answered without taking damage, a bot of steady skill finds the new temple animal harder than the last one, no animal leaves its zone, anything that runs can be found by its trail, deer, toads and lizards can’t be fought without the right bait and always can with it, the phone budgets still hold at the zone’s busiest spot, and the bot plays the longer quest from waking up to the end on three seeds. The door’s slots and its map with one more X are still readable on an upright phone. On an island saved before the step, an open door stays open and the new letter counts as found.
 
 ### Stage 3: The ending and the polish
 

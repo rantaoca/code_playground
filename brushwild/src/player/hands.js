@@ -147,7 +147,7 @@ export default {
         arm.to.set(0, -0.0265, -0.083).applyQuaternion(arm.turn).negate().add(point).addScaledVector(T, -reach);
       }
     };
-    let kick = 0, ache = 0;
+    let kick = 0, ache = 0, aside = 0;
     const undo = [core.on('fight', ({ name, detail }) => {
       if (name === 'judged' && detail.did === 'parry' && (detail.how === 'perfect' || detail.how === 'normal')) kick = detail.how === 'perfect' ? 1 : 0.55;
       if (name === 'wound' && detail.share === 1) ache = 1;
@@ -197,7 +197,8 @@ export default {
         const { much, phase } = gait(p, blend), swing = still || !state.settings.bob ? 0 : much, dips = Math.sin(phase) ** 2 * swing, breath = still ? 0 : Math.sin((state.clock - (1 - blend) * STEP) * 1.4) * 0.003;
         // Hands sit near the lower corners on any screen shape.
         const wide = Math.tan(camera.fov * Math.PI / 360) * camera.aspect, spread = clamp(wide * 0.3, 0.118, 0.25), low = mix(-0.285, -0.178, smooth(0.45, 1.1, wide)), back = mix(-0.47, -0.41, smooth(0.45, 1.1, wide));
-        const reach = taking ? Math.sin(clamp(taking.t / 0.95) * Math.PI) ** 1.2 : 0, hide = (1 - shown) * 0.32, dodge = p.dodge ? Math.sin(clamp(p.dodge.t / 0.4) * Math.PI) : 0;
+        const reach = taking ? Math.sin(clamp(taking.t / 0.95) * Math.PI) ** 1.2 : 0, hide = (1 - shown) * 0.32 + aside * 0.1, dodge = p.dodge ? Math.sin(clamp(p.dodge.t / 0.4) * Math.PI) : 0;
+        aside += ((shared.reads && !shared.raised && !shared.doing ? 1 : 0) - aside) * (1 - Math.exp(-5 * dt)); // lower, while you stand before something written
         kick *= Math.exp(-8 * dt); ache *= Math.exp(-3.2 * dt);
         const swinging = p.attack && holds ? p.attack.t + (state.mode === 'play' ? blend * STEP : 0) : 9, { hit, length } = core.tuning.moves.swing, through = length * 0.68, busy = swinging < through, guarding = holds && p.guard;
 

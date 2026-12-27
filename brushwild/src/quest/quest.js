@@ -50,9 +50,15 @@ export default {
     const onDoor = (x) => door.u - x * door.face, surface = (() => { const a = place(onDoor(1), door.v), b = place(onDoor(0), door.v), f = place(onDoor(0), door.v + door.face), at = place(door.u, door.v + door.face * 0.05); return new THREE.Matrix4().makeBasis(new THREE.Vector3(a.x - b.x, 0, a.z - b.z), new THREE.Vector3(0, 1, 0), new THREE.Vector3(f.x - b.x, 0, f.z - b.z)).setPosition(at.x, door.y, at.z); })();
     // Turns your view towards something for a moment, softly.
     const gaze = (yaw, pitch, dt) => { p.yaw += clamp(turnTo(p.yaw, yaw) * 7, -2.6, 2.6) * dt; p.pitch += clamp((pitch - p.pitch) * 7, -2, 2) * dt; };
+    // Do you stand before something written, and look at it?
+    const before = (one) => {
+      if (one.room && one.room !== p.room) return false;
+      const at = inside.local(p.x, p.z), far = (at.v - one.v) * one.face; if (far < 0.4 || far > 8.5 || Math.abs(at.u - one.u) > 3) return false;
+      const eyes = inside.local(p.x - Math.sin(p.yaw), p.z - Math.cos(p.yaw)); return (eyes.v - at.v) * one.face < -0.75;
+    };
     let idea = 0; // when to say what you could do with the map
     const look = () => {
-      text(`${words.wants}\n\n${words.where}`);
+      text(`${book().entrance}\n\n\n\n${words.wants}\n\n${words.where}`); // from top to bottom, with a gap between the two stones
       if (!rules.lookAtDoor(state)) return;
       did('looked'); changed(); if (!rules.mapExists(state)) idea = 1.6;
     };
@@ -175,6 +181,7 @@ export default {
       get now() { return objective; }, get book() { return book(); },
       step(dt) {
         const { left } = state.hands;
+        shared.reads = !shared.foe && (p.room ? spots.walls.some(before) : !q.open && before(door)); // your hands stay out of its way
         if (left?.kind !== 'leather') now.score = now.share = 0;
         if (left?.kind !== 'map' || shared.foe) shared.raised = false;
         if (idea > 0 && (idea -= dt) <= 0 && !rules.mapExists(state)) say(words.idea);
