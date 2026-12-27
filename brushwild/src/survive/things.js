@@ -49,7 +49,9 @@ export default {
       const offer = (what, x, z, far, more) => {
         const dx = x - p.x, dz = z - p.z, d = span(dx, dz);
         if (d > far) return;
-        const score = d + (d > 0.4 ? Math.abs(turnTo(p.yaw, Math.atan2(-dx, -dz))) * 1.1 : 0);
+        // Up and down count too: next to a palm, look down for what you dropped and up for the fruit.
+        const tilt = Math.atan2((more.y ?? p.y) - p.y - core.tuning.body.eyes, Math.max(d, 0.3));
+        const score = d + (d > 0.4 ? Math.abs(turnTo(p.yaw, Math.atan2(-dx, -dz))) * 1.1 : 0) + Math.abs(tilt - p.pitch) * 0.9;
         if (score < least) { least = score; best = { what, x, z, ...more }; }
       };
       const { knife } = things;

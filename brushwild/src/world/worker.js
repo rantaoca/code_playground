@@ -8,7 +8,7 @@ let studio;
 onmessage = ({ data }) => {
   try {
     if (data.type === 'island') { studio = makeStudio(data.seed, data.spec, data.zones, data.layers); return; }
-    if (data.type === 'sound') { const samples = INSTRUMENTS[data.name](); postMessage({ id: data.id, result: samples }, { transfer: [samples.buffer] }); return; }
+    if (data.type === 'sound') { const result = data.names.map((name) => INSTRUMENTS[name]()); postMessage({ id: data.id, result }, { transfer: result.map((samples) => samples.buffer) }); return; }
     if (data.type === 'animal') {
       const animal = buildAnimal(data.kind, data.seed);
       postMessage({ id: data.id, result: animal }, { transfer: [...animal.discs.map((d) => d.buffer), animal.coat.data.buffer, animal.coat.form.buffer] });

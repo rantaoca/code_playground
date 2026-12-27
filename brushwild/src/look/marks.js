@@ -13,18 +13,18 @@ const ORANGE = hex('#ea580c'), INK = [0.11, 0.09, 0.14], WHITE = [1, 0.995, 0.97
 
 export default {
   name: 'marks',
-  order: 92, // on top of the finished picture
+  order: 89, // right before the picture is drawn. They lie on top of the paper, see look.js
   after: ['look', 'fight'],
   start(core) {
-    const { files, shared, state } = core, { renderer, camera } = shared, random = rng(77);
+    const { files, shared, state } = core, { camera } = shared, random = rng(77);
     const data = new Float32Array(MOST * FLOATS), buffer = new THREE.InstancedInterleavedBuffer(data, FLOATS).setUsage(THREE.DynamicDrawUsage), geometry = new THREE.InstancedBufferGeometry();
     geometry.setAttribute('corner', new THREE.BufferAttribute(new Float32Array([-1, -1, 1, -1, 1, 1, -1, 1]), 2));
     ['place', 'shape', 'more', 'tint'].forEach((name, i) => geometry.setAttribute(name, new THREE.InterleavedBufferAttribute(buffer, 4, i * 4)));
     geometry.setIndex([0, 1, 2, 0, 2, 3]);
     const parts = files[SHADER].split('//--');
     const material = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: parts[0], fragmentShader: parts[1], transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, uniforms: { size: { value: new THREE.Vector2(1, 1) }, ratio: { value: 1 } } });
-    const mesh = new THREE.Mesh(geometry, material), scene = new THREE.Scene();
-    mesh.frustumCulled = false; scene.add(mesh);
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = 1; shared.page.add(mesh);
 
     // Passing marks. The list is as long as it gets and never grows.
     const passing = Array.from({ length: 56 }, () => ({ kind: 0, t: 1, life: 0, x: 0, y: 0, vx: 0, vy: 0, fall: 0, w: 0, h: 0, turn: 0, a: 0, b: 0, c: 0, d: 0, seed: 0, alpha: 1, colour: INK }));
@@ -205,6 +205,7 @@ export default {
       get safe() { return safe; },
       get warning() { return flash; },
       frame(dt, blend) {
+        camera.updateMatrixWorld();
         const now = state.clock + (state.mode === 'play' ? blend / 120 : 0), playing = state.mode === 'play', still = shared.stillness;
         n = 0;
         const flow = playing ? core.frozen > 1 ? 0 : (core.frozen > 0 ? 0.35 : core.pace) * dt : 0;
@@ -229,15 +230,14 @@ export default {
         }
         bars(dt);
         if (still && hurt > 0.8) hurt = 0.8;
-        if (!core.drawing || !n || shared.plain === undefined && !core.ready) return;
+        mesh.visible = core.drawing && n > 0 && (shared.plain !== undefined || core.ready);
+        if (!mesh.visible) return;
         geometry.instanceCount = n;
         buffer.clearUpdateRanges(); buffer.addUpdateRange(0, n * FLOATS); buffer.needsUpdate = true;
         material.uniforms.size.value.set(shared.pixels.width, shared.pixels.height); material.uniforms.ratio.value = shared.pixels.ratio;
-        renderer.setRenderTarget(null);
-        renderer.render(scene, camera);
       },
       file(path) { if (path === SHADER) { const [a, b] = files[SHADER].split('//--'); material.vertexShader = a; material.fragmentShader = b; material.needsUpdate = true; } },
-      stop() { for (const run of undo) run(); shared.torn = shared.dry = 0; geometry.dispose(); material.dispose(); },
+      stop() { for (const run of undo) run(); shared.torn = shared.dry = 0; mesh.removeFromParent(); geometry.dispose(); material.dispose(); },
     };
   },
 };

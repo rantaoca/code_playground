@@ -75,7 +75,9 @@ export default {
         for (const one of shown) {
           const { thing, x, z, id, plant } = one, facts = about(thing, book);
           if (!facts) continue;
-          const figure = figureOf(thing), seed = seedOf(id ?? thing.id);
+          const figure = figureOf(thing);
+          if (figure.next >= MOST) continue; // the nearest come first
+          const seed = seedOf(id ?? thing.id);
           let { y } = one, size;
           if (plant) {
             // It hangs from its stalk and sways a little.
@@ -95,7 +97,6 @@ export default {
               if (t >= 1) falls.delete(thing.id); else { at.lerpVectors(fall.from, at, t); at.y = fall.from.y + (y - fall.from.y) * t * t; size *= 0.75 + 0.25 * smooth(0, 1, t); }
             } else star(x, y + 0.13, z, 0.8, 2.9, seed, 0.12);
           }
-          if (figure.next >= MOST) continue;
           figure.bones[figure.next++].copy(m.compose(at, q, s.setScalar(size)));
         }
         for (const figure of kinds.values()) if (figure.count !== figure.next) figure.count = figure.next;

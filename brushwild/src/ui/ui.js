@@ -35,7 +35,7 @@ export default {
     const view = /** @type {HTMLInputElement} */ ($('view')), bob = /** @type {HTMLInputElement} */ ($('bob')), undo = [];
     const listen = (on, name, run) => { on.addEventListener(name, run); undo.push(() => on.removeEventListener(name, run)); };
     const parry = $('parry'), word = $('word'), held = $('held'), use = $('use'), bait = $('bait'), drop = $('drop');
-    let holds = null, pressed = 0, dropped = false;
+    let holds = null, pressed = 0, dropped = false, filled = -1;
     let sayUntil = 0, showing = null, told = null, wordUntil = 0, lesson = null;
 
     const tell = (text, seconds = 5) => { say.textContent = text; say.classList.add('on'); sayUntil = performance.now() + seconds * 1000; };
@@ -132,7 +132,8 @@ export default {
         }
         // The button fills while you hold it.
         const full = pressed ? (performance.now() - pressed - 90) / (core.tuning.survive.hand.hold - 90) : 0;
-        /** @type {HTMLElement} */ (use.firstElementChild).style.transform = `scaleX(${Math.max(0, Math.min(1, full))})`;
+        const bar = Math.max(0, Math.min(1, full));
+        if (bar !== filled) { filled = bar; /** @type {HTMLElement} */ (use.firstElementChild).style.transform = `scaleX(${bar})`; }
         if (full >= 1 && !dropped) { dropped = true; pressed = 0; core.get('input').press('drop'); }
         const fights = state.mode === 'play' && Boolean(shared.foe) && shared.using === 'touch';
         if (parry.hidden === fights) parry.hidden = !fights;

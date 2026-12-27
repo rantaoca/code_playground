@@ -193,7 +193,7 @@ export class Painter {
   choose(camera, detail, turning) {
     const e = camera.matrixWorld.elements, s = this.seen, x = e[12], y = e[13], z = e[14], fx = -e[8], fy = -e[9], fz = -e[10];
     const moved = (x - s.x) ** 2 + (y - s.y) ** 2 + (z - s.z) ** 2;
-    if (!this.changed && moved < 0.09 && fx * s.fx + fy * s.fy + fz * s.fz > AGAIN && Math.abs(detail - s.detail) < 0.01) return false;
+    if (!this.changed && moved < 0.09 && fx * s.fx + fy * s.fy + fz * s.fz > AGAIN && detail < s.detail + 0.01 && detail > s.detail - 0.06) return false; // with a little less detail, what was chosen still covers all
     s.x = x; s.y = y; s.z = z; s.fx = fx; s.fy = fy; s.fz = fz; s.detail = detail;
     this.changed = false;
 

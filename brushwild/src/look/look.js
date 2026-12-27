@@ -74,6 +74,7 @@ export default {
     const paper = pass('paper', { picture: { value: target.texture }, grain: { value: grain }, part: { value: new THREE.Vector2(1, 1) }, size: { value: new THREE.Vector2(1, 1) }, pixel: { value: 1 }, frame: { value: core.state.mode === 'play' ? 0.1 : 1 }, veil: { value: 0 }, dry: { value: 0 } });
     const paperScene = new THREE.Scene();
     paperScene.add(paper);
+    shared.page = paperScene; // what lies on the paper is drawn with it, in one go
 
     const readColours = () => {
       const { sky: s } = core.tuning, set = (c, text) => { const [r, g, b] = hex(text); c.setRGB(r, g, b); };

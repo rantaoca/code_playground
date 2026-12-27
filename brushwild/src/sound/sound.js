@@ -15,13 +15,13 @@ export default {
     const { state, shared } = core, kept = shared.sound ??= { ctx: null, buffers: new Map(), asked: new Set(), out: null, loud: null }, { buffers, asked } = kept;
     let planned = [], stepAt = -1, grid = null, offset = null, loops = [], stride = 0, wet = false, birds = 6, quiet = 0, stopped = false;
 
-    // --- Making them, one after another, in a worker that has nothing else to do ---
+    // --- Making them, a handful at a time, in a worker that has nothing else to do ---
+    const ALL = Object.keys(INSTRUMENTS), AT_ONCE = 8; // each order costs the main thread something, however small it is
+    asked.clear(); // whoever was asked before a swap won't answer any more
     const fetchNext = () => {
-      const world = core.get('world');
-      for (const name in INSTRUMENTS) if (!buffers.has(name) && !asked.has(name)) {
-        if (world?.ask({ type: 'sound', name }, (samples) => { asked.delete(name); buffers.set(name, samples); })) asked.add(name);
-        return;
-      }
+      if (asked.size) return;
+      const names = ALL.filter((name) => !buffers.has(name)).slice(0, AT_ONCE);
+      if (names.length && core.get('world')?.ask({ type: 'sound', names }, (list) => names.forEach((name, i) => { asked.delete(name); buffers.set(name, list[i]); }))) for (const name of names) asked.add(name);
     };
     // Samples become a buffer when there is something to play them.
     const buffer = (name) => {
@@ -143,7 +143,7 @@ export default {
       cardTime,
       frame(dt) {
         if (stopped) return;
-        if (core.ready && buffers.size < Object.keys(INSTRUMENTS).length && !core.get('world')?.pending) fetchNext();
+        if (core.ready && buffers.size < ALL.length && !core.get('world')?.pending) fetchNext();
         const { ctx } = kept, playing = state.mode === 'play', on = playing && state.settings.sound;
         if (!ctx || ctx.state !== 'running') return;
         kept.loud.gain.setTargetAtTime(on ? 0.8 : 0, ctx.currentTime, on ? 0.12 : 0.05);

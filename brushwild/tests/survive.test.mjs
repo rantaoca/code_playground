@@ -184,3 +184,17 @@ test('another food needs nothing but data', () => {
   press('use', 2); assert.equal(p.health, 57); assert.ok(p.water < 50); assert.ok(said.includes('Sour.')); assert.ok(did.some((d) => d.what === 'bite'));
   toFood(); press('touch', 1); press('bait', 2); assert.equal(about(state.hands.left, { foods: { plum }, things: kinds }).name, 'plum bait');
 });
+
+test('next to a palm you choose with your eyes: down for what you dropped, up for the fruit', () => {
+  let tried = 0;
+  for (let n = 0; n < 12; n++) {
+    const { p, state, press, toFood, run, live } = life(`eyes ${n % 4}`), plant = toFood(n);
+    press('touch', 1); if (!state.hands.left || plant.fruits.length < 2) continue;
+    press('drop', 1); const [mine] = state.things.lying;
+    const look = (at) => { p.yaw = Math.atan2(-(at.x - p.x), -(at.z - p.z)); p.pitch = Math.max(-1.35, Math.atan2(at.y - p.y - tuning.body.eyes, Math.hypot(at.x - p.x, at.z - p.z))); run(0.1); return live.near; };
+    assert.equal(look(mine)?.thing.id, mine.id, `palm ${n}`);
+    const fruit = plant.fruits.filter((one, i) => live.grown(`${plant.id}/${i}`) >= 1 && Math.hypot(one.x - p.x, one.z - p.z) < tuning.survive.hand.reach)[0];
+    if (fruit) { tried++; assert.equal(look(fruit)?.what, 'fruit', `palm ${n}`); }
+  }
+  assert.ok(tried >= 6, `${tried} palms tried`);
+});

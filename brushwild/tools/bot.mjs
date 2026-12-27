@@ -144,7 +144,12 @@ async function play(browser, server, name, { minutes, seed }) {
   await page.evaluate(() => { const c = /** @type {any} */ (window).brushwild; c.speed = 1.5; c.state.player.health = 60; c.state.player.water = 50; });
   await toFruit(); await act.take(); await becomes('picking', (now) => now.holds === 'food/coconut' && !now.doing);
   await act.drop(); await becomes('dropping', (now) => !now.holds && now.lying === 1 && !now.doing);
-  await becomes('what was dropped is out of reach', (now) => now.near !== null); await act.take(); await becomes('picking it up again', (now) => now.holds === 'food/coconut' && !now.doing);
+  // Look down at it, or the next one on the palm comes first.
+  const spot = await page.evaluate(() => { const [{ x, z }] = /** @type {any} */ (window).brushwild.state.things.lying; return { x, z }; });
+  for (let i = 0; i < 6; i++) { const { right } = await look(page, spot); if (Math.abs(right) < 0.15) break; await act.turn(right); await wait(80); }
+  await page.evaluate(() => { /** @type {any} */ (window).brushwild.state.player.pitch = -0.9; });
+  await becomes('what was dropped is out of reach', (now) => now.near === 'lying'); await act.take(); await becomes('picking it up again', (now) => now.holds === 'food/coconut' && now.lying === 0 && !now.doing);
+  await page.evaluate(() => { /** @type {any} */ (window).brushwild.state.player.pitch = 0; });
   const hungry = await hand(); await act.use(); const fed = await becomes('eating', (now) => !now.holds && !now.doing);
   if (fed.health < hungry.health + 14 || fed.water < hungry.water + 25) throw new Error(`${name}: a coconut gave too little: ${JSON.stringify([hungry, fed])}`);
   await toFruit(); await act.take(); await becomes('picking', (now) => now.holds === 'food/coconut' && !now.doing);
