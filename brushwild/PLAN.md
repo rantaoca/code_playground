@@ -103,7 +103,8 @@ From step 4:
 - The test helper `life()` in `tests/life.mjs` gives you a real island with animals and without a browser, about 200 times faster than real time.
 - `shots` makes 203 pictures and takes about 17 minutes. Its four parts (`--only survive`, `island`, `animals`, `fight`) cover all of it, and each can run on its own.
 - `tools/stay.mjs` holds the tester that stays alive. Its player can be taught the quest in step 5.
-- The speed of the computer that runs the checks changes from hour to hour. The same walk took 1.5 ms and 3.8 ms per picture, and the rows with drawing calls went from 5.6 to 9.5 ms. So a row that goes over may not be your fault. Run the same `perf` part on the old and the new code in turns to find out: `git archive` puts an old version in another folder. After step 4, both took 7.6 ms on average, and in the last full run every row passed (6.5 ms while turning, 6.6 ms with six boars).
+- The speed of the computer that runs the checks changes from hour to hour. The same walk took 1.5 ms and 3.8 ms per picture. In a quick hour every `perf` row passed (6.5 ms while turning, 6.6 ms with six boars). In a slow one those two rows went over 8 ms, and so did the code of step 3. Measured in turns, four times each: turning took 8.8 ms in step 3 and 8.5 ms now, six boars 9.6 and 9.9 ms in their first second, and 6.8 and 7.7 ms after ten. To judge a change, always measure old and new in turns: `git archive` puts an old version in another folder.
+- Part of that last difference is the check itself. It holds the quality level, and then the detail jumps at once and land is planned again. The rest is two more drawing calls, for coconuts and their stars.
 - Seen from 15 m on an upright phone, a coconut is only a few pixels wide. Its star of light is what you notice.
 
 ## Decisions
