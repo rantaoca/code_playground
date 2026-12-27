@@ -36,7 +36,7 @@ Checked on December 26, 2026 in a cloud session in Auto mode. Run every command 
 - [x] Step 3: One fight
 - [x] Step 4: One way to survive
 - [x] Step 5: One quest, start to finish
-- [ ] Step 6: Make the small game good
+- [x] Step 6: Make the small game good
 - [ ] Step 7: Prompt Claude inside the game
 
 ### Stage 2
@@ -176,6 +176,8 @@ Measured on December 27, 2026, in a headless browser without a graphics card. Be
 ## Problems left open
 
 - Two rows of `perf` sit right at our own limit of 8 ms: turning, and the first second with six boars near you, both with drawing calls. In a good hour they take 7.3 and 7.4 ms, in a slow one up to 9.5 and 11.6. Measured in turns, step 5 took as long (8.3 to 11.6 and 8.0 to 12.4). Nearly half of it is Spark reading distances back from the graphics card, which goes through another process here. The plan's budget is without drawing, and there it is 3.2 ms at most.
+- Step 6: once, with about 16 pages running on this computer, a double tap on the left hand didn't open its menu in the tap test. More than 100 further double taps all worked, also with the page slowed 14 times, so the cause isn't known. The likeliest one is that the tester's two taps came more than 0.42 s apart. The test now measures that and says so.
+- Checked again after step 6, in turns with step 5 and three times each: walking 3.3 ms against 3.6, six boars with drawing 9.8 ms against 9.2 in the first second and 7.8 against 8.0 later. That is the same within the noise of this computer.
 - Step 6 was only checked in a headless browser. Speed, warmth and Safari's memory on a real phone still have to be measured, with `?test=perf`.
 
 ### Running without me
