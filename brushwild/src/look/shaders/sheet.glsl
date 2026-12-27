@@ -47,7 +47,7 @@ void main() {
   c = mix(c, vec3(1.0, 0.96, 0.82), t.g * smoothstep(done - 0.035, done, t.b) * step(t.b, done) * step(done, 0.999) * 0.7 * (1.0 - blank));
   // You: a dart that points where you look.
   vec2 p = (at - 0.5) * size - you.xy; float co = cos(you.z), si = sin(you.z);
-  p = vec2(p.x * co + p.y * si, -p.x * si + p.y * co) / 0.0068;
+  p = vec2(p.x * co + p.y * si, -p.x * si + p.y * co) / 0.0055;
   float dart = max(abs(p.x) * 1.5 + p.y * 0.62 - 0.86, -p.y - 0.95 + 0.62 * (1.0 - min(1.0, abs(p.x) * 1.5))), w = max(fwidth(dart), 0.02), shown = step(0.999, done) * (1.0 - blank);
   c = mix(c, vec3(1.0, 0.985, 0.94), (1.0 - smoothstep(0.42 - w, 0.42 + w, dart)) * shown);
   c = mix(c, vec3(0.09, 0.08, 0.13), (1.0 - smoothstep(-w, w, dart)) * shown);

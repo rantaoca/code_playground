@@ -118,6 +118,14 @@ function fightOn(a, me, most = 40) {
   return ends;
 }
 
+test('each boar you win against counts once, let go or beaten, and the next fight knows it', () => {
+  const { core, state, list, p, run } = life('won 1', undefined, {}, { herd: true }), fight = core.get('fight'), [one, two] = list.filter(({ state: { kind } }) => kind === 'boar');
+  const finish = (me, how) => { Object.assign(p, { x: me.at.x + 1, z: me.at.z + 1, health: 100 }); run(0.5); assert.ok(fight.begin(me, { practice: false })); const { won } = fight.now; fight.now.end(how); run(0.1); return won; };
+  assert.equal(finish(one, 'away'), 0); assert.equal(finish(one, 'lost'), 0); assert.deepEqual(state.won, {});
+  assert.equal(finish(one, 'spared'), 0); assert.deepEqual(state.won, { boar: 1 }); finish(one, 'spared'); assert.deepEqual(state.won, { boar: 1 }, 'the same one again teaches them nothing');
+  assert.equal(finish(two, 'beaten'), 1); assert.deepEqual(state.won, { boar: 2 }); core.each('stop');
+});
+
 test('without bait a boar breaks off exactly once, below half its health, and can always be found', () => {
   const ran = [], took = [];
   for (let n = 0; n < 12; n++) {

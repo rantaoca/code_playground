@@ -40,6 +40,7 @@ export default {
     // Places to look at. The quest stays as it is.
     const places = {
       'tide pools': () => { const [shelf] = island.shelves; stand(shelf.x, shelf.z, core.get('things').plants.filter((one) => one.of === 'starkelp').sort((a, b) => Math.hypot(a.x - shelf.x, a.z - shelf.z) - Math.hypot(b.x - shelf.x, b.z - shelf.z))[0], null, -0.2); },
+      'a boar that knows it all': () => { state.won.boar = 9; const [me] = core.get('animals').list.filter((one) => one.state.kind === 'boar' && one.state.lies === undefined).sort((a, b) => Math.hypot(a.state.x - p.x, a.state.z - p.z) - Math.hypot(b.state.x - p.x, b.state.z - p.z)); if (me) stand(me.state.x + 5, me.state.z + 5, me.state); },
       'a sea turtle': () => { const me = core.get('animals').list.find((one) => one.state.kind === 'turtle'); if (me) stand(me.state.x + 6, me.state.z + 6, me.state, null, -0.15); },
     };
     list.parentElement.hidden = false; list.replaceChildren(...[['', 'Jump to …'], ...[...steps, ...Object.entries(places)].map(([id]) => [String(id), String(id)])].map(([value, text]) => { const one = document.createElement('option'); one.value = value; one.textContent = text; return one; }));

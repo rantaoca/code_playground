@@ -28,13 +28,14 @@ export function tipOf(lines, k, out) {
   out.x = mix(a[0], b[0], t); out.y = mix(a[1], b[1], t); out.up = before && after ? Math.sin(t * Math.PI) : 1;
   return out;
 }
-const LAND = { y: -0.026, r: 0.101 }, SLOT = { y: 0.101, wide: 0.03, tall: 0.038, gap: 0.052 };
+const LAND = { y: -0.028, r: 0.1, tall: 0.095 }, SLOT = { y: 0.101, wide: 0.03, tall: 0.038, gap: 0.052 };
 
 export function makeChart(scene) {
   const { island, totems } = scene, { yaw } = island, ahead = [-Math.sin(yaw), -Math.cos(yaw)], right = [Math.cos(yaw), -Math.sin(yaw)], random = rng(island.seed + 5);
-  let far = 0;
-  for (let i = 0; i < 90; i++) far = Math.max(far, island.coast(Math.cos(i / 90 * TAU), Math.sin(i / 90 * TAU)));
-  const scale = LAND.r / far, at = (x, z) => [(x * right[0] + z * right[1]) * scale, (x * ahead[0] + z * ahead[1]) * scale + LAND.y];
+  // The island fills the sheet, whatever its shape: the temple isn't always in the middle of it.
+  const turned = (x, z) => [x * right[0] + z * right[1], x * ahead[0] + z * ahead[1]], shore = Array.from({ length: 180 }, (_, i) => { const c = Math.cos(i / 180 * TAU), s = Math.sin(i / 180 * TAU), r = island.coast(c, s); return turned(c * r, s * r); });
+  const [across, along] = [0, 1].map((k) => { const all = shore.map((one) => one[k]), low = Math.min(...all), high = Math.max(...all); return { middle: (low + high) / 2, half: (high - low) / 2 }; });
+  const scale = Math.min(LAND.r / across.half, LAND.tall / along.half), at = (x, z) => { const [u, v] = turned(x, z); return [(u - across.middle) * scale, (v - along.middle) * scale + LAND.y]; };
   const ring = (n, point) => Array.from({ length: n + 1 }, (_, i) => point((i % n) / n * TAU, i));
   // The land, always there. share is how much of the time a line takes.
   const land = [], add = (what, points, wide, share) => land.push({ what, points, wide, share });
@@ -45,12 +46,12 @@ export function makeChart(scene) {
     add('wave', [-1, -0.5, 0, 0.5, 1].map((k) => { const v = w + turn * k; return at(Math.cos(v) * (r + 2.4 * Math.cos(k * 5)), Math.sin(v) * (r + 2.4 * Math.cos(k * 5))); }), 0.0011, 1.4);
   }
   // The temple as you saw it from the beach.
-  const [tx, ty] = at(0, 0), steps = [[0.0165, 0], [0.0165, 0.0055], [0.0118, 0.0055], [0.0118, 0.011], [0.0075, 0.011], [0.0075, 0.0165], [0.0035, 0.0165], [0.0035, 0.0215]];
-  add('temple', [...steps.map(([x, y]) => [tx - x, ty + y - 0.01]), ...steps.toReversed().map(([x, y]) => [tx + x, ty + y - 0.01]), [tx - 0.0165, ty - 0.01]], 0.0019, 13);
-  add('temple', [[tx - 0.0026, ty - 0.01], [tx - 0.0022, ty - 0.0035], [tx + 0.0022, ty - 0.0035], [tx + 0.0026, ty - 0.01]], 0.0014, 3);
+  const [tx, ty] = at(0, 0), steps = [[0.0165, 0], [0.0165, 0.0055], [0.0118, 0.0055], [0.0118, 0.011], [0.0075, 0.011], [0.0075, 0.0165], [0.0035, 0.0165], [0.0035, 0.0215]].map(([x, y]) => [x * 0.86, y * 0.86]);
+  add('temple', [...steps.map(([x, y]) => [tx - x, ty + y - 0.0086]), ...steps.toReversed().map(([x, y]) => [tx + x, ty + y - 0.0086]), [tx - steps[0][0], ty - 0.0086]], 0.0019, 13);
+  add('temple', [[tx - 0.0023, ty - 0.0086], [tx - 0.002, ty - 0.003], [tx + 0.002, ty - 0.003], [tx + 0.0023, ty - 0.0086]], 0.0014, 3);
   // An X for each totem, cut by hand: two strokes that aren't quite the same.
   const crosses = totems.map((totem) => {
-    const [x, y] = at(totem.x, totem.z), r = 0.0098, off = () => (random() - 0.5) * 0.0026;
+    const [x, y] = at(totem.x, totem.z), r = 0.0082, off = () => (random() - 0.5) * 0.0022;
     return { notch: totem.notch, x, y, r, lines: [[-1, 1], [1, 1]].map(([a, b]) => [[x + a * r + off(), y + b * r + off()], [x + off() * 0.4, y + off() * 0.4], [x - a * r + off(), y - b * r + off()]]) };
   });
   const cross = (notches, more) => crosses.filter((one) => notches(one.notch)).flatMap(({ lines }) => lines.map((points) => ({ what: 'cross', points, wide: 0.0027, share: 2, ...more })));

@@ -36,14 +36,15 @@ export default {
       fight = new Fight({
         foe: me, you: p, kind, tuning: core.tuning, windows: timing, random, time: core, tell,
         free: me.mover.free, push: (at) => mover.push(at, me.size, others), practice: !state.settings.practised && !shared.test,
-        flees: Boolean(kind.fight.flees) && !me.state.fled && !me.baited && !shared.test, ...more,
+        flees: Boolean(kind.fight.flees) && !me.state.fled && !me.baited && !shared.test, won: state.won[me.state.kind] ?? 0, ...more,
       });
       tell('begin', fight);
       return fight;
     };
 
     const finish = (how) => {
-      const me = foe;
+      const me = foe, { won } = state, { kind } = me.state;
+      if (how === 'beaten' ? !me.state.spared : how === 'spared' && !me.state.spared) won[kind] = (won[kind] ?? 0) + 1; // each animal counts once
       tell('end', how);
       me.fighting = me.led = false; me.watch(null); me.done();
       fight = foe = shared.foe = null;

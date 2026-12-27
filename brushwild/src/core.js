@@ -27,6 +27,7 @@ export function newState(seed) {
     things: {}, // things lying in the world, by name
     settings: { view: 1, bob: true, relaxed: false, sound: true, practised: false, taught: {} },
     quest: newQuest(), // letters, offerings, walls and parts: see src/quest/rules.js
+    won: {}, // fights won against each kind, let go or beaten. They get harder with it
     tally: { beaten: 0, spared: 0, fled: 0, woken: 0, drunk: 0, dropped: 0 }, // kept quietly
   };
 }

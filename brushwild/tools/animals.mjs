@@ -27,6 +27,11 @@ export const PLAIN = {
     ...[0.4, 0.8, 0.9, 0.96, 1.3].map((played) => ({ play: 'swipe', how: attack, mood: 'angry', played })), ...[0.5, 1.2, 1.9, 2.2, 2.4].map((played) => ({ play: 'charge', how: { hit: 2.25, strike: 0.95, after: 0.7 }, mood: 'angry', played })),
     ...[['parried', 0.12], ['parried', 0.4], ['hurt', 0.12], ['stunned', 1], ['beaten', 2]].map(([play, played]) => ({ play, played, mood: 'angry' })),
   ].map((one) => ({ seed: 3, size: 1, yaw: 0.95, at: 3, ...one })), { columns: 5, gap: 2.15 }),
+  // The boar's later attacks, and the pose that opens each pattern.
+  tricks: () => rows([
+    ...[0.4, 0.9, 0.96, 1.3].map((played) => ({ play: 'hook', how: attack, played })), ...[0.4, 0.9, 1.1, 1.3].map((played) => ({ play: 'stomp', how: { hit: 1.3, strike: 0.43, after: 0.8 }, played })),
+    ...[['sway', 0.15], ['sway', 0.34], ['stamp', 0.14], ['stamp', 0.25], ['prance', 0.26], ['prance', 0.38], ['prance', 0.8], ['brace', 0.6]].map(([play, played]) => ({ play, played })),
+  ].map((one) => ({ seed: 3, size: 1, yaw: 0.95, at: 3, mood: 'angry', ...one })), { columns: 4, gap: 2.15 }),
   // Sea turtles: twelve different ones, how they crawl and swim, and into the shell and out again.
   turtles: () => rows(seeds(12).map((seed) => ({ kind: 'turtle', seed, yaw: seed % 2 ? 0.85 : 2.4 })), { columns: 4, gap: 2.6, tall: 1.6, zoom: 1.1, pitch: 0.3, aim: [-0.15, 2, 0] }),
   turtleways: () => rows([...strip(0.33, 1.19, 7).slice(0, 8), ...strip(1.7, 1.33, 5).filter((_, i) => i % 3 === 0).map((one) => ({ ...one, play: 'swim', mood: 'calm' })),

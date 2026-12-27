@@ -97,7 +97,8 @@ export class FigureShape {
 
 export class Figure {
   constructor(shape, boneCount, { vertex, fragment }) {
-    const data = new Float32Array(shape.discs), buffer = new THREE.InstancedInterleavedBuffer(data, 16);
+    // Numbers of 16 bits. They are exact to a quarter of a millimetre in things this small, and take half the memory.
+    const data = Uint16Array.from(shape.discs, THREE.DataUtils.toHalfFloat), buffer = Object.assign(new THREE.InstancedInterleavedBuffer(data, 16), { isFloat16BufferAttribute: true });
     const geometry = this.geometry = new THREE.InstancedBufferGeometry();
     geometry.setAttribute('corner', corners);
     ['place', 'facing', 'along', 'tint'].forEach((name, i) => geometry.setAttribute(name, new THREE.InterleavedBufferAttribute(buffer, 4, i * 4)));

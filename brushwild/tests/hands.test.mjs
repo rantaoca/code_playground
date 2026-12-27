@@ -10,6 +10,8 @@ import { addThing } from '../src/survive/shapes.js';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
+const strokesOf = (mesh) => Float32Array.from(mesh.geometry.getAttribute('place').data.array, THREE.DataUtils.fromHalfFloat);
+
 // The real hands, without a screen. wide is the shape of the screen, which decides where the hands are held.
 function hold(wide) {
   const files = { ...Object.fromEntries(['tuning.json', 'data/foods.json', 'data/things.json'].map((path) => [path, JSON.parse(read(path))])), ...Object.fromEntries(['star', 'figure.vert', 'figure.frag'].map((name) => [`src/look/shaders/${name}.glsl`, read(`src/look/shaders/${name}.glsl`)])) };
@@ -18,7 +20,7 @@ function hold(wide) {
   state.player = { x: 0, z: 0, yaw: 0, pitch: 0, speed: 0, pace: 0, stride: 0, dodge: null, ...newMoves() };
   state.things.knife = { x: 0, y: 0, z: 0, taken: true }; state.hands.right = 'knife'; state.mode = 'play';
   const live = hands.start(core), [hand, knife] = shared.figures.children.map((mesh) => {
-    const { array } = mesh.geometry.getAttribute('place').data, discs = [];
+    const array = strokesOf(mesh), discs = [];
     for (let i = 0; i < array.length; i += 16) discs.push({ at: new THREE.Vector3(array[i], array[i + 1], array[i + 2]), r: array[i + 3], bone: array[i + 7], limb: array[i + 15] });
     return { discs, bones: mesh.material.uniforms.bones.value, limbs: mesh.material.uniforms.limbs.value.image.data };
   });
@@ -76,7 +78,7 @@ test('nothing you hold cuts into your fingers, and none of it floats', () => {
   for (const thing of HOLDS) for (const wide of [390 / 844, 1.6]) {
     const { core, run, hand, live, blade, knife } = hold(wide), name = thing.kind === 'food' ? thing.of : `${thing.of} ${thing.kind}`, food = foods[thing.of];
     core.state.hands.left = thing; run(1);
-    const { figure } = (live.parts.made.get(`${thing.kind}/${thing.of}`) ?? live.parts.made.get(thing.kind)), { array } = figure.object.geometry.getAttribute('place').data, discs = [], bones = figure.bones;
+    const { figure } = (live.parts.made.get(`${thing.kind}/${thing.of}`) ?? live.parts.made.get(thing.kind)), array = strokesOf(figure.object), discs = [], bones = figure.bones;
     for (let i = 0; i < array.length; i += 16) discs.push({ at: new THREE.Vector3(array[i], array[i + 1], array[i + 2]), bone: array[i + 7] });
     // Every bone of the left hand's fingers as a rounded stick, and its palm as a flat one.
     const sticks = Array.from({ length: 15 }, (_, i) => i + 19).map((bone) => { const l = hand.limbs.subarray(hand.discs.find((d) => d.bone === bone).limb * 16); return { bone, finger: Math.floor((bone - 19) / 3), long: l[7], from: l[3], to: l[12] }; });

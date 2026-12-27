@@ -61,7 +61,8 @@ Kept short: what a later step needs and can't see at once in the code. How to ad
 - Done: the coast with cliffs, tide pools and mist.
 - Done: the sea turtle with its track, more boars around the island, and animals that never leave their zone.
 - Done: sea grapes and star kelp with Wader and the effect line.
-- Open: the boar's other patterns, the whole quest again, pictures, numbers.
+- Done: the boar's three other patterns.
+- Open: the whole quest again, pictures, numbers.
 
 **Checking**
 
@@ -163,6 +164,11 @@ Kept short: what a later step needs and can't see at once in the code. How to ad
 - Step 7: changed timing numbers now count at once, also in a fight that has already begun. Before, they needed a reload.
 - Step 8: you wake at the end of a deep bay, about 140 m from the middle, instead of on the outer coast 400 m away. The user liked the pace of the small island, and with a straight coast every way of the quest would have been three to four times as long. You run at the same speed.
 - Step 8: a dropped map is described by what there is only one of. With 20 ponds, "near a pond" alone would not help, so it adds how many steps it is from the temple, the totem or where you woke up.
+- Step 8: how long the ways of the quest take, on five islands: from where you wake to the door 19 s (100 m, before 12 to 17 s), to the totem 15 to 19 s (before about 14), from the totem to the door 27 to 30 s (before 15 to 18). Something new (an animal, a plant with food, a pond, a tide pool) comes within 16 m at least every 12 s on all of them.
+- Step 8: the boar's later patterns are two tusks (parry, parry), stamp and tusk (dodge, parry) and there and back (dodge, dodge, parry). They come after the first, second and fourth boar you win against. The quest needs three pieces of meat and a part, so you meet them within one game, and never in the first fight. Each opens with a pose of its own. None has a fake or a held beat: those belong to later animals.
+- Step 8: the map shows the island as large as the leather allows, wherever the temple lies on it, and the arrow, the X and the temple are drawn smaller. On an island this large they covered each other near the bay. It still shows no other marks.
+- Step 8: hands and things keep their strokes in 16-bit numbers. Two foods had cost 13 MB, and now cost 3.
+- Step 8: the carvings of the bait follow the list of floors in `data/quest.json`, and a test allows only floors whose animal lives in a finished zone. So nothing hints at an animal that doesn't exist yet.
 
 ## The quality bar after step 6
 

@@ -5,7 +5,7 @@ import { rng } from '../src/lib/random.js';
 import { pack, unpack } from '../src/save.js';
 import * as rules from '../src/quest/rules.js';
 import { hold, letGo } from '../src/survive/rules.js';
-import { files } from './life.mjs';
+import { files, life } from './life.mjs';
 
 const { altarTakes, carve, engrave, givenFor, hasMap, hintAt, isCarved, isCovered, isOpen, leavePart, lookAtBait, lookAtDoor, makeMap, mapExists, mended, missing, newQuest, notches, objective, offer, partChance, pushIn, putInNiche, questBook, readWall, settle, takeFromNiche } = rules;
 const small = questBook(files);
@@ -19,6 +19,13 @@ const whole = {
 };
 const begin = (seed = 1) => { const state = newState(seed); state.things = { lying: [] }; state.player = {}; return state; };
 const at = (state, book) => objective(state, book).text;
+
+test('the temple only asks for animals of finished zones, and its carvings show no others', () => {
+  const finished = files['data/zones.json'].map((name) => files[`data/zones/${name}.json`]).filter((zone) => zone.totem);
+  assert.equal(small.floors.length, finished.length, 'one floor for each zone with a totem');
+  small.floors.forEach(({ animal }, i) => { assert.ok(finished[i].animals.some(({ kind }) => kind === animal), `no finished zone has a ${animal}`); assert.ok(Object.hasOwn(small.foods, small.animals[animal].bait)); });
+  const { spots } = life('carved').scene.inside; assert.deepEqual(spots.baits.map(({ floor }) => floor), small.floors.map((_, i) => i + 1));
+});
 
 test('the ? shows the right sentence in every state, word for word', () => {
   const state = begin(), say = (text) => assert.equal(at(state, small), text);

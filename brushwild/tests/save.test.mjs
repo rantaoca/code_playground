@@ -18,7 +18,7 @@ function busy(seed) {
   toFood(); press('touch', 1);
   p.health = 41; p.water = 63; state.known.coconut = true;
   const [gone, ran] = list;
-  gone.state.health = 0; gone.state.lies = 1; state.tally.beaten = 1;
+  gone.state.health = 0; gone.state.lies = 1; state.tally.beaten = 1; state.won.boar = 3;
   p.x = ran.at.x + 3; p.z = ran.at.z; ran.state.health = 2; ran.flee(); run(25, () => ran.state.flee?.stage === 'spent');
   p.x += 0.5; run(0.2);
   assert.equal(ran.state.flee?.stage, 'spent');
@@ -47,7 +47,7 @@ test('a reload brings everything back: you, your hand, what lies around, and eve
     assert.deepEqual(b.state.things.lying.map(({ id, kind, of, mine }) => ({ id, kind, of, mine })), state.things.lying.map(({ id, kind, of, mine }) => ({ id, kind, of, mine })));
     b.state.things.lying.forEach((one, i) => { const was = state.things.lying[i]; assert.ok(far(one, was) < 0.02 && Math.abs(one.y - was.y) < 0.02); assert.equal(one.wet, was.wet); });
     assert.deepEqual(Object.keys(b.state.things.picked), Object.keys(state.things.picked)); assert.equal(b.live.grown(Object.keys(state.things.picked)[0]) < 1, true);
-    assert.deepEqual(b.state.tally, state.tally); assert.deepEqual(b.state.known, state.known);
+    assert.deepEqual(b.state.tally, state.tally); assert.deepEqual(b.state.known, state.known); assert.deepEqual(b.state.won, { boar: 3 });
     assert.equal(b.list.length, list.length); assert.ok(b.list.every((me) => me.state.kind !== 'turtle' || me.state.tracks.length > 0), 'turtles are at their food again, with a track');
     for (const [i, me] of b.list.entries()) { const was = state.animals[me.state.id]; assert.equal(me.state.seed, was.seed); assert.ok(me.state.kind === 'turtle' || far(me.state, was) < 0.02); assert.equal(me.state.lies === undefined, was.lies === undefined, `animal ${i}`); }
     const ran = b.list[1]; assert.equal(ran.state.flee.stage, 'spent'); assert.ok(ran.state.trail.length >= 9);
@@ -98,7 +98,7 @@ test('a save with any value damaged still starts a game that runs', () => {
   for (let n = 0; n < 160; n++) {
     const data = JSON.parse(JSON.stringify(good));
     for (let k = 0; k < 1 + n % 4; k++) { // somewhere in it, one to four times
-      let at = data; for (;;) { const keys = Object.keys(at), key = keys[Math.floor(random() * keys.length)]; if (key === undefined) break; if (typeof at[key] === 'object' && at[key] && random() < 0.8) { at = at[key]; continue; } at[key] = junk[Math.floor(random() * junk.length)]; break; }
+      let at = data; for (;;) { const keys = Object.keys(at), key = keys[Math.floor(random() * keys.length)]; if (key === undefined) break; if (typeof at[key] === 'object' && at[key] && random() < 0.8) { at = at[key]; continue; } at[key] = structuredClone(junk[Math.floor(random() * junk.length)]); break; }
     }
     const store = memory(); store.set('saves', [data]);
     const next = newState('save 2'), ok = makeSaves(store).restore(next, files);
@@ -131,9 +131,9 @@ test('a save from before the temple had a door: with a map you have seen the doo
 });
 
 test('a save from before the quest loads, with the quest at its start and everything else as it was', () => {
-  const { state, p } = busy('save 1'), old = pack(state); delete old.quest; delete old.tally.drunk; delete old.tally.dropped;
+  const { state, p } = busy('save 1'), old = pack(state); delete old.quest; delete old.tally.drunk; delete old.tally.dropped; delete old.won; old.tally.spared = 2;
   const store = memory(); store.set('saves', [old]); const next = newState('save 1'); assert.ok(makeSaves(store).restore(next, files));
-  assert.deepEqual(next.quest, newState('x').quest); assert.equal(next.tally.beaten, 1); assert.equal(next.tally.drunk, 0);
+  assert.deepEqual(next.quest, newState('x').quest); assert.equal(next.tally.beaten, 1); assert.equal(next.tally.drunk, 0); assert.equal(next.won.boar, 3, 'boars you won against count');
   const b = life('save 1', next, {}, { herd: true, start: false }); assert.ok(far(b.p, p) < 0.02 && b.p.room === null); assert.equal(b.state.things.lying.length, state.things.lying.length); b.run(1); b.core.each('stop');
 });
 

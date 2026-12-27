@@ -20,9 +20,9 @@ export class Fight {
   // time is the core: freeze(), thaw() and setPace(). windows() gives the timing for the device in use right now.
   // free(x, z, room) says whether the animal can stand there, push(at) keeps it away from others.
   /** @param {any} parts */
-  constructor({ foe, you, kind, tuning, windows, random, time, tell = () => {}, free = () => true, push = () => {}, practice = false, only = null, gentle = false, flees = false }) {
+  constructor({ foe, you, kind, tuning, windows, random, time, tell = () => {}, free = () => true, push = () => {}, practice = false, only = null, gentle = false, flees = false, won = 0 }) {
     this.foe = foe; this.you = you; this.kind = kind; this.tuning = tuning; this.windows = windows; this.random = random; this.time = time; this.tell = tell; this.free = free; this.push = push;
-    this.practice = practice; this.only = only; this.gentle = gentle; this.flees = flees;
+    this.practice = practice; this.only = only; this.gentle = gentle; this.flees = flees; this.won = practice ? 0 : won; this.played = [];
     this.full = fullHealth(kind, foe.size);
     foe.state.health ??= this.full; foe.state.balance ??= 0;
     this.phase = 'rise'; this.since = 0; this.clock = null; this.score = null; this.grid = null; this.bpm = kind.fight.bpm;
@@ -101,7 +101,11 @@ export class Fight {
   }
 
   begin(from) {
-    const { patterns } = this.kind.fight, names = Object.keys(patterns), name = this.only ?? names[Math.floor(this.random() * names.length)];
+    // It knows more patterns the more of its kind you have won against. A new one comes second, so a fight always begins with
+    // something you may know. None comes three times in a row.
+    const { patterns } = this.kind.fight, { won, played } = this, [last, before] = played, known = Object.keys(patterns).filter((name) => (patterns[name].from ?? 0) <= won), fresh = won && known.find((name) => patterns[name].from === won);
+    const names = known.length < 2 ? known : known.filter((name) => name !== (played.length ? last === before && last : fresh)), pick = names[Math.floor(this.random() * names.length)], name = this.only ?? ((played.length === 1 && fresh) || pick);
+    played.unshift(name);
     this.score = score(patterns[name], from, this.beat);
     this.enter('pattern', name);
     this.foe.play(this.score.pose, { seconds: Math.max(0.2, this.score.notes[0].winds - this.clock) });
@@ -131,8 +135,14 @@ export class Fight {
   approach(dt, clock, note) {
     const { foe, you } = this, { size } = foe, slow = Math.sqrt(size), touch = this.reach;
     if (clock < note.runs) {
+      const last = this.score.notes[note.i - 1];
+      if (last?.past && !this.stopped && !this.case && clock < last.lands + last.past * this.score.beat) {
+        // It thunders on past you, and around you if you are still in its way.
+        const off = turnTo(foe.at.yaw, this.toYou), near = this.far < touch + 1.6 && Math.abs(off) < 0.9;
+        last.side ??= off > 0 ? -1 : 1; foe.at.speed = 7.2 * slow; foe.at.turn = ease(foe.at.turn, near ? 3.4 * last.side : 0, 16, dt); foe.at.yaw += foe.at.turn * dt; this.move(dt); return;
+      }
       this.face(dt, 4.5);
-      const last = this.score.notes[note.i - 1], still = last && clock < last.lands + last.after * 0.5, gap = still ? 0 : this.far - Math.max(note.stand, touch + 0.35), most = clock >= note.winds ? 1.3 : 5.6 * slow;
+      const still = last && clock < last.lands + last.after * 0.5, gap = still ? 0 : this.far - Math.max(note.stand, touch + 0.35), most = clock >= note.winds ? 1.3 : 5.6 * slow;
       this.slide(dt, Math.abs(gap) < 0.12 ? 0 : clamp(gap * 3.5, -most, most), 16);
       return;
     }

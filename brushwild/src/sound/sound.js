@@ -103,6 +103,7 @@ export default {
     const said = {
       rise: (_, me) => play('roar', { side: where(me), pitch: voiceOf(me), loud: 0.9 }),
       wind: (note, me) => play('growl', { side: where(me), pitch: voiceOf(me) + (note.ask === 'dodge' ? 3 : 0), loud: 0.7, wobble: 1 }),
+      strike: ({ sound }, me) => { if (sound) play(sound, { side: where(me), pitch: voiceOf(me) - 5, loud: 1 }); },
       open: (_, me) => play('snort', { side: where(me), pitch: voiceOf(me), loud: 0.9 }),
       stun: (_, me) => play('squeal', { side: where(me), pitch: voiceOf(me), loud: 0.9 }),
       flee: (_, me) => { drop(); play('squeal', { side: where(me), pitch: voiceOf(me) + 2, loud: 1 }); },

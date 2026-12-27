@@ -1,6 +1,7 @@
 // Turns a pattern from an animal's file into moments on the game's clock, like a line of music. Everything in the file is
 // counted in beats, so any pattern plays at any tempo:
 //   pose    the move that opens it, and by which you can tell it from the others
+//   from    only used by animals of its kind after you have won this many fights against them. Left out, from the first one on
 //   beats   one entry for each thing asked of you:
 //     at      when it lands. Any number: 2.5 is off the beat, and a long gap is a held beat
 //     ask     parry, dodge, or still for a move that only pretends
@@ -8,6 +9,7 @@
 //     run     how long before landing the body itself comes at you, if that is longer than the strike
 //     warn    how long before landing the orange mark shows
 //     harm    health it costs; stand  how far from you it winds up, in metres; commit  when it stops following you
+//     past    after a dodge it runs on past you for so many beats and turns around; sound  an instrument played as it lands
 //   open    from when, for how long and for how many hits it is open at the end
 const COMMIT = 0.2, WARN = 0.9;
 

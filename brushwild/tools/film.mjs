@@ -12,7 +12,7 @@ import { still } from './survive.mjs';
 
 const SIZES = { phone: PHONE, side: PHONE_SIDE, computer: COMPUTER };
 // How long each moment lasts, in seconds.
-const SCENES = { drink: 3.6, drinkfull: 3.6, eat: 3.4, cut: 1.6, whack: 2.4, pick: 0.9, drop: 0.8, map: 1.6, walk: 4, mapwalk: 3, climb: 6, down: 4, up: 4, leave: 4, copy: 5, carve: 6, engrave: 4, altar: 2.4, meats: 2, flee: 8, bait: 14, die: 7, fight: 16, lost: 9, grapes: 3, kelp: 3.2, wade: 3, cutgrapes: 1.7, cutkelp: 1.7, pickgrapes: 1, pickkelp: 1 };
+const SCENES = { drink: 3.6, drinkfull: 3.6, eat: 3.4, cut: 1.6, whack: 2.4, pick: 0.9, drop: 0.8, map: 1.6, walk: 4, mapwalk: 3, climb: 6, down: 4, up: 4, leave: 4, copy: 5, carve: 6, engrave: 4, altar: 2.4, meats: 2, flee: 8, bait: 14, die: 7, fight: 16, lost: 9, tusks: 7.4, stomp: 7.4, back: 11.4, grapes: 3, kelp: 3.2, wade: 3, cutgrapes: 1.7, cutkelp: 1.7, pickgrapes: 1, pickkelp: 1 };
 
 // Runs in the page: sets the moment up and returns. window.film(seconds) then lets time pass and draws.
 async function stage(scene) {
@@ -29,7 +29,7 @@ async function stage(scene) {
   state.awake = true; state.things.knife.taken = true; state.hands.right = 'knife';
   Object.assign(p, { health: 70, water: 60, vx: 0, vz: 0, dodge: null });
   const stand = (x, z, yaw, pitch = -0.1) => Object.assign(p, { x, z, y: island.floor(x, z), yaw, pitch, room: null }), at = (ahead, across, turn = 0, pitch) => { const q = island.place(ahead, across * island.side); stand(q.x, q.z, island.yaw - turn * island.side, pitch); };
-  const hold = (kind, of) => { state.hands.left = { kind, of }; }, press = (action) => input.press(action, core.lastTime), fled = ['flee', 'fight', 'lost', 'bait'].includes(scene);
+  const hold = (kind, of) => { state.hands.left = { kind, of }; }, press = (action) => input.press(action, core.lastTime), fled = ['flee', 'fight', 'lost', 'bait', 'tusks', 'stomp', 'back'].includes(scene);
   const goal = { copy: 'copy', carve: 'carve', engrave: 'totems', altar: 'altar', meats: 'offer 1', down: 'read 1', up: 'read 1', leave: 'altar' }[scene];
   if (goal) jump.to(goal); else at(20, 3, 0.1);
   if (!fled) for (const one of [...animals.list]) animals.remove(one);
@@ -71,7 +71,7 @@ async function stage(scene) {
     if (scene === 'bait') { const b = { x: p.x - Math.sin(p.yaw) * 3.4, z: p.z - Math.cos(p.yaw) * 3.4 }; things.lay({ kind: 'bait', of: 'coconut' }, { ...b, y: island.floor(b.x, b.z) }, 0, { mine: true }); }
     else if (scene === 'flee') { me.state.health = 2.5; me.flee(); await run(0.1); each = () => { const d = Math.atan2(p.x - me.at.x, p.z - me.at.z) - p.yaw; p.yaw += Math.atan2(Math.sin(d), Math.cos(d)) * 0.1; if (Math.hypot(p.x - me.at.x, p.z - me.at.z) > 5) input.z = 1; }; }
     else { // a whole fight, answered well, or not at all
-      const f = core.get('fight'), done = new Set(); f.begin(me);
+      const f = core.get('fight'), done = new Set(), only = { tusks: 'two tusks', stomp: 'stamp and tusk', back: 'there and back' }[scene]; f.begin(me, only ? { only, gentle: true } : {});
       each = () => {
         const n = f.now, note = n?.note; if (!n) return; input.z = input.x = 0;
         const d = Math.atan2(p.x - me.at.x, p.z - me.at.z) - p.yaw; p.yaw += Math.atan2(Math.sin(d), Math.cos(d)) * 0.12;

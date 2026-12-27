@@ -20,7 +20,9 @@ const dirs = [], folder = () => {
 };
 const everything = (root) => Object.fromEntries(readdirSync(root, { recursive: true, withFileTypes: true }).filter((one) => one.isFile()).map((one) => path.relative(root, path.join(one.parentPath, one.name))).filter((name) => !name.startsWith('.undo')).sort().map((name) => [name, readFileSync(path.join(root, name), 'utf8')]));
 const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
-const until = async (yes, what, ms = 8000) => { for (const end = Date.now() + ms; !yes(); await wait(20)) if (Date.now() > end) throw new Error(`never happened: ${what}`); };
+// A file that is just being written can't be read yet. Then it looks again.
+const soFar = (yes) => { try { return yes(); } catch (error) { if (error instanceof SyntaxError) return false; throw error; } };
+const until = async (yes, what, ms = 8000) => { for (const end = Date.now() + ms; !soFar(yes); await wait(20)) if (Date.now() > end) throw new Error(`never happened: ${what}`); };
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 
 let root, dev, port;

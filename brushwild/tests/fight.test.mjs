@@ -175,6 +175,37 @@ test('it arrives exactly when it strikes, at every size and tempo, also when you
   }
 });
 
+// Every pattern of the boar, with the smallest and the largest one, on a phone at 30 pictures a second, whichever way you dodge.
+test('every pattern can be answered without losing health, and each strike arrives on its beat', () => {
+  const names = Object.keys(boar.fight.patterns), poses = new Set(Object.values(boar.fight.patterns).map(({ pose }) => pose)); assert.ok(names.length >= 4); assert.equal(poses.size, names.length, 'each opens with a pose of its own');
+  for (const only of names) {
+    let furthest = 0, least = 9;
+    for (const size of [0.7, 1, 1.5]) for (const touch of [true, false]) for (const [x, z] of [[1, 0], [-1, 0], [0, -1]]) for (const off of [-110, 0, 40]) {
+      const a = arena({ only, size, touch, fps: touch ? 30 : 60, won: 9 }), { fight, p } = a, done = new Set(), what = `${only}, size ${size}, ${touch ? 'touch' : 'keys'}, dodging ${x},${z}, ${off} ms`; let played = 0;
+      a.until(() => {
+        const { note } = fight; if (note && !done.has(note) && note.lands - a.core.state.clock < 0.3) { done.add(note); a.press(note.ask, a.moment(note) + off, { more: { x, z } }); }
+        played = a.told.filter((one) => one.name === 'open').length; a.foe.state.balance = 0; return played >= 2 || Boolean(fight.over);
+      }, 60);
+      if (off === 0) assert.equal(p.health, FULL, `${what}: ${JSON.stringify(fight.log)}`); assert.ok(fight.log.length >= 2 * boar.fight.patterns[only].beats.length && fight.log.every(({ how }) => ['perfect', 'normal', 'away'].includes(how)), `${what}: ${JSON.stringify(fight.log.map(({ how, off: ms }) => [how, ms]))}`);
+      for (const { lands, clock } of a.strikes) { assert.ok(Math.abs(clock - lands) < STEP + 1e-6); assert.ok(a.foe.hits.some((t) => Math.abs(t - clock) < STEP * 1.01), `${what}: the body strikes in the same step`); }
+      const warned = a.told.filter((one) => one.name === 'warn'); for (const one of warned) least = Math.min(least, one.detail.lands - one.clock);
+      furthest = Math.max(furthest, Math.hypot(p.x, p.z));
+    }
+    assert.ok(least > 0.6, `${only}: warned only ${least.toFixed(2)} s before`);
+    // Standing still, all of it arrives.
+    for (const size of [0.7, 1, 1.5]) { const a = arena({ only, size, gentle: true, won: 9 }), { length } = boar.fight.patterns[only].beats; let seen = 0; while (seen < 2 * length) { a.until(() => a.strikes.length > seen, 40); assert.ok(a.fight.reaches(a.strikes[seen]), `${only}, size ${size}: strike ${seen + 1} ends ${a.fight.far.toFixed(2)} m from you`); seen++; } }
+    console.log(`# ${only}: warned at least ${least.toFixed(2)} s before a strike`);
+  }
+});
+
+test('the first boar has one pattern, each win may add one, and a new one shows soon', () => {
+  const { patterns } = boar.fight, seen = (won, n = 6, seed = 1) => { const fight = new Fight({ foe: { size: 1, state: {}, at: {}, play() {}, stop() {} }, you: {}, kind: boar, tuning, windows: () => ({}), random: rng(seed), time: {}, won }), list = []; fight.clock = 0; for (let i = 0; i < n; i++) { fight.begin(0); list.push(fight.played[0]); } return list; };
+  assert.deepEqual([...new Set(seen(0, 20))], ['tusk and charge']);
+  for (const [name, { from = 0 }] of Object.entries(patterns)) { if (!from) continue; assert.ok(!seen(from - 1, 60).includes(name), `${name} not yet`); assert.equal(seen(from)[1], name, `${name} is the second one of its first fight`); }
+  const all = seen(9, 400); assert.equal(new Set(all).size, Object.keys(patterns).length); assert.ok(!all.some((one, i) => one === all[i - 1] && one === all[i - 2]), 'never three times in a row');
+  for (const name of Object.keys(patterns)) assert.ok(all.filter((one) => one === name).length > 60, name);
+});
+
 test('only a dodge breaks off a swing, no parry counts during one, and a press shortly before its end is remembered', () => {
   const { memory } = tuning.input, { hit, length } = tuning.moves.swing, long = length * 1000;
   for (let wait = 40; wait < long + 60; wait += 25) for (const fps of [30, 60]) {
@@ -233,35 +264,35 @@ function play(a, { skill = 1, hits = true, spares = false, miss = rng(9) }) {
 }
 
 test('someone who answers well wins, someone who only attacks loses, against small and large boars', () => {
-  for (const size of [0.7, 1, 1.5]) {
-    const good = play(arena({ size }), {}), learner = [1, 2, 3, 4, 5].map((n) => play(arena({ size, seed: 3 }), { skill: 0.6, miss: rng(n) })), idle = play(arena({ size }), { skill: 0, hits: false });
+  for (const won of [0, 9]) for (const size of [0.7, 1, 1.5]) {
+    const good = play(arena({ size, won }), {}), learner = [1, 2, 3, 4, 5].map((n) => play(arena({ size, seed: 3, won }), { skill: 0.6, miss: rng(n) })), idle = play(arena({ size, won }), { skill: 0, hits: false });
     assert.equal(good.over, 'beaten'); assert.ok(good.health > 80 && good.patterns <= 4, JSON.stringify(good));
     assert.ok(learner.filter((l) => l.over === 'beaten').length >= 4, `most who get 6 of 10 right win: ${learner.map((l) => `${l.over} with ${l.health.toFixed(0)}`)}`);
     assert.equal(idle.over, 'fallen');
     // Attacks as fast as it can, walks up to it, and never answers.
-    const a = arena({ size });
+    const a = arena({ size, won });
     let next = 0;
     a.run(240, () => { a.wish.z = a.fight.far > 1.6 + 0.4 * size ? 1 : 0; if (a.now >= next) { next = a.now + 90; a.press('attack'); } });
     assert.equal(a.fight.over, 'fallen', `only attacking, size ${size}`);
     assert.ok(a.foe.state.health > a.fight.full * 0.2, `and not by a hair: ${a.foe.state.health.toFixed(1)} of ${a.fight.full.toFixed(1)} left`);
-    console.log(`# size ${size}: answering well wins in ${good.seconds.toFixed(0)} s and ${good.patterns} patterns with ${good.health.toFixed(0)} health. 6 of 10 right: ${learner.map((l) => l.health.toFixed(0)).join(', ')} left. Only attacking loses in ${a.core.state.clock.toFixed(0)} s, with ${(a.foe.state.health / a.fight.full * 100).toFixed(0)}% of the boar left.`);
+    console.log(`# size ${size}, ${won ? 'all patterns' : 'the first boar'}: answering well wins in ${good.seconds.toFixed(0)} s and ${good.patterns} patterns with ${good.health.toFixed(0)} health. 6 of 10 right: ${learner.map((l) => l.health.toFixed(0)).join(', ')} left. Only attacking loses in ${a.core.state.clock.toFixed(0)} s, with ${(a.foe.state.health / a.fight.full * 100).toFixed(0)}% of the boar left.`);
   }
 });
 
 test('attacking in any rhythm loses, with or without a parry pressed in between', () => {
   const left = {};
-  for (const size of [0.7, 1, 1.5]) for (const every of [90, 200, 330, 500, 620, 800, 1000, 1500]) for (const cut of [false, true]) {
-    const a = arena({ size });
+  for (const won of [0, 9]) for (const size of [0.7, 1, 1.5]) for (const every of [90, 200, 330, 500, 620, 800, 1000, 1500]) for (const cut of [false, true]) {
+    const a = arena({ size, won });
     let next = 0, n = 0;
     a.p.x = 0; a.p.z = -4 + 1.75 + 0.5 * size; // it starts with a hit, as in the game
     a.run(240, () => { a.wish.z = a.fight.far > 1.6 + 0.4 * size ? 1 : 0; if (a.now >= next) { next = a.now + every / (cut ? 2 : 1); a.press(cut && n++ % 2 && !a.fight.note?.warned ? 'parry' : 'attack'); } });
-    const what = `${cut ? 'attack and parry' : 'only attack'} every ${every} ms, size ${size}`;
+    const what = `${cut ? 'attack and parry' : 'only attack'} every ${every} ms, size ${size}${won ? ', all patterns' : ''}`;
     left[what] = a.foe.state.health / a.fight.full;
     if (a.fight.over !== 'fallen') left[what] = -1;
   }
   const [worst, share] = Object.entries(left).sort((x, y) => x[1] - y[1])[0];
   assert.ok(share > 0.2, `${worst}: ${Object.entries(left).filter(([, s]) => s <= 0.2).map(([name, s]) => `${name} ${s.toFixed(2)}`).join('; ')}`);
-  console.log(`# attacking in 48 ways loses, with at least ${(share * 100).toFixed(0)}% of the boar left (${worst})`);
+  console.log(`# attacking in 96 ways loses, with at least ${(share * 100).toFixed(0)}% of the boar left (${worst})`);
 });
 
 test('hits at the wrong time do half damage and leave you open, hits on a stunned animal do triple', () => {

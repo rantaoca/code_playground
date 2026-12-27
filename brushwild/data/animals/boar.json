@@ -95,6 +95,19 @@
       [2, { "ahead": 0.2, "up": 0.01, "pitch": 0.08, "neck": 0.16, "nod": 0.32, "neckTurn": 0.38, "turn": 0.4, "tilt": 0.42, "bend": 0.28, "roll": -0.08, "mane": 1, "tail": 0.2, "jaw": 0.3 }, "rush"],
       [2.25, { "ahead": 0.17, "pitch": 0.09, "neck": 0.2, "nod": 0.36, "neckTurn": 0.52, "turn": 0.52, "tilt": 0.5, "bend": 0.36, "roll": -0.1, "mane": 0.8, "jaw": 0.2 }, "snap"],
       [2.55, { "ahead": 0.08, "neck": 0.1, "nod": 0.12, "neckTurn": 0.3, "turn": 0.25, "tilt": 0.2, "bend": 0.2, "mane": 0.4 }], [3, {}]] },
+    "hook": { "mood": "angry", "attack": true, "glint": [0.6, 1], "keys": [[0, {}],
+      [0.45, { "ahead": -0.12, "up": -0.08, "pitch": -0.06, "neck": -0.32, "nod": -0.3, "neckTurn": 0.42, "turn": 0.4, "tilt": 0.35, "bend": 0.3, "roll": -0.08, "mane": 0.7, "tail": 0.5 }, "snap"],
+      [1, { "ahead": -0.16, "up": -0.1, "pitch": -0.08, "neck": -0.38, "nod": -0.36, "neckTurn": 0.5, "turn": 0.46, "tilt": 0.42, "bend": 0.36, "roll": -0.1, "mane": 1, "tail": 0.7, "jaw": 0.08 }],
+      [2, { "ahead": 0.2, "up": 0.01, "pitch": 0.08, "neck": 0.16, "nod": 0.32, "neckTurn": -0.38, "turn": -0.4, "tilt": -0.42, "bend": -0.28, "roll": 0.08, "mane": 1, "tail": 0.2, "jaw": 0.3 }, "rush"],
+      [2.25, { "ahead": 0.17, "pitch": 0.09, "neck": 0.2, "nod": 0.36, "neckTurn": -0.52, "turn": -0.52, "tilt": -0.5, "bend": -0.36, "roll": 0.1, "mane": 0.8, "jaw": 0.2 }, "snap"],
+      [2.55, { "ahead": 0.08, "neck": 0.1, "nod": 0.12, "neckTurn": -0.3, "turn": -0.25, "tilt": -0.2, "bend": -0.2, "mane": 0.4 }], [3, {}]] },
+    "stomp": { "mood": "angry", "attack": true, "glint": [0.66, 1], "keys": [[0, {}],
+      [0.28, { "ahead": -0.06, "up": -0.12, "pitch": -0.08, "neck": -0.3, "nod": -0.1, "mane": 0.8, "tail": 0.5 }, "snap"],
+      [0.62, { "ahead": -0.12, "up": 0.02, "pitch": 0.4, "front": 0.3, "neck": 0.08, "nod": -0.24, "mane": 1.1, "tail": 0.8, "jaw": 0.16 }, "rush"],
+      [1, { "ahead": -0.14, "up": 0.04, "pitch": 0.5, "front": 0.4, "neck": 0.12, "nod": -0.3, "mane": 1.25, "tail": 0.9, "jaw": 0.28 }],
+      [1.55, { "ahead": 0, "up": 0.05, "pitch": 0.48, "front": 0.42, "neck": 0.16, "nod": -0.26, "mane": 1.25, "tail": 0.7, "jaw": 0.32 }],
+      [2, { "ahead": 0.14, "up": -0.13, "pitch": -0.12, "front": 0, "neck": -0.34, "nod": -0.12, "mane": 0.8, "tail": 0.2, "splay": 0.4 }, "rush"],
+      [2.3, { "ahead": 0.08, "up": -0.08, "pitch": -0.06, "neck": -0.26, "nod": -0.06, "mane": 0.7 }, "snap"], [3, {}]] },
     "charge": { "mood": "angry", "attack": true, "glint": [0.72, 1], "keys": [[0, {}],
       [0.2, { "ahead": -0.08, "up": -0.05, "pitch": -0.08, "neck": -0.3, "nod": -0.1, "mane": 0.7, "tail": 0.6 }, "snap"],
       [0.32, { "ahead": -0.1, "up": -0.05, "pitch": -0.09, "neck": -0.34, "nod": -0.12, "mane": 0.8, "tail": 0.6, "paw": 0.9, "scrape": -0.2 }],
@@ -113,6 +126,12 @@
       [0.56, { "ahead": 0.05, "pitch": 0.07, "neck": 0.32, "nod": 0.28, "jaw": 0.5, "tilt": -0.12, "mane": 1.3, "tail": 0.9 }], [0.7, { "up": -0.04, "neck": 0.05, "jaw": 0.15, "mane": 0.9, "tail": 0.6 }], [1, {}]] },
     "brace": { "mood": "angry", "seconds": 0.7, "hold": true, "keys": [[0, {}], [0.25, { "hop": 0.05, "up": 0.03, "neck": 0.1, "ears": 0.2, "mane": 0.8 }, "snap"],
       [0.5, { "up": -0.1, "pitch": -0.05, "neck": -0.3, "nod": -0.2, "tilt": 0.2, "mane": 1, "tail": 0.6 }, "rush"], [0.75, { "up": -0.07, "pitch": -0.03, "neck": -0.24, "nod": -0.16, "tilt": -0.16, "mane": 0.9, "tail": 0.6 }], [1, { "up": -0.08, "pitch": -0.04, "neck": -0.28, "nod": -0.18, "mane": 0.9, "tail": 0.6 }]] },
+    "sway": { "mood": "angry", "seconds": 0.7, "hold": true, "keys": [[0, {}], [0.22, { "up": -0.07, "neck": -0.16, "nod": -0.24, "neckTurn": -0.5, "turn": -0.3, "tilt": -0.36, "bend": -0.12, "mane": 0.8, "tail": 0.5 }, "snap"],
+      [0.48, { "up": -0.07, "neck": -0.16, "nod": -0.24, "neckTurn": 0.5, "turn": 0.3, "tilt": 0.36, "bend": 0.12, "mane": 0.9, "tail": 0.6 }], [0.74, { "up": -0.08, "neck": -0.18, "nod": -0.24, "neckTurn": -0.38, "turn": -0.24, "tilt": -0.28, "bend": -0.1, "mane": 0.9, "tail": 0.6 }], [1, { "up": -0.09, "neck": -0.24, "nod": -0.2, "mane": 0.9, "tail": 0.6 }]] },
+    "stamp": { "mood": "angry", "seconds": 0.7, "hold": true, "keys": [[0, {}], [0.2, { "up": 0.01, "pitch": 0.2, "front": 0.16, "neck": 0.22, "nod": -0.1, "mane": 0.8, "tail": 0.4 }, "snap"], [0.36, { "up": -0.08, "pitch": -0.05, "neck": 0.02, "nod": -0.16, "mane": 1, "tail": 0.5 }, "rush"],
+      [0.6, { "up": 0.01, "pitch": 0.2, "front": 0.16, "neck": 0.22, "nod": -0.1, "mane": 1, "tail": 0.5 }, "snap"], [0.76, { "up": -0.08, "pitch": -0.05, "neck": 0.02, "nod": -0.16, "mane": 1.1, "tail": 0.6 }, "rush"], [1, { "up": -0.03, "pitch": 0.04, "neck": 0.14, "nod": -0.12, "mane": 1.1, "tail": 0.6 }]] },
+    "prance": { "mood": "angry", "seconds": 0.8, "hold": true, "keys": [[0, {}], [0.16, { "up": -0.06, "neck": 0.1, "mane": 0.6 }], [0.32, { "hop": 0.1, "up": 0.02, "neck": 0.36, "nod": 0.1, "ears": -0.3, "mane": 1.1, "tail": 1.2 }, "snap"], [0.48, { "up": -0.07, "neck": 0.28, "nod": -0.02, "mane": 1, "tail": 1.2 }, "rush"],
+      [0.64, { "hop": 0.1, "up": 0.02, "neck": 0.36, "nod": 0.1, "ears": -0.3, "mane": 1.2, "tail": 1.3 }, "snap"], [0.8, { "up": -0.07, "neck": 0.28, "nod": -0.02, "mane": 1.1, "tail": 1.3 }, "rush"], [1, { "up": -0.03, "neck": 0.32, "nod": 0.02, "mane": 1.1, "tail": 1.3 }]] },
     "pant": { "mood": "tired", "seconds": 1.1, "fade": 0.16, "loop": [0.2, 1.2], "keys": [[0, {}], [0.2, { "up": -0.09, "pitch": -0.05, "neck": -0.42, "nod": 0.1, "jaw": 0.3, "splay": 0.5, "tail": -0.4, "mane": -0.3 }],
       [0.7, { "up": -0.045, "pitch": -0.02, "neck": -0.3, "nod": 0.02, "jaw": 0.14, "splay": 0.42, "tail": -0.4, "mane": -0.15, "arch": 0.06 }], [1.2, { "up": -0.09, "pitch": -0.05, "neck": -0.42, "nod": 0.1, "jaw": 0.3, "splay": 0.5, "tail": -0.4, "mane": -0.3 }]] },
     "yield": { "mood": "hurt", "seconds": 2, "fade": 0.3, "loop": [0.3, 1.3], "keys": [[0, {}], [0.12, { "ahead": -0.12, "up": -0.08, "neck": 0.1, "nod": 0.1 }, "snap"], [0.3, { "ahead": -0.06, "up": -0.13, "pitch": -0.04, "neck": -0.52, "nod": -0.24, "tilt": 0.1, "splay": 0.7, "ears": 0.5, "mane": -0.5, "tail": -1 }],
@@ -147,6 +166,31 @@
           { "at": 5, "ask": "dodge", "move": "charge", "wind": 1.75, "strike": 0.8, "after": 0.9, "warn": 1.25, "stand": 5.4, "commit": 0.3, "harm": 25, "knock": 1.7, "floors": 1.2 }
         ],
         "open": { "at": 5.7, "for": 3, "hits": 3 }
+      },
+      "two tusks": {
+        "from": 1, "pose": "sway",
+        "beats": [
+          { "at": 2, "ask": "parry", "move": "swipe", "wind": 1.15, "strike": 0.17, "run": 0.45, "after": 0.6, "warn": 0.9, "stand": 2.7, "commit": 0.12, "harm": 14 },
+          { "at": 4, "ask": "parry", "move": "hook", "wind": 1.15, "strike": 0.17, "run": 0.45, "after": 0.7, "warn": 0.9, "stand": 2.5, "commit": 0.12, "harm": 14 }
+        ],
+        "open": { "at": 4.7, "for": 2.7, "hits": 3 }
+      },
+      "stamp and tusk": {
+        "from": 2, "pose": "stamp",
+        "beats": [
+          { "at": 2, "ask": "dodge", "move": "stomp", "wind": 1.3, "strike": 0.5, "run": 0.55, "after": 0.8, "warn": 1.1, "stand": 2.9, "commit": 0.25, "harm": 20, "knock": 1.2, "floors": 0.9, "sound": "thud" },
+          { "at": 4, "ask": "parry", "move": "hook", "wind": 1.1, "strike": 0.17, "run": 0.45, "after": 0.7, "warn": 0.9, "stand": 2.6, "commit": 0.12, "harm": 16 }
+        ],
+        "open": { "at": 4.7, "for": 3, "hits": 3 }
+      },
+      "there and back": {
+        "from": 4, "pose": "prance",
+        "beats": [
+          { "at": 3, "ask": "dodge", "move": "charge", "wind": 1.75, "strike": 0.8, "after": 0.7, "warn": 1.25, "stand": 5.4, "commit": 0.3, "harm": 22, "knock": 1.7, "floors": 1.1, "past": 0.85 },
+          { "at": 6, "ask": "dodge", "move": "charge", "wind": 1.6, "strike": 0.8, "after": 0.7, "warn": 1.25, "stand": 5, "commit": 0.3, "harm": 22, "knock": 1.7, "floors": 1.1 },
+          { "at": 8, "ask": "parry", "move": "swipe", "wind": 1.1, "strike": 0.17, "run": 0.45, "after": 0.7, "warn": 0.9, "stand": 2.7, "commit": 0.12, "harm": 16 }
+        ],
+        "open": { "at": 8.7, "for": 3.2, "hits": 3 }
       }
     }
   },

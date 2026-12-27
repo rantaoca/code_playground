@@ -31,7 +31,7 @@ export function pack(state) {
     hands: { right: hands.right, left: hands.left && { kind: hands.left.kind, of: hands.left.of } },
     things: { knife: Boolean(things.knife?.taken), lying: (things.lying ?? []).map((one) => some(one, LYING)), picked: { ...things.picked } },
     animals: Object.fromEntries(Object.entries(animals ?? {}).map(([id, me]) => [id, some(me, ANIMAL)])),
-    tally: { ...tally }, known: { ...known }, quest: structuredClone(state.quest),
+    won: { ...state.won }, tally: { ...tally }, known: { ...known }, quest: structuredClone(state.quest),
   };
 }
 
@@ -92,6 +92,9 @@ export function unpack(data, state, files) {
     }
   }
   if (isObject(tally)) for (const name in state.tally) state.tally[name] = number(tally[name], 0, 1e6, 0);
+  // Before fights were counted for each kind, there was only one.
+  const { won } = data; for (const name of Object.keys(isObject(won) ? won : {})) if (Object.hasOwn(files, `data/animals/${name}.json`)) state.won[name] = number(won[name], 0, 1e6, 0);
+  if (won === undefined) state.won.boar = state.tally.beaten + state.tally.spared;
   if (health <= 0) state.tally.woken++;
   state.quest = questOf(data.quest);
   settle(state, questBook(files));

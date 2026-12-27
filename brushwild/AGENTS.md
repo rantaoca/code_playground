@@ -126,6 +126,11 @@ An animal is one data file, plus one module if its body or its day is new. `test
 
 **An attack pattern** is an entry under `fight.patterns` in the animal's file, counted in beats. `src/fight/score.js` explains each number, and `?test=rhythm` plays it. Each `move` must have `"attack": true`.
 
+- `from`: how many of its kind you must have won against before it is used. Leave it out for the pattern of the first fight. A new one shows up second in the next fight.
+- Give each pattern an opening `pose` of its own, so players can tell which one is coming.
+- `past`: after a dodge the animal runs on past you for so many beats and comes back. The next beat needs about 3 beats of room.
+- `tests/fight.test.mjs` fights every pattern by itself, at every size, on a phone at 30 fps. `shots --only tricks` shows the poses.
+
 **A food** is an entry in `data/foods.json`, and `"food": "<name>"` on a plant rule in its zone's file. `grows.at` says where it hangs, in metres from the plant's foot. Only `palm` can bear it out of reach, with `"bears"`.
 
 - `shape`, `open` and `bait` are lists of parts, explained at the top of `src/survive/shapes.js`: limbs, plates, hair, beads, ribbons, stars. A part with `"bite": 2` is gone after the second bite. `grows.shape` is for what looks different while it grows, and `grows.flat` for what floats.
@@ -140,9 +145,10 @@ An animal is one data file, plus one module if its body or its day is new. `test
 - **A press counts from the moment the finger touched,** worked out with `core.when()`. Freezes and slow motion are taken off the time that has passed, not off a picture. So an answer is judged the same at 30, 60 and 120 fps. A hit is undone if a press that was made in time arrives up to 0.12 s late.
 - **The animal arrives on the beat,** not when it happens to reach you. It speeds up or slows down so that its snout touches you exactly then.
 - **A hit at the wrong time bounces off.** It does half damage, and for 1.2 s hits hurt you three times as much. A right answer clears that. Nothing else holds you back: every tap swings, because a knife that refuses felt broken on a phone.
-- **A swing takes 0.6 s, and no parry counts during it.** Only a dodge breaks it off. So attacking at the wrong time costs you the next parry, and hammering on the screen never wins. The tests try 48 rhythms.
+- **A swing takes 0.6 s, and no parry counts during it.** Only a dodge breaks it off. So attacking at the wrong time costs you the next parry, and hammering on the screen never wins. The tests try 96 rhythms.
 - **On touch a tap attacks and a drag looks,** decided when the finger lifts. Telling swipes from drags by speed got in the way of turning the view.
 - **What the left hand can do is a menu, opened with a double tap on the hand.** Buttons beside it covered the place where the left thumb walks. While it is open the other button goes, or the two lie over each other on a phone on its side.
+- **Boars learn from each other.** The first has one pattern, and a new one comes after your first, second and fourth win. So the fight you must win for the quest stays easy, and later ones don't repeat it. Each animal counts once, and the number is saved for each kind (`state.won`).
 - **Health and balance belong to the animal, not to the fight,** so a fight can break off and be picked up again.
 - **Ring means parry, burst means dodge,** so shape says it as well as colour and sound. Both keep clear of the animal's eyes. When its head fills the screen, the burst moves up to the brow.
 - **After a perfect dodge the view turns faster for a moment.** The animal rushes past, and without this the slow motion showed only grass.
