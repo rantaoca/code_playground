@@ -31,6 +31,8 @@ It changes the game while you play it, through the `claude` command-line tool. T
 3. **B** goes back 5 seconds, or to the last pause if that is less, and plays them again until you press something. So you can feel the same attack with the new numbers.
 4. **U** undoes the last prompt, then the one before. It works after a restart too, and when a change broke the game so much that it doesn't start.
 
+Look at what it changed with `git diff` before you run the checks: they run parts of `src/` outside the browser.
+
 If the box says that the tool doesn't know an option, correct it at the top of `dev/prompt.mjs`. All of them stand there.
 
 ## The prompt box
