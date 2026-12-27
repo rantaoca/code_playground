@@ -165,7 +165,7 @@ function rock(random, layer, variant) { boulder(random, layer, [[0.95, 0.62, 0.7
 function boulder(random, layer, /** @type {number[]} */ S, wet = false) {
   // The widest strokes go as you come near, or it would be a soft heap in front of you. The next ones lie a little deeper and
   // fill it, and the fine ones on them make its faces.
-  const far = layer(6, { reach: 1e4, inner: 15, still: true }), mid = layer(5, { reach: 40, still: true }), near = layer(3, { reach: 13, still: true });
+  const far = layer(6, { reach: 1e4, inner: 15, still: true }), mid = layer(5, { reach: 40, still: true, inner: 3 }), near = layer(3, { reach: 13, still: true, bias: 0.12 }), close = layer(3, { reach: 5.5, still: true });
   const lift = S[1] * 0.25;
   // Flat faces: points on a ball are pulled towards a few random planes.
   const planes = Array.from({ length: 9 }, () => { const n = unit([random() * 2 - 1, random() * 1.4 - 0.35, random() * 2 - 1]); return { n, d: 0.72 + random() * 0.22, tone: random() - 0.5 }; });
@@ -190,18 +190,19 @@ function boulder(random, layer, /** @type {number[]} */ S, wet = false) {
     }
     brush.stroke(at[0] * deep, at[1] * deep + lift, at[2] * deep, ...along, ...normal, long, wide, alpha);
   };
-  const paint = (brush, count, size, wide, alpha, deep, detail) => {
+  const paint = (brush, count, size, wide, alpha, deep, detail, lines = 0) => {
     for (let i = 0; i < count; i++) {
       const y = 1 - 1.35 * ((i + 0.5) / count), r = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.39996 + random() * 0.5;
-      const n = [Math.cos(a) * r, y, Math.sin(a) * r], f = face(n), up = f.n[1] + brush.random.bell() * 0.04 + f.tone * 0.5;
+      const n = [Math.cos(a) * r, y, Math.sin(a) * r], f = face(n), up = f.n[1] + brush.random.bell() * 0.04 + f.tone * (wet ? 1 : 0.6);
       // Bright above, grey-violet at the sides, dark where it meets the ground.
       let tone = up > 0.62 ? mixColour(C.rock, C.rockSun, Math.min(1, (up - 0.62) * 3)) : mixColour(C.rockShade, C.rock, Math.max(0, up + 0.25) / 0.87 * 0.85);
       if (y < 0) tone = mixColour(tone, C.rockDeep, Math.min(0.7, -y * 2.2));
-      if (wet) tone = mixColour(tone, C.rockDeep, 0.5);
+      if (wet) tone = mixColour(tone, C.rockDeep, 0.5 - 0.25 * Math.max(0, f.tone) + 0.35 * Math.max(0, 0.15 - y));
       if (detail && random() < 0.12) tone = mixColour(tone, up > 0.4 ? C.moss : C.rockDeep, 0.45);
-      brush.colour(tone).shift(brush.random.bell() * 0.03);
+      brush.colour(tone).shift(brush.random.bell() * (lines ? 0.06 : 0.03));
       const d = Math.abs(f.n[1]) > 0.75 ? [1, 0, random() - 0.5] : [random() * 0.5 - 0.25, 1, random() * 0.5 - 0.25];
-      lay(brush, n.map((v) => v * f.k), d, f.n, size * (1 + random() * 0.6), size * wide, alpha, deep);
+      if (random() < lines) { brush.shift(random() < 0.6 ? -0.12 : 0.09); lay(brush, n.map((v) => v * f.k), d, f.n, size * 2, size * 0.14, 1, deep + 0.006); } // fine lines on it
+      else lay(brush, n.map((v) => v * f.k), d, f.n, size * (1 + random() * 0.6), size * wide, alpha, deep);
     }
   };
   // Where two faces meet, the light catches the edge above, and below it lies a dark crack.
@@ -210,43 +211,59 @@ function boulder(random, layer, /** @type {number[]} */ S, wet = false) {
       const y = 0.95 - 1.1 * random(), a = random() * 6.283, r = Math.sqrt(1 - y * y), n = [Math.cos(a) * r, y, Math.sin(a) * r], f = face(n); if (!f.plane || !f.other) continue;
       const p = f.plane.n, q = f.other.n, d = [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]].map((v, k) => v * S[k]); if (Math.hypot(...d) < 0.2) continue;
       const lit = Math.max(p[1], q[1]) > 0.35; count--;
-      brush.colour(lit ? mixColour(C.rockSun, C.white, 0.3) : C.rockDeep).shift(brush.random.bell() * 0.03);
+      brush.colour(lit ? (wet ? mixColour(C.rock, C.rockSun, 0.35) : mixColour(C.rockSun, C.white, 0.3)) : C.rockDeep).shift(brush.random.bell() * 0.03);
       lay(brush, n.map((v) => v * f.k * 1.006), d, unit([0, 1, 2].map((k) => (p[k] + q[k]) / S[k])), long * (0.7 + 0.6 * random()), wide, 1.3);
     }
   };
   paint(far, 20, S[0] * 0.62, 0.78, 1.7, 1, false);
   paint(mid, 66, S[0] * 0.42, 0.75, 1.7, 0.93, false);
-  paint(near, 170, S[0] * 0.27, 0.6, 1.5, 1, true); edges(near, 30, S[0] * 0.3, S[0] * 0.034);
+  paint(near, 170, S[0] * 0.27, 0.6, 1.5, wet ? 0.985 : 1, true); if (!wet) edges(near, 30, S[0] * 0.3, S[0] * 0.034);
+  // Right in front of you: short strokes that keep to their face, so each face is a plane with its own light.
+  paint(close, 760, S[0] * 0.13, 0.5, 1.6, 1.004, true, 0.25); edges(close, 110, S[0] * 0.15, S[0] * 0.012);
   return (/** @type {number[]} */ way) => { const n = unit(way.map((v, i) => v / S[i])), f = face(n), at = n.map((v, i) => v * f.k * S[i]); return { at: [at[0], at[1] + lift, at[2]], n: f.n }; };
 }
 
-// A rock on a tidal shelf, with runners of sea grapes over its top. The strings of beads are solid things (data/foods.json says
-// where they hang), so a picked rock is left with its runners.
+// A rock on a tidal shelf with a sea grape on it: one plant that is rooted on top. Its runners creep down the sides, thick with
+// leaves, and four of them end where a string of beads hangs. The strings are solid things (data/foods.json says where they
+// hang), so a picked plant is left with its runners.
+const STRINGS = [[0.68, 0.62, 0.24], [-0.16, 0.62, 0.68], [-0.66, 0.62, -0.24], [0.2, 0.62, -0.66]];
 function graperock(random, layer) {
-  const surface = boulder(random, layer, [0.86, 0.72, 0.82], true), mid = layer(4, { reach: 40, still: true }), near = layer(3, { reach: 14, still: true });
-  for (let i = 0; i < 11; i++) {
-    const a = i * 2.39996 + random() * 0.5, c = Math.cos(a), s = Math.sin(a), long = 0.55 + 0.5 * random();
-    let last = null;
-    for (let k = 0; k < 7; k++) { // from the top down its side
-      const t = k / 6 * long, w = a + 0.35 * Math.sin(k * 1.3 + i), { at, n } = surface([Math.cos(w) * t * 1.6, 1.05 - t * 0.9, Math.sin(w) * t * 1.6]);
-      if (last) {
-        const d = at.map((v, j) => v - last[j]), l = Math.hypot(...d), m = at.map((v, j) => (v + last[j]) / 2 + n[j] * 0.014);
-        mid.colour(mixColour(C.grapeDeep, C.grape, random() * 0.6)).stroke(m[0], m[1], m[2], ...d, ...n, l * 1.25, 0.09, 1.3);
-        near.colour(C.grapeDeep).stroke(m[0], m[1] + 0.004, m[2], ...d, ...n, l * 1.2, 0.026, 1.4);
-        for (let j = 0; j < 3; j++) { const b = random() * 6.283, o = 0.03 + 0.03 * random(), side = [d[1] * n[2] - d[2] * n[1], d[2] * n[0] - d[0] * n[2], d[0] * n[1] - d[1] * n[0]].map((v) => v / (l || 1)); near.colour(mixColour(C.grape, C.grapeSun, random())).dab(m[0] + side[0] * o * Math.cos(b) + n[0] * 0.012, m[1] + side[1] * o * Math.cos(b) + n[1] * 0.012, m[2] + side[2] * o * Math.cos(b) + n[2] * 0.012, ...n, 0.02 + 0.012 * random(), 1.5, 1.1); }
-      }
+  const surface = boulder(random, layer, [0.86, 0.72, 0.82], true), mid = layer(5, { reach: 40, still: true, bias: -0.12 }), near = layer(4, { reach: 15, still: true, bias: -0.24 }); // over the strokes of the rock
+  const leaf = (at, d, n, /** @type {number} */ long, /** @type {number} */ light) => { // a dark blade with its lit half on it
+    const m = at.map((v, i) => v + d[i] * long * 0.5 + n[i] * 0.022), side = unit(cross(d, n)), lean = unit(d.map((v, i) => v + n[i] * 0.25));
+    near.colour(mixColour(C.grapeDeep, C.grape, light * 0.6)).stroke(m[0], m[1], m[2], ...lean, ...n, long, long * 0.52, 1.5);
+    near.colour(mixColour(C.grape, C.grapeSun, light)).stroke(m[0] + side[0] * long * 0.1 + n[0] * 0.012, m[1] + side[1] * long * 0.1 + n[1] * 0.012, m[2] + side[2] * long * 0.1 + n[2] * 0.012, ...lean, ...n, long * 0.8, long * 0.2, 1.3);
+  };
+  const root = [0.05, 1, -0.04], ends = STRINGS.map(([x, y, z]) => ({ to: [x, y - 0.18, z], strong: 1 }));
+  for (let i = 0; i < 4; i++) { const a = STRINGS[i], b = STRINGS[(i + 1) % 4]; ends.push({ to: [(a[0] + b[0]) * 0.8, 0.1 + 0.25 * random(), (a[2] + b[2]) * 0.8], strong: 0.7 }); } // and one in between
+  for (const { to, strong } of ends) {
+    const steps = Math.round(13 * (strong < 1 ? 0.85 : 1)), swing = (random() < 0.5 ? -1 : 1) * (0.14 + 0.1 * random()), over = unit(cross(to, [0, 1, 0]));
+    let last = surface(root).at;
+    for (let k = 1; k <= steps; k++) {
+      const t = k / steps, off = swing * Math.sin(t * Math.PI) + 0.05 * Math.sin(t * 9 + swing * 20) * (1 - t), { at, n } = surface(root.map((v, i) => v * (1 - t) + to[i] * t + over[i] * off));
+      const d = minus(at, last), l = Math.hypot(...d) || 0.01, way = d.map((v) => v / l), side = unit(cross(way, n)), m = at.map((v, i) => (v + last[i]) / 2 + n[i] * 0.012);
+      if (k % 2) { mid.colour(mixColour(C.leafShade, C.grapeDeep, 0.55 + 0.4 * random())).stroke(m[0], m[1], m[2], ...way, ...n, l * 2.6, 0.2 * strong * (1.15 - 0.5 * t), 1.5); }
+      else mid.colour(mixColour(C.grapeDeep, C.grape, 0.4 + 0.5 * random())).dab(m[0] + n[0] * 0.02, m[1] + n[1] * 0.02, m[2] + n[2] * 0.02, ...n, 0.1 * strong, 1.3, 1.5);
+      near.colour(C.grapeDeep).shift(-0.05).stroke(m[0] + n[0] * 0.02, m[1] + n[1] * 0.02, m[2] + n[2] * 0.02, ...way, ...n, l * 1.35, 0.03, 1.6);
+      for (const s of [-1, 1]) leaf(m, unit(way.map((v, i) => v * (0.5 + 0.3 * random()) + side[i] * s)), n, (0.115 - 0.035 * t) * (0.85 + 0.35 * random()) * (0.75 + 0.25 * strong), 0.25 + 0.75 * random() * Math.max(0.2, n[1]));
       last = at;
     }
-    mid.colour(C.grape).dab(c * 0.25, surface([c * 0.3, 1, s * 0.3]).at[1] + 0.03, s * 0.25, 0, 1, 0, 0.13, 1.2, 1.4);
+    if (strong === 1) for (let q = 0; q < 3; q++) { const { at, n } = surface(to), a = q * 2.1 + random(), side = unit(cross(n, [0, 1, 0])), up = cross(side, n); leaf(at, unit(side.map((v, i) => v * Math.cos(a) - up[i] * Math.sin(a))), n, 0.1, 0.4 + 0.5 * random()); } // leaves over the string's stem
+  }
+  for (let i = 0; i < 16; i++) { // the crown where they all begin
+    const a = i * 2.39996, r = 0.03 + 0.012 * i, { at, n } = surface([root[0] + Math.cos(a) * r, 1, root[2] + Math.sin(a) * r]);
+    if (i % 3 === 0) mid.colour(mixColour(C.grapeDeep, C.leafShade, random() * 0.5)).dab(at[0], at[1] + 0.01, at[2], ...n, 0.2, 1.3, 1.5);
+    leaf(at, [Math.cos(a), 0.35, Math.sin(a)], n, 0.13, 0.45 + 0.55 * random());
   }
 }
 
 // Star kelp in a tide pool: dark blades that stand and lean in the water. The ribbons that float on it are solid things.
 function kelp(random, layer) {
-  const far = layer(5, { reach: 60, sway: 0.05 }), near = layer(3, { reach: 16, sway: 0.05 });
+  const far = layer(5, { reach: 60, sway: 0.05, bias: -0.3 }), near = layer(3, { reach: 16, sway: 0.05, bias: -0.34 }); // over the water
   for (let i = 0; i < 7; i++) {
     const a = i * 2.39996 + random() * 0.6, r = 0.1 + 0.42 * Math.sqrt(i / 7), x = Math.cos(a) * r, z = Math.sin(a) * r, d = [Math.cos(a), 0.12, Math.sin(a)], long = 0.42 + 0.25 * random();
-    far.colour(mixColour(C.kelp, C.kelpSun, random() * 0.5)).stroke(x, -0.015, z, ...d, 0, 1, 0, long, 0.13, 1.15);
+    far.colour(mixColour(C.kelp, C.kelpSun, random() * 0.5)).stroke(x, 0, z, ...d, 0, 1, 0, long, 0.085, 1.5);
+    for (let k = -2; k < 3; k++) for (const s of [-1, 1]) near.colour(mixColour(C.kelp, C.kelpSun, 0.15 + 0.5 * random())).stroke(x + d[0] * k * long * 0.17 - s * d[2] * 0.032, 0.001, z + d[2] * k * long * 0.17 + s * d[0] * 0.032, d[0] - s * d[2] * 0.7, 0, d[2] + s * d[0] * 0.7, 0, 1, 0, 0.09, 0.034, 1.5); // its ruffled edge
     near.colour(C.kelpSun).stroke(x, 0.004, z, ...d, 0, 1, 0, long * 0.9, 0.018, 1);
     near.colour(mixColour(C.kelp, C.rockDeep, 0.3)).stroke(x - d[2] * 0.045, 0.002, z + d[0] * 0.045, ...d, 0, 1, 0, long * 0.8, 0.014, 1);
   }

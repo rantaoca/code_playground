@@ -111,6 +111,8 @@ export function makeIsland(seed, spec, specs = []) {
   const shelves = makeShelves({ random: rng(hash(seed, 6)), side, angle, ashore, crag: (x, z) => read(crag, wayOf(x, z)), avoid: specs.filter((zone) => zone.totem).map(({ totem }) => side * totem.around) });
   // How much of a shelf is here, 0 to 1, given how far inland it is.
   const shelfAt = (x, z, d) => { if (d < -8 || d > 12) return 0; for (const one of shelves) { const dx = x - one.x, dz = z - one.z, far = Math.sqrt(dx * dx + dz * dz); if (far < 24) return (1 - smooth(13, 21, far + 3 * fine(x * 0.2, z * 0.2))) * smooth(-7.5, -4, d) * (1 - smooth(6, 10, d)); } return 0; };
+  // Whether the ground is the bare rock of a shelf, not sand.
+  const onRock = (x, z, d) => { const shelf = shelfAt(x, z, d); return shelf > 0 && shelf + fine(x * 0.35, z * 0.35) * 0.2 > 0.42; };
   // How far the edge of the nearest tide pool is, below 0 inside, 99 where there is none near.
   const tideEdge = (x, z) => { let least = 99; for (const one of shelves) if (Math.abs(x - one.x) < 28 && Math.abs(z - one.z) < 28) for (const pool of one.pools) { const dx = x - pool.x, dz = z - pool.z, d = Math.sqrt(dx * dx + dz * dz); least = Math.min(least, d - pool.radius * (1 + 0.3 * fine(x * 0.45 + 9, z * 0.45))); } return least; };
 
@@ -223,7 +225,7 @@ export function makeIsland(seed, spec, specs = []) {
 
   return {
     seed, spec, half, start, out, right, side, sun, pond, pools, shelves, zones, temple, path, trails, place, spot,
-    coast, ashore, beside, shoreline, inland, height, floor, normal, pondEdge, poolAt, waterAt, tideEdge, shelfAt, toPond, pathGap, cliffAt, patchNoise, fine,
+    coast, ashore, beside, shoreline, inland, height, floor, normal, pondEdge, poolAt, waterAt, onRock, tideEdge, shelfAt, toPond, pathGap, cliffAt, patchNoise, fine,
     yaw: Math.atan2(out.x, out.z), // looking inland from the start
     knife: { ...knifeAt, y: height(knifeAt.x, knifeAt.z), yaw: Math.atan2(-out.z, out.x) + 0.3 },
   };

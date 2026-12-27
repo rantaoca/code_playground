@@ -1,8 +1,6 @@
-// Paints what the coast has besides sand: sea cliffs, the pools the tide leaves on rocky shelves, and the bank of white mist far
-// out. The ground of the shelves is in land.js, with all other ground.
+// Paints what the coast has besides sand: sea cliffs and the bank of white mist far out. Rocky shelves are in shelf.js.
 import { clamp, mixColour, smooth } from '../lib/math.js';
-import { TIDE } from './island.js';
-import { cellKeys, spread } from './land.js';
+import { cellKeys } from './land.js';
 
 const LONG = 24; // metres of coast in one piece of cliff
 
@@ -61,30 +59,6 @@ export function cliffSource(scene, tiers) {
       // Surf at its foot.
       if (size < 4) for (let q = 0; q < span * (detail ? 2.2 : 1.2); q++) { const at = wall(random() * span, 0.02), out = 0.5 + random() * random() * 2.6; brush.colour(mixColour(c.seaShallow, c.foam, 0.5 + 0.5 * random())); brush.stroke(at.x - ox - at.ux * out, 0.06, at.z - oz - at.uz * out, at.uz + random.bell() * 0.4, 0, -at.ux + random.bell() * 0.4, 0, 1, 0, 0.9 + random() * 1.3, 0.16 + 0.3 * random(), 1.05, random.bell() * 0.2); }
       return { x: ox, y: 0, z: oz };
-    },
-  };
-}
-
-// The water in the tide pools: so clear that you see the rock below, dark at the rim and with bits of sky on it.
-export function tideSource(scene, tiers) {
-  const { island, paletteAt } = scene, keys = island.shelves.map((shelf, i) => ({ key: `${i}`, i, j: 0, x: shelf.x, z: shelf.z }));
-  return {
-    name: 'tide',
-    tiers: tiers.map((tier) => ({ ...tier, water: true, keys: (x, z, radius) => keys.filter((key) => Math.hypot(x - key.x, z - key.z) < radius + 20) })),
-    paint(brush, tier, { i }) {
-      const shelf = island.shelves[i], c = paletteAt(shelf.x, shelf.z), { stroke: size, cover } = tiers[tier], { random } = brush, { right } = island;
-      for (const pool of shelf.pools) {
-        const span = pool.radius * 2.8;
-        spread(brush, span, Math.round(cover * span * span / (size * size * 0.3)), (px, pz) => {
-          const x = pool.x + px - span / 2, z = pool.z + pz - span / 2, p = island.tideEdge(x, z);
-          if (p > -0.02 - size * 0.06 || p < -9 || Math.hypot(x - pool.x, z - pool.z) > pool.radius * 1.35) return;
-          const ripple = island.fine(x * 0.9, z * 1.6);
-          let tone = mixColour(c.seaShallow, c.sea, clamp(0.15 + ripple * 0.5 + smooth(0, 2, -p) * 0.5)); if (random() < 0.16) tone = mixColour(tone, c.foam, 0.75); else if (p > -0.35) tone = mixColour(tone, c.seaDeep, 0.4);
-          const lean = random.bell() * 0.3;
-          brush.colour(tone).shift(random.bell() * 0.02).stroke(x - shelf.x, 0, z - shelf.z, right.x + lean, 0, right.z + lean, 0, 1, 0, size * (0.7 + 0.6 * random()), size * 0.3, tier ? 0.62 : 0.95);
-        });
-      }
-      return { x: shelf.x, y: TIDE, z: shelf.z };
     },
   };
 }

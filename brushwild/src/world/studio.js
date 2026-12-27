@@ -3,10 +3,11 @@
 import { hash, hashText, rng } from '../lib/random.js';
 import { Brush } from './brush.js';
 import { chamberSource } from './chamber.js';
-import { cliffSource, mistSource, tideSource } from './coast.js';
+import { cliffSource, mistSource } from './coast.js';
 import { foamSource, landSource, pondSource, seaSource, woodsSource } from './land.js';
 import { PLANTS } from './plants.js';
 import { makeScene } from './scene.js';
+import { shelfSource, tideSource } from './shelf.js';
 import { stonesOf } from './stones.js';
 import { strokesPicture } from './strokes.js';
 import { templeSource } from './temple.js';
@@ -14,7 +15,7 @@ import { totemSource } from './totem.js';
 
 export function makeSources(scene, layers, quest) {
   const own = scene.island.zones.list.flatMap((zone) => zone.code.paint?.(scene, zone) ?? []);
-  const list = [landSource(scene, layers.land), woodsSource(scene, layers.woods), seaSource(scene, layers.sea), foamSource(scene, layers.foam), pondSource(scene, layers.pond), cliffSource(scene, layers.cliff), tideSource(scene, layers.tide), mistSource(scene, layers.mist), templeSource(scene, layers.temple), totemSource(scene, layers.totem), ...own, ...(quest ? [chamberSource(scene, layers.chamber, quest)] : [])];
+  const list = [landSource(scene, layers.land), woodsSource(scene, layers.woods), seaSource(scene, layers.sea), foamSource(scene, layers.foam), pondSource(scene, layers.pond), cliffSource(scene, layers.cliff), shelfSource(scene, layers.shelf), tideSource(scene, layers.tide), mistSource(scene, layers.mist), templeSource(scene, layers.temple), totemSource(scene, layers.totem), ...own, ...(quest ? [chamberSource(scene, layers.chamber, quest)] : [])];
   return Object.fromEntries(list.map((source) => [source.name, source]));
 }
 

@@ -87,6 +87,7 @@ export class Brush {
         (random() - 0.5) * 2 * this.vary, alpha * (0.72 + 0.28 * middle),
       );
     }
+    return this;
   }
 
   // A round, soft-edged dab: leaves in a clump, a pebble, a petal.
@@ -94,7 +95,7 @@ export class Brush {
     const a = this.random() * 6.283;
     let dx = Math.cos(a), dy = Math.sin(a) * 0.6, dz = Math.sin(a);
     if (Math.abs(nx * dx + ny * dy + nz * dz) > 0.95) { dx = dz; dz = -dx; }
-    this.stroke(x, y, z, dx, dy, dz, nx, ny, nz, size * long, size, alpha);
+    return this.stroke(x, y, z, dx, dy, dz, nx, ny, nz, size * long, size, alpha);
   }
 
   // A tuft of grass: every splat is one blade, thin and leaning a little with the breeze.

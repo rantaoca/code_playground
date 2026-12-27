@@ -34,7 +34,7 @@ export default {
             for (const layer of templates.get(plant.kind + plant.variant)) {
               if (!layer.held) continue;
               painter.addCopy(group, layer.held, {
-                ...plant, reach: Math.min(layer.reach, plant.near || limit), inner: layer.inner ?? 0, sway: layer.sway ?? 0, kind: layer.still ? 'solid' : 'plant',
+                ...plant, reach: Math.min(layer.reach, plant.near || limit), inner: layer.inner ?? 0, sway: layer.sway ?? 0, bias: layer.bias ?? 0, kind: layer.still ? 'solid' : 'plant',
               });
             }
           }
