@@ -34,12 +34,15 @@ export default {
     painter.setShader(files[`${SHADERS}paint.glsl`]);
     painter.uniforms.painted.value = shared.painter ? 1 : 0; // Paint the island in only the first time.
     shared.painter = painter;
+    const quick = device.phone ? 30 : 0; // at least this many milliseconds between two sorts
     const spark = new SparkRenderer({
       renderer, fragmentShader: files[`${SHADERS}splat.frag.glsl`],
-      maxStdDev: device.phone ? Math.sqrt(5) : Math.sqrt(6.5), minAlpha: 2.5 / 255, maxPixelRadius: 420, minSortIntervalMs: device.phone ? 30 : 0, clipXY: 1.25,
+      maxStdDev: device.phone ? Math.sqrt(5) : Math.sqrt(6.5), minAlpha: 2.5 / 255, maxPixelRadius: 420, minSortIntervalMs: quick, clipXY: 1.25,
       accumExtSplats: !device.phone, enableLod: false, lodRaycast: 0,
     });
     shared.spark = spark;
+    // Is the order of the splats still being worked out? For checks that take pictures.
+    shared.sorting = () => spark.sorting || (spark.sortTimeoutId !== undefined && spark.minSortIntervalMs === quick);
     scene.add(spark, painter.object);
 
     // The picture is drawn here first. Its size only changes with the window.
@@ -137,8 +140,12 @@ export default {
         shared.detail = quality.fit(count.splats * count.crowd, quality.held ? 10 : dt, count.detail, level);
         painter.upload(device.phone ? 24 : 64);
         const { turning = 0 } = shared;
-        painter.choose(camera, shared.detail, turning);
+        const chose = painter.choose(camera, shared.detail, turning);
         u.eye.value.setFromMatrixPosition(camera.matrixWorld);
+        // Splats are ordered by how far they are from your eyes. Turning around doesn't change that, and the wind hardly
+        // does. So unless you move, or other splats are chosen, four sorts a second are enough. Each one is costly.
+        const settled = !chose && u.painted.value >= 1 && spark.current?.mappingVersion === spark.display?.mappingVersion && u.eye.value.distanceToSquared(spark.sortedCenter) < 0.0036;
+        spark.minSortIntervalMs = settled ? 250 : quick;
         u.clock.value = state.clock;
         u.wind.value = shared.stillness ? 0 : 1;
         u.detail.value = shared.detail;

@@ -18,22 +18,21 @@ export default {
     const { state, shared, files } = core, { camera, world, figures } = shared, live = core.get('things'), { island } = shared.scene, { sun } = island;
     const book = { foods: files['data/foods.json'], things: files['data/things.json'] }, shaders = { vertex: files[VERT], fragment: files[FRAG] };
     const make = (thing) => {
-      const { shape: parts, colours } = about(thing, book), shape = new FigureShape();
-      for (let i = 0; i < MOST; i++) addThing(shape, i, parts, colours, 0.55);
-      const figure = new Copies(shape, MOST, shaders);
+      const { shape: parts, colours } = about(thing, book), figure = new Copies(addThing(new FigureShape(), 0, parts, colours, 0.55).repeat(MOST), MOST, shaders);
       figure.sun.set(sun.x, sun.y + 0.25, sun.z).normalize(); figures.add(figure.object);
       return figure;
     };
-    // One figure for each kind of thing, made the first time one is near.
+    // One figure for each kind of thing. Those of this island are made now, so nothing stutters later.
     const kinds = new Map(), figureOf = (thing) => { const key = about(thing, book) === book.things[thing.kind] ? thing.kind : `${thing.kind}/${thing.of}`; if (!kinds.has(key)) kinds.set(key, make(thing)); return kinds.get(key); };
-    for (const of of Object.keys(book.foods)) if (live.plants.some((plant) => plant.of === of)) figureOf({ kind: 'food', of }).count = 0;
+    for (const of of new Set(live.plants.map((plant) => plant.of))) for (const kind of ['food', 'bait']) figureOf({ kind, of }).count = 0;
+    for (const kind of Object.keys(book.things)) if (kind !== 'bait') figureOf({ kind, of: '' }).count = 0;
 
     // The stars.
     const data = new Float32Array(STARS * 6), buffer = new THREE.InstancedInterleavedBuffer(data, 6).setUsage(THREE.DynamicDrawUsage), geometry = new THREE.InstancedBufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); geometry.setIndex([0, 1, 2, 0, 2, 3]);
     geometry.setAttribute('centre', new THREE.InterleavedBufferAttribute(buffer, 4, 0)); geometry.setAttribute('look', new THREE.InterleavedBufferAttribute(buffer, 2, 4));
     const [vertexShader, fragmentShader] = files[STAR].split('//--'), stars = new THREE.Mesh(geometry, new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader, fragmentShader, transparent: true, depthWrite: false }));
-    stars.frustumCulled = false; stars.renderOrder = 20; world.add(stars);
+    stars.frustumCulled = false; stars.renderOrder = 20; world.add(stars); shared.prepare(stars).catch(() => {});
     let lit = 0;
     // every says how many seconds pass between two flashes, soft how much light stays in between.
     const star = (x, y, z, much, every, seed, soft) => {

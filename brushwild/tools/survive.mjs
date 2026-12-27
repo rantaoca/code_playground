@@ -60,8 +60,7 @@ const play = (page, scene) => page.evaluate(async (scene) => {
   const frozen = core.frozen; core.frozen = Infinity;
   for (let i = 0; i < 4000 && (i < 40 || core.get('world').pending); i++) { core.frame(now += 1); if (i % 4 === 0) await wait(); }
   core.drawing = true;
-  const { spark } = core.shared;
-  for (let i = 0; i < 3; i++) { core.frame(now += 1); while (spark.sorting || spark.sortTimeoutId !== undefined) await new Promise((r) => { setTimeout(r, 2); }); }
+  for (let i = 0; i < 3; i++) { core.frame(now += 1); while (core.shared.sorting()) await new Promise((r) => { setTimeout(r, 2); }); }
   core.frame(now += 1); core.frozen = frozen;
   return { held: state.hands.left?.kind ?? 'nothing', doing: core.shared.doing?.what, health: Math.round(p.health), water: Math.round(p.water), animals: animals.list.length };
 }, scene);

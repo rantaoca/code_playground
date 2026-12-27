@@ -7,8 +7,8 @@ A first-person island survival game, painted with Gaussian splats. `PLAN.md` hol
 - `node brushwild/dev.mjs` runs the game with live editing, on this computer only.
 - `node brushwild/tools/run.mjs test|shots|bot|perf|live|serve` runs the checks. Pictures go to `.out/`, which git ignores.
 - `?seed=` picks the island, `?debug` shows the numbers, `?quality=1` to `9` holds a quality level, `?test=perf` is the speed test for a real phone, `?test=zoo` shows every kind of animal, `?test=charge` sends one running at you, and `?test=rhythm` plays any attack pattern at any tempo. `?debug` also shows how many milliseconds early or late each parry and dodge was.
-- `shots --only island`, `--only animals` or `--only fight` takes a part of the pictures, and `--only twenty,moods` takes some by name.
-- `bot --only fight` or `--only walk`, and `--only touch`, `keys` or `pad`. `perf --only load`, `walk`, `animals`, `fight` or `memory`, or `speed` for the first four. Run the speed parts on their own: other work changes their result.
+- `shots --only island`, `--only animals`, `--only fight` or `--only survive` takes a part of the pictures, and `--only twenty,eating` takes some by name.
+- `bot --only stay` plays 20 minutes on four islands with random reloads. `bot --only fight` or `--only walk`, and `--only touch`, `keys` or `pad`, use real presses. `perf --only load`, `walk`, `things`, `animals`, `fight` or `memory`, or `speed` for the first five. Run the speed parts on their own: other work changes their result.
 
 ## Structure
 
@@ -27,6 +27,8 @@ A first-person island survival game, painted with Gaussian splats. `PLAN.md` hol
 - **Our own level of detail, not Spark's.** Each stroke fades in at a distance fixed by its place in the list, so it depends only on where you stand, and nothing pops. `PLAN.md` has the comparison. The distance shrinks or grows slowly to stay in the splat budget, counted for the busiest direction, so turning around changes nothing.
 - **Strokes, not dots.** A stroke is 3 to 10 stretched splats. Big washes come first, so far away you see the same painting with fewer strokes.
 - **Hands and animals are solid discs with ink outlines** (`src/look/figures.js`), drawn with depth so splats can pass in front of them. Light and depth come from the limb a disc belongs to, not from the disc, or neighbouring discs disagree and edges turn ragged. The ink line is found in the finished picture of all figures, so it is equally thick around everything. Far away it takes the animal's own colour, or a small animal would be all line.
+- **Splats are sorted only when their order can change:** when you move or others are chosen. Turning around doesn't change how far away they are, so then four times a second is enough. Sorting is the costliest part of a picture.
+- **New figures are sent to the graphics card early,** one per picture and without drawing a disc of them. Otherwise the first coconut you see makes the game stutter.
 - **The ground lies a little deeper than it looks.** A splat has one depth, that of its middle, so wide strokes of ground would cover feet. The shader pushes land away from you along the line of sight and enlarges it to match, which looks the same.
 - **`.spz` models can be plants:** use a path such as `models/tree.spz` as the `kind` in `data/zones/`.
 
@@ -55,6 +57,29 @@ A first-person island survival game, painted with Gaussian splats. `PLAN.md` hol
 - **The grass between you and the animal lies down,** and strokes close to your eyes fade, because on a phone they hid its face.
 - **Marks and bars are drawn after the paper, all in one call** (`src/look/marks.js`), so they stay sharp at every quality level.
 - **The practice is the first real fight.** Time stands still at each warning until you press the right thing. It can be skipped, and the pause menu lists the controls.
+
+## Survival
+
+- **The left hand is `state.hands.left`: null or one thing,** `{ kind, of }`. Every rule about it is a plain function in `src/survive/rules.js`, so the tests can try any order of actions.
+- **Foods are data** (`data/foods.json`): shape, colours, how it is held, what it heals, and the moments of eating it. Leather, meat and bait are in `data/things.json`. A new food needs a line there and a plant that carries it, no code. The same list of simple limbs draws a thing in your hand, on the ground and on its plant.
+- **Each movement of the hands is a list of moments in time** (`src/player/doing.js`), and the rules, sounds and splashes follow the same clock. `core.on('did')` tells all of them, by the names in the data.
+- **A dropped thing gets its resting place at once** (`src/survive/ground.js`), from the shape of the land. Nothing rolls, sinks or is simulated, so it lies in the same place after a reload.
+- **A small star of light marks ripe food and dropped things,** never orange. Coconuts hang low, on young palms, because fruit in tall crowns can't be reached or seen on a phone.
+- **Low health and thirst show at the edges of the picture:** torn paper for hits, cracked earth when you are dry.
+
+## Bait and flight
+
+- **Which food lures an animal is one line in its file** (`"bait"`), and `"flees"` in its fight says below which share of its health it breaks off. `src/animals/lure.js` and `flee.js` do the rest for every kind.
+- **The bait leads, not the animal:** one bait calls one animal, and whoever is called keeps it until it has eaten, is attacked or can't get there. So two never crowd around one bait.
+- **Animals find their way before they set off** (`way.js`), a few cells in each step, so they never get stuck and the picture never waits.
+- **An animal on the run can't be hit** until it stops. It is a little faster than you, so there is a reason to follow the trail.
+- **Trails are kept with the animal,** as points, and painted from them (`trail.js`). They fade once you have found it.
+
+## Saving
+
+- **A save is the seed and what has changed** (`src/save.js`), under 9,000 letters, for the last three islands. No drawing or shape is saved.
+- **Nothing in a save is trusted.** Each value is checked by itself, so a damaged one costs only itself. A save that can't be used is set aside under another name, and the game starts anew.
+- **A reload always leads to the first screen, never into a fight.** Dying is saved too, so reloading saves nobody.
 
 ## Sound
 

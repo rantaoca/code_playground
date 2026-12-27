@@ -86,7 +86,7 @@ export class Painter {
   }
 
   addGroup({ x, z, radius, reach = 1e4, margin = 0 }) {
-    const group = { x, z, radius, reach, margin, copies: [], patches: [] };
+    const group = { x, z, radius, reach, margin, copies: [], patches: [], y: 0, wide: 0 }; // wide: from (x, y, z) to the end of its furthest copy
     this.groups.add(group);
     return group;
   }
@@ -98,6 +98,8 @@ export class Painter {
     this.copyRadius[id] = patch.radius * size;
     this.copyPatch[id] = patch;
     this.copyFaces[id] = faces;
+    if (!group.copies.length) group.y = y;
+    group.wide = Math.max(group.wide, Math.hypot(x - group.x, y - group.y, z - group.z) + patch.radius * size);
     group.copies.push(id);
     this.dirtyCopies[0] = Math.min(this.dirtyCopies[0], id);
     this.dirtyCopies[1] = Math.max(this.dirtyCopies[1], id);
@@ -105,13 +107,13 @@ export class Painter {
   }
 
   // Lets the copies of a group fade away like something in the distance: 1 is as they were made, 0 is gone.
+  // The shader reads it from the copies, so nothing has to be chosen again.
   fadeGroup(group, share) {
     group.full ??= group.copies.map((id) => this.copyData[id * COPY_FLOATS + 6]);
     group.copies.forEach((id, i) => {
       this.copyData[id * COPY_FLOATS + 6] = group.full[i] * share;
       this.dirtyCopies[0] = Math.min(this.dirtyCopies[0], id); this.dirtyCopies[1] = Math.max(this.dirtyCopies[1], id);
     });
-    this.changed = true;
   }
 
   removeGroup(group) {
@@ -206,6 +208,10 @@ export class Painter {
     for (const group of this.groups) {
       const gx = group.x - x, gz = group.z - z, flat = Math.sqrt(gx * gx + gz * gz);
       if (flat - group.radius > group.reach * detail) continue;
+      // A whole group beyond the edges of the view: none of its copies could pass the test below.
+      const gy = group.y - y, beyond = group.wide + (Math.sqrt(flat * flat + gy * gy) + group.wide) * (spare + group.margin);
+      if (gx * P[0] + gy * P[1] + gz * P[2] < -beyond || gx * P[3] + gy * P[4] + gz * P[5] < -beyond
+        || gx * P[6] + gy * P[7] + gz * P[8] < -beyond || gx * P[9] + gy * P[10] + gz * P[11] < -beyond) continue;
       for (const id of group.copies) {
         const patch = this.copyPatch[id];
         if (patch.waiting > 0 || this.hidden(id, x, z)) continue;

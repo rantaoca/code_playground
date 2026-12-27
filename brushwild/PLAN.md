@@ -94,10 +94,16 @@ From step 3:
 - A fight in tall grass costs the main thread about 1 ms, or 3.5 ms with drawing calls, on the slowed processor. Single pictures reach about 30 ms.
 - On a phone, a large boar's head fills the screen at the moment of a strike. Marks there have to be placed by where the eyes are, not by the middle of the head.
 
-Step 4, in progress (this list goes when the step is done):
+From step 4:
 
-- Done: the left hand, picking up and dropping, the coconut, eating, cutting bait, thirst, drinking, waking with half health, leather and meat, the lure, breaking off with a trail, saving, sounds.
-- Open: the long bot, looking at all `shots`, `perf`, docs, the card's screenshot.
+- To add a food: copy the coconut in `data/foods.json`, and give a plant in the zone's file `"food": "its name"` with the spots its fruit hangs at (see `lowpalm` in `src/world/plants.js`). Its eating moments (`moves`) are heard by name, so `"bite"` needs an instrument called `bite`. Food effects have no code yet.
+- To add an animal that needs bait: `"bait": "a food"` in its file, moves called `scent` and `eat`, and `"flees"` in its fight. An animal that runs as soon as it notices you can call `me.flee()` from its behaviour. The painted trail has prints for hoofs only.
+- `core.get('things')` gives `lay(thing, from, yaw)`, `plants`, `grown(id)`, `near` and `nameOf(thing)`. `state.hands.left` is what you hold. `core.on('did', ({ what, thing }) => …)` hears every small moment.
+- To save something new: add it to `pack()` and `unpack()` in `src/save.js`, and call `core.emit('changed')` when it changes. The ending needs counts of drinking and of putting things down: those aren't kept yet.
+- The test helper `life()` in `tests/life.mjs` gives you a real island with animals and without a browser, about 200 times faster than real time.
+- `tools/stay.mjs` holds the tester that stays alive. Its player can be taught the quest in step 5.
+- The checks' speed changes by up to 1.5 ms from one hour to the next. To judge a change, run the same `perf` part on the old and the new code in turns: `git archive` puts an old version in another folder.
+- Seen from 15 m on an upright phone, a coconut is only a few pixels wide. Its star of light is what you notice.
 
 ## Decisions
 
@@ -125,6 +131,14 @@ Step 4, in progress (this list goes when the step is done):
 - Step 3: M mutes on a keyboard. A controller mutes with Y in the pause menu, and Y skips the practice.
 - Asked for by the user: food can be made into bait. The design is in “Bait”, under “Survival and hands”. Calls made by the lead: only the four temple animals have a bait, since the temple never asks for the others. Dropping bait is how you lay it, so there is one new button and not two. Each bait’s food grows in its animal’s own zone, so a half-finished island always works.
 - Drafts of the seven other animals and of the jungle, marsh and volcano were started early at the user’s request, then paused by the user. They are unfinished, unchecked and outside this repo. The lead hands each one over at its step, if it is good enough. Until then, build in the planned order and don’t look for them.
+- Step 4: eating starts with a press, not by holding the button for a moment. On a phone, holding that same button drops what you hold, and the 2 to 3 seconds of eating are already a risk. The same button or a dodge breaks it off, and nothing is lost.
+- Step 4: attack and parry don't work while both hands are busy. Dodging does, so you are never helpless.
+- Step 4: coconuts hang on low, young palms. The tall palms keep theirs, too high to reach.
+- Step 4: a boar breaks off in the instant a blow takes it below half health, not at the end of the opening. It runs a little faster than you, and can't be hit until it stops.
+- Step 4: after eating, a boar stays unafraid for about a minute. Hit it in that time and it won't run at all.
+- Step 4: bait on water or a cliff calls nobody, and the game says “No animal can get to it there.” It doesn't say anything about which animal.
+- Step 4: the last three islands are saved. “A different island” asks a second time if you have begun one.
+- Step 4: dying while the page closes counts too. You wake on the beach, as you would have.
 
 ## Problems left open
 

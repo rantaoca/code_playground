@@ -72,7 +72,7 @@ export const playTo = (page, moment) => page.evaluate(async (moment) => {
   const { spark } = core.shared, soft = core.state.mode;
   core.drawing = true;
   const frozen = core.frozen; core.frozen = Infinity; core.past.n ||= 1;
-  for (let i = 0; i < 3; i++) { core.frame(now += 1); while (spark.sorting || spark.sortTimeoutId !== undefined) await new Promise((r) => { setTimeout(r, 2); }); }
+  for (let i = 0; i < 3; i++) { core.frame(now += 1); while (core.shared.sorting()) await new Promise((r) => { setTimeout(r, 2); }); }
   core.frame(now += 1);
   core.frozen = frozen;
   return { mode: soft, phase: f()?.phase, far: f()?.far?.toFixed(2), health: p.health, foe: me.state.health, balance: me.state.balance, splats: spark.activeSplats };

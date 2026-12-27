@@ -7,11 +7,18 @@ import { FULL } from '../player/moves.js';
 
 export const WATER = 100;
 
+const baits = new WeakMap(); // a food's data -> its bait, put together once, since this is asked for every picture
+
 // Everything there is to know about a thing: its name, shape, and how it is held and lies.
 export function about(thing, { foods, things }) {
   if (!thing) return null;
   if (thing.kind === 'food') return foods[thing.of] ?? null;
-  if (thing.kind === 'bait') { const food = foods[thing.of]; return food ? { ...things.bait, name: `${food.name} bait`, colours: food.colours, shape: food.bait } : null; }
+  if (thing.kind === 'bait') {
+    const food = foods[thing.of];
+    if (!food) return null;
+    if (baits.get(food)?.from !== things.bait) baits.set(food, { ...things.bait, name: `${food.name} bait`, colours: food.colours, shape: food.bait, from: things.bait });
+    return baits.get(food);
+  }
   return things[thing.kind] ?? null;
 }
 

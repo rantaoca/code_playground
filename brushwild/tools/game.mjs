@@ -32,7 +32,7 @@ export const settle = (page, { draw = 3 } = {}) => page.evaluate(async (draw) =>
   const { spark } = core.shared;
   for (let i = 0; i < draw; i++) {
     core.frame(now += 16.7);
-    while (spark.sorting || spark.sortTimeoutId !== undefined) await wait(2);
+    while (core.shared.sorting()) await wait(2);
   }
   core.frame(now += 16.7);
   return { active: spark.activeSplats, asked: painter().object.numSplats, held: painter().splatsHeld };

@@ -90,7 +90,7 @@ export default {
     // What the left hand holds. Each kind is made once, when it is needed first.
     const book = () => ({ foods: files['data/foods.json'], things: files['data/things.json'] }), made = new Map(), none = new THREE.Matrix4().makeScale(0, 0, 0);
     const figureOf = (thing, facts) => {
-      const key = `${thing.kind}/${thing.of}`;
+      const key = facts === book().things[thing.kind] ? thing.kind : `${thing.kind}/${thing.of}`; // leather is leather, whoever left it
       if (made.has(key)) return made.get(key);
       const shape = new FigureShape();
       [facts.shape, facts.open, facts.lid, facts.bite].forEach((parts, bone) => { if (parts) addThing(shape, bone, parts, facts.colours); });
@@ -103,7 +103,8 @@ export default {
     const water = new Figure(drops, PARTS, shaders); water.sun.copy(figure.sun); water.object.visible = false; figures.add(water.object);
     // The things of this island are made now, so nothing stutters later.
     const plan = core.get('things');
-    if (plan) for (const of of new Set(plan.plants.map((plant) => plant.of))) for (const kind of ['food', 'bait']) figureOf({ kind, of }, about({ kind, of }, book()));
+    const soon = [...new Set(plan?.plants.map((plant) => plant.of))].flatMap((of) => [{ kind: 'food', of }, { kind: 'bait', of }]).concat(plan ? Object.keys(book().things).filter((kind) => kind !== 'bait').map((kind) => ({ kind, of: '' })) : []);
+    for (const thing of soon) figureOf(thing, about(thing, book()));
     const doing = makeDoing(), middle = vec(), target = vec(), rest = { spread: 0, low: 0, back: 0 }, inverse = new THREE.Matrix4();
     let holding = null, heldFor = 0;
 

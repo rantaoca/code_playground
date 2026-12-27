@@ -58,6 +58,34 @@ export class FigureShape {
     return this;
   }
 
+  // A thin strand from a to b that ends in a point, such as a hair. It has the light and depth of a limb, but needs only a
+  // few long discs: some face `up`, away from what it lies on, and some sideways, so that it shows at the edges too.
+  strand(bone, a, b, r, colour, { up = [0, 1, 0], flat = 0.6, pieces = 5 } = {}) {
+    const from = new THREE.Vector3().fromArray(a), axis = new THREE.Vector3().fromArray(b).sub(from), long = axis.length();
+    axis.normalize();
+    const v = new THREE.Vector3().fromArray(up); v.addScaledVector(axis, -axis.dot(v)).normalize();
+    const u = new THREE.Vector3().crossVectors(v, axis), id = this.limbs.length / 16, along = [axis.x, axis.y, axis.z];
+    this.limbs.push(...a, r, ...along, long, v.x, v.y, v.z, flat, 0, 0, 1, 0);
+    for (let i = 0; i < pieces; i++) {
+      const s = (i + 0.5) / pieces, x = from.x + axis.x * long * s, y = from.y + axis.y * long * s, z = from.z + axis.z * long * s, wide = r * (1 - s) + 0.0002, half = long / pieces * 0.95;
+      // On its surface, not inside: there every point knows which way it faces.
+      const top = wide * flat, side = i % 4 < 2 ? wide : -wide;
+      this.disc(bone, x + v.x * top, y + v.y * top, z + v.z * top, v.x, v.y, v.z, half, colour, { along, across: wide * 1.1, limb: id });
+      if (i % 2) this.disc(bone, x + u.x * side, y + u.y * side, z + u.z * side, u.x * Math.sign(side), u.y * Math.sign(side), u.z * Math.sign(side), half * 1.6, colour, { along, across: top, limb: id });
+    }
+    return this;
+  }
+
+  // The same thing again on the next bones, so that `times` of them can be drawn at once. Call it when bone 0 is complete.
+  repeat(times) {
+    const discs = [...this.discs], { limbs } = this, each = limbs.length / 16, one = [...limbs];
+    for (let bone = 1; bone < times; bone++) {
+      for (let i = 0; i < discs.length; i++) this.discs.push(i % 16 === 7 ? bone : i % 16 === 15 && discs[i] >= 0 ? discs[i] + each * bone : discs[i]);
+      for (const x of one) limbs.push(x);
+    }
+    return this;
+  }
+
   // One loose disc. `radius` is its size along the direction `along`, `across` its size the other way.
   disc(bone, x, y, z, nx, ny, nz, radius, colour, { along = [0, 0, 1], across = radius, limb = -1 } = {}) {
     this.discs.push(x, y, z, radius, nx, ny, nz, bone, along[0], along[1], along[2], across, colour[0], colour[1], colour[2], limb);
@@ -84,6 +112,7 @@ export class Figure {
     });
     this.object = new THREE.Mesh(geometry, this.material);
     this.object.frustumCulled = false;
+    this.object.userData.fresh = true; // see Ink.draw
   }
 
   get discs() { return this.geometry.instanceCount; }
@@ -108,6 +137,7 @@ export class Ink {
     // Writes the depth of the figures too, so that splats can pass in front of them.
     Object.assign(this.mesh.material, { depthTest: true, depthWrite: true, depthFunc: THREE.AlwaysDepth });
     this.mesh.renderOrder = -5;
+    this.begun = false;
   }
 
   resize(width, height) { this.target.setSize(width, height); }
@@ -115,13 +145,25 @@ export class Ink {
   // Call before drawing the world. w and h are the part of the buffer in use.
   draw(renderer, camera, w, h) {
     this.mesh.visible = this.scene.children.some((figure) => figure.visible);
-    if (!this.mesh.visible) return;
+    // The first time a figure is drawn, its discs and shader are sent to the graphics card, and the picture is late. So
+    // that happens early, with none of its discs drawn: all of them in the very first picture, which nobody plays yet,
+    // and later one new figure in each picture.
+    const early = [], most = this.begun ? 1 : 1e9;
+    this.begun = true;
+    for (const figure of /** @type {any[]} */ (this.scene.children)) {
+      const { userData, geometry } = figure;
+      if (!userData.fresh || (early.length >= most && !figure.visible)) continue;
+      userData.fresh = false;
+      if (!figure.visible) { early.push([figure, geometry.instanceCount]); geometry.instanceCount = 0; figure.visible = true; }
+    }
+    if (!this.mesh.visible && !early.length) return;
     const { target } = this, u = this.mesh.material.uniforms;
     target.viewport.set(0, 0, w, h);
     target.scissor.set(0, 0, w, h);
     renderer.setRenderTarget(target);
     renderer.clear(true, true, false);
     renderer.render(this.scene, camera);
+    for (const [figure, count] of early) { figure.visible = false; figure.geometry.instanceCount = count; }
     u.part.value.set(w / target.width, h / target.height);
     u.texel.value.set(1 / target.width, 1 / target.height);
     u.planes.value.set(camera.near, camera.far);

@@ -1,19 +1,19 @@
 // Checks the phone budgets that a computer without a graphics card can check: work on the main thread with the processor
 // slowed 4 times, splats, memory, download and load time. It says nothing about real frame rates.
-// Options: --only load, walk, animals, fight or memory, or speed for the first four. Each takes about a minute or less.
+// Options: --only load, walk, things, animals, fight or memory, or speed for the first five. Each takes about a minute or less.
 import { COMPUTER, launch, PHONE, PHONE_SIDE } from './browser.mjs';
 import { stage } from './fight.mjs';
 import { openGame, place, settle, startServer } from './game.mjs';
 import { VIEWS } from './shots.mjs';
 
 const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
-const LIMITS = { work: 8, splats: 500000, memory: 400e6, download: 10e6, load: 10000 };
+const LIMITS = { work: 8, things: 0.5, splats: 500000, memory: 400e6, download: 10e6, load: 10000 };
 
 // The software renderer is slow per pixel. Our own work and the number of splats don't depend on the pixels.
 const fewPixels = (page) => page.evaluate(() => { const { quality } = /** @type {any} */ (window).brushwild.shared; quality.levels = quality.levels.map((l) => ({ ...l, scale: 0.12 })); });
 
 export async function perf({ options }) {
-  const SPEED = ['load', 'walk', 'animals', 'fight'], only = (options.only ? String(options.only).split(',') : ['speed', 'memory']).flatMap((name) => (name === 'speed' ? SPEED : [name]));
+  const SPEED = ['load', 'walk', 'things', 'animals', 'fight'], only = (options.only ? String(options.only).split(',') : ['speed', 'memory']).flatMap((name) => (name === 'speed' ? SPEED : [name]));
   for (const name of only) if (name !== 'memory' && !SPEED.includes(name)) throw new Error(`perf --only doesn't know ${name}. It takes speed, memory, ${SPEED.join(', ')}.`);
   const server = await startServer(), rows = [];
   let bad = 0;
@@ -86,6 +86,34 @@ export async function perf({ options }) {
         });
         row('  with drawing calls', calls, LIMITS.work, `${calls.toFixed(1)} ms on average, 40 frames while turning`);
 
+        await draw.context.close();
+      }
+
+      // What step 4 added: forty things lying around you, one of them bait, a trail, one in your hand, and thirst. Measured with and without, in turns.
+      if (only.includes('things')) {
+        const draw = await meadow(VIEWS.inland);
+        await draw.cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+        const cost = await draw.page.evaluate(async () => {
+          const c = /** @type {any} */ (window).brushwild, { state } = c, p = state.player, things = c.get('things'), animals = c.get('animals'), [me] = animals.list, mean = (l) => l.reduce((x, y) => x + y, 0) / l.length, { island } = c.shared.scene;
+          let now = c.lastTime;
+          c.setMode('play');
+          const { trail, flee } = me.state, lying = state.things.lying.splice(0);
+          const fill = (on) => {
+            state.things.lying.length = 0; state.hands.left = on ? { kind: 'food', of: 'coconut' } : null; p.water = on ? 12 : 100;
+            if (!on) { delete me.state.flee; delete me.state.trail; return; }
+            for (let i = 0; i < 40; i++) { const a = i * 2.4, r = 2 + i * 0.35, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r; things.lay({ kind: i ? ['food', 'leather', 'meat'][i % 3] : 'bait', of: i % 3 ? 'boar' : 'coconut' }, { x, z, y: island.floor(x, z) }, a, {}); }
+            me.state.trail = []; for (let i = 0; i < 25; i++) me.state.trail.push(p.x + 2 + i * 0.9, p.z + i * 1.2, 0.6);
+            me.state.flee = { stage: 'spent', t: 0, yaw: 0 };
+          };
+          const watch = async (pictures, drawing) => { const list = []; c.drawing = drawing; for (let i = 0; i < pictures; i++) { p.yaw += 0.02; c.frame(now += 16.7); list.push(c.work); await new Promise((r) => { setTimeout(r, drawing ? 25 : 2); }); } return mean(list); };
+          const got = { plain: [], drawn: [] };
+          for (let turn = 0; turn < 6; turn++) { const on = turn % 2; fill(Boolean(on)); await watch(60, false); await watch(4, true); (got.plain[on] ??= []).push(await watch(120, false)); (got.drawn[on] ??= []).push(await watch(16, true)); }
+          fill(false); state.things.lying.push(...lying); if (trail) Object.assign(me.state, { trail, flee });
+          return Object.fromEntries(Object.entries(got).map(([name, [without, withit]]) => [name, [mean(without), mean(withit)]]));
+        });
+        const { plain, drawn } = cost, text = ([without, withit]) => `${withit.toFixed(1)} ms with them, ${without.toFixed(1)} without`;
+        row('Things, a trail and thirst add', plain[1] - plain[0], LIMITS.things, text(plain));
+        row('  with drawing calls', drawn[1], LIMITS.work, text(drawn));
         await draw.context.close();
       }
 

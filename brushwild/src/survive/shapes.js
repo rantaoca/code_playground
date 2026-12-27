@@ -25,7 +25,7 @@ export function addThing(shape, bone, parts, colours, fine = 1) {
         // From one point of the egg to another further down.
         const at = (h, turn, out) => { const c = Math.sqrt(Math.max(0, 1 - h * h)); return [Math.cos(turn) * c * (wide + out), h * (high + out) + (part.y ?? 0), Math.sin(turn) * c * (wide + out)]; };
         const h = Math.max(-0.93, u - long / high);
-        shape.limb(bone, at(u, w, lift * 0.5), at(h, w + (random() - 0.5) * 0.35, lift), thick, 0, paint(names[i % names.length]), { detail: 0.8 * fine, caps: false, flat: 0.6, up: [Math.cos(w), u, Math.sin(w)] });
+        shape.strand(bone, at(u, w, lift * 0.5), at(h, w + (random() - 0.5) * 0.35, lift), thick, paint(names[i % names.length]), { up: [Math.cos(w), u, Math.sin(w)], pieces: fine < 1 ? 4 : 6 });
       }
     } else if (part.heap) {
       for (let i = 0; i < part.heap; i++) {
