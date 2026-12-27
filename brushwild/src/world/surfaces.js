@@ -3,7 +3,7 @@
 // temple's own directions. holes are [a0, a1, b0, b1]. half(b) is where a wall ends at the sides, below a stepped ceiling.
 import { clamp, hex, mix, mixColour, smooth } from '../lib/math.js';
 
-export const WOOD = ['#332a3f', '#5f4a52', '#94755f', '#c9a883', '#f0d9b4'].map(hex);
+export const WOOD = ['#332a3f', '#5f4a52', '#94755f', '#c9a883', '#f0d9b4'].map(hex), LINEN = ['#4a4560', '#8a8499', '#cfc4bb', '#f3e9d8', '#fffaf0'].map(hex);
 const norm = (a) => { const l = Math.hypot(...a) || 1; return a.map((x) => x / l); };
 
 // A stepped vault: the ceiling closes in from the walls, one ledge above the other.

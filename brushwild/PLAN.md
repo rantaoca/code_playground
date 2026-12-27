@@ -126,8 +126,8 @@ From step 5:
 
 From step 6 (being built; this list goes when it is finished):
 
-- Done: a faster start.
-- Open: `shots` in parts under 10 minutes, the open problems, the hunt, playing it through in pictures, settings, one place for each part of a zone and an animal, the two made-up tests, the guide, tidying, shorter notes, the quality bar in numbers.
+- Done: a faster start. `shots` in 13 instead of 25 minutes, no part over 6. A new command, `film`. The five open problems about water, cloth, writing and the altar.
+- Open: the hunt, playing it through in pictures, settings, one place for each part of a zone and an animal, the two made-up tests, the guide, tidying, shorter notes, the quality bar in numbers.
 
 ## Decisions
 

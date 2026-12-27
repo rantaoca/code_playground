@@ -114,8 +114,11 @@ body[data-using=touch] #prompt { left: auto; right: calc(20px + var(--right)); t
 body[data-using=touch] #prompt small { font-size: 13px; }
 /* Before writing on a door or wall it keeps to the bottom, out of the lines. */
 body #prompt.low, body[data-using=touch] #prompt.low { bottom: calc(16px + var(--bottom)); }
-/* While the map is raised, the button stands above it, or beside it on a wide screen. */
-body.reads #prompt, body.reads[data-using=touch] #prompt, body #prompt.holds, body[data-using=touch] #prompt.holds { bottom: calc(58% + var(--bottom)); }
+/* While the map is raised, the button stands above it, or beside it on a wide screen. Not while you copy it from the door. */
+body.reads #prompt:not(.holds), body.reads[data-using=touch] #prompt:not(.holds) { bottom: calc(58% + var(--bottom)); }
+body #prompt.holds, body[data-using=touch] #prompt.holds { bottom: calc(16px + var(--bottom)); min-height: 52px; }
+/* A line of text keeps off the writing too: above the button, or beside the door on a wide screen. */
+body.writes #say { top: auto; bottom: calc(78px + var(--bottom)); }
 /* What you make by holding it fills it from the left. */
 #prompt { overflow: hidden; }
 #prompt i { position: absolute; inset: 0; background: var(--ink); opacity: 0.22; transform: scaleX(0); transform-origin: left; }
@@ -189,8 +192,9 @@ body:has(#zoo.rhythm) #say, body:has(#zoo.charge) #say { display: none; }
   #pause label { grid-column: 2; }
   #pause label:last-of-type { border: 0; }
   #prompt, body[data-using=touch] #prompt { left: 50%; right: auto; transform: translateX(-50%); bottom: calc(16px + var(--bottom)); }
-  body.reads #prompt, body.reads[data-using=touch] #prompt, body #prompt.holds, body[data-using=touch] #prompt.holds { left: 64%; transform: none; bottom: 40%; }
+  body.reads #prompt:not(.holds), body.reads[data-using=touch] #prompt:not(.holds), body #prompt.holds, body[data-using=touch] #prompt.holds { left: 64%; transform: none; bottom: 40%; }
   #say { top: calc(76px + var(--top)); }
+  body.writes #say { left: auto; right: calc(18px + var(--right)); top: calc(76px + var(--top)); bottom: auto; transform: none; max-width: 26%; }
   #goal { top: calc(72px + var(--top)); font-size: 17px; }
   #read { top: calc(74px + var(--top)); font-size: 17px; line-height: 1.42; padding: 12px 18px; max-height: calc(100% - 84px - var(--top) - var(--bottom)); }
   #parry { bottom: calc(22px + var(--bottom)); }

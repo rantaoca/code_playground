@@ -78,7 +78,7 @@ function knifeShape(shape, bone) {
 // tucked in and low, so that your sleeve leaves the picture by the shortest way.
 const ELBOW = new THREE.Vector3(0.27, -0.44, 0.02), TUCKED = new THREE.Vector3(0.28, -0.54, -0.12), AHEAD = new THREE.Vector3(0.33, -0.6, -0.38); // ahead: when it cuts into a wall
 const PARTS = 9; // bones of a held thing. As many as src/survive/show.js has, so both share one shader.
-const WATER = { rim: hex('#f4fbfa'), sheen: hex('#c9e8ec'), deep: hex('#93cbd5') };
+const WATER = { skin: mixColour(SKIN, hex('#6fa9b0'), 0.42), pale: mixColour(SKIN, hex('#8ecdd6'), 0.74), deep: hex('#86c3cc'), sheen: hex('#d9f0f1'), light: hex('#ffffff') };
 
 export default {
   name: 'hands',
@@ -107,10 +107,13 @@ export default {
       one.figure.sun.copy(figure.sun); one.figure.object.visible = false; figures.add(one.figure.object); made.set(key, one);
       return one;
     };
-    // Water in your hands: a flat surface with a pale rim (bone 0), and a ripple that runs over it: a pale ring (1) with water in it (2).
-    const drops = new FigureShape(), lay = (bone, high, long, wide, colour, x = 0, z = 0) => drops.disc(bone, x, high, z, 0, 1, 0, long, colour, { across: wide });
-    lay(0, 0, 0.0525, 0.042, WATER.rim); lay(0, 0.0003, 0.0483, 0.0378, WATER.deep); lay(0, 0.0006, 0.0065, 0.017, WATER.sheen, -0.008, 0.026); lay(0, 0.0006, 0.004, 0.009, WATER.sheen, 0.012, -0.034);
-    lay(1, 0.0009, 0.045, 0.035, WATER.rim); lay(2, 0.0012, 0.045, 0.035, WATER.deep);
+    // Water in your hands (bone 0). The palms rise through its edge, so they give it its outline: wet skin, then shallow,
+    // then deep. Glints lie across it, and a ripple runs over it: a pale ring (1) with water in it (2).
+    const glints = /** @type {[number, number, number, number, number, number[]][]} */ ([[-0.017, 0.019, 0.013, 0.0022, 1.15, WATER.light], [-0.02, 0.009, 0.006, 0.0014, 0.9, WATER.light], [0.018, -0.024, 0.009, 0.0016, 1.25, WATER.sheen], [0.006, 0.03, 0.007, 0.0013, 1.5, WATER.sheen]]);
+    const drops = new FigureShape(), lay = (bone, high, long, wide, colour, x = 0, z = 0, way = [0, 0, 1]) => drops.disc(bone, x, high, z, 0, 1, 0, long, colour, { across: wide, along: way });
+    lay(0, 0, 0.05, 0.06, WATER.skin); lay(0, 0.0003, 0.046, 0.05, WATER.pale); lay(0, 0.0006, 0.038, 0.036, WATER.deep, 0, 0.001);
+    lay(1, 0.0009, 0.036, 0.031, WATER.sheen); lay(2, 0.0012, 0.036, 0.031, WATER.deep);
+    for (const [x, z, long, wide, turn, colour] of glints) lay(0, 0.0016, long, wide, colour, x, z, [Math.sin(turn), 0, Math.cos(turn)]);
     const water = new Figure(drops, PARTS, shaders); water.object.visible = false; figures.add(water.object);
     // The things of this island are made now, so nothing stutters later.
     const plan = core.get('things');
@@ -283,8 +286,8 @@ export default {
           const { both } = act; target.copy(arms[0].at); if (both) target.lerp(arms[1].at, 0.5);
           const { turn, roll } = both ? CUPPED : ONE_PALM, { water: full, ripple } = act, size = both ? 1 : 0.62, [surface, ring, inner] = water.bones;
           q2.copy(arms[0].now).multiply(q.setFromEuler(e.set(0, turn, roll - Math.PI, 'XYZ')).invert()); // how the bowl as a whole is tilted
-          v.set(0, mix(both ? 0.012 : 0.0175, 0.019, full), -0.08).applyQuaternion(q2).add(target);
-          surface.multiplyMatrices(camera.matrixWorld, m.compose(v, q2, one.set(size * mix(0.3, 1, full), 1, size * mix(0.45, 1, full))));
+          v.set(0, mix(both ? 0.004 : 0.013, both ? 0.0135 : 0.0165, full), -0.088).applyQuaternion(q2).add(target);
+          surface.multiplyMatrices(camera.matrixWorld, m.compose(v, q2, one.set(size, 1, size)));
           water.sun.set(0.4, 0.9, 0.2).applyQuaternion(q2).transformDirection(camera.matrixWorld); // always lit the same, or its colour would jump as it tilts
           (shared.cupped ??= vec()).setFromMatrixPosition(surface);
           if (ripple > 0 && ripple < 1) { const wide = mix(0.2, 1, ripple), thin = wide * mix(0.6, 0.985, ripple); ring.copy(surface).scale(v.set(wide, 1, wide)); inner.copy(surface).scale(v.set(thin, 1, thin)); } else { ring.copy(none); inner.copy(none); }

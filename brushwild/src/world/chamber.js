@@ -1,27 +1,21 @@
-// Paints what is loose or soft inside the temple: moss, roots, rubble, light in the dusty air, and the cloth over the
-// machine. Walls, floors and everything with an edge are solid (src/world/stones.js).
+// Paints what is loose inside the temple: moss, roots, rubble and light in the dusty air. Walls, floors and everything with
+// an edge are solid (src/world/stones.js).
 import { clamp, hex, mix, mixColour, smooth } from '../lib/math.js';
 import { WOOD, lightIn } from './surfaces.js';
 
-const LINEN = ['#4a4560', '#8a8499', '#cfc4bb', '#f3e9d8', '#fffaf0'].map(hex), METAL = ['#20263a', '#3f4c63', '#6f7f8e', '#aeb9bb', '#eef0e6'].map(hex);
 const shades = (ramp, k) => { const t = clamp(k / 1.2) * 4, i = Math.min(3, Math.floor(t)); return mixColour(ramp[i], ramp[i + 1], t - i); };
 const unit = (a) => { const l = Math.hypot(...a) || 1; return a.map((x) => x / l); };
 
 export function chamberSource(scene, tiers, quest) {
   const { inside, island } = scene, { spots } = inside, lights = new Map();
   const lightOf = (name) => { if (!lights.has(name)) lights.set(name, lightIn(inside, quest, name)); return lights.get(name); };
-  const pieces = inside.rooms.flatMap((space) => [{ space }, ...inside.solids.filter((one) => one.room === space.name && one.name === 'machine').map((solid) => ({ space, solid }))]).map((piece, i) => {
-    const { space, solid } = piece, at = solid ? [solid.u, solid.v, solid.y + solid.tall / 2] : [(space.u0 + space.u1) / 2, (space.v0 + space.v1) / 2, space.y0 + 2], { x, z } = inside.world(at[0], at[1]);
-    return { ...piece, at, i, j: 0, key: String(i), space: space.name, x, z, y: at[2] };
-  });
-
-  const list = pieces.map(({ key, i, j, x, y, z, space }) => ({ key, i, j, x, y, z, space })); // what goes to the workers and back
+  const list = inside.rooms.map((space, i) => ({ key: String(i), i, j: 0, space: space.name, ...inside.world((space.u0 + space.u1) / 2, (space.v0 + space.v1) / 2), y: space.y0 + 2 }));
   return {
     name: 'chamber', inner: true,
     // Only the rooms around you: world.js says which.
     tiers: tiers.map((tier) => ({ ...tier, keys: (x, z, radius, rooms) => (rooms ? list.filter((one) => rooms.has(one.space)) : []) })),
     paint(brush, tierAt, given) {
-      const tier = tiers[tierAt], piece = pieces[given.i], { at: O, space: name } = piece, { bright, colour, shafts, look, room } = lightOf(name), { random } = brush, detail = tierAt === 1;
+      const { space: name } = given, { bright, colour, shafts, look, room } = lightOf(name), { random } = brush, detail = tierAt === 1;
       const { temple } = island, space = inside.byName.get(name), stairs = space.kind === 'stairs';
       const vec = ([u, v, y]) => [temple.along.x * u + temple.front.x * v, y, temple.along.z * u + temple.front.z * v];
       const point = (p) => { const w = vec(p); return [w[0] - given.x, w[1] - given.y, w[2] - given.z]; };
@@ -36,8 +30,6 @@ export function chamberSource(scene, tiers, quest) {
       };
       const block = (p, a, n, long, wide, alpha = 1.75) => brush.block(...point(p), ...vec(a), ...vec(n), long, wide, alpha);
       const stroke = (p, a, n, long, wide, alpha = 1.2, bend = 0, droop = 0) => brush.stroke(...point(p), ...vec(a), ...vec(n), long, wide, alpha, bend, droop);
-
-      if (piece.solid) { cloth(piece.solid); return given; }
 
       // Everything loose: roots, moss, rubble, dust in the light.
       const { y0, tall } = room, W = room.u1;
@@ -80,27 +72,6 @@ export function chamberSource(scene, tiers, quest) {
         brush.colour(hex(look.glow)); brush.dab(...point([c[0] + Math.cos(w) * r, c[1] + Math.sin(w) * r, c[2]]), 0, 0, 1, 0.022, 0.8, 1);
       }
       return given;
-
-      // Something large under a dust sheet: folds hang from its edges, and a little metal shows below.
-      function cloth(one) {
-        const wide = (one.u1 - one.u0) / 2, deep = (one.v1 - one.v0) / 2, y = one.y, n = detail ? 74 : 40, high = one.tall;
-        const outline = (w) => { const c = Math.cos(w), s = Math.sin(w), k = (Math.abs(c) ** 5 + Math.abs(s) ** 5) ** -0.2; return [c * k * wide, s * k * deep]; };
-        const top = (u) => high * (0.86 + 0.14 * smooth(0.5, -0.4, u / wide)) - (u > wide * 0.45 ? 0.3 : 0); // higher on one side
-        const linen = (p, nn, more) => brush.colour(shades(LINEN, bright(...p, ...nn) * 0.66 + more)).shift(random.bell() * 0.02);
-        for (let i = 0; i < n; i++) {
-          const w = (i + random() * 0.4) / n * Math.PI * 2, [u, v] = outline(w), fold = Math.sin(w * 13 + Math.sin(w * 5) * 1.4), out = 1 + 0.045 * fold, h = top(u), nn = unit([Math.cos(w) + Math.cos(w + 1.57) * fold * 0.5, Math.sin(w) + Math.sin(w + 1.57) * fold * 0.5, 0.12]);
-          const rows = detail ? 2 : 3, hem = 0.2 + 0.09 * Math.sin(w * 4 + 1);
-          for (let r = 0; r < rows; r++) {
-            const t = (r + 0.5) / rows, flare = 1 + 0.07 * (1 - t), p = [one.u + u * out * flare, one.v + v * out * flare, y + mix(hem, h, t)];
-            linen(p, nn, fold * 0.17 - 0.1 * (1 - t) + (detail ? (random() < 0.5 ? 0.12 : -0.14) : 0)); stroke(p, [random.bell() * 0.05, random.bell() * 0.05, 1], nn, (h - hem) / rows * 1.35, detail ? 0.05 : wide * 0.26, detail ? 0.9 : 1.7, random.bell() * 0.03);
-          }
-          if (!detail) { const p = [one.u + u * 0.94, one.v + v * 0.94, y + 0.12]; brush.colour(shades(METAL, bright(...p, ...nn) * 0.8)); stroke(p, [-Math.sin(w), Math.cos(w), 0], nn, wide * 0.3, 0.26, 1.7); }
-        }
-        for (let i = 0, m = detail ? 46 : 34; i < m; i++) { // over the top, sagging between what stands below
-          const u = (random() * 2 - 1) * wide * 0.95, v = (random() * 2 - 1) * deep * 0.95, p = [one.u + u, one.v + v, y + top(u) - 0.05 * Math.sin(v * 4) ** 2 - 0.02], nn = unit([Math.sin(u * 3) * 0.25, Math.sin(v * 4) * 0.3, 1]);
-          linen(p, nn, detail ? random.bell() * 0.16 : 0.04); stroke(p, [1, random.bell() * 0.6, 0], nn, detail ? 0.6 : 1, detail ? 0.05 : 0.6, detail ? 0.8 : 1.7, random.bell() * 0.08);
-        }
-      }
     },
   };
 }

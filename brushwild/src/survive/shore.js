@@ -20,7 +20,7 @@ export function shoreFrom(scene, body, from, edge) {
     const x = pond.x + dx * r, z = pond.z + dz * r, far = span(x - from.x, z - from.z), n = Math.max(1, Math.ceil(far / STEP));
     if (far >= least || waterAt(island, pond.x + dx * (r - 0.7), pond.z + dz * (r - 0.7)) - island.floor(pond.x + dx * (r - 0.7), pond.z + dz * (r - 0.7)) < 0.03) continue;
     let y = island.floor(from.x, from.z), clear = true;
-    for (let i = 1; i <= n && clear; i++) { const a = from.x + (x - from.x) * i / n, b = from.z + (z - from.z) * i / n; if (i * STEP > 0.3 || i === n) clear = free(a, b, y); y = island.floor(a, b); }
+    for (let i = 1; i <= n && clear; i++) { const a = from.x + (x - from.x) * i / n, b = from.z + (z - from.z) * i / n; if (i * STEP > 0.5 || i === n) clear = free(a, b, y); y = island.floor(a, b); }
     if (clear) { least = far; best = { x, z }; }
   }
   return best;

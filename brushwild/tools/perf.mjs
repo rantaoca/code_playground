@@ -72,7 +72,7 @@ export async function perf({ options }) {
       // The same with drawing calls included. The software renderer runs in another process, so this is still our own work.
       const meadow = async (view) => {
         const game = await openGame(browser, server, 'seed=perf&quality=3', PHONE);
-        await fewPixels(game.page); await place(game.page, view); await settle(game.page, { draw: 2 });
+        await fewPixels(game.page); await place(game.page, view); await settle(game.page);
         return game;
       };
       if (only.includes('walk')) {
@@ -129,7 +129,7 @@ export async function perf({ options }) {
           for (let i = 0; i < 2000 && !boars.ready; i++) { c.frame(c.lastTime + 16.7); await new Promise((r) => { setTimeout(r, 5); }); }
           return animals.list.reduce((sum, me) => sum + me.figure.discs, 0);
         });
-        await settle(draw.page, { draw: 2 });
+        await settle(draw.page);
         await draw.cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
         const herd = await draw.page.evaluate(async () => {
           const c = /** @type {any} */ (window).brushwild, animals = c.get('animals'), mean = (l) => l.reduce((x, y) => x + y, 0) / l.length;
@@ -156,7 +156,7 @@ export async function perf({ options }) {
         await fewPixels(duel.page);
         await duel.page.locator('#start').tap(); // the sound starts with the first touch
         await stage(duel.page, { size: 1.5 });
-        await settle(duel.page, { draw: 2 });
+        await settle(duel.page);
         await duel.cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
         const fight = await duel.page.evaluate(async () => {
           const c = /** @type {any} */ (window).brushwild, fights = c.get('fight'), input = c.get('input'), done = new Set(), plain = [], drawn = [];
@@ -192,7 +192,7 @@ export async function perf({ options }) {
         await fewPixels(page);
         await page.evaluate(() => /** @type {any} */ (window).brushwild.get('jump').to('altar'));
         for (const [name, view, circles] of /** @type {[string, any, boolean][]} */ ([['Walking in the temple', INDOORS.hall, true], ['Looking out of its door', INDOORS['out of the door'], false], ['Looking in from outside', INDOORS['in from outside'], false]])) {
-          await placeIn(page, view); await settle(page, { draw: 2 }); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+          await placeIn(page, view); await settle(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
           const cost = await page.evaluate(async (circles) => {
             const c = /** @type {any} */ (window).brushwild, p = c.state.player, input = c.get('input'), mean = (l) => l.reduce((x, y) => x + y, 0) / l.length, { yaw } = p, from = { x: p.x, z: p.z }; let now = c.lastTime, walked = 0;
             c.use({ name: 'steer', order: 15, start: () => ({ step() { input.x = 0; input.z = circles ? 1 : 0; } }) });
@@ -226,7 +226,7 @@ export async function perf({ options }) {
           const counts = []; let most = 0, memory = null, held = 0;
           for (const view of ['start', 'grass', 'temple', ...Object.keys(INDOORS)]) {
             if (INDOORS[view]) await placeIn(page, INDOORS[view]); else { await page.evaluate(() => { /** @type {any} */ (window).brushwild.state.player.room = null; }); await place(page, VIEWS[view]); }
-            const { active } = await settle(page, { draw: 5 }); // jumping somewhere is sudden, so let the strokes settle to the limit first
+            const { active } = await settle(page); // jumping somewhere is sudden, so let the strokes settle to the limit first
             counts.push(`${view} ${Math.round(active / 1000)}`); most = Math.max(most, active);
             held = await page.evaluate(() => { const { painter } = /** @type {any} */ (window).brushwild.shared; return Math.max(painter.splatsHeld / painter.pages / 1024, painter.full ? 2 : 0); });
             const now = await page.evaluate(() => { /** @type {any} */ (window).gc?.(); return /** @type {any} */ (window).brushwild.shared.memory(); });

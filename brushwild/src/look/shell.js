@@ -32,7 +32,7 @@ export function marksOf({ data, size }) {
 
 // Painted stone with ink along its edges, from the shapes of src/world/stones.js. shaders: { stone, line }.
 // colours: { ramp, other, moss, mistColour, mistReach, painted, pixel }, the last four as uniforms that others keep up to date.
-export function stoneOf(shapes, marks, shaders, { ramp, other = ramp, moss, wood, green, ink, ...shared }) {
+export function stoneOf(shapes, marks, shaders, { ramp, other = ramp, moss, wood, linen, green, ink, ...shared }) {
   const V = (a) => new THREE.Vector3(...a), group = new THREE.Group(), all = { ...anywhere(), ...shared };
   const make = (part, sizes, text, uniforms, more) => {
     const g = new THREE.BufferGeometry(), [vertexShader, fragmentShader] = text.split('//--');
@@ -42,7 +42,7 @@ export function stoneOf(shapes, marks, shaders, { ramp, other = ramp, moss, wood
     mesh.frustumCulled = false; group.add(mesh);
     return mesh;
   };
-  make(shapes.faces, { position: 3, normal: 3, lit: 3, at: 2, cell: 4 }, shaders.stone, { strokes: { value: marks }, ramp: { value: ramp.map(V) }, other: { value: other.map(V) }, wood: { value: wood.map(V) }, mossDark: { value: V(green[0]) }, mossLight: { value: V(green[1]) }, moss: { value: moss } }, {}).renderOrder = -4;
+  make(shapes.faces, { position: 3, normal: 3, lit: 3, at: 2, cell: 4 }, shaders.stone, { strokes: { value: marks }, ramp: { value: ramp.map(V) }, other: { value: other.map(V) }, wood: { value: wood.map(V) }, linen: { value: linen.map(V) }, mossDark: { value: V(green[0]) }, mossLight: { value: V(green[1]) }, moss: { value: moss } }, {}).renderOrder = -4;
   make(shapes.lines, { position: 3, other: 3, side: 3 }, shaders.line, { ink: { value: V(ink) } }, { transparent: true, depthWrite: false, side: THREE.DoubleSide }).renderOrder = -3;
   return group;
 }

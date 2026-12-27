@@ -16,13 +16,12 @@ export async function doorway(page, size, say) {
     for (const one of [...core.get('animals').list]) core.get('animals').remove(one);
     let now = core.lastTime, last = null, n = 0, ahead = 0; const steps = [];
     core.use({ name: 'steer', order: 15, start: () => ({ step() { input.x = 0; input.z = ahead; } }) });
-    // Draws the moment until everything has loaded and the order of the splats is final.
+    // Draws the moment once everything has loaded.
     const still = async () => {
       core.frozen = Infinity;
       for (let i = 0; i < 3000 && (i < 4 || core.get('world').pending || !core.get('scenery').ready); i++) { core.frame(now += 0.1); if (i % 4 === 3) await wait(); }
-      core.drawing = true;
-      for (let i = 0; i < 2; i++) { core.frame(now += 0.1); while (shared.sorting()) await wait(); }
-      core.frame(now += 0.1); core.frozen = 0;
+      await /** @type {any} */ (window).brushwildPaint(0.1);
+      now = core.lastTime; core.frozen = 0;
     };
     const run = (count) => { core.drawing = false; for (let i = 0; i < count; i++) core.frame(now = Math.max(now, core.lastTime) + dt); };
     const take = async (what, fresh = false) => {

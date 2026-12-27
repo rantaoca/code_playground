@@ -13,10 +13,15 @@ export const launch = () => chromium.launch({
     '--enable-precise-memory-info', '--js-flags=--expose-gc'],
 });
 
+// How many pages may be open at once. The others wait. Too many drawing at the same time only slow each other down.
+const turns = { most: Infinity, open: 0, waiting: /** @type {(() => void)[]} */ ([]) };
+export const limitPages = (most) => { turns.most = most; };
+
 // A page that also records its errors, its requests, and anything it asks for outside its own server.
 export async function openPage(browser, url, options = COMPUTER, { pad = false, before } = {}) {
-  const context = await browser.newContext(options);
-  const page = await context.newPage();
+  if (turns.open >= turns.most) await new Promise((go) => { turns.waiting.push(() => go(null)); }); else turns.open++;
+  const context = await browser.newContext(options), page = await context.newPage();
+  context.on('close', () => { const next = turns.waiting.shift(); if (next) next(); else turns.open--; });
   const log = { errors: [], requests: [], outside: [], bytes: 0 };
   const own = new URL(url).origin;
   page.on('pageerror', (e) => log.errors.push(String(e)));

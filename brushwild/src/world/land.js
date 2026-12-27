@@ -82,6 +82,7 @@ export function landSource(scene, tiers) {
           else if (random() < 0.12 && d > 5) tone = mixColour(tone, c.shell, 0.6);
         }
         if (p < 1.2) tone = mixColour(tone, c.earthShade, 0.55);
+        if (p < 0.15) tone = mixColour(tone, mixColour(c.pond, c.pondDeep, 0.4), 0.85 * smooth(0.15, -0.35, p)); // under water, or dirt shows between its strokes
         tone = mixColour(tone, c.shadow, dark * 0.5);
         brush.colour(tone).shift(light * 0.55 + random.bell() * 0.02, random.bell() * 0.012);
         if (size < 0.7 && random() < 0.2) { // Pebbles and specks near your feet.

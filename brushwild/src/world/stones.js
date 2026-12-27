@@ -4,7 +4,7 @@
 import { clamp, mix, smooth } from '../lib/math.js';
 import { lightIn, surfacesOf, vault } from './surfaces.js';
 
-const STONE = 0, WOOD = 1, ROUND = 2;
+const STONE = 0, WOOD = 1, ROUND = 2, CLOTH = 3;
 const BLOCK = { floor: [1.7, 1.25], ceiling: [2.2, 0.9], under: [2.2, 0.9], riser: [2.2, 0.6], wall: [1.55, 0.72] };
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], add = (a, b, k) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
@@ -67,6 +67,38 @@ class Stones {
     const n = 16, cell = [r * 6.283 / 3, drum, this.seeds++ % 97, ROUND], rows = Math.max(1, Math.round((y1 - y0) / 0.5)), ids = [];
     for (let j = 0; j <= rows; j++) for (let i = 0; i <= n; i++) { const w = i / n * Math.PI * 2, way = [Math.cos(w), Math.sin(w), 0], y = mix(y0, y1, j / rows); ids.push(this.corner([u + way[0] * r, v + way[1] * r, y], way, [w * r, y - y0], cell)); }
     for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i; this.four(ids[a], ids[a + 1], ids[a + n + 2], ids[a + n + 1], this.temple.hand < 0); }
+  }
+  // A dust sheet over something large: it falls over the edges in folds, and one side of it stands higher.
+  cloth(one) {
+    const cu = (one.u0 + one.u1) / 2, cv = (one.v0 + one.v1) / 2, wide = (one.u1 - one.u0) / 2, deep = (one.v1 - one.v0) / 2, n = 132, side = 8, over = 6, cell = [1, 1, this.seeds++ % 97, CLOTH];
+    const outline = (w) => { const c = Math.cos(w), s = Math.sin(w), k = (Math.abs(c) ** 5 + Math.abs(s) ** 5) ** -0.2; return [c * k * wide, s * k * deep]; };
+    const top = (u, v) => one.tall * (0.86 + 0.14 * smooth(0.5, -0.4, u / wide)) - 0.3 * smooth(0.34, 0.62, u / wide) - 0.05 * Math.sin(v * 4 + u) ** 2;
+    const fold = (w) => Math.sin(w * 13 + Math.sin(w * 5) * 1.4), hem = (w) => 0.17 + 0.07 * Math.sin(w * 4 + 1);
+    // t: 0 at the hem, 1 at the edge above, 2 in the middle of the top.
+    const spot = (w, t) => {
+      const [u, v] = outline(w), k = t < 1 ? 1 + 0.08 * (1 - t) + 0.06 * fold(w) * (0.25 + 0.75 * (1 - t)) - 0.05 * smooth(0.82, 1, t) : (2 - t) * (0.95 + 0.015 * fold(w)), a = u * k, b = v * k;
+      return [cu + a, cv + b, one.y + (t < 1 ? mix(hem(w), top(a, b) - 0.05, t) + 0.05 * smooth(0.8, 1, t) : top(a, b))];
+    };
+    const facing = (w, t) => {
+      if (t > 1.99) return [0, 0, 1];
+      const less = (a, b) => a.map((x, i) => x - b[i]), c = cross(less(spot(w + 0.01, t), spot(w - 0.01, t)), less(spot(w, Math.min(2, t + 0.02)), spot(w, Math.max(0, t - 0.02)))), l = Math.hypot(...c) || 1;
+      return c.map((x) => x / l);
+    };
+    const ids = [];
+    for (let j = 0; j <= side + over; j++) for (let i = 0; i <= n; i++) {
+      const w = i / n * Math.PI * 2, t = j <= side ? j / side : 1 + (j - side) / over, p = spot(w, t), face = facing(w, t), [k] = this.light(p, face);
+      ids.push(this.corner(p, face, t <= 1 ? [w * 1.6, t * one.tall] : [w * 1.6, one.tall + (t - 1) * deep], cell, k * -0.34 + 0.04 + (t <= 1 ? 0.2 * fold(w) * (1 - 0.55 * t) - 0.08 * (1 - t) : 0)));
+    }
+    for (let j = 0; j < side + over; j++) for (let i = 0; i < n; i++) {
+      const a = j * (n + 1) + i, flip = this.temple.hand < 0;
+      if (j < side + over - 1) this.four(ids[a], ids[a + 1], ids[a + n + 2], ids[a + n + 1], flip); else this.index.push(ids[a], ids[a + (flip ? n + 1 : 1)], ids[a + (flip ? 1 : n + 1)]); // they meet in the middle
+    }
+    // Ink along the hem, and in the deepest folds.
+    for (let i = 0; i < n; i++) {
+      const w = i / n * Math.PI * 2, step = Math.PI * 2 / n;
+      this.line(spot(w, 0), spot(w + step, 0), 0.8, 0.014);
+      if (fold(w) < fold(w - step) && fold(w) <= fold(w + step)) for (let t = 0; t < 0.75; t += 0.125) this.line(spot(w, t), spot(w, t + 0.125), 0.8 * (1 - t), 0.012);
+    }
   }
   finish() {
     const F = (list) => new Float32Array(list), I = (list) => new Uint32Array(list);
@@ -163,8 +195,8 @@ function room(temple, inside, quest, name) {
       const wood = { kind: WOOD, block: [3, 0.26], ink: 0.8 };
       box(W, D, tall - 0.09, tall, wood); box(W * 0.86, D * 0.94, 0.2, 0.26, { ...wood, skip: 'u' });
       for (const a of [-1, 1]) for (const b of [-1, 1]) stones.box(u + a * W * 0.82 - 0.055, u + a * W * 0.82 + 0.055, v + b * D * 0.9 - 0.055, v + b * D * 0.9 + 0.055, y, y + tall - 0.09, { ...wood, block: [3, 0.7], skip: 'ut' });
-    } else { // under the cloth
-      const inset = 0.2; box(W - inset, D - inset * 0.7, 0, tall * 0.74, { skip: 'u', ink: 0, more: -0.1 });
+    } else { // a little of what is under the cloth shows below it
+      box(W - 0.12, D - 0.1, 0, 0.4, { skip: 'ut', ink: 0, more: -0.22 }); stones.cloth(one);
     }
   }
   return stones.finish();

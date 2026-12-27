@@ -43,30 +43,30 @@ const play = (page, scene) => page.evaluate(async (scene) => {
   return { holds: state.hands.left?.kind ?? 'nothing', does: shared.doing?.what ?? 'nothing', room: p.room ?? 'outside', says: core.get('quest').now.text, near: core.get('things').near?.label ?? '', splats: shared.spark.activeSplats };
 }, scene);
 
-export async function questShots(browser, server, { only, sizes, devices, query, say }) {
-  const wanted = QUEST.filter((name) => !only || only.includes('quest') || only.includes(name));
-  // Many small pictures, so in a page of its own without the fine pixels of a phone.
+export async function questShots(browser, server, { wanted, sizes, devices, query, say }) {
+  // Many small pictures, so in a page of its own with few pixels.
   const walkThrough = async (size) => {
-    const { page, log, context } = await openGame(browser, server, `${query}&test=quest`, { ...devices[size], deviceScaleFactor: 1 });
-    await page.evaluate(() => /** @type {any} */ (window).brushwild.get('input').use('touch')); await settle(page, { draw: 0 });
+    const { page, log, context } = await openGame(browser, server, `${query}&test=quest`, { ...devices[size], deviceScaleFactor: 0.5 });
+    await page.evaluate(() => /** @type {any} */ (window).brushwild.get('input').use('touch')); await settle(page, { draw: false });
     const leaps = await doorway(page, size, say); await context.close();
     return [...log.problems(), ...leaps];
   };
-  return Promise.all(sizes.map(async (size) => {
+  const jobs = [], scenes = wanted.filter((name) => name !== 'doorway');
+  if (scenes.length) jobs.push(...sizes.map(async (size) => {
     const { page, log, context } = await openGame(browser, server, `${query}&test=quest`, devices[size]);
     await page.evaluate((using) => /** @type {any} */ (window).brushwild.get('input').use(using), size === 'computer' ? 'keys' : 'touch');
     await page.addStyleTag({ content: '#jump { display: none !important; }' });
-    await settle(page, { draw: 0 }); await still(page);
-    let leaps = [];
-    for (const scene of wanted) {
-      if (scene === 'doorway') { leaps = await walkThrough(size); continue; }
+    await settle(page, { draw: false }); await still(page);
+    for (const scene of scenes) {
       const what = await play(page, scene), file = path.join(OUT, `quest-${size}-${scene}.png`);
       await page.screenshot({ path: file, timeout: 90000 });
       say(`${path.basename(file)}  ${Math.round(what.splats / 1000)}k splats, ${what.room}, holds ${what.holds}, does ${what.does}, "${what.near}", "${what.says}"`);
     }
-    const wrong = [...log.problems(), ...leaps];
+    const wrong = log.problems();
     if (wrong.length) console.error(size, wrong);
     await context.close();
     return wrong.length > 0;
   }));
+  if (wanted.includes('doorway')) jobs.push(...sizes.map(async (size) => { const wrong = await walkThrough(size); if (wrong.length) console.error(size, wrong); return wrong.length > 0; }));
+  return Promise.all(jobs);
 }

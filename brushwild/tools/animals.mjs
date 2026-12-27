@@ -33,7 +33,7 @@ export const PLAIN = {
 const take = async (page, name, { list, view }) => {
   await page.evaluate(([list, view]) => /** @type {any} */ (window).brushwild.get('zoo').pose(list, view), [list, view]);
   // Without the island there is nothing to load or sort.
-  if (view.plain === false) await settle(page, { draw: 1 }); else await page.evaluate(() => { const core = /** @type {any} */ (window).brushwild; core.halt(); core.drawing = true; core.frame(core.lastTime + 16.7); core.frame(core.lastTime + 16.7); });
+  if (view.plain === false) await settle(page); else await page.evaluate(() => { const core = /** @type {any} */ (window).brushwild; core.halt(); core.drawing = true; core.frame(core.lastTime + 16.7); core.frame(core.lastTime + 16.7); });
   const file = path.join(OUT, `${name}.png`);
   await page.screenshot({ path: file, timeout: 90000 });
   return file;
@@ -63,19 +63,19 @@ async function holes(page, say) {
   return most > 60;
 }
 
-// Each entry is a page of its own, so they all run at the same time. Returns whether something is wrong.
-export const animalJobs = (browser, server, { only, sizes, devices, query, say }) => {
-  const wanted = (name) => !only || only.includes(name), jobs = [], names = Object.keys(PLAIN).filter(wanted);
+// Each job is a page of its own, so they all run at the same time. Returns for each whether something is wrong.
+export const animalShots = (browser, server, { wanted: list, whole, sizes, devices, query, say }) => {
+  const wanted = (name) => list.includes(name), jobs = [], names = Object.keys(PLAIN).filter(wanted);
   const run = (job, device, work) => jobs.push(open(browser, server, query, device).then(async ({ page, log, context }) => { const bad = await work(page); await context.close(); if (log.problems().length) { console.error(job, log.problems()); return true; } return Boolean(bad); }));
-  if (!only || sizes.includes('computer')) for (let i = 0; i < names.length; i += 4) run('animals', WIDE, async (page) => { for (const name of names.slice(i, i + 4)) { await take(page, name, PLAIN[name]()); say(`${name}.png`); } });
+  if (sizes.includes('computer')) for (let i = 0; i < names.length; i += 4) run('animals', WIDE, async (page) => { for (const name of names.slice(i, i + 4)) { await take(page, name, PLAIN[name]()); say(`${name}.png`); } });
   if (wanted('holes')) run('holes', WIDE, (page) => holes(page, say));
   if (wanted('zoo') || wanted('hidden')) for (const size of sizes) run(size, devices[size], async (page) => {
     if (wanted('zoo')) { await settle(page); await page.screenshot({ path: path.join(OUT, `${size}-zoo.png`), timeout: 90000 }); say(`${size}-zoo.png`); }
-    if (!wanted('hidden') || (size === 'side' && !only)) return;
+    if (!wanted('hidden') || (size === 'side' && whole)) return;
     // In tall grass, some of it in front of the boar and some behind.
     await page.evaluate(() => /** @type {any} */ (window).brushwild.get('zoo').move(46, -9));
     await take(page, `${size}-hidden`, { list: [{ seed: 7, size: 1.2, yaw: 0.6 }, { seed: 6, size: 0.9, yaw: -0.7, ahead: -3, right: -1.3 }], view: { plain: false, yaw: 0.3, far: 4.6, pitch: 0.2 } });
     say(`${size}-hidden.png`);
   });
-  return jobs;
+  return Promise.all(jobs);
 };

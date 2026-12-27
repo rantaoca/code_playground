@@ -46,7 +46,7 @@ export function makeInside(temple, floors) {
   // Four niches in the back wall of the hall, two on each side of the stairs.
   spots.niches = [-3.1, 3.1, -5.2, 5.2].map((u) => ({ room: 'hall', u, v: FRONT.v0, y: ground + 1.25 }));
   // The walls with writing: on each floor the one you see when you come in. The bait for the next floor is beside it.
-  spots.walls = rooms.filter((room) => room.floor).map((room) => { const back = room.v0 === BACK.v0; return { room: room.name, floor: room.floor, u: 0, v: back ? room.v0 : room.v1, face: back ? 1 : -1, y: room.y0 + 2.05, wide: 7.4, tall: 2.9 }; });
+  spots.walls = rooms.filter((room) => room.floor).map((room) => { const back = room.v0 === BACK.v0; return { room: room.name, floor: room.floor, u: 0, v: back ? room.v0 : room.v1, face: back ? 1 : -1, y: room.y0 + 2.1, wide: 3.5, tall: 3.5 }; });
   spots.baits = floors.map((_, i) => (i === 0 ? { room: 'hall', floor: 1, u: spots.stele.u, v: spots.stele.v1, face: 1, y: ground + 1.12, wide: 1.36, tall: 1.36 } : { ...spots.walls[i - 1], floor: i + 1, u: 5.9, y: rooms[i].y0 + 1.7, wide: 2.2, tall: 2.2 }));
 
   // The stone door behind the front, with its carving. It sinks into the ground.

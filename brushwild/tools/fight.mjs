@@ -68,26 +68,22 @@ export const playTo = (page, moment) => page.evaluate(async (moment) => {
     if (moment === 'beaten') { me.state.health = 0; f().foe.play('beaten'); f().enter('beaten'); run(() => me.state.lies > 0.4); }
   }
   off();
-  // Some frames without moving on, so that land and grass arrive, then draw until the order of the splats is final.
-  const { spark } = core.shared, soft = core.state.mode;
-  core.drawing = true;
-  const frozen = core.frozen; core.frozen = Infinity; core.past.n ||= 1;
-  for (let i = 0; i < 3; i++) { core.frame(now += 1); while (core.shared.sorting()) await new Promise((r) => { setTimeout(r, 2); }); }
-  core.frame(now += 1);
+  const { spark } = core.shared, soft = core.state.mode, { frozen } = core;
+  core.frozen = Infinity; core.past.n ||= 1;
+  await /** @type {any} */ (window).brushwildPaint(1);
   core.frozen = frozen;
   return { mode: soft, phase: f()?.phase, far: f()?.far?.toFixed(2), health: p.health, foe: me.state.health, balance: me.state.balance, splats: spark.activeSplats };
 }, moment);
 
-export async function fightShots(browser, server, { only, sizes, devices, query, say }) {
-  const wanted = MOMENTS.filter((m) => !only || only.includes('fight') || only.includes(m));
+export async function fightShots(browser, server, { wanted, whole, sizes, devices, query, say }) {
   const jobs = [];
-  for (const size of sizes.filter((s) => s !== 'computer' || only)) for (const boar of [0.7, 1.5]) jobs.push((async () => {
+  for (const size of sizes.filter((s) => s !== 'computer' || !whole)) for (const boar of [0.7, 1.5]) jobs.push((async () => {
     let bad = 0;
     const { page, log, context } = await openGame(browser, server, `${query}&test=fight`, devices[size]);
     await page.evaluate((using) => /** @type {any} */ (window).brushwild.get('input').use(using), size === 'computer' ? 'keys' : 'touch');
     for (const moment of wanted) {
       await stage(page, { size: boar });
-      await settle(page, { draw: 0 });
+      await settle(page, { draw: false });
       const what = await playTo(page, moment), file = path.join(OUT, `fight-${size}-${boar < 1 ? 'small' : 'large'}-${moment}.png`);
       await page.screenshot({ path: file, timeout: 90000 });
       say(`${path.basename(file)}  ${what.phase ?? 'over'}, ${what.far ?? '-'} m, you ${Math.round(what.health)}, it ${what.foe?.toFixed(1)}`);

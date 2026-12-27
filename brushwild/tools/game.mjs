@@ -10,15 +10,39 @@ mkdirSync(OUT, { recursive: true });
 export const NOISE = /favicon|GPU stall|GL Driver|Automatic fallback to software/i;
 
 export async function openGame(browser, server, query = '', device, options) {
-  const quiet = ({ page }) => page.addInitScript(() => { /** @type {any} */ (window).brushwildQuiet = true; });
+  const quiet = ({ page }) => page.addInitScript(pageTools);
   const game = await openPage(browser, `${server.url}/?${query}`, device, { before: quiet, ...options });
   await game.page.waitForFunction(() => /** @type {any} */ (window).brushwild?.ready, null, { timeout: 60000 });
   game.log.problems = () => game.log.errors.filter((e) => !NOISE.test(e));
   return game;
 }
 
-// Stops the loop, loads all the land around the player without drawing, then draws until the order of the splats is final.
-export const settle = (page, { draw = 3 } = {}) => page.evaluate(async (draw) => {
+// Runs in the page before the game. brushwildPaint() draws the moment as it is. The order of the splats is worked out while
+// a picture is drawn and is right in the next one, so first come tiny pictures without splats, until nothing changes any more.
+function pageTools() {
+  const w = /** @type {any} */ (window), wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
+  w.brushwildQuiet = true;
+  w.brushwildPaint = async (step = 16.7) => {
+    const core = w.brushwild, { shared } = core, { quality, spark, painter } = shared, { levels } = quality, { onBeforeRender } = spark;
+    let now = core.lastTime, was = '';
+    core.drawing = true;
+    quality.levels = levels.map((level) => ({ ...level, scale: 0.06 }));
+    spark.onBeforeRender = function none(...all) { onBeforeRender.apply(this, all); this.geometry.instanceCount = 0; };
+    for (let i = 0; i < 9; i++) {
+      core.frame(now += step);
+      while (shared.sorting()) await wait(2);
+      const is = `${spark.activeSplats} ${painter.blockCount} ${shared.detail}`;
+      if (i > 1 && is === was) break;
+      was = is;
+    }
+    quality.levels = levels; spark.onBeforeRender = onBeforeRender;
+    core.frame(now += step);
+    return { active: spark.activeSplats, asked: painter.object.numSplats, held: painter.splatsHeld };
+  };
+}
+
+// Stops the loop, loads all the land around the player without drawing, then draws, unless draw is false.
+export const settle = (page, { draw = true } = {}) => page.evaluate(async (draw) => {
   const core = /** @type {any} */ (window).brushwild, wait = (ms = 0) => new Promise((r) => { setTimeout(r, ms); });
   core.halt();
   let now = core.lastTime || performance.now();
@@ -28,14 +52,7 @@ export const settle = (page, { draw = 3 } = {}) => page.evaluate(async (draw) =>
   let quiet = 0;
   // At least two seconds of game time, so that hands, borders and the paint-in have come to rest.
   do { core.frame(now += 16.7); quiet++; if (quiet % 4 === 0) await wait(); } while ((quiet < 130 || world().pending || painter().uniforms.painted.value < 1) && performance.now() < until);
-  core.drawing = true;
-  const { spark } = core.shared;
-  for (let i = 0; i < draw; i++) {
-    core.frame(now += 16.7);
-    while (core.shared.sorting()) await wait(2);
-  }
-  core.frame(now += 16.7);
-  return { active: spark.activeSplats, asked: painter().object.numSplats, held: painter().splatsHeld };
+  return draw ? /** @type {any} */ (window).brushwildPaint() : null;
 }, draw);
 
 // Puts the player somewhere. Places are given from where you wake: metres ahead and across (towards the pond),

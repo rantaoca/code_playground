@@ -154,12 +154,13 @@ test('anywhere in the pond and up to 2.5 m around it you can drink, whichever wa
     for (const plant of live.plants) for (let i = 0; i < plant.fruits.length; i++) state.things.picked[`${plant.id}/${i}`] = Math.round(state.clock);
     for (let r = 0; r < pond.radius + 9; r += 0.8) for (let k = 0; k < 12; k++) {
       const w = k / 12 * Math.PI * 2 + r, x = pond.x + Math.cos(w) * r, z = pond.z + Math.sin(w) * r;
-      if (pondEdge(x, z) > 2.5) continue;
+      let inPlant = false; scene.solids(x, z, 4, (plant, wide) => { if (Math.hypot(plant.x - x, plant.z - z) < wide) inPlant = true; });
+      if (pondEdge(x, z) > 2.5 || inPlant) continue;
       go(x, z, k * 1.7 + r); Object.assign(p, { water: k % 2 ? 100 : 20, pitch: (k % 5 - 2) * 0.5 }); run(0.1);
       assert.equal(live.near?.what, 'water', `${pondEdge(x, z).toFixed(1)} m from the edge, looking ${p.yaw.toFixed(1)}`); spots++;
       if (spots % 9) continue;
       // From further away you first walk to the water's edge, at walking speed, and then you look at the water ahead of you.
-      const dry = pondEdge(x, z) > 0.1, before = p.water; let fast = 0, took = 0; press('touch', 0.02); assert.equal(core.shared.doing?.what, dry ? 'walk' : 'drink');
+      const dry = pondEdge(x, z) > tuning.survive.drink.edge + 0.12, before = p.water; let fast = 0, took = 0; press('touch', 0.02); assert.equal(core.shared.doing?.what, dry ? 'walk' : 'drink');
       run(4, () => { if (core.shared.doing?.what !== 'walk') return true; took += 1 / 120; fast = Math.max(fast, p.speed); });
       assert.equal(core.shared.doing?.what, 'drink'); assert.ok(fast < 3.6 && took < 2.2, `walked ${took.toFixed(1)} s at ${fast.toFixed(1)} m/s`); run(1);
       const ahead = { x: p.x - Math.sin(p.yaw) * 0.6, z: p.z - Math.cos(p.yaw) * 0.6 }; edge = Math.max(edge, pondEdge(p.x, p.z)); if (dry) { dries++; if (waterAt(scene.island, ahead.x, ahead.z) - floor(ahead.x, ahead.z) > 0.03) wets++; }
@@ -171,8 +172,8 @@ test('anywhere in the pond and up to 2.5 m around it you can drink, whichever wa
     const seen = live.near?.what; p.yaw = -Math.PI / 2; run(0.1); assert.equal(live.near?.what, 'water');
     assert.equal(seen, 'lying');
   }
-  assert.ok(spots > 200, `${spots} spots`); assert.ok(dries > 12 && wets === dries && edge < 0.25, `${wets} of ${dries} times there was water in front of you, at most ${edge.toFixed(2)} m from the edge`);
-  console.log(`# drinking: walked to the water ${dries} times, to at most ${edge.toFixed(2)} m from the pond's edge`);
+  assert.ok(spots > 200, `${spots} spots`); assert.ok(dries > 12 && wets === dries && edge < -0.3, `${wets} of ${dries} times there was water in front of you, at most ${edge.toFixed(2)} m from the edge`);
+  console.log(`# drinking: walked to the water ${dries} times, at least ${(-edge).toFixed(2)} m into the pond`);
 });
 
 test('the knife knocks a coconut down from a tall palm into your hand, and nothing is lost if that is broken off', () => {

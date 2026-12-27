@@ -5,7 +5,7 @@ import { clamp, hex, mix, mixColour, smooth } from '../lib/math.js';
 import { FigureShape } from '../look/figures.js';
 import { marksOf, pictureOf, plateOf, stoneOf, within } from '../look/shell.js';
 import { addThing, Copies } from '../survive/shapes.js';
-import { WOOD, lightIn } from '../world/surfaces.js';
+import { LINEN, WOOD, lightIn } from '../world/surfaces.js';
 import { frontAt, letterLines, notchLines } from '../world/totem.js';
 import { drawBait, drawDoor, drawNiche, drawSlab, drawText } from './carvings.js';
 import { givenFor, hintAt, isCovered, nextFloor } from './rules.js';
@@ -32,7 +32,7 @@ export default {
     const socketAt = (i) => spots.sockets.u + (i - (parts.length - 1) / 2) * spots.sockets.gap;
     const day = (at, n) => { const { temple, sun } = island, l = Math.max(0, (temple.along.x * n[0] + temple.front.x * n[1]) * sun.x + n[2] * sun.y + (temple.along.z * n[0] + temple.front.z * n[1]) * sun.z), a = hex('#77748c'), b = hex('#f0e4cf'); return a.map((x, i) => mix(x, b[i], 0.35 + 0.62 * l)); };
     // The solid, painted stone. The workers make the shapes, so this says false while they are busy.
-    const { palette: c } = scene, { mistColour, mistReach, painted: grown } = painter.uniforms, stone = { stone: files['src/look/shaders/stone.glsl'], line: files['src/look/shaders/line.glsl'] }, common = { wood: WOOD, green: ['#2f5148', '#a9b863'].map(hex), ink: [0.13, 0.11, 0.17], pixel: shared.dot, mistColour };
+    const { palette: c } = scene, { mistColour, mistReach, painted: grown } = painter.uniforms, stone = { stone: files['src/look/shaders/stone.glsl'], line: files['src/look/shaders/line.glsl'] }, common = { wood: WOOD, linen: LINEN, green: ['#2f5148', '#a9b863'].map(hex), ink: [0.13, 0.11, 0.17], pixel: shared.dot, mistColour };
     let marks = null, asked = 0, stopped = false;
     const solid = (name) => Boolean(marks) && core.get('world').ask({ type: 'stones', name }, (shapes) => {
       asked--;
@@ -70,7 +70,8 @@ export default {
       if (q.laid) list.push({ thing: { kind: 'map', of: '', id: 'altar' }, room: 'hall', ...inside.world(spots.altar.u, spots.altar.v + 0.26), y: high + 0.014, turn: [-Math.PI / 2, yaw + 0.05, 0], size: 1.6 });
       // The bowls belong to the floor that waits. Right after the last gift they stay full for a while.
       const full = shown.floor !== floor && shown.until > state.clock ? shown.floor : floor, many = givenFor(state, full);
-      for (let i = 0; i < Math.min(many, book.need); i++) { const at = bowlAt(i, book.need); list.push({ thing: { kind: 'meat', of: book.floors[full - 1].animal, id: `gift ${i}` }, room: 'hall', ...at, y: at.y + 0.075, turn: [1.45, yaw + 0.5 + i * 0.7, 0], size: 1.3 }); }
+      for (let i = 0; i < Math.min(many, book.need); i++) { // the meat in the middle of its bowl, the bone over the rim, towards you
+        const at = bowlAt(i, book.need), way = yaw + Math.PI + 0.55 - i * 0.5, tilt = 1.68, off = 0.15; list.push({ thing: { kind: 'meat', of: book.floors[full - 1].animal, id: `gift ${i}` }, room: 'hall', x: at.x - Math.sin(way) * off, z: at.z - Math.cos(way) * off, y: at.y + 0.056 - Math.cos(tilt) * off, turn: [tilt, way, 0], size: 1.3 }); }
       parts.forEach((part, i) => {
         const thing = { kind: part, of: '', id: part };
         if (q.niche.includes(part)) {

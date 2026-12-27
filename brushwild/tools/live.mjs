@@ -35,7 +35,7 @@ async function edits(browser, root) {
   await page.evaluate(() => { /** @type {any} */ (window).mark = 'same page'; });
   await place(page, { mode: 'play', ahead: 20, turn: 0.4 });
   await settle(page);
-  const middle = async () => { await settle(page, { draw: 1 }); await page.screenshot({ path: path.join(OUT, 'live.png') }); const { PNG } = await import('pngjs'); const png = PNG.sync.read(readFileSync(path.join(OUT, 'live.png'))), at = (png.width * 420 + 640) * 4; return [...png.data.subarray(at, at + 3)]; };
+  const middle = async () => { await settle(page); await page.screenshot({ path: path.join(OUT, 'live.png') }); const { PNG } = await import('pngjs'); const png = PNG.sync.read(readFileSync(path.join(OUT, 'live.png'))), at = (png.width * 420 + 640) * 4; return [...png.data.subarray(at, at + 3)]; };
   const before = await state(), was = await middle();
 
   await edit('src/look/shaders/paper.glsl', (s) => s.replace('  colour = vec4(c, 1.0);', '  colour = vec4(c.g * 0.2, c.g * 0.3, 1.0, 1.0);'));
@@ -57,7 +57,7 @@ async function edits(browser, root) {
   await edit('src/ui/ui.js', (s) => `${s}\n}`, { swapped: false });
   must((await state()).oops.length > 0, 'a script with a syntax error leaves the old one running');
   await edit('data/zones/shore.json', (s) => s.replace('"sand": "#f3e3c6"', '"sand": "#c08080"'));
-  await settle(page, { draw: 1 });
+  await settle(page);
   const after = await state();
   must(after.mark === 'same page' && after.mode === 'play' && Math.hypot(after.x - before.x, after.z - before.z) < 0.01, 'data edits rebuild the land, and you stay in the same place on the same page');
   await server.close();
@@ -83,7 +83,7 @@ async function quality(browser) {
 async function lost(browser) {
   const server = await startServer(), { page } = await openGame(browser, server, 'seed=live&quality=9', PHONE);
   await place(page, { mode: 'play', ahead: 20 });
-  await settle(page, { draw: 1 });
+  await settle(page);
   const state = await page.evaluate(async () => {
     const c = /** @type {any} */ (window).brushwild, lose = c.shared.renderer.getContext().getExtension('WEBGL_lose_context'), wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
     const old = c.shared.painter;
@@ -91,7 +91,7 @@ async function lost(browser) {
     lose.restoreContext(); await wait(700);
     return { paused, rebuilt: c.shared.painter !== old, x: c.state.player.x };
   });
-  const { active } = await settle(page, { draw: 2 });
+  const { active } = await settle(page);
   must(state.paused === 'pause' && state.rebuilt && active > 50000, `after losing the graphics card the island is painted again (${Math.round(active / 1000)}k splats)`);
   await server.close();
 }
