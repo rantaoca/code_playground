@@ -129,7 +129,7 @@ void main() {
       float s = (m.z - mouth.x) / (mouth.z - mouth.x);
       if (s > -0.05 && s < 1.08) {
         float corner = smoothstep(0.45, 1.0, s), y = mix(mouth.y, mouth.w, s) - 0.012 * sin(s * 3.1416) + gaze.z * 0.05 * corner * corner;
-        paint = mix(paint, inkColour, line(m.y - y, 0.0036 * smoothstep(1.06, 0.7, s)) * step(s, 1.0) * step(0.02, m.x));
+        paint = mix(paint, inkColour, line(m.y - y, 0.0036 * smoothstep(1.06, 0.7, s)) * step(s, 1.0) * step(nose.w < 0.9 ? 0.02 : 0.0, m.x)); // hidden under a nose, all the way round without one
       }
     } else {
       // Nostrils, and a small wet gleam above them.

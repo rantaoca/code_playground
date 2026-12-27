@@ -53,7 +53,7 @@ export default {
 
     const clear = () => { for (const me of mine.splice(0)) animals.remove(me); };
     const asked = new URLSearchParams(location.search).get('kind'), kind = asked && core.files[`data/animals/${asked}.json`] ? asked : 'boar';
-    const bring = (seed, ahead, right, yaw, size) => { const me = animals.add({ kind, seed, ...spot(ahead, right), yaw: field.yaw + yaw, size }); mine.push(me); return me; };
+    const bring = (seed, ahead, right, yaw, size, one = kind) => { const me = animals.add({ kind: one, seed, ...spot(ahead, right), yaw: field.yaw + yaw, size }); mine.push(me); return me; };
 
     const label = () => (view === 'three' ? SHOW[part].name : view === 'twenty' ? 'Twenty of them' : MOODS[part % MOODS.length][0].toUpperCase() + MOODS[part % MOODS.length].slice(1));
     const begin = () => {
@@ -154,13 +154,13 @@ export default {
       field, spot, from, focus, show, SHOW,
       // Takes the field somewhere else, given in metres from where you wake.
       move(ahead, across) { Object.assign(field, island.place(ahead, across * island.side)); Object.assign(state.player, { ...spot(0, 6), y: ground(field.x, field.z) }); },
-      // For pictures. Puts these animals on the field and holds them still: { seed, ahead, right, yaw, size, mood, play, how,
+      // For pictures. Puts these animals on the field and holds them still: { kind, seed, ahead, right, yaw, size, mood, play, how,
       // speed, at, up }, after `at` seconds of what they do. up lifts one off the ground, for rows in a picture without
       // the island. Then points the camera.
       async pose(list, { yaw = 0.9, pitch = 0.12, far = 6, aim = [0, 0.62, 0], plain = true, lens = 1 } = {}) {
         view = 'pose'; clear(); held = false; state.settings.view = lens;
         shared.plain = plain ? PLAIN : null;
-        for (const c of list) bring(c.seed ?? 1, c.ahead ?? 0, c.right ?? 0, c.yaw ?? 0, c.size);
+        for (const c of list) bring(c.seed ?? 1, c.ahead ?? 0, c.right ?? 0, c.yaw ?? 0, c.size, c.kind);
         while (!mine.every((me) => me.ready)) { core.frame((core.lastTime || 0) + 16.7); await new Promise((r) => { setTimeout(r, 4); }); }
         list.forEach((c, i) => {
           const me = mine[i], { rig, at } = me, dt = 1 / 60, start = { ...at }, seconds = c.at ?? 1.5, speed = c.speed ?? 0;

@@ -29,7 +29,7 @@ const again = (state) => { const store = memory(), saves = makeSaves(store), nex
 
 test('a reload brings everything back: you, your hand, what lies around, and every animal', () => {
   for (const seed of ['save 1', 'save 2', 'save 3']) {
-    const { state, p } = busy(seed), { ok, next, store } = again(state);
+    const { state, p, list } = busy(seed), { ok, next, store } = again(state);
     assert.ok(ok);
     assert.ok(store.kept.get('saves').length < 9000, `${store.kept.get('saves').length} letters`);
     const b = life(seed, next, {}, { herd: true, start: false });
@@ -39,8 +39,8 @@ test('a reload brings everything back: you, your hand, what lies around, and eve
     b.state.things.lying.forEach((one, i) => { const was = state.things.lying[i]; assert.ok(far(one, was) < 0.02 && Math.abs(one.y - was.y) < 0.02); assert.equal(one.wet, was.wet); });
     assert.deepEqual(Object.keys(b.state.things.picked), Object.keys(state.things.picked)); assert.equal(b.live.grown(Object.keys(state.things.picked)[0]) < 1, true);
     assert.deepEqual(b.state.tally, state.tally); assert.deepEqual(b.state.known, state.known);
-    assert.equal(b.list.length, 3);
-    for (const [i, me] of b.list.entries()) { const was = state.animals[me.state.id]; assert.equal(me.state.seed, was.seed); assert.ok(far(me.state, was) < 0.02); assert.equal(me.state.lies === undefined, was.lies === undefined, `animal ${i}`); }
+    assert.equal(b.list.length, list.length); assert.ok(b.list.every((me) => me.state.kind !== 'turtle' || me.state.tracks.length > 0), 'turtles are at their food again, with a track');
+    for (const [i, me] of b.list.entries()) { const was = state.animals[me.state.id]; assert.equal(me.state.seed, was.seed); assert.ok(me.state.kind === 'turtle' || far(me.state, was) < 0.02); assert.equal(me.state.lies === undefined, was.lies === undefined, `animal ${i}`); }
     const ran = b.list[1]; assert.equal(ran.state.flee.stage, 'spent'); assert.ok(ran.state.trail.length >= 9);
     // Life goes on: it waits there until you find it, and you can eat what you hold.
     b.run(3); assert.equal(ran.state.flee?.stage, 'spent'); assert.ok(far(ran.at, state.animals[ran.state.id]) < 0.3);
@@ -75,7 +75,7 @@ test('no save can stop the game: broken, foreign, newer and older ones', () => {
   for (const text of ['', '{', '"x"', '[null, 3, "a", [], {}]', '{"seed":1}', '[{"seed":{"toString":1}}]']) { const store = memory(); store.kept.set('saves', text); const next = newState('save 1'), saves = makeSaves(store); assert.doesNotThrow(() => saves.seed); assert.equal(saves.restore(next, files), false); saves.write(state); assert.equal(saves.seed, 'save 1'); }
   // One from before there were things, animals or thirst: the rest is as in a new game.
   const { ok, next } = load({ v: 1, seed: 'save 1', player: { x: 5, z: 6 } }); assert.ok(ok);
-  const b = life('save 1', next, {}, { herd: true, start: false }); assert.equal(b.p.health, 100); assert.equal(b.p.water, 100); assert.equal(b.state.things.knife.taken, false); assert.equal(b.list.length, 3); b.run(2);
+  const b = life('save 1', next, {}, { herd: true, start: false }); assert.equal(b.p.health, 100); assert.equal(b.p.water, 100); assert.equal(b.state.things.knife.taken, false); assert.ok(b.list.length > 3); b.run(2);
   // Without a place you stand on the beach, with everything else as it was.
   for (const player of [null, { x: 'NaN', z: 1 }]) { const c = load({ ...good, player }); assert.ok(c.ok); const d = life('save 1', c.next, {}, { start: false }); assert.ok(far(d.p, island('save 1').island.start) < 0.01); assert.ok(d.state.hands.left); }
   // A food that no longer exists is gone from the hand and the ground, and nothing else is.

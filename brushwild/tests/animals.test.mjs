@@ -125,7 +125,16 @@ for (const kind of kinds) {
     }
   });
 
-  test(`${kind.name}: a strike lands exactly when asked, fast, and after a slow wind-up`, () => {
+  if (!kind.fight) test(`${kind.name}: never fights, and can hide in its shell`, () => {
+    assert.ok(Object.values(kind.moves).every((move) => !move.attack));
+    const a = animal(kind, 2), rig = rigFor(a, kind, 1), at = { x: 0, z: 0, yaw: 0, speed: 0, turn: 0 }, { head } = rig.index, snout = [0, a.face.mouth[1], a.face.mouth[0]];
+    rig.place(0, 0, 0, () => 0); rig.update(STEP, at, () => 0);
+    const out = rig.point(head, snout)[2], flippers = () => Math.max(...rig.legs.map((leg) => { const p = rig.point(leg.first + 3, leg.joints[3]); return Math.hypot(p[0], p[2]); })), wide = flippers();
+    rig.play('hide'); for (let i = 0; i < 60; i++) { rig.step(STEP); rig.update(STEP, at, () => 0); }
+    assert.ok(rig.point(head, snout)[2] - out > 0.4, `its head goes in: ${rig.point(head, snout)[2] - out}`); assert.ok(flippers() < wide * 0.75, `and so do its flippers: ${wide} ${flippers()}`);
+    rig.play('peek'); for (let i = 0; i < 260; i++) { rig.step(STEP); rig.update(STEP, at, () => 0); } assert.ok(Math.abs(rig.point(head, snout)[2] - out) < 0.12, 'and out again');
+  });
+  else test(`${kind.name}: a strike lands exactly when asked, fast, and after a slow wind-up`, () => {
     const attacks = Object.entries(kind.moves).filter(([, move]) => move.attack);
     assert.ok(attacks.length > 0);
     for (const [name] of attacks) for (const [hit, strike, after] of [[0.6, 0.12, 0.4], [1, 0.15, 0.7], [1.73, 0.2, 1.1]]) {
@@ -155,8 +164,8 @@ test('boars live on dry open land, wander, notice you and move away when you com
   const kind = kinds.find((k) => k.name === 'Boar');
   for (let n = 0; n < 6; n++) {
     const scene = makeScene(hashText(`island ${n}`), tuning.island, zones, quest), { island } = scene, mover = makeMover(scene), random = rng(n);
-    for (const { ahead, across, roam } of zones[0].animals) {
-      const spot = island.place(ahead, across * island.side), home = mover.spot(spot.x, spot.z), at = { ...home, yaw: 0, speed: 0, turn: 0 }, played = new Set(), dt = 1 / 120;
+    for (const one of zones[0].animals.filter(({ kind }) => kind === 'boar')) {
+      const { roam, around, inland } = one, zone = island.zones.list[0], spot = around === undefined ? zone.place(one.ahead, one.across) : island.beside(around, inland), home = mover.home(one, zone), at = { ...home, yaw: 0, speed: 0, turn: 0 }, played = new Set(), dt = 1 / 120;
       assert.ok(Math.hypot(home.x - spot.x, home.z - spot.z) < 12, 'there is room where it lives');
       assert.ok(Math.hypot(home.x - island.start.x, home.z - island.start.z) > 25, 'it does not live where you wake');
       const me = {

@@ -30,7 +30,11 @@ function awayFromOrange(rgb) {
 export function pickCoat(kind, seed) {
   const random = rng(seed), { palettes, eyes, nose, light, mark, accent } = kind.coat, palette = Math.floor(random() * palettes.length);
   const turn = random.bell() * 14, bright = random.bell() * 0.05;
-  const [base, pale, dark, tip] = palettes[palette].map((text) => { const [h, s, l] = toHsl(hex(text)); return awayFromOrange(fromHsl([(h + turn + 360) % 360, s, clamp(l + bright * (l > 0.85 ? 0.3 : 1), 0.08, 0.98)])); });
+  const tones = palettes[palette].map((text) => { const [h, s, l] = toHsl(hex(text)); return awayFromOrange(fromHsl([(h + turn + 360) % 360, s, clamp(l + bright * (l > 0.85 ? 0.3 : 1), 0.08, 0.98)])); });
+  // Some kinds wear a palette in several ways: a light pattern with dark drawings, or a skin in the bright tone.
+  const way = kind.coat.ways?.[hash(seed, 11) % kind.coat.ways.length], from = way === 'skin' ? 0 : 2;
+  if (way) [tones[from], tones[3]] = [tones[3], tones[from]];
+  const [base, pale, dark, tip] = tones;
   const snout = random() < 0.6 ? hex(random.pick(nose)) : mixColour(tip, base, 0.35), rose = mixColour(hex('#b5607c'), mixColour(base, dark, 0.3), 0.35);
   return {
     palette, light: random.pick(light), mark: random.pick(mark), accent: random.pick(accent),
@@ -40,10 +44,11 @@ export function pickCoat(kind, seed) {
   };
 }
 
-export function makeCoat(plan, traits, { discs, bones, index, legs, face, body }) {
+export function makeCoat(plan, traits, { kind, discs, bones, index, legs, face, body, skin, shell, shape }) {
+  const step = kind.coat.step ?? STEP; // small plates need finer paint
   const { coat } = traits, wave = noise3(hash(coat.seed, 2)), low = [1e9, 1e9, 1e9], high = [-1e9, -1e9, -1e9];
   for (let i = 0; i < discs.length; i += DISC) for (let k = 0; k < 3; k++) { low[k] = Math.min(low[k], discs[i + k]); high[k] = Math.max(high[k], discs[i + k]); }
-  const size = low.map((l, k) => Math.ceil((high[k] - l) / STEP) + 5), from = low.map((l) => l - 2 * STEP), data = new Uint8Array(size[0] * size[1] * size[2] * 4), form = new Uint8Array(data.length), at = new Float64Array(7);
+  const size = low.map((l, k) => Math.ceil((high[k] - l) / step) + 5), from = low.map((l) => l - 2 * step), data = new Uint8Array(size[0] * size[1] * size[2] * 4), form = new Uint8Array(data.length), at = new Float64Array(7);
 
   // Landmarks, all in metres ahead (a) and up (y).
   const spine = plan.spine.map((n) => bones[index.get(n)].at), rump = -high[2], elbow = plan.low({ bones, legs, index }), nose = -low[2], brow = -spine.at(-1)[2];
@@ -91,29 +96,31 @@ export function makeCoat(plan, traits, { discs, bones, index, legs, face, body }
     collar: (p) => mix(0.05, 0.09, coat.wide) - Math.abs(p.a - brow + 0.13 + 0.15 * (p.y - middle(p.a))) + 0.012 * p.slow,
     blaze: (p) => Math.min(mix(0.03, 0.055, coat.wide) * (1.2 - 0.6 * smooth(brow, nose, p.a)) - Math.abs(p.x), p.a - brow + 0.05, p.y - middle(p.a) + 0.02),
   };
-  Object.assign(shapes, plan.coats?.({ coat, cells, bumps, middle, rump, long, brow, nose, elbow, face, bones, index }));
+  Object.assign(shapes, plan.coats?.({ coat, cells, bumps, middle, rump, long, brow, nose, elbow, face, bones, index, kind, skin, shell, shape }));
   const layers = [coat.light, coat.mark, coat.accent].map((names) => names.split('+').map((name) => shapes[name]));
 
   // Only paint near the skin: mark the points of the block that some disc touches.
   const touched = new Uint8Array(size[0] * size[1] * size[2]);
   for (let i = 0; i < discs.length; i += DISC) {
-    const r = Math.max(discs[i + 3], discs[i + 7]) + STEP * 1.5, lo = [0, 1, 2].map((k) => Math.max(0, Math.floor((discs[i + k] - r - from[k]) / STEP))), hi = [0, 1, 2].map((k) => Math.min(size[k] - 1, Math.ceil((discs[i + k] + r - from[k]) / STEP)));
+    const r = Math.max(discs[i + 3], discs[i + 7]) + step * 1.5, lo = [0, 1, 2].map((k) => Math.max(0, Math.floor((discs[i + k] - r - from[k]) / step))), hi = [0, 1, 2].map((k) => Math.min(size[k] - 1, Math.ceil((discs[i + k] + r - from[k]) / step))), thick = shell && discs[i + 19] === 1 ? discs[i + 7] * discs[i + 12] : 0; // fine paint has to reach the outside of a flipper
     for (let z = lo[2]; z <= hi[2]; z++) for (let y = lo[1]; y <= hi[1]; y++) for (let x = lo[0]; x <= hi[0]; x++) {
       // The flat side of the disc only: far from it in the direction it faces there is no skin.
-      const off = (from[0] + x * STEP - discs[i]) * discs[i + 4] + (from[1] + y * STEP - discs[i + 1]) * discs[i + 5] + (from[2] + z * STEP - discs[i + 2]) * discs[i + 6];
-      if (Math.abs(off) < STEP * 2) touched[x + size[0] * (y + size[1] * z)] = 1;
+      const off = (from[0] + x * step - discs[i]) * discs[i + 4] + (from[1] + y * step - discs[i + 1]) * discs[i + 5] + (from[2] + z * step - discs[i + 2]) * discs[i + 6];
+      if (Math.abs(off) < step * 2 + thick) touched[x + size[0] * (y + size[1] * z)] = 1;
     }
   }
-  const p = { x: 0, y: 0, z: 0, a: 0, round: 0, slow: 0 };
+  const p = { x: 0, y: 0, z: 0, a: 0, round: 0, slow: 0, up: 0 };
   for (let k = 0, i = 0; k < size[2]; k++) for (let j = 0; j < size[1]; j++) for (let l = 0; l < size[0]; l++, i++) {
     if (!touched[i]) continue;
-    p.x = from[0] + l * STEP; p.y = from[1] + j * STEP; p.z = from[2] + k * STEP; p.a = -p.z;
+    p.x = from[0] + l * step; p.y = from[1] + j * step; p.z = from[2] + k * step; p.a = -p.z;
     p.round = Math.atan2(Math.abs(p.x), p.y - middle(p.a)) / Math.PI; // 0 on the back, 1 under the belly
     p.slow = wave(p.x * 5, p.y * 5, p.z * 5);
-    body.slope([p.x, p.y, p.z], at);
+    // Flippers are thinner than the paint is fine, so there the light is read a little higher up.
+    body.slope([p.x, shell && Math.abs(p.x) > Math.abs(bones[legs[0].first + 1].at[0]) ? p.y + step * 0.8 : p.y, p.z], at);
+    p.up = at[4]; // 1 where the skin faces up
     for (let c = 0; c < 3; c++) form[i * 4 + c] = 128 + 127 * at[3 + c];
     for (let c = 0; c < 3; c++) { let far = -1; for (const shape of layers[c]) far = Math.max(far, shape(p)); data[i * 4 + c] = 255 * clamp(0.5 + far / (2 * REACH)); }
   }
   // Wide washes may fade softly, the others have clean edges.
-  return { size, from, step: STEP, data, form, soft: [coat.soft && coat.light !== 'belly' ? 0.45 : 0, 0, 0] };
+  return { size, from, step, data, form, soft: [coat.soft && !shell && coat.light !== 'belly' ? 0.45 : 0, 0, 0] };
 }

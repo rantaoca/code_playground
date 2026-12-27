@@ -9,8 +9,10 @@ export function makeMover(scene) {
 
   // A place an animal likes to be, with room for its body. over says what it moves over: "land", "water" for one that swims as
   // well as it walks, or "air". It is a line in the animal's file, and at.over here.
-  const free = (x, z, room = 0.4, over = 'land') => {
-    if (island.inland(x, z) < (over === 'land' ? 6 : -12) || (over === 'land' && (island.pondEdge(x, z) < 0.6 + room || island.zones.water(x, z) > -100)) || (over !== 'air' && island.cliffAt(x, z) > 0.5)) return false;
+  // zone: the number of the one it lives in and never leaves.
+  const free = (x, z, room = 0.4, over = 'land', zone = -1) => {
+    if (zone >= 0 && island.zones.several && island.zones.at(x, z) !== zone) return false;
+    if (island.inland(x, z) < (over === 'land' ? 6 : -18) || (over === 'land' && (island.pondEdge(x, z) < 0.6 + room || island.zones.water(x, z) > -100)) || (over !== 'air' && island.cliffAt(x, z) > 0.5)) return false;
     const { u, v } = temple.local(x, z);
     if (Math.max(Math.abs(u), Math.abs(v)) < temple.foot + 1 + room) return false;
     if (over === 'air') return true;
@@ -19,17 +21,28 @@ export function makeMover(scene) {
     return clear;
   };
 
+  const spot = (x, z, room = 0.8, over = 'land', zone = -1) => {
+    for (let far = 0; far < 30; far += 1.2) for (let i = 0, n = Math.max(1, Math.round(far * 4)); i < n; i++) {
+      const w = i / n * Math.PI * 2, px = x + Math.cos(w) * far, pz = z + Math.sin(w) * far;
+      if (free(px, pz, room, over, zone)) return { x: px, z: pz };
+    }
+    return { x, z };
+  };
+
   return {
-    free,
+    free, island,
+
+    // The same for one animal, which knows what it moves over and where it may go. Behaviours get this one.
+    of: (me) => ({ island, free: (x, z, room) => free(x, z, room, me.at.over, me.at.zone), spot: (x, z, room) => spot(x, z, room, me.at.over, me.at.zone) }),
+    // Where an animal from a zone's file lives: "ahead" and "across" like a plant, "around" and "inland" like a totem, or
+    // "shelf": the number of a rocky shelf with tide pools.
+    home({ ahead = 0, across = 0, around, inland = 30, shelf }, zone) {
+      const at = shelf !== undefined ? island.shelves[shelf % island.shelves.length] : around !== undefined ? island.beside(around, inland) : zone.place(ahead, across);
+      return spot(at.x, at.z, 0.8, 'land', zone.k);
+    },
 
     // The nearest free spot to a place.
-    spot(x, z, room = 0.8) {
-      for (let far = 0; far < 30; far += 1.2) for (let i = 0, n = Math.max(1, Math.round(far * 4)); i < n; i++) {
-        const w = i / n * Math.PI * 2, px = x + Math.cos(w) * far, pz = z + Math.sin(w) * far;
-        if (free(px, pz, room)) return { x: px, z: pz };
-      }
-      return { x, z };
-    },
+    spot,
 
     // at: { x, z, yaw, speed, turn }, changed in place. want: { x, z, pace } or null to stand still, and face: a direction
     // to turn to while standing. With want.on it goes on from there, so it doesn't slow down, and want.speed sets another
@@ -46,7 +59,7 @@ export function makeMover(scene) {
         if (at.look <= 0) {
           at.look = 0.12;
           const far = want.blind ? 0 : Math.min(left, 0.9 * size + Math.abs(at.speed) * 0.5), goal = Math.atan2(-dx, -dz);
-          at.around = far ? WAYS.find((w) => free(at.x - Math.sin(goal + w) * far, at.z - Math.cos(goal + w) * far, 0.35 * size, at.over)) ?? Math.PI : 0;
+          at.around = far ? WAYS.find((w) => free(at.x - Math.sin(goal + w) * far, at.z - Math.cos(goal + w) * far, 0.35 * size, at.over, at.zone)) ?? Math.PI : 0;
         }
         const off = turnTo(at.yaw, Math.atan2(-dx, -dz) + (at.around ?? 0));
         turn = clamp(off * 3.2, -pace.turn, pace.turn) / slow;

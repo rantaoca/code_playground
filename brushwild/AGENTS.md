@@ -106,6 +106,9 @@ A new sound of nature, or weather, is not part of a zone yet.
 - **The fastest pictures of a strike stretch the head** along its path, by bending the line of sight. Moving the discs apart tore it.
 - **Far animals cost less:** three levels of detail, and a new pose only every 2, 4 or 8 pictures.
 - **Another one comes after a minute, out of your sight** (`lie()` in `animals.js`). On some islands you waited for a boar during half of the hunt.
+- **No animal leaves its zone.** `me.mover` knows which one it lives in, and every way an animal moves asks it: wandering, flight, fights and bait. Bait in a zone where nothing eats it says so.
+- **A gentle animal has no `fight` in its file.** The knife glances off, with a sound and one line of text, and nothing else happens. So hitting it is pointless without being cruel.
+- **The sea turtle is found by its track** (`src/animals/behave/turtle.js`): a wide, slow line that begins near where you wake and ends where food grows. Its track is kept with it, in a few pieces. A save leaves its day out: after a reload it is back at its food.
 - **A beaten animal loses its colour,** is a line drawing for a moment and dissolves. All of that takes 2 s, so nobody waits for what it leaves.
 
 ## How to add an animal
@@ -117,7 +120,9 @@ An animal is one data file, plus one module if its body or its day is new. `test
 3. **`"plan"`** names its body. `four-legged` does for most: leave out `hooves`, `mane`, `nose`, `jaw` or `tubes` if it has none, and give paws as flesh on the bones `frontHoof` and `backHoof`. Another body is one module in `src/animals/plans/`. The top of `src/animals/kinds.js` lists its parts: `Rig` (gaits and poses), `limbs`, `skin` (feathers, a shell, webbed feet), `coats` (patterns) and `show`.
 4. **A new plan or behaviour needs one line** in `src/animals/kinds.js`. Workers load it too, so it may not import three.js.
 5. **`"over"`** says what it moves over: `"land"`, `"water"` if it swims as well, or `"air"`. A behaviour can change `me.at.over`, and `me.at.up`, its height above the ground in metres. Below 0 it dives or burrows. `"prints"` names the plant template of its trail, with two variants, if hoof prints don't fit.
-6. **Check it:** `run.mjs test`, then `shots --only animals`, `perf --only animals`, and `?test=zoo&kind=<kind>` to look at it by hand.
+6. **For a body that isn't soft:** `shell` in the file says which flesh is hard, `gaits` replaces the four-legged ones, `coat.step` paints finer and `coat.ways` wears a palette in several ways. `turtle.json` uses all of them.
+7. **Where it lives** stands in the zone's file: `ahead` and `across`, or `around` and `inland` for one further along the coast, or `shelf`, the number of a rocky shelf. A behaviour with a `settle(state, …)` prepares a new one, for example with a first track.
+8. **Check it:** `run.mjs test`, then `shots --only animals`, `perf --only animals`, and `?test=zoo&kind=<kind>` to look at it by hand.
 
 **An attack pattern** is an entry under `fight.patterns` in the animal's file, counted in beats. `src/fight/score.js` explains each number, and `?test=rhythm` plays it. Each `move` must have `"attack": true`.
 

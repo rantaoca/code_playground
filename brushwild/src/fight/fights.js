@@ -30,12 +30,12 @@ export default {
 
     // more: only (one pattern), gentle (nothing costs health), practice
     const begin = (me, more = {}) => {
-      if (fight || fallen || p.room || !me.rig || me.state.lies !== undefined || running(me)) return null;
+      if (!me.entry?.kind.fight || fight || fallen || p.room || !me.rig || me.state.lies !== undefined || running(me)) return null;
       foe = shared.foe = me; me.fighting = true; me.stand();
       const kind = me.entry.kind, others = list;
       fight = new Fight({
         foe: me, you: p, kind, tuning: core.tuning, windows: timing, random, time: core, tell,
-        free: (x, z, room) => mover.free(x, z, room), push: (at) => mover.push(at, me.size, others), practice: !state.settings.practised && !shared.test,
+        free: me.mover.free, push: (at) => mover.push(at, me.size, others), practice: !state.settings.practised && !shared.test,
         flees: Boolean(kind.fight.flees) && !me.state.fled && !me.baited && !shared.test, ...more,
       });
       tell('begin', fight);
@@ -65,6 +65,11 @@ export default {
       for (const me of list) {
         const dx = me.at.x - p.x, dz = me.at.z - p.z, far = span(dx, dz);
         if (me.rig && me.state.lies === undefined && !running(me) && far < knife.reach + knife.body * me.size && far < near && Math.abs(turnTo(p.yaw, Math.atan2(-dx, -dz))) < knife.arc) { best = me; near = far; }
+      }
+      if (best && !best.entry.kind.fight) { // a shell: the knife glances off, and it only waits until you have gone
+        best.state.hit = true; attack.bounced = true; core.emit('did', { what: 'shell', at: best.at });
+        if (!state.known.shell) { state.known.shell = true; core.emit('say', 'Your knife glances off its shell.'); }
+        return;
       }
       if (best && begin(best)) fight.strike(attack); else core.emit('swish');
     };

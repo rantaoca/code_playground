@@ -33,7 +33,9 @@ function shaper(kind, traits, plan) {
     return by.map((c, i) => c + base[i]);
   };
   if (plan.fit) { lift = plan.fit(kind, traits, place); moved.clear(); }
-  return { at: (name, p, root) => { const [x, y, z] = place(name, p, root); return [x, y + lift, -z]; }, thick: (name) => traits.parts[name].thick, long: (name) => traits.parts[name].long };
+  return { at: (name, p, root) => { const [x, y, z] = place(name, p, root); return [x, y + lift, -z]; }, thick: (name) => traits.parts[name].thick, long: (name) => traits.parts[name].long,
+    // How much a part has grown each way, along with everything it is part of.
+    grown: (name) => { let by = [1, 1, 1]; for (let n = name; n; n = parts[n].in) by = scale(n, by); return by; } };
 }
 
 // Both sides of the body, and the middle alone.
@@ -78,7 +80,10 @@ export function buildAnimal(kind, seed) {
     const thick = shape.thick(part);
     return { a: shape.at(part, turn(from)), b: shape.at(part, turn(to)), ra: r[0] * thick, rb: r[1] * thick, squash, soft, detail, limb: part in (kind.legs ?? {}), bone: index.get(index.has(name + side) ? name + side : name) };
   }));
-  const body = new Flesh(blobs(kind.flesh)), jaw = kind.jaw ? new Flesh(blobs(kind.jaw)) : null, calm = new Flesh(blobs(kind.flesh).map((b) => ({ ...b, soft: b.soft * 1.5 }))), head = index.get('head'), jawBone = index.get('jaw');
+  // A hard shell is a skin of its own that doesn't melt into the rest, so a head can slide into it. It grows with its part each way.
+  const hard = (kind.shell ?? []).flatMap((one) => blobs([{ ...one, r: one.r.map((r) => r / shape.thick(one.part)) }]).map((b) => ({ ...b, drawn: one.drawn !== false, squash: (b.squash ?? [1, 1, 1]).map((s, i) => s * shape.grown(one.part)[i]) }))), shell = hard.length ? new Flesh(hard) : null;
+  // Flesh marked "drawn": false only guides light and paint, for thin parts that are drawn as tubes.
+  const all = blobs(hard.length ? [...kind.flesh, ...(kind.jaw ?? [])] : kind.flesh), body = new Flesh(blobs(kind.flesh.filter((one) => one.drawn !== false))), jaw = kind.jaw ? new Flesh(blobs(kind.jaw)) : null, calm = new Flesh([...all, ...hard].map((b) => ({ ...b, soft: b.soft * 1.5 }))), head = index.get('head'), jawBone = index.get('jaw');
   const roots = body.blobs.filter((b) => b.limb), inner = [new Flesh(body.blobs.filter((b) => !b.limb)), ...roots.map((b) => new Flesh([{ ...b, soft: 1e-4 }]))];
   const smears = (b) => (b === head || b === jawBone || bones[b].parent === head ? 1 : b === index.get('neck') ? 0.35 : 0);
 
@@ -99,13 +104,14 @@ export function buildAnimal(kind, seed) {
     skin.cover(body, { fine, most, least: 0.02, keep: fits, look: (q, b) => ({ kind: b === head ? KIND.face : KIND.coat, colour: 0 }), smears });
     // Under the skin, legs and trunk are whole on their own, so no hole shows where a leg swings out.
     if (level < 2) inner.forEach((part, i) => skin.cover(part, { fine: fine * 1.25, most: most * 1.2, least: 0.025, look: () => ({ kind: KIND.coat, colour: 0 }), keep: (x, y, z, n, size) => { const d = body.distance(x, y, z); return (d < -0.001 || !n || !fits(x, y, z, n, size)) && d > -0.09 && (i > 0 || roots.some((b) => body.one(b, x, y, z) < 0.03)); } }));
+    if (shell) skin.cover(new Flesh(hard.filter((b) => b.drawn)), { fine, most, least: 0.02, look: () => ({ kind: KIND.coat, colour: 0 }) });
     if (jaw) skin.cover(jaw, { fine, most, least: 0.02, look: (q, b, n) => (n[1] > 0.55 ? { kind: KIND.plain, colour: 7 } : { kind: KIND.tuft, colour: 0 }), smears });
-    const tube = (points, options) => skin.tube(points, { ...options, stretch });
-    for (const { bone: name, bones: names, part, pair, points, r, up = [0, 1, 0], flat, colour = 0, coat, inside } of kind.tubes ?? []) for (const [side, turn] of pair ? both : one) {
-      const root = turn(points[0]), own = (i) => index.get(names ? names[i] : name + (index.has(name + side) ? side : ''));
+    const tube = (points, options) => skin.tube(points, { stretch, ...options });
+    for (const { bone: name, bones: names, part, pair, points, r, up = [0, 1, 0], flat, colour = 0, coat, inside, fine: slim = 1 } of kind.tubes ?? []) for (const [side, turn] of pair ? both : one) {
+      const root = turn(points[0]), own = (i) => index.get(names ? (index.has(names[i]) ? names[i] : names[i] + side) : name + (index.has(name + side) ? side : ''));
       const facing = turn([up[0], up[1], -up[2]]);
       tube(points.map((p, i) => ({ p: shape.at(part, turn(p), root), r: r[i] * shape.thick(part), bone: own(i) })), {
-        up: facing, flat, smear: smears(own(0)), kind: coat ? KIND.tuft : KIND.plain, colour, inside,
+        up: facing, flat, smear: smears(own(0)), kind: coat ? KIND.tuft : KIND.plain, colour, inside, stretch: stretch * (level < 2 ? slim : 1),
       });
     }
     for (const { bone: name, r, points, side } of spikes) if (level < 2 || !side) tube(points.map((p, i) => ({ p, r: [r * 0.95, r * 0.75, 0][i], bone: index.get(name) })), { up: [1, side * 0.5, 0], flat: 0.42, colour: mane.colour, smear: smears(bones[index.get(name)].parent) });
@@ -130,5 +136,5 @@ export function buildAnimal(kind, seed) {
     return { eye: p, faces: [out[3], out[4], out[5]], r: r * shape.thick(kind.eyes.part ?? 'head'), mouth: [a[2], a[1], b[2], b[1]], nose: nose ? [...nose.b, nose.r[0]] : [0, 0, 0, 1] };
   })();
 
-  return { name: kind.name, seed, traits, bones, legs, discs, face, coat: makeCoat(plan, traits, { discs: discs[0], bones, index, legs, face, body: calm }), tall: Math.max(...bones.map((b) => b.at[1])) };
+  return { name: kind.name, seed, traits, bones, legs, discs, face, coat: makeCoat(plan, traits, { kind, discs: discs[0], bones, index, legs, face, body: calm, skin: all.length > body.blobs.length ? new Flesh(all) : body, shell, shape }), tall: Math.max(...bones.map((b) => b.at[1])) };
 }

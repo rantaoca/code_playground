@@ -73,6 +73,8 @@ export const INSTRUMENTS = {
   block: metal([[640, 1, 0.6], [1490, 0.7, 0.4], [2300, 0.5, 0.3], [310, 0.8, 0.6]], 0.06, 0.9, 0.34, 0.65),
   swing: air(0.2, 900, 3600, 0.4), dodge: air(0.34, 380, 1500, 0.5, 0.25),
   hit: () => { const random = rng(16), low = filter(), tone = slide(320, 85, 0.02); return finish(make(0.3, (t) => Math.tanh((low(random() * 2 - 1, 2600 * fall(t, 0.03) + 300) * fall(t, 0.028) * 2.2 + tone(t) * fall(t, 0.05)) * 1.6)), 0.85); },
+  // A blade on a turtle's shell: hard, hollow and dull.
+  shell: () => { const random = rng(77), band = filter(1); return finish(make(0.4, (t) => Math.sin(TAU * 540 * t) * fall(t, 0.022) + 0.7 * Math.sin(TAU * 812 * t) * fall(t, 0.014) + 0.45 * Math.sin(TAU * 268 * t) * fall(t, 0.05) + 0.5 * band(random() * 2 - 1, 4200, 1.2) * fall(t, 0.006)), 0.4); },
   glance: metal([[1350, 1, 0.5], [2790, 0.6, 0.35], [760, 0.6, 0.5]], 0.03, 0.5, 0.16, 0.4),
   hurt: () => { const random = rng(17), low = filter(), tone = slide(190, 48, 0.035); return finish(make(0.5, (t) => Math.tanh((tone(t) * fall(t, 0.09) * 1.4 + low(random() * 2 - 1, 900) * fall(t, 0.05) * 2) * 1.4)), 0.95); },
   step: () => { const random = rng(18), band = filter(1); return finish(make(0.16, (t) => band(random() * 2 - 1, 1500 + 1300 * t / 0.16, 0.8) * (fall(Math.abs(t - 0.02), 0.012) + 0.6 * fall(Math.abs(t - 0.075), 0.016))), 0.3, 0.006); },

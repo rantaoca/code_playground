@@ -37,13 +37,13 @@ export function makeLure({ core, list, mover, random, renew }) {
   // The places are chosen so that nobody sees the animal appear.
   const wanderIn = (bait) => {
     const { from, unseen } = rules(), p = state.player, faded = core.tuning.animals;
-    const score = (me) => (me.state.lies !== undefined ? (me.state.lies > faded.lies + faded.fades ? 0 : 1e9) : !idle(me) ? 1e9 : span(me.at.x - p.x, me.at.z - p.z) < unseen + 10 ? 1e6 : me.state.trail || me.state.spared ? 1e4 : 1e3) - span(me.at.x - p.x, me.at.z - p.z);
+    const score = (me) => (me.state.lies !== undefined ? (me.state.lies > faded.lies + faded.fades ? 0 : 1e9) : !(idle(me) || me.asleep) ? 1e9 : span(me.at.x - p.x, me.at.z - p.z) < unseen + 10 ? 1e6 : me.state.trail || me.state.spared ? 1e4 : 1e3) - span(me.at.x - p.x, me.at.z - p.z);
     const me = list.filter((one) => kindOf(one)?.bait === bait.of && one.state.home).sort((a, b) => score(a) - score(b))[0];
     if (!me || score(me) > 1e8) return;
     let best = null, least = 1e9;
     for (let i = 0; i < 40; i++) {
       const w = random() * Math.PI * 2, r = from[0] + (from[1] - from[0]) * random(), x = bait.x + Math.cos(w) * r, z = bait.z + Math.sin(w) * r;
-      if (!mover.free(x, z, 0.8)) continue;
+      if (!me.mover.free(x, z, 0.8)) continue;
       const dx = x - p.x, dz = z - p.z, far = span(dx, dz), ahead = Math.cos(turnTo(p.yaw, Math.atan2(-dx, -dz)));
       const seen = Math.max(0, unseen - far) * 4 + Math.max(0, ahead) * 20 - far * 0.2;
       if (seen < least) { least = seen; best = { x, z }; }
@@ -58,8 +58,8 @@ export function makeLure({ core, list, mover, random, renew }) {
     smell(me, lure, bait) { if (!lure.told) { lure.told = true; me.play('scent'); } if (lure.t > 1.5) next(me, 'come', bait); },
     come(me, lure, bait, dt) {
       const { arrives, wary } = rules(), slow = Math.sqrt(me.size), { trot, run } = me.paces;
-      lure.to ??= eatingSpot(mover, bait, rules().reach);
-      const left = follow(me, mover, lure.to ?? bait, { pace: lure.pace ?? 'trot', speed: lure.speed ?? 0 }, dt);
+      lure.to ??= eatingSpot(me.mover, bait, rules().reach);
+      const left = follow(me, me.mover, lure.to ?? bait, { pace: lure.pace ?? 'trot', speed: lure.speed ?? 0 }, dt);
       if (left === 'none') { bait.lost = [...(bait.lost ?? []), me.state.id]; release(me); return; } // it can't get there: another one may
       if (left === null) return;
       if (lure.speed === undefined) { // as fast as it must to be there in time
@@ -78,7 +78,7 @@ export function makeLure({ core, list, mover, random, renew }) {
     },
     creep(me, lure, bait, dt) {
       const far = span(bait.x - me.at.x, bait.z - me.at.z), snout = 0.9 * me.size;
-      const left = far < snout + 0.05 ? 0 : follow(me, mover, lure.to ?? bait, { pace: 'walk' }, dt);
+      const left = far < snout + 0.05 ? 0 : follow(me, me.mover, lure.to ?? bait, { pace: 'walk' }, dt);
       if (left === 'none' || lure.t > 14) { release(me); return; }
       if (left !== null && (left < 0.35 || far < snout + 0.05)) next(me, 'eat', bait);
     },
@@ -101,7 +101,7 @@ export function makeLure({ core, list, mover, random, renew }) {
         lure.wait = 5 + random() * 4;
         const w = random() * Math.PI * 2, x = me.at.x + Math.cos(w) * 3, z = me.at.z + Math.sin(w) * 3, pick = random();
         me.mood('calm');
-        if (pick < 0.35 && mover.free(x, z, 0.7)) me.go(x, z, 'walk'); else { me.stop(); me.play(pick < 0.6 ? 'sniff' : pick < 0.8 ? 'look' : 'greet'); }
+        if (pick < 0.35 && me.mover.free(x, z, 0.7)) me.go(x, z, 'walk'); else { me.stop(); me.play(pick < 0.6 ? 'sniff' : pick < 0.8 ? 'look' : 'greet'); }
       }
       if (lure.t > stays) { me.state.baited = 0; next(me, 'leave'); }
     },
@@ -110,9 +110,9 @@ export function makeLure({ core, list, mover, random, renew }) {
       if (!lure.to) {
         const p = state.player, { home } = me.state;
         lure.to = home;
-        for (let i = 0, best = -1e9; i < 24; i++) { const w = random() * Math.PI * 2, r = 14 + random() * 10, x = me.at.x + Math.cos(w) * r, z = me.at.z + Math.sin(w) * r, far = span(x - p.x, z - p.z) - span(x - home.x, z - home.z) * 0.3; if (far > best && mover.free(x, z, 0.8)) { best = far; lure.to = { x, z }; } }
+        for (let i = 0, best = -1e9; i < 24; i++) { const w = random() * Math.PI * 2, r = 14 + random() * 10, x = me.at.x + Math.cos(w) * r, z = me.at.z + Math.sin(w) * r, far = span(x - p.x, z - p.z) - span(x - home.x, z - home.z) * 0.3; if (far > best && me.mover.free(x, z, 0.8)) { best = far; lure.to = { x, z }; } }
       }
-      const left = follow(me, mover, lure.to, { pace: 'trot' }, dt);
+      const left = follow(me, me.mover, lure.to, { pace: 'trot' }, dt);
       if (left === null || (left !== 'none' && left > 1 && lure.t < 20)) return;
       me.stop(); me.state.home = { x: me.at.x, z: me.at.z }; release(me); Object.assign(me.state, { doing: 'stand', left: 2 });
     },
@@ -121,8 +121,8 @@ export function makeLure({ core, list, mover, random, renew }) {
       if (!lure.told) { lure.told = true; me.stop(); me.play('scent'); }
       if (lure.t < 1.7) return;
       if (!lure.shook) { lure.shook = true; me.play('shake'); }
-      if (!lure.to) for (let i = 0, best = 0; i < 30; i++) { const w = random() * Math.PI * 2, x = me.at.x + Math.cos(w) * 18, z = me.at.z + Math.sin(w) * 18, far = span(x - bait.x, z - bait.z); if (far > best && mover.free(x, z, 0.8)) { best = far; lure.to = { x, z }; } }
-      const left = lure.to ? follow(me, mover, lure.to, { pace: 'trot' }, dt) : 0;
+      if (!lure.to) for (let i = 0, best = 0; i < 30; i++) { const w = random() * Math.PI * 2, x = me.at.x + Math.cos(w) * 18, z = me.at.z + Math.sin(w) * 18, far = span(x - bait.x, z - bait.z); if (far > best && me.mover.free(x, z, 0.8)) { best = far; lure.to = { x, z }; } }
+      const left = lure.to ? follow(me, me.mover, lure.to, { pace: 'trot' }, dt) : 0;
       if (left === null || (left !== 'none' && left > 1 && lure.t < 20)) return;
       me.stop(); me.state.home = { x: me.at.x, z: me.at.z }; forget(me); delete me.state.lure; Object.assign(me.state, { doing: 'stand', left: 2 });
     },
@@ -145,7 +145,11 @@ export function makeLure({ core, list, mover, random, renew }) {
           me.state.snubs = bait.id; me.state.lure = { id: bait.id, stage: 'scorn', t: 0 }; forget(me);
         }
         if (bait.by || !list.some((me) => kindOf(me)?.bait === bait.of)) continue;
-        if (bait.out === undefined) { bait.out = !eatingSpot(mover, bait, reach); if (bait.out && bait.mine) core.emit('say', 'No animal can get to it there.'); }
+        if (bait.out === undefined) { // on an island in a pond, or in a zone where none of them live
+          const those = list.filter((me, i) => kindOf(me)?.bait === bait.of && list.findIndex((other) => other.state.kind === me.state.kind && other.at.zone === me.at.zone) === i);
+          bait.out = !those.some((me) => eatingSpot(me.mover, bait, reach));
+          if (bait.out && bait.mine) core.emit('say', eatingSpot(mover, bait, reach) ? 'Nothing that eats this lives here.' : 'No animal can get to it there.');
+        }
         if (bait.out) continue;
         let best = null, least = smells;
         for (const me of list) {

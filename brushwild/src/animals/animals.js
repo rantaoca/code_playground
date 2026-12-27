@@ -40,11 +40,12 @@ export default {
     };
 
     class Animal {
-      constructor(saved, behave) {
+      constructor(saved, behave, zone = -1) {
         this.state = saved; this.behave = behave;
         const { over = 'land' } = kindOf(saved.kind);
         // up is how high it is above the ground, or below it. Its behaviour may change it, to fly, dive or burrow.
-        this.at = { x: saved.x, z: saved.z, yaw: saved.yaw, speed: 0, turn: 0, up: 0, over };
+        this.at = { x: saved.x, z: saved.z, yaw: saved.yaw, speed: 0, turn: 0, up: 0, over, zone };
+        this.mover = mover.of(this);
         this.old = { x: saved.x, z: saved.z, yaw: saved.yaw, up: 0 };
         this.want = null; this.facing = null; this.left = 0; this.waited = 0; this.level = 0; this.seen = this.asleep = false; this.far = 1e9;
         /** @type {import('./rig.js').Rig | null} */ this.rig = null;
@@ -72,7 +73,7 @@ export default {
         const { at, old, rig } = this;
         old.x = at.x; old.z = at.z; old.yaw = at.yaw; old.up = at.up;
         if (!rig) { if (this.asleep && this.state.lies !== undefined && (this.state.lies += dt) > core.tuning.animals.back) renew(this, this.state.born ?? this.state.home); return; }
-        if (this.state.lies !== undefined) this.lie(dt); else if (!this.fighting && this.behave && !this.flees(dt) && !lure.step(this, dt)) this.behave(this, { you: state.player?.room ? null : state.player, mover, random, dt, provoke: () => core.emit('provoke', this) });
+        if (this.state.lies !== undefined) this.lie(dt); else if (!this.fighting && this.behave && !this.flees(dt) && !lure.step(this, dt)) this.behave(this, { you: state.player?.room ? null : state.player, mover: this.mover, random, dt, provoke: () => core.emit('provoke', this) });
         if (!this.rig) return; // another one has just taken its place
         if (!this.led) { this.left = mover.step(at, dt, { want: this.want, face: this.facing }, this.paces, this.size); mover.push(at, this.size, list); }
         this.said = rig.step(dt); // 'hit' in the step an attack lands, 'done' in the one a move ends, otherwise null
@@ -80,10 +81,10 @@ export default {
       }
 
       // How much of its health is left, from 0 to 1.
-      get health() { return (this.state.health ?? 1e9) / fullHealth(this.entry.kind, this.size); }
+      get health() { return this.entry.kind.fight ? (this.state.health ?? 1e9) / fullHealth(this.entry.kind, this.size) : 1; }
       // Breaks off a fight and runs, see flee.js. baited: it won't run from a fight, for now.
       flee() { startFlee(this); }
-      flees(dt) { return flee(this, { you: state.player, mover, random, dt, tuning: core.tuning, health: this.health, say: (name) => core.emit(name, this) }); }
+      flees(dt) { return flee(this, { you: state.player, mover: this.mover, random, dt, tuning: core.tuning, health: this.health, say: (name) => core.emit(name, this) }); }
       get baited() { return (this.state.baited ?? 0) > state.clock; }
       // A fight begins: it isn't hiding any more. A fight is over: the bait it came for is free again.
       stand() { calmDown(this); }
@@ -167,12 +168,14 @@ export default {
     // The animals that live here, from the zone's file. Their seeds and homes follow from the seed of the island.
     if (!shared.test || shared.test === 'perf') {
       state.animals ??= {};
-      for (const { id: name, data, place } of island.zones.list) (data.animals ?? []).forEach(({ kind, ahead, across, roam }, n) => {
-        const id = `${name}-${kind}-${n}`, at = place(ahead, across), home = mover.spot(at.x, at.z);
+      for (const zone of island.zones.list) { const { id: name, data, k } = zone; (data.animals ?? []).forEach((one, n) => {
+        const { kind, roam } = one, id = `${name}-${kind}-${n}`, home = mover.home(one, zone), behave = BEHAVE[kindOf(kind).behaves];
         if (state.animals[id]?.kind !== kind) delete state.animals[id]; // a save from before this one lived here
         const saved = state.animals[id] ??= { id, kind, seed: hash(island.seed, hashText(id)), ...home, yaw: random() * 6.28, home, born: { ...home }, roam, doing: 'stand', left: 1 + random() * 4 };
-        list.push(new Animal(saved, BEHAVE[kindOf(kind).behaves]));
-      });
+        if (!saved.food) behave.settle?.(saved, { scene, mover, shelf: island.shelves[(one.shelf ?? 0) % island.shelves.length] });
+        list.push(new Animal(saved, behave, k));
+      }); }
+      for (const id of Object.keys(state.animals)) if (!list.some((me) => me.state === state.animals[id])) delete state.animals[id];
     }
 
     return {

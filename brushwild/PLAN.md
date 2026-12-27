@@ -59,7 +59,8 @@ Kept short: what a later step needs and can't see at once in the code. How to ad
 
 - Done: the 900 m island with bay, ponds, trails and a meadow, far land in wide strokes, saves from the small island, `perf --only across`.
 - Done: the coast with cliffs, tide pools and mist.
-- Open: turtle, sea grapes and star kelp with effects, the boar's other patterns, zone borders for animals, the whole quest again, pictures, numbers.
+- Done: the sea turtle with its track, more boars around the island, and animals that never leave their zone.
+- Open: sea grapes and star kelp with effects, the boar's other patterns, the whole quest again, pictures, numbers.
 
 **Checking**
 

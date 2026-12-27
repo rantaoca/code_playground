@@ -93,7 +93,7 @@ export function unpack(data, state, files) {
   if (health <= 0) state.tally.woken++;
   state.quest = questOf(data.quest);
   settle(state, questBook(files));
-  state.known = Object.fromEntries(Object.keys(foods).filter((name) => isObject(known) && known[name] === true).map((name) => [name, true]));
+  state.known = Object.fromEntries([...Object.keys(foods), 'shell'].filter((name) => isObject(known) && known[name] === true).map((name) => [name, true]));
   return true;
 }
 

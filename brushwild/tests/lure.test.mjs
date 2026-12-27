@@ -12,12 +12,12 @@ const lay = (a, at, of = 'coconut') => a.live.lay({ kind: 'bait', of }, { ...at,
 test('a boar comes to coconut bait within its time, eats, lets you near, and goes shy again', () => {
   const came = [], ate = [], away = [];
   for (let n = 0; n < 14; n++) {
-    const a = life(`lure ${n}`, undefined, {}, { herd: true }), { state, p, list, run, scene, core } = a, mover = core.get('animals').mover, random = rng(n);
+    const a = life(`lure ${n}`, undefined, {}, { herd: true }), { state, p, run, scene } = a, list = a.list.filter((me) => me.state.kind === 'boar'), random = rng(n);
     p.x = p.z = 999; run(1.5); // nobody around for a moment
-    // Up to 60 m from the nearest boar, anywhere an animal can stand.
+    // Up to 60 m from the nearest boar, anywhere it can stand.
     const me = list[n % 3];
     let spot = null;
-    for (let i = 0; !spot; i++) { const w = random() * 6.28, r = 12 + random() * (B.smells - 14); const x = me.at.x + Math.cos(w) * r, z = me.at.z + Math.sin(w) * r; if (mover.free(x, z, 0.5) || i > 400) spot = { x, z }; }
+    for (let i = 0; !spot; i++) { const w = random() * 6.28, r = 12 + random() * (B.smells - 14); const x = me.at.x + Math.cos(w) * r, z = me.at.z + Math.sin(w) * r; if (me.mover.free(x, z, 0.5) || i > 400) spot = { x, z }; }
     a.go(spot.x, spot.z); state.clock += 1;
     const bait = lay(a, spot), begun = state.clock;
     assert.equal(bait.out, undefined);
@@ -68,10 +68,10 @@ test('one bait holds one boar, taking it away lets it go, and bait out of reach 
 test('if no boar is near the bait, one wanders in within a minute, from out of sight', () => {
   const times = [];
   for (let n = 0; n < 6; n++) for (const beaten of [false, true]) {
-    const a = life(`lone ${n}`, undefined, {}, { herd: true }), { state, p, list, run, scene, core } = a, mover = core.get('animals').mover, { start } = scene.island, random = rng(n);
+    const a = life(`lone ${n}`, undefined, {}, { herd: true }), { state, p, run, scene } = a, list = a.list.filter((me) => me.state.kind === 'boar'), { mover } = list[0], { start } = scene.island, random = rng(n);
     run(1);
-    let spot = null; // somewhere open, far from where they are
-    while (!spot) { const w = random() * 6.28, r = random() * 120, x = Math.cos(w) * r, z = Math.sin(w) * r; if (mover.free(x, z, 1) && Math.hypot(x - start.x * 0.75, z - start.z * 0.75) > B.smells + 5) spot = { x, z }; }
+    let spot = null; // somewhere open on the shore, far from where they are
+    while (!spot) { const w = random() * 6.28, r = 120 + random() * 250, x = Math.cos(w) * r, z = Math.sin(w) * r; if (mover.free(x, z, 1) && Math.hypot(x - start.x * 0.75, z - start.z * 0.75) > B.smells + 5) spot = { x, z }; }
     for (const me of list) { const w = mover.spot(start.x * 0.75, start.z * 0.75, 1); me.place(w.x, w.z, 0); me.state.home = { ...w }; if (beaten) me.state.lies = tuning.animals.lies + tuning.animals.fades + 5; }
     a.go(spot.x, spot.z, n); p.x += 1;
     const seeds = list.map((me) => me.state.seed), bait = lay(a, spot), begun = state.clock;

@@ -57,7 +57,7 @@ test('it lives in the game: swims, flies off, fights with its own pattern, leave
   p.x = me.at.x + 3; let high = 0; run(4, () => { high = Math.max(high, me.at.up); }); assert.ok(high > 2, `it flies off: ${high}`); run(9); assert.equal(me.at.up, 0);
   // Bait of its own food calls it, coconut doesn't.
   const beside = animals.mover.spot(pond.x + 14, pond.z), other = animals.add({ kind: 'skipper', ...beside, home: beside, roam: 3, left: 0, behave: true }), lay = (of) => live.lay({ kind: 'bait', of }, { x: beside.x + 4, z: beside.z, y: scene.island.floor(beside.x + 4, beside.z) }, 0, { mine: true });
-  go(pond.x + 45, pond.z); lay('coconut'); assert.ok(run(8, () => other.state.lure?.stage === 'scorn'), 'it turns away from coconut'); run(8); lay('marshberry'); assert.ok(run(30, () => ['smell', 'come', 'eat'].includes(other.state.lure?.stage)), 'it smells its own food');
+  go(pond.x + 45, pond.z); lay('coconut'); assert.ok(run(8, () => other.state.lure?.stage === 'scorn'), 'it turns away from coconut'); run(8); lay('marshberry'); assert.ok(run(30, () => [me, other].some((one) => ['smell', 'come', 'eat'].includes(one.state.lure?.stage))), 'one of them smells its own food');
   // A fight on dry land, by its own pattern and tempo.
   const field = animals.mover.spot(pond.x + 18, pond.z); go(field.x, field.z + 2.5, 0); me.behave = null; me.place(field.x, field.z, Math.PI);
   assert.ok(core.get('fight').begin(me, { practice: false })); run(12);

@@ -18,17 +18,18 @@ export const GAITS = [
 
 const share = (x) => x - Math.floor(x);
 
-class FourLegged extends Rig {
+export class FourLegged extends Rig {
   constructor(animal, kind, size) {
     super(animal, kind, size);
     const { bones, legs } = animal;
+    this.gaits = kind.gaits ?? GAITS; // a kind may bring its own
     this.legs = legs.map((leg, i) => {
       const joints = [0, 1, 2, 3].map((k) => bones[leg.first + k].at), [a, b, c, d] = joints, long = (p, q) => Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]);
       return {
         ...leg, i, joints, a: long(a, b), b: long(b, c), c: long(c, d), all: long(a, b) + long(b, c) + long(c, d),
         rests: [0, 1, 2].map((k) => restBasis(joints[k], joints[k + 1])), cannon: Math.atan2(c[2] - d[2], c[1] - d[1]), lean: Math.atan2(a[2] - d[2], a[1] - d[1]), step: Math.atan2(a[2] - leg.foot[2], a[1]),
         // Its place in the world, and the flight it is on.
-        x: 0, y: 0, z: 0, yaw: 0, down: true, w: 1, x0: 0, y0: 0, z0: 0, yaw0: 0, heel: 0, heel0: 0, fall: GAITS[0].falls[i], away: 0, fold: 0, bend: 0, hoof: new Float64Array(9),
+        x: 0, y: 0, z: 0, yaw: 0, down: true, w: 1, x0: 0, y0: 0, z0: 0, yaw0: 0, heel: 0, heel0: 0, fall: this.gaits[0].falls[i], away: 0, fold: 0, bend: 0, hoof: new Float64Array(9),
       };
     });
     this.hip = Math.min(legs[0].front ? bones[legs[0].first].at[1] : 1, bones[legs[2].first].at[1]);
@@ -78,9 +79,9 @@ class FourLegged extends Rig {
     const { size, legs, weights } = this, h = this.hip * size, v = Math.abs(at.speed), fast = v / Math.sqrt(9.81 * h);
     this.pacing = fast > (this.pacing ? 0.07 : 0.12);
     // Up a gait when it gets too fast for this one, and down again a little later, so it never flickers between two.
-    while (this.gait < 2 && fast > GAITS[this.gait].below) this.gait++;
-    while (this.gait > 0 && fast < GAITS[this.gait - 1].below * 0.84) this.gait--;
-    const gait = GAITS[this.gait], sum = (get) => weights[0] * get(GAITS[0]) + weights[1] * get(GAITS[1]) + weights[2] * get(GAITS[2]);
+    while (this.gait < 2 && fast > this.gaits[this.gait].below) this.gait++;
+    while (this.gait > 0 && fast < this.gaits[this.gait - 1].below * 0.84) this.gait--;
+    const gait = this.gaits[this.gait], sum = (get) => weights[0] * get(this.gaits[0]) + weights[1] * get(this.gaits[1]) + weights[2] * get(this.gaits[2]);
     for (let i = 0; i < 3; i++) weights[i] = ease(weights[i], i === this.gait ? 1 : 0, 6, dt);
     const total = weights[0] + weights[1] + weights[2];
     for (let i = 0; i < 3; i++) weights[i] /= total;
@@ -124,7 +125,7 @@ class FourLegged extends Rig {
     const { pose, index, weights, phase, going, springs, face, gaze, clock, size, at } = this, p = (name) => pose[AT[name]], slow = 1 / Math.sqrt(size);
     let bob = 0, rock = 0, flex = 0, sway = 0, nod = 0, crouch = 0;
     for (let i = 0; i < 3; i++) {
-      const g = GAITS[i], w = weights[i] * going, beat = TAU * g.beats * (phase - g.low);
+      const g = this.gaits[i], w = weights[i] * going, beat = TAU * g.beats * (phase - g.low);
       bob -= Math.cos(beat) * g.bob * w; nod += Math.sin(beat - 0.6) * g.nod * w; crouch += g.crouch * w; sway -= Math.cos(TAU * (phase - 0.445)) * g.sway * w;
       rock += (i === 2 ? Math.cos(TAU * (phase - 0.28)) : Math.sin(beat)) * g.rock * w; flex += Math.cos(TAU * (phase - 0.93)) * g.flex * w;
     }
@@ -132,7 +133,7 @@ class FourLegged extends Rig {
     const breath = this.breath * (1 - going * 0.6), step = Math.sin(TAU * phase) * going * (weights[0] + weights[1] * 0.6), lean = springs.lean.to(clamp(motion.turn * motion.speed * 0.075, -0.24, 0.24), 90, 14, dt);
     const arch = p('arch') + flex, bend = p('bend') + clamp(motion.turn * 0.1, -0.22, 0.22), tip = p('pitch') + rock + this.slope * 0.92;
 
-    this.bone(index.body, tip, p('yaw') + step * 0.02, p('roll') + lean + this.bank * 0.35, p('side') + sway, p('up') + bob - crouch + breath * 0.004, -p('ahead'));
+    this.bone(index.body, tip, p('yaw') + step * 0.02, p('roll') + lean + this.bank * (this.kind.bank ?? 0.35), p('side') + sway, p('up') + bob - crouch + breath * 0.004, -p('ahead'));
     this.bone(index.hips, arch * 0.75, -bend * 0.7 + step * 0.05, step * 0.035);
     this.bone(index.chest, -arch * 0.6 + breath * 0.008, bend * 0.7 - step * 0.03, -step * 0.03);
     // A foot that is held to the ground out of reach pulls the body down to it.
@@ -185,7 +186,7 @@ class FourLegged extends Rig {
     this.jy = at[p * 3 + 1] + turn[q + 3] * x + turn[q + 4] * y + turn[q + 5] * z;
     this.jz = at[p * 3 + 2] + turn[q + 6] * x + turn[q + 7] * y + turn[q + 8] * z;
     // From the tip of the hoof up to its joint. The heel comes up first when a foot leaves the ground.
-    const w = leg.down ? 0 : leg.w, bent = leg.down ? 0 : smooth(0, 0.32, w) * (1 - smooth(0.5, 0.97, w)), most = this.weights[0] * GAITS[0].fold[leg.front ? 0 : 1] + this.weights[1] * GAITS[1].fold[leg.front ? 0 : 1] + this.weights[2] * GAITS[2].fold[leg.front ? 0 : 1];
+    const w = leg.down ? 0 : leg.w, bent = leg.down ? 0 : smooth(0, 0.32, w) * (1 - smooth(0.5, 0.97, w)), most = this.weights[0] * this.gaits[0].fold[leg.front ? 0 : 1] + this.weights[1] * this.gaits[1].fold[leg.front ? 0 : 1] + this.weights[2] * this.gaits[2].fold[leg.front ? 0 : 1];
     const lean = Math.atan2(this.jz - tz, this.jy - ty);
     leg.fold = bent * most + front * 4 + paw * 1.1 + loose * (leg.front ? 0.7 : 0.3);
     leg.heel = leg.down ? clamp((leg.step - lean - 0.12) * 1.05, 0, 0.7) : mix(leg.heel0, 0, smooth(0.25, 0.9, w)) + leg.fold * 0.45;

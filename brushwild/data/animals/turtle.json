@@ -1,0 +1,127 @@
+{
+  "name": "Sea turtle",
+  "plan": "shelled",
+  "behaves": "turtle",
+  "over": "water",
+  "prints": "haul",
+  "gentle": true,
+  "paces": { "walk": { "speed": 0.33, "turn": 0.7, "push": 0.7 }, "trot": { "speed": 0.6, "turn": 0.9, "push": 1.1 }, "run": { "speed": 1, "turn": 1, "push": 1.8 }, "swim": { "speed": 1.7, "turn": 1, "push": 1.4 } },
+  "size": [0.7, 1.5],
+  "bank": 0.9,
+  "gaits": [
+    { "name": "haul", "below": 0.2, "falls": [0, 0, 0.09, 0.09], "down": 0.58, "lift": 0.085, "fold": [0, 0], "crouch": -0.024, "beats": 1, "bob": 0.024, "low": 0.8, "rock": 0.055, "flex": 0, "sway": 0, "nod": 0.07 },
+    { "name": "hurry", "below": 0.34, "falls": [0, 0, 0.12, 0.12], "down": 0.52, "lift": 0.1, "fold": [0, 0], "crouch": -0.027, "beats": 1, "bob": 0.027, "low": 0.8, "rock": 0.06, "flex": 0, "sway": 0, "nod": 0.06 },
+    { "name": "scramble", "below": 1000000000, "falls": [0, 0, 0.3, 0.3], "down": 0.44, "lift": 0.12, "fold": [0, 0], "crouch": -0.034, "beats": 1, "bob": 0.032, "low": 0.78, "rock": 0.075, "flex": 0, "sway": 0, "nod": 0.05 }
+  ],
+  "parts": {
+    "shell": { "pivot": [0, 0, 0], "along": 2, "long": [0.9, 1.14], "thick": [0.92, 1.08] },
+    "dome": { "in": "shell", "pivot": [0, 0.2, 0], "along": 1, "long": [0.84, 1.28], "thick": [1, 1] },
+    "neck": { "in": "shell", "pivot": [0, 0.18, 0.36], "along": 2, "long": [0.85, 1.3], "thick": [0.92, 1.1] },
+    "head": { "in": "neck", "pivot": [0, 0.26, 0.58], "along": 2, "long": [0.94, 1.08], "thick": [0.9, 1.12] },
+    "snout": { "in": "head", "pivot": [0, 0.27, 0.78], "along": 2, "long": [0.8, 1.35], "thick": [0.92, 1.1] },
+    "front": { "in": "shell", "pivot": [0.27, 0, 0.3], "along": 0, "long": [0.88, 1.16], "thick": [0.92, 1.1] },
+    "back": { "in": "shell", "pivot": [0.2, 0, -0.38], "along": 0, "long": [0.85, 1.2], "thick": [0.9, 1.12] },
+    "tail": { "in": "shell", "pivot": [0, 0.12, -0.46], "along": 2, "long": [0.7, 1.5], "thick": [0.9, 1.2] }
+  },
+  "bones": [
+    { "name": "body", "at": [0, 0.16, -0.05], "part": "shell" },
+    { "name": "hips", "in": "body", "at": [0, 0.16, -0.3], "part": "shell" },
+    { "name": "chest", "in": "body", "at": [0, 0.16, 0.15], "part": "shell" },
+    { "name": "neck", "in": "chest", "at": [0, 0.2, 0.36], "part": "neck" },
+    { "name": "head", "in": "neck", "at": [0, 0.28, 0.6], "part": "neck" },
+    { "name": "jaw", "in": "head", "at": [0, 0.235, 0.7], "part": "head" },
+    { "name": "tail1", "in": "hips", "at": [0, 0.12, -0.46], "part": "shell" },
+    { "name": "tail2", "in": "tail1", "at": [0, 0.1, -0.56], "part": "tail" },
+    { "name": "tail3", "in": "tail2", "at": [0, 0.075, -0.63], "part": "tail" }
+  ],
+  "legs": {
+    "front": { "in": "body", "part": "front", "joints": [[0.27, 0.12, 0.3], [0.45, 0.14, 0.4], [0.63, 0.1, 0.32], [0.82, 0.032, 0.1]] },
+    "back": { "in": "body", "part": "back", "joints": [[0.2, 0.12, -0.38], [0.31, 0.11, -0.43], [0.4, 0.08, -0.51], [0.47, 0.03, -0.61]] }
+  },
+  "flesh": [
+    { "bone": "neck", "part": "neck", "from": [0, 0.15, 0.12], "to": [0, 0.225, 0.56], "r": [0.115, 0.125], "soft": 0.09 },
+    { "bone": "head", "part": "head", "from": [0, 0.335, 0.655], "to": [0, 0.32, 0.715], "r": [0.185, 0.178], "squash": [1.04, 0.95, 1], "soft": 0.09, "detail": 1.4 },
+    { "bone": "head", "part": "head", "from": [0.085, 0.265, 0.7], "to": [0.07, 0.258, 0.76], "r": [0.115, 0.095], "soft": 0.08, "detail": 1.4, "pair": true },
+    { "bone": "head", "part": "snout", "from": [0, 0.29, 0.8], "to": [0, 0.272, 0.868], "r": [0.108, 0.078], "squash": [1.1, 0.95, 1], "soft": 0.09, "detail": 1.4 },
+    { "bone": "frontUpper", "part": "front", "from": [0.24, 0.12, 0.27], "to": [0.44, 0.135, 0.385], "r": [0.1, 0.09], "squash": [1, 0.6, 1], "soft": 0.06, "pair": true },
+    { "bone": "frontLower", "part": "front", "from": [0.45, 0.135, 0.385], "to": [0.56, 0.11, 0.345], "r": [0.09, 0.06], "squash": [1, 0.55, 1], "soft": 0.06, "pair": true },
+    { "bone": "frontCannon", "part": "front", "from": [0.57, 0.108, 0.35], "to": [0.69, 0.083, 0.255], "r": [0.1, 0.108], "squash": [1, 0.26, 1], "soft": 0.03, "pair": true },
+    { "bone": "frontCannon", "part": "front", "from": [0.63, 0.1, 0.3], "to": [0.81, 0.036, 0.11], "r": [0.108, 0.07], "squash": [1, 0.36, 1], "soft": 0.06, "pair": true, "drawn": false },
+    { "bone": "frontHoof", "part": "front", "from": [0.82, 0.03, 0.09], "to": [0.885, 0.02, -0.03], "r": [0.068, 0.026], "squash": [1, 0.36, 1], "soft": 0.05, "pair": true, "drawn": false },
+    { "bone": "backUpper", "part": "back", "from": [0.18, 0.12, -0.36], "to": [0.3, 0.11, -0.425], "r": [0.085, 0.075], "squash": [1, 0.8, 1], "soft": 0.05, "pair": true },
+    { "bone": "backLower", "part": "back", "from": [0.3, 0.11, -0.43], "to": [0.36, 0.085, -0.48], "r": [0.075, 0.055], "squash": [1, 0.55, 1], "soft": 0.05, "pair": true },
+    { "bone": "backCannon", "part": "back", "from": [0.37, 0.085, -0.485], "to": [0.43, 0.058, -0.545], "r": [0.08, 0.08], "squash": [1, 0.26, 1], "soft": 0.03, "pair": true },
+    { "bone": "backCannon", "part": "back", "from": [0.4, 0.075, -0.52], "to": [0.47, 0.034, -0.61], "r": [0.088, 0.08], "squash": [1, 0.4, 1], "soft": 0.05, "pair": true, "drawn": false },
+    { "bone": "backHoof", "part": "back", "from": [0.475, 0.03, -0.62], "to": [0.5, 0.026, -0.655], "r": [0.078, 0.06], "squash": [1, 0.36, 1], "soft": 0.05, "pair": true, "drawn": false },
+    { "bone": "tail1", "part": "tail", "from": [0, 0.13, -0.5], "to": [0, 0.1, -0.62], "r": [0.055, 0.03], "soft": 0.03, "drawn": false }
+  ],
+  "jaw": [
+    { "bone": "jaw", "part": "snout", "from": [0, 0.222, 0.72], "to": [0, 0.204, 0.86], "r": [0.105, 0.064], "squash": [1.1, 0.72, 1], "soft": 0.03 }
+  ],
+  "shell": [
+    { "bone": "body", "part": "dome", "from": [0, 0.29, 0.09], "to": [0, 0.275, -0.19], "r": [0.385, 0.34], "squash": [1.03, 0.76, 1], "soft": 0.08 },
+    { "bone": "body", "part": "shell", "from": [0, 0.135, 0.12], "to": [0, 0.13, -0.24], "r": [0.29, 0.26], "squash": [1.12, 0.42, 1], "soft": 0.08 },
+    { "bone": "body", "part": "shell", "from": [-0.066, 0.275, 0.49], "to": [0.135, 0.27, 0.473], "r": [0.066, 0.066], "squash": [1, 0.55, 1], "soft": 0.1, "pair": true, "drawn": false },
+    { "bone": "body", "part": "shell", "from": [0.135, 0.27, 0.473], "to": [0.312, 0.246, 0.366], "r": [0.066, 0.066], "squash": [1, 0.55, 1], "soft": 0.1, "pair": true, "drawn": false },
+    { "bone": "body", "part": "shell", "from": [0.312, 0.246, 0.366], "to": [0.432, 0.226, 0.188], "r": [0.066, 0.066], "squash": [1, 0.55, 1], "soft": 0.1, "pair": true, "drawn": false },
+    { "bone": "body", "part": "shell", "from": [0.432, 0.226, 0.188], "to": [0.475, 0.222, -0.03], "r": [0.066, 0.066], "squash": [1, 0.55, 1], "soft": 0.1, "pair": true, "drawn": false },
+    { "bone": "body", "part": "shell", "from": [0.475, 0.222, -0.03], "to": [0.414, 0.222, -0.248], "r": [0.066, 0.066], "squash": [1, 0.55, 1], "soft": 0.1, "pair": true, "drawn": false },
+    { "bone": "body", "part": "shell", "from": [0.414, 0.222, -0.248], "to": [0.288, 0.222, -0.433], "r": [0.066, 0.066], "squash": [1, 0.55, 1], "soft": 0.1, "pair": true, "drawn": false },
+    { "bone": "body", "part": "shell", "from": [0.288, 0.222, -0.433], "to": [0.122, 0.222, -0.571], "r": [0.066, 0.066], "squash": [1, 0.55, 1], "soft": 0.1, "pair": true, "drawn": false },
+    { "bone": "body", "part": "shell", "from": [0.122, 0.222, -0.571], "to": [-0.06, 0.222, -0.597], "r": [0.066, 0.066], "squash": [1, 0.55, 1], "soft": 0.1, "pair": true, "drawn": false }
+  ],
+  "plates": { "part": "shell", "dome": "dome", "middle": [0, 0.222, -0.04], "half": [0.47, 0.363, 0.54] },
+  "tubes": [
+    { "name": "flipper", "part": "front", "pair": true, "points": [[0.4, 0.13, 0.38], [0.53, 0.12, 0.385], [0.66, 0.095, 0.3], [0.79, 0.048, 0.14], [0.87, 0.03, -0.02], [0.9, 0.024, -0.13]], "bones": ["frontLower", "frontLower", "frontCannon", "frontHoof", "frontHoof", "frontHoof"], "r": [0.09, 0.112, 0.132, 0.112, 0.062, 0], "flat": 0.34, "coat": true, "fine": 0.55 },
+    { "name": "paddle", "part": "back", "pair": true, "points": [[0.29, 0.115, -0.42], [0.39, 0.078, -0.5], [0.47, 0.04, -0.6], [0.515, 0.028, -0.69], [0.53, 0.024, -0.75]], "bones": ["backLower", "backCannon", "backHoof", "backHoof", "backHoof"], "r": [0.075, 0.1, 0.098, 0.06, 0], "flat": 0.34, "coat": true, "fine": 0.6 },
+    { "name": "tail", "part": "tail", "points": [[0, 0.14, -0.4], [0, 0.125, -0.52], [0, 0.11, -0.59], [0, 0.09, -0.66]], "bones": ["hips", "tail1", "tail2", "tail3"], "r": [0.07, 0.055, 0.036, 0], "coat": true },
+    { "name": "rim", "bone": "body", "part": "shell", "pair": true, "points": [[-0.066, 0.275, 0.49], [0.135, 0.27, 0.473], [0.312, 0.246, 0.366], [0.432, 0.226, 0.188], [0.475, 0.222, -0.03], [0.414, 0.222, -0.248], [0.288, 0.222, -0.433], [0.122, 0.222, -0.571], [-0.06, 0.222, -0.597]], "r": [0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07], "flat": 0.52, "fine": 0.8, "coat": true },
+    { "name": "nostril", "bone": "head", "part": "snout", "pair": true, "points": [[0.024, 0.318, 0.9], [0.027, 0.315, 0.94]], "r": [0.0085, 0.0075], "colour": 6 }
+  ],
+  "eyes": { "at": [0.122, 0.35, 0.74], "faces": [0.62, 0.1, 0.78], "r": 0.103 },
+  "mouth": { "from": [0.243, 0.945], "to": [0.262, 0.79] },
+  "moods": {
+    "calm": { "open": 0.95, "slant": -0.04, "low": 0.03, "pupil": 0.86, "brow": 1.34, "frown": -0.2, "thick": 0, "smile": 0.9 },
+    "alert": { "open": 1.1, "slant": -0.08, "low": 0, "pupil": 0.46, "brow": 1.5, "frown": -0.28, "thick": 0.06, "smile": 0.05, "tail": 0.3 },
+    "angry": { "open": 0.66, "slant": 0.32, "low": 0.1, "pupil": 0.5, "brow": 0.98, "frown": 0.42, "thick": 0.12, "smile": -0.7, "tail": 0.2 },
+    "stunned": { "open": 1.02, "slant": -0.1, "low": 0, "pupil": 0.4, "brow": 1.42, "frown": -0.42, "thick": 0.06, "smile": -0.8, "spin": 1, "tail": -0.3 },
+    "friendly": { "open": 0, "slant": 0, "low": 1, "pupil": 0.6, "brow": 1.16, "frown": -0.28, "thick": 0, "smile": 1.2, "tail": 0.5 },
+    "scared": { "open": 1.1, "slant": -0.26, "low": 0.02, "pupil": 0.3, "brow": 1.34, "frown": -0.55, "thick": 0.07, "smile": -0.7, "tail": -0.5 },
+    "curious": { "open": 1.12, "slant": -0.05, "low": 0, "pupil": 0.95, "brow": 1.5, "frown": -0.2, "thick": 0, "smile": 1, "tail": 0.3 },
+    "sleepy": { "open": 0, "slant": 0, "low": 0, "pupil": 0.6, "brow": 1.1, "frown": -0.2, "thick": 0.05, "smile": 0.7, "tail": -0.3 },
+    "hurt": { "open": 0, "slant": 0, "low": 0, "pupil": 0.4, "brow": 0.95, "frown": -0.5, "thick": 0.09, "smile": -0.9 },
+    "tired": { "open": 0.5, "slant": -0.18, "low": 0.1, "pupil": 0.62, "brow": 1.18, "frown": -0.38, "thick": 0.06, "smile": -0.4, "tail": -0.4 },
+    "beaten": { "open": 0, "slant": 0, "low": 0, "pupil": 0.5, "brow": 1.05, "frown": -0.5, "thick": 0.06, "smile": -0.4, "tail": -0.6 }
+  },
+  "moves": {
+    "look": { "seconds": 5, "keys": [[0, {}], [0.14, { "neck": 0.1, "neckTurn": 0.5, "turn": 0.45, "nod": 0.02 }], [0.36, { "neck": 0.14, "neckTurn": 0.55, "turn": 0.5, "tilt": 0.12, "nod": 0.05 }], [0.54, { "neck": 0.08, "neckTurn": -0.5, "turn": -0.45 }], [0.82, { "neck": 0.14, "neckTurn": -0.55, "turn": -0.5, "tilt": -0.14, "nod": 0.05 }], [1, {}]] },
+    "sniff": { "seconds": 3.2, "keys": [[0, {}], [0.2, { "neck": -0.16, "nod": -0.12, "tuck": -0.4 }], [0.36, { "neck": -0.1, "nod": -0.02, "tuck": -0.5, "neckTurn": 0.2 }], [0.52, { "neck": -0.18, "nod": -0.14, "tuck": -0.45, "neckTurn": 0.25 }], [0.68, { "neck": -0.1, "nod": -0.02, "tuck": -0.5, "neckTurn": -0.2 }], [0.84, { "neck": -0.16, "nod": -0.12, "tuck": -0.4, "neckTurn": -0.25 }], [1, {}]] },
+    "shake": { "mood": "friendly", "seconds": 1.4, "keys": [[0, {}], [0.16, { "up": 0.035, "roll": 0.06, "tilt": -0.3, "wag": 0.5 }], [0.32, { "up": 0.04, "roll": -0.07, "tilt": 0.34, "wag": -0.6 }], [0.48, { "up": 0.04, "roll": 0.07, "tilt": -0.34, "wag": 0.6 }], [0.64, { "up": 0.035, "roll": -0.05, "tilt": 0.26, "wag": -0.5 }], [0.8, { "up": 0.015, "roll": 0.02, "tilt": -0.12, "wag": 0.3 }], [1, {}]] },
+    "eat": { "seconds": 4, "loop": [0.15, 1.15], "keys": [[0, {}], [0.15, { "neck": -0.2, "nod": -0.24, "tuck": -0.25 }], [0.27, { "neck": -0.26, "nod": -0.3, "tuck": -0.5, "jaw": 0.4 }], [0.35, { "neck": -0.24, "nod": -0.24, "tuck": -0.55, "jaw": 0.02 }, "snap"], [0.45, { "neck": 0.05, "nod": 0.05, "tuck": -0.1, "jaw": 0.05, "tilt": 0.12 }], [0.55, { "neck": 0.06, "nod": 0.02, "jaw": 0.2, "tilt": 0.1 }], [0.65, { "neck": 0.06, "nod": 0.05, "jaw": 0.02, "tilt": -0.05 }], [0.75, { "neck": 0.06, "nod": 0.02, "jaw": 0.2, "tilt": -0.1 }], [0.85, { "neck": 0.06, "nod": 0.06, "jaw": 0.02 }], [0.95, { "neck": 0.04, "nod": 0.02, "jaw": 0.16 }], [1.15, { "neck": -0.2, "nod": -0.24, "tuck": -0.25 }]] },
+    "drink": { "seconds": 5, "loop": [0.15, 1.15], "keys": [[0, {}], [0.15, { "neck": -0.24, "nod": -0.26, "tuck": -0.4, "jaw": 0.1 }], [0.3, { "neck": -0.27, "nod": -0.22, "tuck": -0.42, "jaw": 0.02 }], [0.42, { "neck": -0.24, "nod": -0.26, "tuck": -0.4, "jaw": 0.12 }], [0.54, { "neck": -0.27, "nod": -0.22, "tuck": -0.42, "jaw": 0.02 }], [0.72, { "neck": 0.26, "nod": 0.24, "tuck": -0.3, "jaw": 0.05 }], [0.9, { "neck": 0.28, "nod": 0.3, "tuck": -0.32, "jaw": 0.02 }], [1.15, { "neck": -0.24, "nod": -0.26, "tuck": -0.4, "jaw": 0.1 }]] },
+    "sleep": { "mood": "sleepy", "seconds": 5, "fade": 0.6, "loop": [0.4, 1.4], "keys": [[0, {}], [0.4, { "neck": -0.2, "nod": 0.14, "tilt": 0.1, "tuck": 0.02 }], [0.9, { "neck": -0.17, "nod": 0.12, "tilt": 0.1, "up": 0.008, "tuck": -0.02 }], [1.4, { "neck": -0.2, "nod": 0.14, "tilt": 0.1, "tuck": 0.02 }]] },
+    "notice": { "mood": "alert", "seconds": 1.1, "keys": [[0, {}], [0.12, { "neck": -0.12, "tuck": 0.22 }, "snap"], [0.34, { "neck": 0.26, "nod": 0.1, "tuck": -0.4, "up": 0.025, "pitch": 0.05 }, "snap"], [0.7, { "neck": 0.22, "nod": 0.08, "tuck": -0.3, "tilt": 0.12, "up": 0.02, "pitch": 0.04 }], [1, {}]] },
+    "greet": { "mood": "friendly", "seconds": 2.4, "keys": [[0, {}], [0.16, { "neck": 0.16, "tilt": 0.22, "tuck": -0.2, "paw": 0.8, "scrape": -0.4, "up": 0.02, "roll": 0.05, "pitch": 0.04 }], [0.3, { "neck": 0.18, "tilt": 0.28, "tuck": -0.2, "paw": 1, "scrape": 0.7, "up": 0.02, "roll": 0.05, "pitch": 0.04, "wag": 0.4 }], [0.44, { "neck": 0.18, "tilt": 0.2, "tuck": -0.2, "paw": 0.95, "scrape": -0.7, "up": 0.02, "roll": 0.05, "pitch": 0.04, "wag": -0.4 }], [0.58, { "neck": 0.18, "tilt": 0.28, "tuck": -0.2, "paw": 1, "scrape": 0.7, "up": 0.02, "roll": 0.05, "pitch": 0.04, "wag": 0.4 }], [0.72, { "neck": 0.16, "tilt": 0.22, "tuck": -0.2, "paw": 0.9, "scrape": -0.5, "up": 0.02, "roll": 0.05, "pitch": 0.04 }], [0.86, { "neck": 0.06, "tilt": 0.08, "paw": 0.05 }], [1, {}]] },
+    "lookup": { "mood": "curious", "seconds": 2.8, "keys": [[0, {}], [0.16, { "neck": 0.44, "nod": 0.38, "tuck": -0.35, "pitch": 0.06, "up": 0.02 }], [0.34, { "neck": 0.46, "nod": 0.4, "tilt": 0.26, "tuck": -0.4, "pitch": 0.06, "up": 0.02 }], [0.6, { "neck": 0.46, "nod": 0.42, "tilt": 0.28, "tuck": -0.4, "pitch": 0.06, "up": 0.02 }], [0.76, { "neck": 0.46, "nod": 0.4, "tilt": -0.22, "tuck": -0.4, "pitch": 0.06, "up": 0.02 }], [1, {}]] },
+    "stretch": { "mood": "friendly", "seconds": 3, "keys": [[0, {}], [0.12, { "tuck": 0.14, "neck": -0.1, "nod": -0.1 }], [0.36, { "tuck": -1, "neck": 0.38, "nod": 0.12, "up": 0.03, "pitch": 0.07, "front": 0.05, "wag": 0.3 }], [0.5, { "tuck": -1.1, "neck": 0.42, "nod": 0.18, "up": 0.035, "pitch": 0.08, "tilt": 0.16, "front": 0.06, "wag": -0.3 }], [0.68, { "tuck": -1.05, "neck": 0.4, "nod": 0.16, "up": 0.03, "pitch": 0.07, "tilt": -0.18, "front": 0.05, "jaw": 0.2, "wag": 0.4 }], [1, {}]] },
+    "hide": { "mood": "scared", "seconds": 0.45, "fade": 0.05, "hold": true, "keys": [[0, {}], [0.2, { "neck": 0.1, "nod": 0.05, "tuck": 0.05, "up": 0.02 }, "snap"], [0.7, { "tuck": 1, "up": -0.004 }, "snap"], [0.85, { "tuck": 1, "up": 0.008 }], [1, { "tuck": 1, "up": -0.004 }]] },
+    "peek": { "mood": "scared", "seconds": 3.6, "fade": 0.05, "keys": [[0, { "tuck": 1 }], [0.14, { "tuck": 0.55, "nod": 0.05 }], [0.26, { "tuck": 0.52, "turn": 0.35 }], [0.4, { "tuck": 0.52, "turn": 0.35, "tilt": 0.1 }], [0.5, { "tuck": 0.5, "turn": -0.35 }], [0.62, { "tuck": 0.5, "turn": -0.35, "tilt": -0.1 }], [0.68, { "tuck": 0.7 }, "snap"], [0.76, { "tuck": 0.68 }], [1, { "tuck": 0 }]] },
+    "flee": { "mood": "scared", "seconds": 1.2, "fade": 0.06, "keys": [[0, {}], [0.14, { "tuck": 0.45, "up": -0.004, "neck": -0.05 }, "snap"], [0.4, { "tuck": 0.3, "pitch": 0.05, "up": 0.02, "turn": 0.4 }], [0.62, { "neckTurn": -0.35, "turn": -0.4, "neck": 0.12, "pitch": 0.05, "up": 0.02 }], [1, {}]] },
+    "brake": { "mood": "alert", "seconds": 0.8, "fade": 0.08, "keys": [[0, {}], [0.2, { "pitch": -0.035, "neck": 0.16, "nod": -0.06, "tuck": 0.12 }, "snap"], [0.5, { "neck": 0.1, "tuck": 0.06 }], [1, {}]] },
+    "parried": { "mood": "alert", "seconds": 1.1, "fade": 0.05, "keys": [[0, {}], [0.14, { "ahead": -0.08, "up": 0.045, "pitch": 0.12, "front": 0.1, "tuck": 0.4, "neck": 0.12, "tilt": -0.2 }, "snap"], [0.36, { "ahead": -0.07, "up": 0.02, "pitch": 0.05, "front": 0.03, "tuck": 0.32, "neck": 0.06, "tilt": -0.14 }], [0.5, { "ahead": -0.05, "tuck": 0.2, "tilt": 0.12 }], [0.7, { "ahead": -0.02, "tuck": 0.05, "tilt": -0.08 }], [1, {}]] },
+    "hurt": { "mood": "hurt", "seconds": 0.9, "fade": 0.04, "keys": [[0, {}], [0.16, { "ahead": -0.05, "side": 0.025, "roll": 0.07, "pitch": 0.03, "up": 0.03, "tuck": 0.85 }, "snap"], [0.4, { "ahead": -0.04, "side": 0.015, "tuck": 1 }], [0.62, { "ahead": -0.03, "tuck": 0.95 }], [1, {}]] },
+    "stunned": { "mood": "stunned", "seconds": 2.6, "fade": 0.2, "loop": [0.12, 1.12], "keys": [[0, {}], [0.12, { "neck": 0.02, "tilt": 0.34, "roll": 0.045, "up": 0.02, "tuck": -0.2 }], [0.37, { "neck": 0.12, "neckTurn": 0.26, "pitch": 0.035, "up": 0.02, "tuck": -0.25 }], [0.62, { "neck": 0.02, "tilt": -0.34, "roll": -0.045, "up": 0.02, "tuck": -0.2 }], [0.87, { "neck": -0.1, "neckTurn": -0.26, "up": 0.01, "pitch": -0.012, "tuck": -0.15 }], [1.12, { "neck": 0.02, "tilt": 0.34, "roll": 0.045, "up": 0.02, "tuck": -0.2 }]] },
+    "yield": { "mood": "scared", "seconds": 2.4, "fade": 0.2, "loop": [0.3, 1.3], "keys": [[0, {}], [0.3, { "tuck": 0.5, "neck": -0.05, "tilt": 0.1 }], [0.8, { "tuck": 0.56, "neck": -0.07, "tilt": -0.06 }], [1.3, { "tuck": 0.5, "neck": -0.05, "tilt": 0.1 }]] },
+    "beaten": { "mood": "beaten", "seconds": 2.2, "fade": 0.08, "hold": true, "pale": [0.76, 1], "keys": [[0, {}], [0.1, { "tuck": 0.5, "up": 0.03, "roll": 0.06 }, "snap"], [0.26, { "tuck": 0.2, "neck": 0.16, "nod": 0.12, "up": 0.02, "tilt": 0.16 }], [0.46, { "neck": 0.05, "up": 0.012, "tilt": -0.1, "tuck": -0.2, "loose": 0.5 }], [0.62, { "neck": -0.26, "nod": 0.12, "tilt": 0.24, "tuck": -0.45, "loose": 1 }, "rush"], [0.68, { "neck": -0.2, "nod": 0.14, "tilt": 0.2, "tuck": -0.45, "loose": 1 }], [0.76, { "neck": -0.26, "nod": 0.12, "tilt": 0.24, "tuck": -0.45, "loose": 1 }], [1, { "neck": -0.26, "nod": 0.12, "tilt": 0.24, "tuck": -0.45, "loose": 1 }]] },
+    "swim": { "seconds": 2, "fade": 0.4, "loop": [0.5, 1.5], "keys": [[0, {}], [0.5, { "swim": 1, "loose": 1, "tuck": -0.3, "neck": 0.03, "up": 0.3, "roll": 0.04, "pitch": 0.03 }], [1, { "swim": 1, "loose": 1, "tuck": -0.34, "neck": 0.08, "nod": 0.03, "up": 0.33, "roll": -0.04, "pitch": -0.03 }], [1.5, { "swim": 1, "loose": 1, "tuck": -0.3, "neck": 0.03, "up": 0.3, "roll": 0.04, "pitch": 0.03 }]] }
+  },
+  "coat": {
+    "ways": ["", "", "plates", "skin"], "step": 0.02,
+    "palettes": [["#8fd6c0", "#f7f2de", "#2f6f86", "#a6e6d8"], ["#b9a7e0", "#fff3ea", "#5a3f8c", "#f2a7c8"], ["#8cc7ea", "#f7f4e6", "#24467e", "#f0dc7e"], ["#f0a9b8", "#fff5ee", "#8e3560", "#ffcfdb"], ["#bfdc7a", "#fbf8dc", "#1f5f64", "#d9ec8f"], ["#efe6cf", "#ffffff", "#3d6fa5", "#a9dcf2"], ["#4fb3ac", "#f3efd8", "#7c2f56", "#f3a9bd"], ["#7f8fb5", "#eef0f6", "#2b2f55", "#b7e3ea"], ["#cfc4e6", "#fffdf5", "#3f8f9c", "#c9f0e4"], ["#6fa8dc", "#2c3f6e", "#efe3b8", "#7fc4c9"], ["#f3c6d6", "#fff8f0", "#4fa89c", "#e2f7d6"], ["#4a5178", "#f0ead8", "#20233f", "#7fd0d8"], ["#d587ad", "#fbe6ee", "#4a1f4e", "#f5bcd6"], ["#a8e0dc", "#37406b", "#f6c9d4", "#8a3f6e"], ["#e9e3f3", "#fffefa", "#7b5fb0", "#d9c8f7"], ["#5f9f86", "#f5f0dc", "#26343f", "#d8e58a"], ["#c8dcf0", "#ffffff", "#5b6fc0", "#f4e79a"], ["#3f6f8f", "#e4f1ea", "#112f3f", "#7fe0b8"], ["#d9b8e8", "#fff6ff", "#a04f9a", "#ffd9f0"], ["#a3cf9f", "#fdf8e4", "#7a4a86", "#e9c8f2"], ["#6d5f96", "#e9e4f4", "#c3dc6a", "#38305e"], ["#e8dba0", "#fffbea", "#6f7f3a", "#b9d9c8"]],
+    "eyes": ["#2fb5a5", "#4aa3e0", "#8a5fd0", "#9cc23a", "#5a4a8a", "#e06a9c", "#5ad0c0"],
+    "nose": ["#e5a5ad", "#6b5468"],
+    "light": ["shell", "shell", "shell+under"],
+    "mark": ["plates", "plates+scales", "plates+scales", "plates+cap", "plates+freckles", "plates+tips"],
+    "accent": ["centres", "rings", "rays", "rays", "stars", "marble", "dots", "spine+cheeks", "flanks", "rim+centres", "rings+cheeks", "spine+rim", "centres+freckles", "stars+tips"]
+  }
+}

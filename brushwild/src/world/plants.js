@@ -13,7 +13,7 @@ export const C = Object.fromEntries(Object.entries({
   rock: '#b1a69f', rockSun: '#e9dfcf', rockShade: '#7a778f', rockDeep: '#5f6080', moss: '#8fa566',
   wood: '#cbb9a6', woodSun: '#ece0cd', woodShade: '#928799',
   straw: '#e6d596', white: '#fffaf0', cream: '#fbeecb', pink: '#e8879f', rose: '#c9587c', lilac: '#a99ad6', blue: '#7fa2dd', yellow: '#f2d15c',
-  shell: '#fff3e6', shellPink: '#eec3bb', star: '#cf7f86', pebble: '#a9a1a6',
+  shell: '#fff3e6', shellPink: '#eec3bb', star: '#cf7f86', pebble: '#a9a1a6', wetSand: '#cfb294', sandDeep: '#a98f86', sandLit: '#fbf0da',
 }).map(([k, v]) => [k, hex(v)]));
 
 // A point on a frond: it rises from the crown, arches over and hangs down.
@@ -331,6 +331,17 @@ function prints(random, layer, variant) {
   }
 }
 
+// The track of a sea turtle: the smooth band its belly leaves, with a low rim on both sides, and the strokes of its flippers.
+function haul(random, layer, variant) {
+  const near = layer(4, { reach: 60, still: true }), lean = variant % 2 ? 0.05 : -0.05;
+  for (const x of [-0.2, 0.2]) near.colour(C.wetSand).shift(near.random.bell() * 0.02).stroke(x + lean, 0.02, 0, 0.03, 0, -1, 0, 1, 0, 0.86, 0.42, 1.15);
+  for (const side of [-1, 1]) {
+    near.colour(C.sandLit).shift(near.random.bell() * 0.02).stroke(side * 0.44 + lean, 0.035, 0, 0.02, 0, -1, side * 0.4, 1, 0, 0.8, 0.09, 1.1);
+    near.colour(C.sandDeep).stroke(side * 0.72, 0.03, 0.06, side, 0, 0.62, 0, 1, 0, 0.62, 0.17, 1.35, side * 0.08);
+    near.colour(C.sandLit).stroke(side * 0.76, 0.045, 0.19, side, 0, 0.55, 0, 1, 0.3, 0.5, 0.07, 1.1, side * 0.06);
+  }
+}
+
 // Dabs of paint an animal loses as it runs, drifting in the breeze. White, so each copy takes the animal's colour.
 function drift(random, layer) {
   const near = layer(4, { reach: 60, sway: 0.16 });
@@ -343,4 +354,4 @@ function drift(random, layer) {
 // Templates no zone asks for by name: { kind: how many variants }.
 export const EXTRA = { prints: 2, drift: 3 };
 
-export const PLANTS = { palm, lowpalm, tree, bush, rock, log, grass, tallgrass, flower, leafy, reed, lily, shells, prints, drift };
+export const PLANTS = { palm, lowpalm, tree, bush, rock, log, grass, tallgrass, flower, leafy, reed, lily, shells, prints, haul, drift };

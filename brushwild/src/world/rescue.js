@@ -24,9 +24,9 @@ export function rescue(state, scene) {
   for (const one of things.lying ?? []) if (!one.room && !fine(one, 0.3)) { Object.assign(one, land(one, 0.5)); delete one.y; }
   // The first island was a third as wide, so other plants stand there now, and animals live a little further on.
   if (from < 2) things.picked = {};
-  for (const zone of island.zones.list) (zone.data.animals ?? []).forEach(({ kind, ahead, across }, n) => {
-    const me = animals[`${zone.id}-${kind}-${n}`]; if (!me) return;
-    const at = zone.place(ahead, across), home = mover.spot(at.x, at.z);
+  for (const zone of island.zones.list) (zone.data.animals ?? []).forEach((one, n) => {
+    const me = animals[`${zone.id}-${one.kind}-${n}`]; if (!me) return;
+    const home = mover.home(one, zone);
     me.home = home; me.born = { ...home };
     // One that is running from you stays where you can find it by its trail.
     if (me.flee ? !fine(me, 0.6) : Math.hypot(me.x - home.x, me.z - home.z) > me.roam) { delete me.flee; delete me.trail; Object.assign(me, home); }

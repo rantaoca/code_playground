@@ -39,6 +39,8 @@ export function makeIsland(seed, spec, specs = []) {
   // Metres inland from the waterline. Negative out at sea. Where the coast runs slantwise, the way to it is shorter than the way
   // straight out from the middle: lean says by how much.
   const inland = (x, z) => { const way = wayOf(x, z); return (read(shore, way) - Math.sqrt(x * x + z * z)) / read(lean, way); };
+  // A place by how far along the coast it is from where you wake, in radians, away from the pond, and how far inland.
+  const beside = (around, far) => { const c = Math.cos(around), s = -side * Math.sin(around); return ashore(out.x * c + right.x * s, out.z * c + right.z * s, far); };
   // Points along the waterline all round the island, about so many metres apart.
   const shoreline = (step) => { const list = []; let w = 0; while (w < TAU) { const ux = Math.cos(angle + w), uz = Math.sin(angle + w), way = w / TAU * WAYS, r = read(shore, way); list.push({ x: ux * r, z: uz * r }); w += step / (r * read(lean, way)); } return list; };
   // The place in the direction (ux, uz) from the middle that lies this many metres inland.
@@ -221,7 +223,7 @@ export function makeIsland(seed, spec, specs = []) {
 
   return {
     seed, spec, half, start, out, right, side, sun, pond, pools, shelves, zones, temple, path, trails, place, spot,
-    coast, ashore, shoreline, inland, height, floor, normal, pondEdge, poolAt, waterAt, tideEdge, shelfAt, toPond, pathGap, cliffAt, patchNoise, fine,
+    coast, ashore, beside, shoreline, inland, height, floor, normal, pondEdge, poolAt, waterAt, tideEdge, shelfAt, toPond, pathGap, cliffAt, patchNoise, fine,
     yaw: Math.atan2(out.x, out.z), // looking inland from the start
     knife: { ...knifeAt, y: height(knifeAt.x, knifeAt.z), yaw: Math.atan2(-out.z, out.x) + 0.3 },
   };
