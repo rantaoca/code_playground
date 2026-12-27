@@ -51,7 +51,8 @@ export function makeSupply({ files, seed: named, onError }) {
   // Plant templates: painted once, shared by every copy.
   const kinds = [], templates = new Set();
   for (const zone of zones) for (const { kind, variants = 1, sway } of zone.plants) for (let v = 0; v < variants; v++) if (!kinds.some((k) => k.key === kind + v)) kinds.push({ key: kind + v, kind, v, sway });
-  for (const [kind, variants] of Object.entries(EXTRA)) for (let v = 0; v < variants; v++) kinds.push({ key: kind + v, kind, v, sway: undefined });
+  const prints = zones.flatMap(({ animals = [] }) => animals.map(({ kind }) => [files[`data/animals/${kind}.json`]?.prints, 2])).filter(([name]) => name);
+  for (const [kind, variants] of [...Object.entries(EXTRA), ...prints]) for (let v = 0; v < variants; v++) if (!kinds.some((k) => k.key === kind + v)) kinds.push({ key: kind + v, kind, v, sway: undefined });
 
   const asked = new Map(); // id -> piece, for all that are here or on their way
   let wanted = [], checked = { x: 1e9, z: 1e9, detail: 0 };

@@ -5,7 +5,8 @@ import boar from '../src/animals/behave/boar.js';
 import { buildAnimal, describe } from '../src/animals/build.js';
 import { ORANGE, toHsl } from '../src/animals/coat.js';
 import { makeMover } from '../src/animals/mover.js';
-import { GAITS, Rig } from '../src/animals/rig.js';
+import { rigFor } from '../src/animals/kinds.js';
+import { GAITS } from '../src/animals/plans/four-legged.js';
 import { DISC } from '../src/animals/skin.js';
 import { hashText, rng } from '../src/lib/random.js';
 import { makeScene } from '../src/world/scene.js';
@@ -78,7 +79,7 @@ for (const kind of kinds) {
   test(`${kind.name}: feet on the ground stay put, at every size, on every ground, in every gait`, () => {
     let worst = 0, high = 0;
     for (const size of [0.7, 1, 1.5]) for (const [where, ground] of Object.entries(grounds)) for (const [how, [speed, turn]] of Object.entries(ways)) {
-      const a = animal(kind, 1 + Math.round(size * 10)), rig = new Rig(a, kind, size), at = { x: 0, z: 0, yaw: 0.3, speed: 0, turn }, last = [], name = `size ${size}, ${where}, ${how}`;
+      const a = animal(kind, 1 + Math.round(size * 10)), rig = rigFor(a, kind, size), at = { x: 0, z: 0, yaw: 0.3, speed: 0, turn }, last = [], name = `size ${size}, ${where}, ${how}`;
       rig.place(0, 0, 0.3, ground);
       for (let i = 0; i < 480; i++) {
         at.speed += (speed * Math.sqrt(size) - at.speed) * Math.min(1, STEP * 4); at.yaw += turn * STEP;
@@ -99,7 +100,7 @@ for (const kind of kinds) {
 
   if (kind.plan === 'four-legged') test(`${kind.name}: legs move in the right order and bend the right way`, () => {
     for (const [g, speed] of [[0, walk.speed], [1, trot.speed], [2, run.speed]]) {
-      const rig = new Rig(animal(kind, 3), kind, 1), at = { x: 0, z: 0, yaw: 0, speed, turn: 0 }, landed = [], was = rig.legs.map(() => true) , bodies = [];
+      const rig = rigFor(animal(kind, 3), kind, 1), at = { x: 0, z: 0, yaw: 0, speed, turn: 0 }, landed = [], was = rig.legs.map(() => true) , bodies = [];
       rig.place(0, 0, 0, () => 0);
       let most = 0, fewest = 4;
       for (let i = 0; i < 600; i++) {
@@ -128,7 +129,7 @@ for (const kind of kinds) {
     const attacks = Object.entries(kind.moves).filter(([, move]) => move.attack);
     assert.ok(attacks.length > 0);
     for (const [name] of attacks) for (const [hit, strike, after] of [[0.6, 0.12, 0.4], [1, 0.15, 0.7], [1.73, 0.2, 1.1]]) {
-      const a = animal(kind, 2), rig = new Rig(a, kind, 1), at = { x: 0, z: 0, yaw: 0, speed: 0, turn: 0 }, head = rig.index.head, tip = [a.bones[head].at[0], a.bones[head].at[1], a.bones[head].at[2] - 0.35];
+      const a = animal(kind, 2), rig = rigFor(a, kind, 1), at = { x: 0, z: 0, yaw: 0, speed: 0, turn: 0 }, head = rig.index.head, tip = [a.bones[head].at[0], a.bones[head].at[1], a.bones[head].at[2] - 0.35];
       rig.place(0, 0, 0, () => 0);
       for (let i = 0; i < 60; i++) rig.update(STEP, at, () => 0);
       rig.play(name, { hit, strike, after });

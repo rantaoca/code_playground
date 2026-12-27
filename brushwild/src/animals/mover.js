@@ -7,11 +7,13 @@ const WAYS = [0, 0.45, -0.45, 0.9, -0.9, 1.4, -1.4, 2, -2];
 export function makeMover(scene) {
   const { island } = scene, { temple } = island;
 
-  // Ground an animal likes to stand on, with room for its body.
-  const free = (x, z, room = 0.4) => {
-    if (island.inland(x, z) < 6 || island.pondEdge(x, z) < 0.6 + room || island.cliffAt(x, z) > 0.5) return false;
+  // A place an animal likes to be, with room for its body. over says what it moves over: "land", "water" for one that swims as
+  // well as it walks, or "air". It is a line in the animal's file, and at.over here.
+  const free = (x, z, room = 0.4, over = 'land') => {
+    if (island.inland(x, z) < (over === 'land' ? 6 : -12) || (over === 'land' && (island.pondEdge(x, z) < 0.6 + room || island.zones.water(x, z) > -100)) || (over !== 'air' && island.cliffAt(x, z) > 0.5)) return false;
     const { u, v } = temple.local(x, z);
     if (Math.max(Math.abs(u), Math.abs(v)) < temple.foot + 1 + room) return false;
+    if (over === 'air') return true;
     let clear = true;
     scene.solids(x, z, 3 + room, (plant, wide) => { if (span(plant.x - x, plant.z - z) < wide + room) clear = false; });
     return clear;
@@ -44,7 +46,7 @@ export function makeMover(scene) {
         if (at.look <= 0) {
           at.look = 0.12;
           const far = want.blind ? 0 : Math.min(left, 0.9 * size + Math.abs(at.speed) * 0.5), goal = Math.atan2(-dx, -dz);
-          at.around = far ? WAYS.find((w) => free(at.x - Math.sin(goal + w) * far, at.z - Math.cos(goal + w) * far, 0.35 * size)) ?? Math.PI : 0;
+          at.around = far ? WAYS.find((w) => free(at.x - Math.sin(goal + w) * far, at.z - Math.cos(goal + w) * far, 0.35 * size, at.over)) ?? Math.PI : 0;
         }
         const off = turnTo(at.yaw, Math.atan2(-dx, -dz) + (at.around ?? 0));
         turn = clamp(off * 3.2, -pace.turn, pace.turn) / slow;
@@ -67,7 +69,7 @@ export function makeMover(scene) {
     // Slides out of trunks and rocks, and out of others of its kind.
     push(at, size, others) {
       const room = 0.3 * size;
-      if (at.speed) scene.solids(at.x, at.z, 3, (plant, wide) => {
+      if (at.speed && !(at.over === 'air' && at.up > 1)) scene.solids(at.x, at.z, 3, (plant, wide) => {
         const r = wide + room, dx = at.x - plant.x, dz = at.z - plant.z, d = span(dx, dz);
         if (d < r && d > 1e-4) { at.x = plant.x + dx / d * r; at.z = plant.z + dz / d * r; }
       });

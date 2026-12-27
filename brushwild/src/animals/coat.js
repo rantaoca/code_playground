@@ -40,14 +40,14 @@ export function pickCoat(kind, seed) {
   };
 }
 
-export function makeCoat(kind, traits, { discs, bones, index, legs, face, body }) {
+export function makeCoat(plan, traits, { discs, bones, index, legs, face, body }) {
   const { coat } = traits, wave = noise3(hash(coat.seed, 2)), low = [1e9, 1e9, 1e9], high = [-1e9, -1e9, -1e9];
   for (let i = 0; i < discs.length; i += DISC) for (let k = 0; k < 3; k++) { low[k] = Math.min(low[k], discs[i + k]); high[k] = Math.max(high[k], discs[i + k]); }
   const size = low.map((l, k) => Math.ceil((high[k] - l) / STEP) + 5), from = low.map((l) => l - 2 * STEP), data = new Uint8Array(size[0] * size[1] * size[2] * 4), form = new Uint8Array(data.length), at = new Float64Array(7);
 
   // Landmarks, all in metres ahead (a) and up (y).
-  const spine = ['hips', 'chest', 'neck', 'head'].map((n) => bones[index.get(n)].at), rump = -high[2], elbow = bones[legs[0].first + 1].at[1], nose = -low[2], brow = -spine[3][2];
-  const middle = (a) => { let i = 0; while (i < 2 && a > -spine[i + 1][2]) i++; return mix(spine[i][1], spine[i + 1][1], clamp((a + spine[i][2]) / (spine[i][2] - spine[i + 1][2]))); };
+  const spine = plan.spine.map((n) => bones[index.get(n)].at), rump = -high[2], elbow = plan.low({ bones, legs, index }), nose = -low[2], brow = -spine.at(-1)[2];
+  const middle = (a) => { let i = 0; while (i < spine.length - 2 && a > -spine[i + 1][2]) i++; return mix(spine[i][1], spine[i + 1][1], clamp((a + spine[i][2]) / (spine[i][2] - spine[i + 1][2]))); };
   const long = nose - rump;
 
   // Each pattern tells how far inside it a point is, in metres. Below 0 is outside.
@@ -91,6 +91,7 @@ export function makeCoat(kind, traits, { discs, bones, index, legs, face, body }
     collar: (p) => mix(0.05, 0.09, coat.wide) - Math.abs(p.a - brow + 0.13 + 0.15 * (p.y - middle(p.a))) + 0.012 * p.slow,
     blaze: (p) => Math.min(mix(0.03, 0.055, coat.wide) * (1.2 - 0.6 * smooth(brow, nose, p.a)) - Math.abs(p.x), p.a - brow + 0.05, p.y - middle(p.a) + 0.02),
   };
+  Object.assign(shapes, plan.coats?.({ coat, cells, bumps, middle, rump, long, brow, nose, elbow, face, bones, index }));
   const layers = [coat.light, coat.mark, coat.accent].map((names) => names.split('+').map((name) => shapes[name]));
 
   // Only paint near the skin: mark the points of the block that some disc touches.

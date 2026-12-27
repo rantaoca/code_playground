@@ -60,15 +60,31 @@ A new sound of nature, or weather, is not part of a zone yet.
 
 ## Animals
 
-- **A kind is a data file** in `data/animals/`: skeleton, flesh, what may vary, coats, moods, paces and moves. A small module in `src/animals/behave/` says what it does all day. A zone's file says which kinds live there.
+- **A kind is a data file** in `data/animals/`: skeleton, flesh, what may vary, coats, moods, paces and moves. Its body plan and what it does all day are small modules that kinds can share (`src/animals/kinds.js`). A zone's file says which kinds live there.
+- **What all bodies share is apart from what legs do:** moods, moves, looking around and drawing are in `rig.js`, and gaits and legs in `plans/four-legged.js`, so a bird doesn't carry a boar's code along.
 - **The seed makes the animal** (`build.js`), in a worker: first the bones, then flesh as soft blobs, then discs laid on the skin of those blobs. Each disc is bent like the skin under it, so about 1,300 are enough for a smooth body.
 - **The coat is a small 3D block of colour** that the skin cuts through (`coat.js`), measured along the body and each limb. That's why patterns run on across joints. Colours near the warning orange are refused.
-- **Feet come first** (`rig.js`). A foot on the ground stays at its spot in the world, and the body and legs follow. So nothing slides, at any size, speed or slope.
+- **Feet come first** (`plans/four-legged.js`). A foot on the ground stays at its spot in the world, and the body and legs follow. So nothing slides, at any size, speed or slope.
 - **Moves are poses in the data file, laid over the walk.** Whoever starts an attack sets when it lands, how long the strike and the recovery take. The rules' clock runs it, not the picture's, so it can land on a beat.
 - **The face is painted in the shader,** not made of discs, so it stays sharp and can change shape.
 - **The fastest pictures of a strike stretch the head** along its path, by bending the line of sight. Moving the discs apart tore it.
 - **Far animals cost less:** three levels of detail, and a new pose only every 2, 4 or 8 pictures.
 - **A beaten animal loses its colour,** is a line drawing for a moment and dissolves. All of that takes 2 s, so nobody waits for what it leaves.
+
+## How to add an animal
+
+An animal is one data file, plus one module if its body or its day is new. `tests/made/skipper.js` is a small complete example with another body plan. The tests let it live, the game doesn't.
+
+1. **Copy `data/animals/boar.json`** to `data/animals/<kind>.json`, and list the kind under `animals` in its zone's file. Everything about it is in there: size, proportions, bones, flesh, coats, moods, moves, paces, bait and fights. `tests/beasts.test.mjs` says which moves and moods it needs.
+2. **`"behaves"`** names how it spends its day: a function in `src/animals/behave/`. `boar` suits any animal that wanders, notices you and trots off.
+3. **`"plan"`** names its body. `four-legged` does for most: leave out `hooves`, `mane`, `nose`, `jaw` or `tubes` if it has none, and give paws as flesh on the bones `frontHoof` and `backHoof`. Another body is one module in `src/animals/plans/`. The top of `src/animals/kinds.js` lists its parts: `Rig` (gaits and poses), `limbs`, `skin` (feathers, a shell, webbed feet), `coats` (patterns) and `show`.
+4. **A new plan or behaviour needs one line** in `src/animals/kinds.js`. Workers load it too, so it may not import three.js.
+5. **`"over"`** says what it moves over: `"land"`, `"water"` if it swims as well, or `"air"`. A behaviour can change `me.at.over`, and `me.at.up`, its height above the ground in metres. Below 0 it dives or burrows. `"prints"` names the plant template of its trail, with two variants, if hoof prints don't fit.
+6. **Check it:** `run.mjs test`, then `shots --only animals`, `perf --only animals`, and `?test=zoo&kind=<kind>` to look at it by hand.
+
+**An attack pattern** is an entry under `fight.patterns` in the animal's file, counted in beats. `src/fight/score.js` explains each number, and `?test=rhythm` plays it. Each `move` must have `"attack": true`.
+
+**A food** is an entry in `data/foods.json`, and `"food": "<name>"` on a plant rule in its zone's file. `grows.at` says where it hangs, in metres from the plant's foot. Only `palm` can bear it out of reach, with `"bears"`.
 
 ## Fights
 

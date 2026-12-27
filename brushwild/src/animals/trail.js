@@ -17,12 +17,12 @@ export default {
       for (const layer of layers) if (layer.held) painter.addCopy(group, layer.held, { ...place, reach: layer.reach, sway: layer.sway ?? 0, kind: layer.still ? 'solid' : 'plant' });
       return true;
     };
-    const grow = (one, trail, colours) => {
+    const grow = (one, trail, colours, prints) => {
       while (one.n * 3 < trail.length) {
         const i = one.n, x = trail[i * 3], z = trail[i * 3 + 1], yaw = trail[i * 3 + 2], place = { x, y: island.floor(x, z), z, yaw };
         one.group ??= painter.addGroup({ x, z, radius: 4, reach: 62 });
         one.group.radius = Math.max(one.group.radius, span(x - one.group.x, z - one.group.z) + 3);
-        if (!put(one.group, `prints${i % 2}`, place) || (i % 2 && !put(one.group, `drift${i % 3}`, { ...place, yaw: yaw + i * 2.4, tint: colours[i % 4 === 1 ? 0 : 2] }))) return;
+        if (!put(one.group, `${prints}${i % 2}`, place) || (i % 2 && !put(one.group, `drift${i % 3}`, { ...place, yaw: yaw + i * 2.4, tint: colours[i % 4 === 1 ? 0 : 2] }))) return;
         one.n++;
       }
     };
@@ -43,7 +43,7 @@ export default {
           if (!trail || !coat) continue;
           now.add(trail);
           if (!shown.has(trail)) shown.set(trail, { group: null, n: 0 });
-          grow(shown.get(trail), trail, coat.colours);
+          grow(shown.get(trail), trail, coat.colours, me.entry.kind.prints ?? 'prints');
         }
         // Found: it fades away.
         for (const [trail, one] of shown) if (!now.has(trail) && one.gone === undefined) { if (one.group) one.gone = 0; else shown.delete(trail); }

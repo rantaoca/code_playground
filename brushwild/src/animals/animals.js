@@ -7,14 +7,12 @@ import { STEP } from '../core.js';
 import { fullHealth } from '../fight/fight.js';
 import { clamp, mix, span, turnTo } from '../lib/math.js';
 import { hash, hashText, rng } from '../lib/random.js';
-import boar from './behave/boar.js';
 import { AnimalFigure } from './figure.js';
 import { calmDown, flee, startFlee } from './flee.js';
+import { BEHAVE, PLANS, rigFor } from './kinds.js';
 import { makeLure } from './lure.js';
 import { makeMover } from './mover.js';
-import { Rig } from './rig.js';
 
-const BEHAVE = { boar }; // one small module per kind that needs one
 const SKIN = ['src/look/shaders/skin.vert.glsl', 'src/look/shaders/skin.frag.glsl'];
 const NEAR = [9, 26], GONE = 150, SHADES = 8; // metres where an animal gets coarser, and where it isn't drawn
 
@@ -43,12 +41,14 @@ export default {
     class Animal {
       constructor(saved, behave) {
         this.state = saved; this.behave = behave;
-        this.at = { x: saved.x, z: saved.z, yaw: saved.yaw, speed: 0, turn: 0 };
-        this.old = { x: saved.x, z: saved.z, yaw: saved.yaw };
+        const { over = 'land' } = kindOf(saved.kind);
+        // up is how high it is above the ground, or below it. Its behaviour may change it, to fly, dive or burrow.
+        this.at = { x: saved.x, z: saved.z, yaw: saved.yaw, speed: 0, turn: 0, up: 0, over };
+        this.old = { x: saved.x, z: saved.z, yaw: saved.yaw, up: 0 };
         this.want = null; this.facing = null; this.left = 0; this.waited = 0; this.level = 0; this.seen = false; this.far = 1e9;
-        /** @type {Rig | null} */ this.rig = null;
+        /** @type {import('./rig.js').Rig | null} */ this.rig = null;
         /** @type {AnimalFigure | null} */ this.figure = null;
-        this.entry = null; this.dressed = null; this.ground = ground;
+        this.entry = null; this.dressed = null; this.ground = over === 'land' ? ground : (x, z) => Math.max(island.floor(x, z), island.waterAt(x, z) - 0.25 * this.size); // the others swim
         this.still = false; // the zoo has put it in a pose
         this.fighting = this.led = false; // a fight says what it does, or even where it stands
       }
@@ -65,11 +65,11 @@ export default {
       play(name, how) { this.rig?.play(name, how); }
       mood(name) { if (this.rig) this.rig.mood = name; }
       // Puts it somewhere at once.
-      place(x, z, yaw) { Object.assign(this.at, { x, z, yaw, speed: 0, turn: 0 }); Object.assign(this.old, { x, z, yaw }); this.want = null; this.rig?.place(x, z, yaw, this.ground); }
+      place(x, z, yaw) { Object.assign(this.at, { x, z, yaw, speed: 0, turn: 0 }); Object.assign(this.old, { x, z, yaw, up: this.at.up }); this.want = null; this.rig?.place(x, z, yaw, this.ground); }
 
       step(dt) {
         const { at, old, rig } = this;
-        old.x = at.x; old.z = at.z; old.yaw = at.yaw;
+        old.x = at.x; old.z = at.z; old.yaw = at.yaw; old.up = at.up;
         if (!rig) return;
         if (this.state.lies !== undefined) this.lie(dt); else if (!this.fighting && this.behave && !this.flees(dt) && !lure.step(this, dt)) this.behave(this, { you: state.player?.room ? null : state.player, mover, random, dt, provoke: () => core.emit('provoke', this) });
         if (!this.rig) return; // another one has just taken its place
@@ -109,7 +109,7 @@ export default {
         if (this.entry?.kind !== kindOf(this.state.kind)) { this.entry = model(this.state.kind, this.state.seed); this.rig = null; this.undress(); }
         const animal = this.entry?.animal;
         if (!animal) return false;
-        if (!this.rig) { this.rig = new Rig(animal, this.entry.kind, this.size); this.rig.place(this.at.x, this.at.z, this.at.yaw, this.ground); }
+        if (!this.rig) { this.rig = rigFor(animal, this.entry.kind, this.size); this.rig.place(this.at.x, this.at.z, this.at.yaw, this.ground); }
         if (!this.figure) {
           const figure = this.figure = new AnimalFigure(animal, { vertex: files[SKIN[0]], fragment: files[SKIN[1]] });
           figure.object.visible = false; this.dressed = 'soon';
@@ -127,20 +127,20 @@ export default {
         this.waited += dt;
         if (!this.wake()) return;
         const { figure, rig, at, old, size } = this, x = mix(old.x, at.x, blend), z = mix(old.z, at.z, blend), far = this.far = span(x - eye.x, z - eye.z);
-        sphere.center.set(x, rig.y + 0.6 * size, z); sphere.radius = 1.3 * size;
+        sphere.center.set(x, rig.y + rig.lifted + 0.6 * size, z); sphere.radius = 1.3 * size;
         this.seen = far < GONE && !(rig.gone >= 1) && frustum.intersectsSphere(sphere);
         figure.object.visible = this.seen;
         // Fewer updates for the ones further away or out of sight.
         const every = !this.seen ? 8 : far < 16 * size ? 1 : far < 40 ? 2 : 4;
         if (turn % every && this.waited < 0.12) return;
-        if (!this.still) rig.update(Math.min(this.waited, 0.15), { x, z, yaw: old.yaw + turnTo(old.yaw, at.yaw) * blend, speed: at.speed, turn: at.turn }, this.ground);
+        if (!this.still) rig.update(Math.min(this.waited, 0.15), { x, z, yaw: old.yaw + turnTo(old.yaw, at.yaw) * blend, speed: at.speed, turn: at.turn, up: mix(old.up, at.up, blend) }, this.ground);
         this.waited = 0;
         if (!this.seen) return;
         const detail = far * lens / size / Math.max(0.6, shared.detail ?? 1), u = figure.uniforms, { mistColour: { value: mist }, mistReach: { value: reach } } = painter.uniforms;
         // A little slack, so it never flickers between two.
         if (detail > (NEAR[this.level] ?? 1e9) * 1.08) this.level++; else if (this.level && detail < NEAR[this.level - 1] * 0.94) this.level--;
         figure.setLevel(this.level);
-        figure.show(rig);
+        figure.show(rig); PLANS[this.entry.kind.plan].show?.(figure, rig);
         u.eye.value.copy(eye);
         u.mist.value.set(mist.r, mist.g, mist.b, shared.plain ? 0 : 1 - Math.exp(-far * far / (reach * reach)));
       }
@@ -156,7 +156,7 @@ export default {
     const lure = makeLure({ core, list, mover, random, renew });
 
     const add = ({ id = `guest-${list.length}`, kind = 'boar', seed = 1, x, z, yaw = 0, size, behave = false, ...more }) => {
-      const me = new Animal({ id, kind, seed, x, z, yaw, size, ...more }, behave ? BEHAVE[kind] : null);
+      const me = new Animal({ id, kind, seed, x, z, yaw, size, ...more }, behave ? BEHAVE[kindOf(kind).behaves] : null);
       list.push(me);
       return me;
     };
@@ -169,7 +169,7 @@ export default {
         const id = `${name}-${kind}-${n}`, at = place(ahead, across), home = mover.spot(at.x, at.z);
         if (state.animals[id]?.kind !== kind) delete state.animals[id]; // a save from before this one lived here
         const saved = state.animals[id] ??= { id, kind, seed: hash(island.seed, hashText(id)), ...home, yaw: random() * 6.28, home, born: { ...home }, roam, doing: 'stand', left: 1 + random() * 4 };
-        list.push(new Animal(saved, BEHAVE[kind]));
+        list.push(new Animal(saved, BEHAVE[kindOf(kind).behaves]));
       });
     }
 

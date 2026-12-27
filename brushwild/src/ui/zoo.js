@@ -52,9 +52,10 @@ export default {
     state.things.knife.taken = true; state.hands.right = 'knife'; // out of sight, like the hands
 
     const clear = () => { for (const me of mine.splice(0)) animals.remove(me); };
-    const bring = (seed, ahead, right, yaw, size) => { const me = animals.add({ seed, ...spot(ahead, right), yaw: field.yaw + yaw, size }); mine.push(me); return me; };
+    const asked = new URLSearchParams(location.search).get('kind'), kind = asked && core.files[`data/animals/${asked}.json`] ? asked : 'boar';
+    const bring = (seed, ahead, right, yaw, size) => { const me = animals.add({ kind, seed, ...spot(ahead, right), yaw: field.yaw + yaw, size }); mine.push(me); return me; };
 
-    const label = () => (view === 'three' ? SHOW[part].name : view === 'twenty' ? 'Twenty boars' : MOODS[part % MOODS.length][0].toUpperCase() + MOODS[part % MOODS.length].slice(1));
+    const label = () => (view === 'three' ? SHOW[part].name : view === 'twenty' ? 'Twenty of them' : MOODS[part % MOODS.length][0].toUpperCase() + MOODS[part % MOODS.length].slice(1));
     const begin = () => {
       const now = SHOW[part];
       t = 0;

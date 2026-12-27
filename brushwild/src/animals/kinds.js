@@ -1,0 +1,20 @@
+// Every body plan and every way to spend the day. An animal's file names them: "plan" and "behaves". A new one is a module of its
+// own and a line here. Workers load this file too, so nothing in it may import three.js.
+import boar from './behave/boar.js';
+import fourLegged from './plans/four-legged.js';
+
+// A body plan is one module, plans/<name>.js. All but Rig, spine and low are optional:
+//   Rig     how it moves: a class built on the one in rig.js
+//   spine   the names of the bones along its back, from the hips to the head, and low(): the height where its legs begin.
+//           The coat's patterns run along them
+//   fit     (kind, traits, place) => how far to lift this animal so that it stands on the ground
+//   limbs   ({ kind, shape, bone, bones, both }) => makes the bones of its limbs, and returns what the rig needs to know of them
+//   skin    ({ skin, tube, shape, ... }, level) => lays its own discs: hooves, feathers, a shell, webbed feet
+//   coats   ({ coat, cells, bumps, ... }) => more patterns for the coat, like those in coat.js
+//   show    (figure, rig) => with every new pose, if its figure needs more than bones and a face
+export const PLANS = { 'four-legged': fourLegged };
+
+// (me, { you, mover, random, dt, provoke }), in every step while it isn't fighting, fleeing or following bait.
+export const BEHAVE = { boar };
+
+export const rigFor = (animal, kind, size) => new PLANS[kind.plan].Rig(animal, kind, size);

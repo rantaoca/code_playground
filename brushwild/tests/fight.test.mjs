@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildAnimal } from '../src/animals/build.js';
 import { makeMover } from '../src/animals/mover.js';
-import { Rig } from '../src/animals/rig.js';
+import { rigFor } from '../src/animals/kinds.js';
 import { Core, newState, STEP } from '../src/core.js';
 import { Fight } from '../src/fight/fight.js';
 import { nextBeat, score } from '../src/fight/score.js';
@@ -17,14 +17,14 @@ const read = (path) => JSON.parse(readFileSync(new URL(`../${path}`, import.meta
 const tuning = read('tuning.json'), boar = read('data/animals/boar.json'), ORDER = { parry: 0, dodge: 1 };
 const made = new Map(), animal = (seed) => { if (!made.has(seed)) made.set(seed, buildAnimal(boar, seed)); return made.get(seed); };
 // An endless flat field without water or trees.
-const field = { island: { floor: () => 0, inland: () => 99, pondEdge: () => 99, waterAt: () => -100, zones: { slow: () => 1, thirst: () => 1 }, cliffAt: () => 0, pond: { level: -9 }, temple: { foot: 1, local: () => ({ u: 99, v: 99 }) }, coast: () => 999 }, solids() {} };
+const field = { island: { floor: () => 0, inland: () => 99, pondEdge: () => 99, waterAt: () => -100, zones: { slow: () => 1, thirst: () => 1, water: () => -100 }, cliffAt: () => 0, pond: { level: -9 }, temple: { foot: 1, local: () => ({ u: 99, v: 99 }) }, coast: () => 999 }, solids() {} };
 
 // The real clock, body, animal and fight, without a browser. press(action, ms) is a touch at that moment, and like in a
 // browser the game hears of it just before the next picture.
 function arena({ fps = 60, size = 1, seed = 3, bpm = null, touch = false, relaxed = false, kind = boar, only = null, ...options } = {}) {
   const errors = [], core = new Core({ files: { 'tuning.json': tuning }, state: newState('x'), onError: (e) => errors.push(e) }), presses = new Presses(core), told = [], strikes = [];
   const p = core.state.player = { x: 0, z: 0, y: 0, yaw: 0, pitch: 0, vx: 0, vz: 0, vy: 0, dodge: null, depth: 0, speed: 0, stride: 0, veil: 0, ...newMoves() };
-  const walker = makeWalker(field, () => tuning), mover = makeMover(field), rig = new Rig(animal(seed), kind, size), wish = { x: 0, z: 0 }, w = windows(tuning.timing, { touch, relaxed }), ground = () => 0;
+  const walker = makeWalker(field, () => tuning), mover = makeMover(field), rig = rigFor(animal(seed), kind, size), wish = { x: 0, z: 0 }, w = windows(tuning.timing, { touch, relaxed }), ground = () => 0;
   const foe = {
     at: { x: 0, z: -4, yaw: Math.PI, speed: 0, turn: 0 }, size, state: {}, want: null, said: null, led: false, rig, hits: [],
     go(x, z, pace, more = {}) { this.want = { x, z, pace, ...more }; }, stop() { this.want = null; }, face() {}, watch(point) { rig.watch = point; }, mood(name) { rig.mood = name; }, play(name, how) { rig.play(name, how); this.playing = name; },

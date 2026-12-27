@@ -1,6 +1,6 @@
 {
   "name": "Boar",
-  "plan": "four-legged",
+  "plan": "four-legged", "behaves": "boar",
   "paces": { "walk": { "speed": 1.05, "turn": 1.5, "push": 2.4 }, "trot": { "speed": 2.7, "turn": 1.9, "push": 4 }, "run": { "speed": 6.4, "turn": 1.7, "push": 9 } },
   "size": [0.7, 1.5],
   "bait": "coconut",
