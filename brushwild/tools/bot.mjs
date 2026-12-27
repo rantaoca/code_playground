@@ -1,9 +1,11 @@
 // Plays the game with real touches, keys and a controller. In one page it picks up the knife, dodges, and walks from the
 // beach to the temple. In another it learns to fight in the practice, wins, and then loses a fight by only attacking.
+// Before both, a tester stays alive for 20 minutes of game time on four islands, see stay.mjs.
 // It draws nothing, so it runs fast.
-// Options: --only touch,keys,pad (devices) or walk,fight   --minutes 30 (game time to keep walking, watching memory)
+// Options: --only touch,keys,pad (devices) or stay,walk,fight   --minutes 30 (game time to keep walking, watching memory)
 import { COMPUTER, launch, PHONE } from './browser.mjs';
 import { openGame, place, startServer } from './game.mjs';
+import { stay } from './stay.mjs';
 
 const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
 
@@ -35,6 +37,8 @@ const players = {
       // A quick flick to the left, down and up again. Sent in one go: waiting for each answer would make it slow.
       dodge: () => Promise.all([send('touchStart', [3, X, Y]), send('touchMove', [3, X - 30, Y]), send('touchMove', [3, X - 68, Y]), send('touchEnd')]),
       take: () => page.locator('#prompt').tap(),
+      use: () => page.locator('#use').tap(), bait: () => page.locator('#bait').tap(),
+      async drop() { const { x, y, width, height } = await page.locator('#use').boundingBox(); await send('touchStart', [8, x + width / 2, y + height / 2]); await wait(650); await send('touchEnd'); },
       async parry() { const { x, y, width, height } = await page.locator('#parry').boundingBox(); await send('touchStart', [4, x + width / 2, y + height / 2]); await wait(40); await send('touchEnd'); },
       // Taps and swipes in turn.
       async attack(n) { await send('touchStart', [5, V, U]); if (n % 2) { await send('touchMove', [5, V - 12, U]); await send('touchMove', [5, V - 50, U + 10]); } await send('touchEnd'); },
@@ -57,7 +61,7 @@ const players = {
         if (!captured) await page.mouse.up();
       },
       async dodge() { await page.keyboard.down('KeyA'); await page.keyboard.press('Space'); await wait(30); await page.keyboard.up('KeyA'); },
-      take: () => page.keyboard.press('KeyE'),
+      take: () => page.keyboard.press('KeyE'), use: () => page.keyboard.press('KeyF'), bait: () => page.keyboard.press('KeyR'), drop: () => page.keyboard.press('KeyQ'),
       parry: () => page.mouse.click(x, 400, { button: 'right' }),
       attack: () => page.mouse.click(x, 400),
       skip: () => page.keyboard.press('Enter'), mute: () => page.keyboard.press('KeyM'),
@@ -73,7 +77,7 @@ const players = {
       walk: (on) => set(1, on ? -1 : 0),
       async turn(angle) { const push = Math.sign(angle); await set(2, push); await wait(Math.min(400, Math.abs(angle) / speed * 1000 / (await page.evaluate(() => /** @type {any} */ (window).brushwild.speed)))); await set(2, 0); },
       async dodge() { await set(0, -1); await wait(40); await press(1); await set(0, 0); },
-      take: () => press(0),
+      take: () => press(0), use: () => press(12), bait: () => press(14), drop: () => press(13),
       parry: () => press(4), attack: () => press(2), skip: () => press(3),
       async mute() { await press(9); await wait(80); await press(3); await wait(80); await press(0); },
       pause: () => press(9), resume: () => press(0),
@@ -85,7 +89,7 @@ const players = {
 const look = (page, goal) => page.evaluate((goal) => {
   const { state, shared } = /** @type {any} */ (window).brushwild, p = state.player;
   const angle = Math.atan2(-(goal.x - p.x), -(goal.z - p.z)) - p.yaw;
-  return { x: p.x, z: p.z, far: Math.hypot(goal.x - p.x, goal.z - p.z), right: -Math.atan2(Math.sin(angle), Math.cos(angle)), knife: state.hands.right, near: Boolean(/** @type {any} */ (window).brushwild.get('player').near), memory: shared.memory().total };
+  return { x: p.x, z: p.z, far: Math.hypot(goal.x - p.x, goal.z - p.z), right: -Math.atan2(Math.sin(angle), Math.cos(angle)), knife: state.hands.right, near: Boolean(/** @type {any} */ (window).brushwild.get('things').near), memory: shared.memory().total };
 }, goal);
 
 async function play(browser, server, name, { minutes, seed }) {
@@ -109,7 +113,7 @@ async function play(browser, server, name, { minutes, seed }) {
   };
 
   await go(island.knife, 1.9);
-  await page.waitForFunction(() => /** @type {any} */ (window).brushwild.get('player').near, null, { timeout: 3000 });
+  await page.waitForFunction(() => /** @type {any} */ (window).brushwild.get('things').near, null, { timeout: 3000 });
   await act.take();
   await page.waitForFunction(() => /** @type {any} */ (window).brushwild.state.hands.right === 'knife', null, { timeout: 5000 });
   say('the knife is in the right hand');
@@ -129,6 +133,27 @@ async function play(browser, server, name, { minutes, seed }) {
     if (Math.hypot(a.x - b.x, a.z - b.z) < 0.5 || Math.abs(a.yaw - b.yaw) < 0.2) throw new Error(`${name}: walking and looking at once does not work`);
     say('walks and looks at the same time');
   }
+
+  // The left hand, with real presses: pick a coconut, drop it, pick it up, eat it, cut the next one into bait and lay it, and drink.
+  const hand = () => page.evaluate(() => { const c = /** @type {any} */ (window).brushwild, { left } = c.state.hands; return { holds: left ? `${left.kind}/${left.of}` : null, near: c.get('things').near?.what ?? null, doing: c.shared.doing?.what ?? null, health: c.state.player.health, water: c.state.player.water, lying: c.state.things.lying.length }; });
+  const becomes = async (what, yes, limit = 9000) => { const until = Date.now() + limit; for (;;) { const now = await hand(); if (yes(now)) return now; if (Date.now() > until) throw new Error(`${name}: ${what}: ${JSON.stringify(now)}`); await wait(50); } };
+  const toFruit = async () => {
+    const fruit = await page.evaluate(() => { const c = /** @type {any} */ (window).brushwild, p = c.state.player, things = c.get('things'), all = []; for (const plant of things.plants) plant.fruits.forEach((one, i) => { if (things.grown(`${plant.id}/${i}`) >= 1) all.push({ x: one.x, z: one.z, far: Math.hypot(one.x - p.x, one.z - p.z) }); }); return all.sort((a, b) => a.far - b.far)[0]; });
+    await go(fruit, 1.6); await becomes('no coconut in reach', (now) => now.near === 'fruit');
+  };
+  await page.evaluate(() => { const c = /** @type {any} */ (window).brushwild; c.speed = 1.5; c.state.player.health = 60; c.state.player.water = 50; });
+  await toFruit(); await act.take(); await becomes('picking', (now) => now.holds === 'food/coconut' && !now.doing);
+  await act.drop(); await becomes('dropping', (now) => !now.holds && now.lying === 1 && !now.doing);
+  await becomes('what was dropped is out of reach', (now) => now.near !== null); await act.take(); await becomes('picking it up again', (now) => now.holds === 'food/coconut' && !now.doing);
+  const hungry = await hand(); await act.use(); const fed = await becomes('eating', (now) => !now.holds && !now.doing);
+  if (fed.health < hungry.health + 14 || fed.water < hungry.water + 25) throw new Error(`${name}: a coconut gave too little: ${JSON.stringify([hungry, fed])}`);
+  await toFruit(); await act.take(); await becomes('picking', (now) => now.holds === 'food/coconut' && !now.doing);
+  await act.bait(); await becomes('making bait', (now) => now.holds === 'bait/coconut' && !now.doing);
+  await act.drop(); await becomes('laying bait', (now) => !now.holds && !now.doing);
+  await page.evaluate(() => { const c = /** @type {any} */ (window).brushwild, { island } = c.shared.scene, p = c.state.player; for (let a = 0; a < 40; a++) for (let r = 16; r > 6; r -= 0.2) { const x = island.pond.x + Math.cos(a / 40 * 6.283) * r, z = island.pond.z + Math.sin(a / 40 * 6.283) * r; if (island.pondEdge(x, z) < 0.3) { if (!c.get('animals').mover.free(x + Math.cos(a / 40 * 6.283) * 1.2, z + Math.sin(a / 40 * 6.283) * 1.2)) break; Object.assign(p, { x, z, y: island.floor(x, z), yaw: Math.atan2(x - island.pond.x, z - island.pond.z), water: 20 }); return; } } });
+  await becomes('nothing to drink', (now) => now.near === 'water'); await act.take(); await becomes('drinking', (now) => now.water > 95 && !now.doing);
+  await page.evaluate((path) => { const c = /** @type {any} */ (window).brushwild; c.speed = 2.5; Object.assign(c.state.player, { ...path, y: c.shared.scene.island.floor(path.x, path.z), health: 100 }); }, { x: island.path[0].x, z: island.path[0].z });
+  say('picked, dropped, ate, laid bait and drank');
 
   const route = island.path.filter((_, i) => i % 4 === 3 || i === island.path.length - 1);
   // Join the path at the nearest point ahead.
@@ -249,8 +274,8 @@ async function fight(browser, server, name, { seed }) {
   await page.evaluate(() => { const c = /** @type {any} */ (window).brushwild; c.state.player.health = 100; c.speed = 2; return /** @type {any} */ (window).bring(); });
   const lost = await play(false, () => told.includes('wake') || told.includes('beaten') || told.includes('yield'));
   if (!told.includes('fallen') || !told.includes('wake')) throw new Error(`${name}: only attacking should lose, but: ${told}`);
-  if (lost.health !== 100) throw new Error(`${name}: woke up with ${lost.health} health`);
-  say(`lost by only attacking, with ${lost.its?.toFixed(1)} of the boar's health left, and woke up on the beach`);
+  if (Math.abs(lost.health - 50) > 1) throw new Error(`${name}: woke up with ${lost.health} health`);
+  say(`lost by only attacking, with ${lost.its?.toFixed(1)} of the boar's health left, and woke up on the beach with ${Math.round(lost.health)} health`);
 
   // Whoever doesn't want the practice skips it, and the fight goes on. Pausing in the middle of a strike loses nothing.
   await page.evaluate(() => { const c = /** @type {any} */ (window).brushwild; c.speed = 1; c.state.settings.practised = false; return /** @type {any} */ (window).bring(); });
@@ -285,11 +310,13 @@ async function fight(browser, server, name, { seed }) {
 
 export async function bot({ options }) {
   const only = options.only ? String(options.only).split(',') : [], some = Object.keys(players).filter((name) => only.includes(name)), names = some.length ? some : Object.keys(players);
-  const walks = !only.includes('fight') || only.includes('walk'), fights = !only.includes('walk') || only.includes('fight'), seed = options.seed ?? 'bot', server = await startServer(), browser = await launch();
+  const parts = ['stay', 'walk', 'fight'], asked = parts.filter((part) => only.includes(part)), [stays, walks, fights] = parts.map((part) => (asked.length ? asked.includes(part) : part !== 'stay' || !some.length));
+  const alive = stays ? await stay({ minutes: Number(options.minutes ?? 20) }) : true;
+  const seed = options.seed ?? 'bot', server = await startServer(), browser = await launch();
   // Walking is quick. The fights come after it, with the processor to themselves, because they are about timing.
   const results = walks ? await Promise.allSettled(names.map((name) => play(browser, server, name, { minutes: Number(options.minutes ?? 0), seed }))) : [];
   if (fights) results.push(...await Promise.allSettled(names.map((name) => fight(browser, server, name, { seed }))));
   await browser.close(); await server.close();
   for (const r of results) if (r.status === 'rejected') console.error(r.reason?.message ?? r.reason);
-  return results.every((r) => r.status === 'fulfilled') ? 0 : 1;
+  return alive && results.every((r) => r.status === 'fulfilled') ? 0 : 1;
 }

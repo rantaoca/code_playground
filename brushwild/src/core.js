@@ -24,7 +24,7 @@ export function newState(seed) {
     hands: { right: null, left: null },
     things: {}, // things lying in the world, by name
     settings: { view: 1, bob: true, relaxed: false, sound: true, practised: false },
-    tally: { beaten: 0, spared: 0, woken: 0 }, // kept quietly
+    tally: { beaten: 0, spared: 0, fled: 0, woken: 0 }, // kept quietly
   };
 }
 

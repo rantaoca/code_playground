@@ -189,3 +189,22 @@ test('nothing in the game says what bait a boar likes', () => {
   for (const line of [coconut.says, things.bait.use, things.bait.name]) assert.ok(!/boar|animal|lure/i.test(line), line);
   assert.equal(boar.bait, 'coconut'); assert.ok(island('x'));
 });
+
+test('you can run after it, but you only catch it where it stops, and swings at its back start nothing', () => {
+  const gaps = [];
+  for (let n = 0; n < 8; n++) {
+    const a = life(`chase ${n}`, undefined, {}, { herd: true }), { p, list, run, core, state, scene } = a, me = list[n % 3];
+    p.x = p.z = 999; run(1.5);
+    a.go(me.at.x + 2, me.at.z); me.state.health = 2.9; me.flee();
+    let most = 0, t = 0;
+    const got = run(20, () => {
+      const dx = me.at.x - p.x, dz = me.at.z - p.z, far = Math.hypot(dx, dz), go = Math.min(far, tuning.walk.run / 120);
+      p.x += dx / far * go; p.z += dz / far * go; p.y = scene.island.floor(p.x, p.z); p.yaw = Math.atan2(-dx, -dz); t += 1 / 120; most = Math.max(most, far);
+      if (Math.floor(t * 120) % 40 === 0) core.emit('strike', { x: 1, y: 0 });
+      return me.state.flee?.stage !== 'run';
+    });
+    assert.ok(got, `island ${n}: it is still running`); assert.equal(state.tally.fled, 0); gaps.push(most);
+    assert.ok(!core.get('fight').now || me.state.flee === undefined);
+  }
+  console.log(`# running right behind it, it gets up to ${gaps.map((g) => g.toFixed(0)).join(', ')} m ahead`);
+});

@@ -26,9 +26,11 @@ export default {
     let clear = 0;
     const tell = (name, detail) => core.emit('fight', { name, detail, foe });
 
+    const running = (me) => me.state.flee?.stage === 'run'; // it has broken off, and nothing holds it until it stops
+
     // more: only (one pattern), gentle (nothing costs health), practice
     const begin = (me, more = {}) => {
-      if (fight || fallen || !me.rig || me.state.lies !== undefined) return null;
+      if (fight || fallen || !me.rig || me.state.lies !== undefined || running(me)) return null;
       foe = shared.foe = me; me.fighting = true; me.stand();
       const kind = me.entry.kind, others = list;
       fight = new Fight({
@@ -48,7 +50,7 @@ export default {
       Object.assign(me.state, { doing: 'stand', left: 3, bored: 12, chased: 0 });
       if (how === 'beaten') { state.tally.beaten++; me.state.lies = 0; core.emit('changed'); return; }
       me.rig.rest();
-      if (how === 'fled') { state.tally.fled = (state.tally.fled ?? 0) + 1; me.flee(); core.emit('changed'); return; }
+      if (how === 'fled') { state.tally.fled++; me.flee(); core.emit('changed'); return; }
       me.mood('calm');
       if (how === 'spared' && !me.state.spared) { state.tally.spared++; me.state.spared = true; }
       if (how !== 'spared' && how !== 'lost') return;
@@ -62,7 +64,7 @@ export default {
       let best = null, near = 1e9;
       for (const me of list) {
         const dx = me.at.x - p.x, dz = me.at.z - p.z, far = span(dx, dz);
-        if (me.rig && me.state.lies === undefined && far < knife.reach + knife.body * me.size && far < near && Math.abs(turnTo(p.yaw, Math.atan2(-dx, -dz))) < knife.arc) { best = me; near = far; }
+        if (me.rig && me.state.lies === undefined && !running(me) && far < knife.reach + knife.body * me.size && far < near && Math.abs(turnTo(p.yaw, Math.atan2(-dx, -dz))) < knife.arc) { best = me; near = far; }
       }
       if (best && begin(best)) fight.strike(attack); else core.emit('swish');
     };

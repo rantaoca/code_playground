@@ -54,7 +54,7 @@ export default {
       };
       const { knife } = things;
       if (!knife.taken) offer('knife', knife.x, knife.z, core.tuning.touch.far, { thing: knife });
-      for (const one of things.lying) offer('lying', one.x, one.z, hand.reach, { thing: one, y: one.y });
+      for (const one of things.lying) if (!(one.by && one.left < 1)) offer('lying', one.x, one.z, hand.reach, { thing: one, y: one.y }); // not out of an animal's mouth
       for (const plant of plants) {
         if (Math.abs(plant.x - p.x) > 4 || Math.abs(plant.z - p.z) > 4) continue;
         plant.fruits.forEach((fruit, i) => { const id = `${plant.id}/${i}`; if (grown(id) >= 1) offer('fruit', fruit.x, fruit.z, hand.reach, { thing: { kind: 'food', of: plant.of }, id, y: fruit.y }); });
