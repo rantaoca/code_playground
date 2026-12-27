@@ -19,6 +19,7 @@ Checked on December 26, 2026 in a cloud session in Auto mode. Run every command 
 | Screenshots | `node brushwild/tools/run.mjs shots`, then look at the PNGs in `brushwild/.out/` | works |
 | Bot | `node brushwild/tools/run.mjs bot` | works |
 | Speed, memory, download | `node brushwild/tools/run.mjs perf` | works |
+| Strips of pictures of a movement | `node brushwild/tools/run.mjs film fight` | works |
 | Local server | `node brushwild/tools/run.mjs serve` in the background. Stop it with `kill $(cat brushwild/.out/serve.pid)` | works |
 | A program started by the server | `child_process.spawn` inside the server | works |
 | Long jobs | Any command in the background, 3 minutes tried | works |
@@ -52,82 +53,51 @@ Checked on December 26, 2026 in a cloud session in Auto mode. Run every command 
 
 ## Learned
 
-From step 1:
+Kept short: what a later step needs and can't see at once in the code. How to add a zone, an animal, an attack pattern or a food is in `AGENTS.md`, with a guide for each.
 
-- `src/` is described in `AGENTS.md`. To add something, write a module `{ name, order, after, start(core) }`, list it in `src/main.js`, and put its numbers in `tuning.json`. To add a zone, add its file name to `data/zones.json`.
-- One more command works: `node brushwild/tools/run.mjs live`. It checks live editing, quality dropping and recovering, and a lost graphics context, in about 20 seconds.
-- The headless browser needs 0.3 to 1.5 seconds per drawn frame. So checks open the game with `openGame()`, move with `place()`, and call `settle()`, which loads and moves without drawing and then draws a few frames. Drawn frames are the only slow part.
-- The number of drawn splats is known only after a sort, a few frames late. Anything that reacts to it must know which settings that count was made with, or it overshoots.
-- When the painter runs out of room, land goes missing without an error. `?debug` then shows FULL and the `perf` command fails. The room is set in `src/main.js`. After step 1, a phone at its best level uses about 75%.
-- About 60,000 to 130,000 splats are always drawn, whatever the quality: the temple, the horizon, the sea and distant trees. Every new zone adds to this. If it nears 150,000, the lowest quality level stops working.
-- After changing how the first screen looks: `node brushwild/tools/run.mjs shots --only card` retakes `screenshot.png`. Reducing it to 256 colours with Python's Pillow makes it a third of the size.
-- Chrome's touch simulation can't lift one finger while another stays down. The bot's thumbs take turns, and one separate check uses both at once.
-- To add a solid thing you hold: build it from `FigureShape.limb()`, make a `Figure`, and add its `object` to `core.shared.figures`, not to the world. It then gets its outline by itself. A radius of 0 ends a limb in a clean point, and `bevel` makes a blade with flat sides. Animals are made another way, see step 2.
-- `shots` hides the HTML for its two shimmer pictures, because hints come and go by the clock. Its exit code counts, so don't cut off its output.
-- Any plant can come from a `.spz` file. Tried with a simple made-up one, not with an AI-made model.
-- The splat count printed by `shots` can differ between runs, because checks hold the quality level and the detail then jumps at once instead of slowly. With quality running freely, as in play, two places visited three times each gave the same count every time.
+**Checking**
 
-From step 2:
+- `film` makes sheets of small pictures of anything that moves: `film eat,fight --size phone,side --every 0.15`, or `film play --minutes 8 --every 6` for a whole game with all its hints. The top of `tools/film.mjs` has the scenes and options. Look at whole movements this way: most faults with hands, maps and doors never showed in a single picture.
+- `bot --only sizes` plays the whole game at three sizes in 20 seconds and measures every text and button: too small, cut off, under the notch, or lying over another one.
+- `shots` takes 13 minutes and no part of it more than 7. Take a part while you work, `--only card` after a change to the first screen, and `--only holes` after a change to how skin is made. Reduce `screenshot.png` to 256 colours with Pillow.
+- `live` checks live editing, falling and rising quality and a lost graphics context, in about 20 seconds.
+- Drawn pictures are the only slow part, 0.3 to 1.5 seconds each. Checks open the game with `openGame()`, move with `place()` and `settle()`, which loads and moves without drawing. Take pictures of animals on a plain background where you can. `core.get('zoo').pose([…])` holds any pose.
+- A tool with its own clock must also set `core.now = () => core.lastTime`, and wait for `core.get('scenery').ready` after a jump, because workers build in real time.
+- `tests/life.mjs` gives you a real island with animals and without a browser, about 200 times faster than real time. `tools/stay.mjs` holds the tester that plays, with a person's limits. Chrome's touch simulation can't lift one finger while another stays down.
+- The computer that runs the checks changes its speed from hour to hour, by more than twice. Run `perf` with nothing else going on. If a row is over, measure old and new in turns (`git archive` puts an old version in another folder) before you change anything.
 
-- To add a kind: copy `data/animals/boar.json`, add its behaviour to `BEHAVE` in `src/animals/animals.js`, and list it under `animals` in its zone's file. The tests, the zoo and `shots` ask for `boar` by name, so add the new kind there too. The skeleton and gaits only know four legs. Wings, and bodies that are long or squat, need their own part of `rig.js`.
-- `core.get('animals')` gives `list`, `add()` and `remove()`. Each animal has `go()`, `stop()`, `face()`, `watch()`, `mood()` and `play()`. For an attack, call `play('swipe', { hit, strike, after })`, in seconds. Its `said` is `'hit'` in the one step it lands, `'done'` in the one it ends, and otherwise `null`, so read it from a module with an order above 35. `play('parried')` interrupts it.
-- The boar's moves are `look`, `sniff`, `shake`, `notice`, `greet`, `swipe`, `charge`, `brake`, `parried`, `hurt`, `stunned` and `beaten`. They are poses in its data file.
-- `rig.point(bone, [x, y, z])` tells where a spot on the body is in the world, for hits and warnings.
-- When you change how skin is made, run `shots --only holes`. It paints the inside of the skin magenta and counts what shows.
-- To look at a pose closely, call `core.get('zoo').pose([{ seed, yaw, mood, play, played }], { far, yaw, pitch, aim })` on `?test=zoo`.
-- A picture with the island visible takes the headless browser far longer than one on a plain background. Take pictures of animals on plain ones where you can.
-- Code is slowest in its first second. Six boars cost the main thread about 7 ms in their first second and 5 ms after ten, with drawing calls and the slowed processor.
-- In tall grass a small boar 5 m away is mostly hidden, face included. In a fight, the grass between you and the animal lies down (step 3). Outside of fights it is still hidden.
-- The `perf` row "with drawing calls" is close to its limit of 8 ms. Spark's sorting takes about a quarter of it, so a step that adds work for every picture has to save some elsewhere.
-- Checked by the lead: grass right in front of the camera becomes wide blurry bands on a phone and covers a boar’s face 5 m away.
-- `perf` takes longer than 2 minutes, so run it in the background.
+**Drawing**
 
-From step 3:
+- 60,000 to 130,000 splats are always drawn, whatever the quality: the temple, the horizon, the sea and distant trees. Every zone adds to that. Near 150,000 the lowest quality level stops working.
+- When the painter runs out of room, land goes missing without an error. `?debug` then shows FULL, and `perf` fails.
+- The number of drawn splats is known a few frames late. Whatever reacts to it must know the settings it was counted with.
+- Wide strokes look blurry up close. Give a coarse layer `inner`, so that it gives way to a fine one as you come near. No stroke is drawn larger than `maxPixelRadius` in `look.js`, so paint what you stand right in front of in short pieces.
+- Strokes on steep rock must not stick out over its edge, or they stand in the air when you look from behind.
+- Code is slowest in its first second. Work that begins in play should be spread over several pictures.
+- `main.js` starts the workers before the libraries are there. It may not import three.js or Spark, and neither may anything it imports, or the start takes 3 seconds longer.
 
-- To add a pattern: write it in beats in the animal's file, under `fight.patterns`, and try it with `?test=rhythm&pattern=its name&bpm=70`. `src/fight/score.js` explains every number. Strikes off the beat, held beats and moves that only pretend (`"ask": "still"`) already work. For a change halfway, `fight.setTempo()` changes the tempo from the next beat. Choosing other patterns below half health isn't built.
-- To start a fight: `core.get('fight').begin(animal)`. It can take `{ only: 'a pattern', gentle: true, practice: false }`. `core.shared.foe` is the animal you fight, and `core.on('fight', ({ name, detail, foe }) => …)` hears everything that happens.
-- To break a fight off: `core.get('fight').now.end('away')`. The animal keeps its health and balance in its `state`, and the next `begin()` goes on from there. That is what the bait design needs.
-- Checks that run the game on a made-up clock must also set `core.now = () => core.lastTime`, or presses are judged against the real clock. `stage()` and `playTo()` in `tools/fight.mjs` stop a fight at any moment for a picture.
-- The sheet of leather and map is made in `src/quest/hide.js`: its torn outline, how it bends when it hangs low (`bend`), and how far a point is inside the edge (`insideHide`), so tests can measure it. A thing in `data/things.json` with `"sheet": true` is drawn as this sheet and needs no shape.
-- Things that lie on the ground are drawn up to 1 m nearer to your eyes and smaller to match. That looks the same, but the grass in front of them doesn't hide them.
-- To hold something else: a hand pose has five numbers for the thumb, and three for each finger (`POSES` in `src/player/hands.js`). Copy `tests/hands.test.mjs` to check that thumb and thing don't cut into each other.
-- To add a sound: write it in `src/sound/instruments.js` and call `core.get('sound').play(name, { side, pitch, loud })`.
-- On touch, `src/input/touch.js` tells taps from drags when the finger lifts, and `src/input/aim.js` says what a finger touches: an animal, or your left hand. `tests/touch.test.mjs` tries thousands of made-up fingers without a browser.
-- A fight in tall grass costs the main thread about 1 ms, or 3.5 ms with drawing calls, on the slowed processor. Single pictures reach about 30 ms.
-- On a phone, a large boar's head fills the screen at the moment of a strike. Marks there have to be placed by where the eyes are, not by the middle of the head.
+**Hands, things and places**
 
-From step 4:
-
-- To add a food: copy the coconut in `data/foods.json`, and give a plant in the zone's file `"food": "its name"` with the spots its fruit hangs at (see `lowpalm` in `src/world/plants.js`). Its eating moments (`moves`) are heard by name, so `"bite"` needs an instrument called `bite`. Food effects have no code yet.
-- To add an animal that needs bait: `"bait": "a food"` in its file, moves called `scent` and `eat`, and `"flees"` in its fight. An animal that runs as soon as it notices you can call `me.flee()` from its behaviour. The painted trail has prints for hoofs only.
-- `core.get('things')` gives `lay(thing, from, yaw)`, `plants`, `grown(id)`, `near` and `nameOf(thing)`. `state.hands.left` is what you hold. `core.on('did', ({ what, thing }) => …)` hears every small moment.
-- A plant with `"bears": 0.45` carries fruit on that share only, high in its crown, where `grows.high` in the food's file says. `foodPlants()` marks those with `high: true`: tests and bots that want to pick by hand must skip them.
-- No stroke is drawn larger than `maxPixelRadius` in `look.js`. Long strokes within 1.5 m of your eyes come out short and leave holes, so paint what you stand right in front of in short pieces.
-- To save something new: add it to `pack()` and `unpack()` in `src/save.js`, and call `core.emit('changed')` when it changes. The ending needs counts of drinking and of putting things down: those aren't kept yet.
-- The test helper `life()` in `tests/life.mjs` gives you a real island with animals and without a browser, about 200 times faster than real time.
-- A new way to use the knife or both hands: `tests/hands.test.mjs` measures fingers against fingers, holes between the hands, the bend of the wrist and how much of the picture the sleeve covers, at every moment and on three shapes of screen. Look at the whole movement too: each problem with the hands so far was missed in a single picture.
-- `shots` makes 203 pictures and takes about 17 minutes. Its four parts (`--only survive`, `island`, `animals`, `fight`) cover all of it, and each can run on its own.
-- `tools/stay.mjs` holds the tester that stays alive. Its player can be taught the quest in step 5. It plans with a person's limits: animals never go onto the cliffs, so `mover.free()` finds no way down from there.
-- The speed of the computer that runs the checks changes from hour to hour. The same walk took 1.5 ms and 3.8 ms per picture. In a quick hour every `perf` row passed (6.5 ms while turning, 6.6 ms with six boars). In a slow one those two rows went over 8 ms, and so did the code of step 3. Measured in turns, four times each: turning took 8.8 ms in step 3 and 8.5 ms now, six boars 9.6 and 9.9 ms in their first second, and 6.8 and 7.7 ms after ten. To judge a change, always measure old and new in turns: `git archive` puts an old version in another folder.
-- Part of that last difference is the check itself. It holds the quality level, and then the detail jumps at once and land is planned again. The rest is two more drawing calls, for coconuts and their stars.
-- Seen from 15 m on an upright phone, a coconut is only a few pixels wide. Its star of light is what you notice.
-
-From step 5:
-
-- To add a zone to the quest: give its file a `totem`, and add its floor, its part and a look for its room to `data/quest.json`. The door's slots, the map's X marks, the altar, the niches, the sockets and the `?` follow. `tests/quest.test.mjs` already plays a made-up quest with four of everything, and `tests/inside.test.mjs` walks through a temple with four floors.
-- `src/world/inside.js` says where everything in the temple is, in the temple's own directions: `u` to the side, `v` towards the entrance. `spots` holds the places to stand at or to carve on, `gates` the slabs before the stairs, and `way` the door outside. `inside.enters()` and `inside.stand()` keep bodies in the rooms.
-- A new room is only numbers there: `stones.js` builds its walls, floor and steps from them, and `chamber.js` paints what lies in it. Never let two surfaces lie in the same place, or they flicker.
-- Stone drawn by `stone.glsl` is a mesh with its light in its corners. The door is one that also moves, so the shaders use the model's own matrix.
-- To let people do something at a place: `core.get('things').add({ targets(offer) { … } })`. `offer(what, x, z, reach, { label, act, holds, gain })` puts a button on the screen. `holds: true` makes it one you hold, and `gain` lets something large win against a thing that lies at your feet.
-- Speed at the end of step 5, all measured in one run on the slowed processor, main thread without and with drawing calls: walking on the island 2.8 and 7.1 ms, six boars 6.0 ms with them in their first second, a fight 0.8 and 4.1 ms, walking in the temple 0.6 and 4.4 ms, looking out of its door 0.4 and 4.9 ms. Ready to walk after 9.7 s of 10, so little room is left there. 270,000 of 300,000 splats at the starting level, 195 MB on a phone and 247 MB on a computer. In a slow hour earlier in this step, before the rooms were solid, three rows were over (10.1 s, 8.1 ms, 8.4 ms).
-- `?test=quest` starts the quest and its scenery anew at each jump, and workers build that in real time. A tool with a made-up clock has to wait for `core.get('scenery').ready`.
-- `tests/play.test.mjs` plays the quest with real buttons but without a browser, in under a second. `tools/whole.mjs` does it in the browser on five islands. A whole game took the tester 6 to 32 minutes of game time. Most of that is hunting for the part.
+- To hold something new: build it from `FigureShape.limb()`, add its `object` to `core.shared.figures`, and give the hand a pose (`POSES` in `src/player/hands.js`). `tests/hands.test.mjs` measures fingers against things, holes, wrists and sleeves at every moment, on three shapes of screen.
+- To let people do something at a place: `core.get('things').add({ targets(offer) { … } })`. `offer(what, x, z, reach, { label, act, holds, gain })` puts a button on the screen. `holds: true` makes it one you hold, and `gain` lets something large win against a thing at your feet.
+- `core.get('things')` also gives `lay()`, `plants`, `grown(id)`, `near` and `nameOf()`. `core.on('did', …)` hears every small moment. Eating moments (`moves` in the food's file) are heard by name, so `"bite"` needs an instrument called `bite`. Food effects have no code yet.
+- To save something new: add it to `pack()` and `unpack()` in `src/save.js`, and call `core.emit('changed')` when it changes.
+- To add a sound: write it in `src/sound/instruments.js` and call `core.get('sound').play(name, { side, pitch, loud })`. All animals still share the boar's voice.
 - All three sheets (leather, map in the hand, map on the altar) share one shape. Never change its `drawRange`: once, that made the map vanish from the hand.
 
-From step 6 (being built; this list goes when it is finished):
+**Animals and fights**
 
-- Done: a faster start. `shots` in 13 instead of 25 minutes, no part over 6. A new command, `film`. The five open problems about water, cloth, writing and the altar.
-- Open: the hunt, playing it through in pictures, settings, one place for each part of a zone and an animal, the two made-up tests, the guide, tidying, shorter notes, the quality bar in numbers.
+- `core.get('animals')` gives `list`, `add()` and `remove()`. Each animal has `go()`, `stop()`, `face()`, `watch()`, `mood()`, `play()` and `flee()`. `rig.point(bone, [x, y, z])` tells where a spot on its body is.
+- `core.get('fight').begin(animal, { only: 'a pattern', gentle: true, practice: false })` starts a fight, and `now.end('away')` breaks it off. `core.on('fight', ({ name, detail, foe }) => …)` hears all of it.
+- `fight.setTempo()` changes the tempo from the next beat. Choosing other patterns below half health isn't built.
+- In tall grass a small boar 5 m away is mostly hidden. In a fight the grass between you lies down, outside of fights it doesn't.
+
+**The temple**
+
+- To add a zone to the quest: its `totem`, and its floor, part and room in `data/quest.json`. Door, map, altar, niches, sockets and the `?` follow. `tests/quest.test.mjs` plays a made-up quest with four of everything, and `tests/inside.test.mjs` walks through four floors.
+- `src/world/inside.js` says where everything is, in the temple's own directions: `u` to the side, `v` towards the entrance. A new room is only numbers there. Two surfaces in the same place flicker.
+
+**Hunting for the part** takes most of the game: about 112 seconds of play for each beaten boar, nearly three quarters of them in fights and healing. That follows from the odds and from boars that flee at half health, and both stay. What was wasted was the wait for a new boar: 29 seconds each, now 4.
 
 ## Decisions
 
@@ -138,16 +108,10 @@ From step 6 (being built; this list goes when it is finished):
 - Step 1: the knife lies about 5 m ahead of where you wake, on the way inland, with a small glint so it can be found.
 - Step 1: the main thread is measured without drawing calls, on a walk, and again with them while turning. The budget of 8 ms applies to both averages. Single frames go over it while land loads.
 - Step 1: the splat limit is held for the busiest direction around you, not only for what you see. So strokes don't come and go as you turn. A very fast half turn can still go over the starting level's 300,000 for a moment.
-- Step 1: no sound yet, since the step doesn't ask for it.
+- Step 2: three boars live on the shore. They stay near their home, watch you from 10 m, and walk away when you come closer than about 4 m.
 - Step 2: animals don't use the hands' way of drawing. Limbs with straight sides looked like a toy, so animals got a skin that is bent like the body under it.
-- Step 2: three boars live on the shore. They stand, look around, sniff, walk and trot near their home, watch you from 10 m, and walk away when you come closer than about 4 m. They don't fight yet.
 - Step 2: sizes come out between 0.7 and 1.5, most of them near 1.
-- Step 2: `?test=charge` starts by itself, repeats, and shows the slowest picture and pictures per second of each run. The boar stops 2 m in front of you, since there is no fight yet.
-- Step 2: `?test=perf` ends with six boars running around you in the tall grass, in place of the heaviest fight, which doesn't exist yet.
-- Step 2: drink, eat, sleep and flee animations are left out, since this step doesn't list them.
-- Step 3: when your health runs out, the picture fades and you wake on the beach with full health, the knife still in your hand. Nothing else can heal you yet. Steps 4 and 5 replace this.
 - Step 3: a boar fights if you hit it, or if you keep following it after it has warned you. Before you hold the knife, none of them does. Only one fights at a time. One you have let go is never angry by itself again.
-- Step 3: a beaten boar fades, and another one wanders in after about 150 s, once you are more than 40 m away. One that got away keeps the health it had left.
 - Step 3: a parry counts within 300 ms and is perfect within 130 ms, a dodge within 360 and 150 ms. Touch gets 1.2 times as much, relaxed timing 1.6 times. Most of each window lies before the strike.
 - Step 5: nothing blocks the knife after a hit at the wrong time any more. So that attacking without looking still never wins, hits hurt three times as much while you are exposed (1.2 s, before: twice, 2 s), and a boar has 9 health instead of 6. 48 rhythms of attacking, with and without a parry in between, all lose with at least 22% of the boar left. Answering well still wins after two patterns.
 - Step 5: being hit still makes you reel for 0.45 s, or 1.2 s after a charge, and you can't attack during that.
@@ -156,7 +120,7 @@ From step 6 (being built; this list goes when it is finished):
 - Step 3: M mutes on a keyboard. A controller mutes with Y in the pause menu, and Y skips the practice.
 - Asked for by the user: food can be made into bait. The design is in “Bait”, under “Survival and hands”. Calls made by the lead: only the four temple animals have a bait, since the temple never asks for the others. Dropping bait is how you lay it, so there is one new button and not two. Each bait’s food grows in its animal’s own zone, so a half-finished island always works.
 - Drafts of the seven other animals and of the jungle, marsh and volcano were started early at the user’s request, then paused by the user. They are unfinished, unchecked and outside this repo. The lead hands each one over at its step, if it is good enough. Until then, build in the planned order and don’t look for them.
-- Step 4: eating starts with a press, not by holding the button for a moment. On a phone, holding that same button drops what you hold, and the 2 to 3 seconds of eating are already a risk. The same button or a dodge breaks it off, and nothing is lost.
+- Step 4: eating starts with a press, not by holding the button for a moment. The 2 to 3 seconds of eating are already a risk. The same button or a dodge breaks it off, and nothing is lost.
 - Step 4: attack and parry don't work while both hands are busy. Dodging does, so you are never helpless.
 - Step 5: coconuts hang on low, young palms, because you need food before you have the knife. A bit less than half of the tall palms carry a cluster under the crown too.
 - Step 4: a boar breaks off in the instant a blow takes it below half health, not at the end of the opening. It runs a little faster than you, and can't be hit until it stops.
@@ -165,7 +129,6 @@ From step 6 (being built; this list goes when it is finished):
 - Step 4: the last three islands are saved. “A different island” asks a second time if you have begun one.
 - Step 4: after a reload you come back to the first screen, not to the pause menu. It says “Keep going” and that your island is as you left it.
 - Step 4: dying while the page closes counts too. You wake on the beach, as you would have.
-
 - Asked for by the user in step 5: a closed door that asks for a word, so that the map has a reason. An X for each totem, no other marks, and the map lies upright on the altar.
 - Step 5, the door: it sinks into the ground behind the frame, so nothing swings into your way. It is darker than the porch, or it looked like one more wall from the beach. Copying the map takes as long as you hold the button, and what is cut stays if you let go. To cut a letter you are walked to its slot first.
 - Step 5, the door: the rooms are made ready only when all letters are on the map, so the inside costs nothing before. That the door is open is saved by itself: another zone with a new letter never closes it again.
@@ -175,15 +138,18 @@ From step 6 (being built; this list goes when it is finished):
 - Step 5: the placeholder ending comes when the machine has run for about 4 seconds: “The end, for now.” and “Keep playing”. Nothing changes after that.
 - Step 5: a part that you put in its niche also lies on the workbench below, and can be taken from both. A part left lying or lost by dying turns up in its niche.
 - Asked for by the user in step 5: one map, hints that come once, drinking and healing taught when they are needed, walking to the water before you drink, sharp edges inside the temple, and a map that hangs still while you walk.
-- Step 5: the walls, floors, steps, frames and the altar are solid shapes with painted stone on them, not splats. Splats have no edge and only one depth each, so wide strokes faded out at corners, flickered against carvings and reached out of the door. The brush marks, joints, chips and moss are painted in the shader, and ink runs along the edges. Splats still paint what is loose: moss, roots, rubble, dust, light and the cloth. The plan's rule about modelled meshes is about drawing things by hand elsewhere: code makes all of these shapes.
+- Step 5: the walls, floors, steps, frames and the altar are solid shapes with painted stone on them, not splats. Splats have no edge and only one depth each, so wide strokes faded out at corners, flickered against carvings and reached out of the door. The brush marks, joints, chips and moss are painted in the shader, and ink runs along the edges. Splats still paint what is loose: moss, roots, rubble, dust, and light. The plan's rule about modelled meshes is about drawing things by hand elsewhere: code makes all of these shapes.
+- Step 6: a beaten boar is replaced after 60 s instead of 150 s, once you are more than 18 m from its home and can't see it appear. On one of four test islands nearly half of the hunt was waiting for a boar. The odds for the part haven't changed.
+- Step 6: on a phone, the button on the right goes while the left hand's menu is open. On its side, the two lay over each other. Tapping elsewhere closes the menu, as before.
+- Step 6: the pause menu lists walking and looking too, since the hint for them shows only once.
+- Step 6: the game starts to paint the first land before its libraries have arrived.
+- Step 6: palms, trees, rocks and bushes got sharper strokes close up. Only the nearest ones show them, so they cost hardly any drawing.
+- Step 6: the made-up zone and bird that prove the guides stay in `tests/made/`, as examples to copy from. The game never loads them.
+- Step 6: a later zone is a soft-edged sector between beach and temple, laid over the first one. The beach runs all round. A zone may also reach the water, with `"inland": 0`.
 
 ## Problems left open
 
-- Step 4: the water in the cupped hands looks a little like a flat plate. For step 6.
-- Step 5: the cloth over the machine is painted with splats, so its edges are soft while all stone around it is sharp.
-- Step 5: on a phone on its side, the one line about copying the map lies over the door's first line for 5 seconds. While you copy on an upright phone, the button covers a word of the door's last line.
-- Step 5: on an upright phone, wall texts are wider than the picture when you stand close. The button shows them whole.
-- Step 5: ready to walk takes 9.4 to 9.7 s of the 10 s allowed on 4G with a slowed processor. It was 8.1 s after step 4. For step 6.
+- Step 6 was only checked in a headless browser. Speed, warmth and Safari's memory on a real phone still have to be measured, with `?test=perf`.
 
 ### Running without me
 

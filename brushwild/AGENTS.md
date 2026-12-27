@@ -5,10 +5,11 @@ A first-person island survival game, painted with Gaussian splats. `PLAN.md` hol
 ## Commands
 
 - `node brushwild/dev.mjs` runs the game with live editing, on this computer only.
-- `node brushwild/tools/run.mjs test|shots|bot|perf|live|serve` runs the checks. Pictures go to `.out/`, which git ignores.
+- `node brushwild/tools/run.mjs test|shots|film|bot|perf|live|serve` runs the checks. Pictures go to `.out/`, which git ignores.
+- `film eat,fight --size phone,side` makes sheets of small pictures of a movement, and `film play --minutes 8 --every 6` of a whole game. Use it for anything that moves: single pictures have hidden most faults.
 - `?seed=` picks the island, `?debug` shows the numbers, `?quality=1` to `9` holds a quality level, `?test=perf` is the speed test for a real phone, `?test=zoo` shows every kind of animal, `?test=charge` sends one running at you, `?test=rhythm` plays any attack pattern at any tempo, and `?test=quest` jumps to any objective, on this computer only. `?debug` also shows how many milliseconds early or late each parry and dodge was.
 - `shots --only island`, `--only animals`, `--only fight`, `--only survive` or `--only quest` takes a part of the pictures, and `--only twenty,eating` takes some by name.
-- `bot --only quest` plays the whole game on five islands with random reloads, and `--only stay` 20 minutes of survival on four. `bot --only fight` or `--only walk`, and `--only touch`, `keys` or `pad`, use real presses. `perf --only load`, `walk`, `things`, `animals`, `fight`, `temple` or `memory`, or `speed` for the first six. Run the speed parts on their own: other work changes their result.
+- `bot --only quest` plays the whole game on five islands with random reloads, `--only sizes` measures every text and button during a game at three sizes, and `--only stay` 20 minutes of survival on four. `bot --only fight` or `--only walk`, and `--only touch`, `keys` or `pad`, use real presses. `perf --only load`, `walk`, `things`, `animals`, `fight`, `temple` or `memory`, or `speed` for the first six. Run the speed parts on their own: other work changes their result.
 
 ## Structure
 
@@ -18,6 +19,7 @@ A first-person island survival game, painted with Gaussian splats. `PLAN.md` hol
 - **Numbers live in `tuning.json` and `data/`,** not in code, so they can be edited live.
 - **The game runs in fixed steps of 1/120 s** and draws in between, so walking and fighting feel the same at 30 and 120 fps.
 - **Game code asks for actions, never keys.** Touch, keyboard and controller each turn into the same actions in `src/input/`. For a second after a touch, a mouse press doesn't count: Safari sends one after every tap, and keyboard buttons appeared on phones. `tools/taps.mjs` tries every button that way.
+- **The first land is painted before the libraries are there.** `src/main.js` and `src/world/supply.js` start the workers at once, and everything that needs three.js or Spark is imported by `src/modules.js` meanwhile. So `main.js` and what it imports may not import either. That saves about 3 seconds of the start.
 - **Live editing isn't in the page.** `dev.mjs` adds it when it serves the page, so the public site has no trace of it.
 
 ## The world
@@ -25,13 +27,13 @@ A first-person island survival game, painted with Gaussian splats. `PLAN.md` hol
 - **Everything comes from the seed and a position,** never from the order things load in. That's why the same seed gives the same island, and why workers can paint any piece at any time.
 - **One painter draws all splats** (`src/look/painter.js`): one texture holds them, and plants share their splats. One object with one sort keeps the main thread free.
 - **Our own level of detail, not Spark's.** Each stroke fades in at a distance fixed by its place in the list, so it depends only on where you stand, and nothing pops. `PLAN.md` has the comparison. The distance shrinks or grows slowly to stay in the splat budget, counted for the busiest direction, so turning around changes nothing.
-- **Strokes, not dots.** A stroke is 3 to 10 stretched splats. Big washes come first, so far away you see the same painting with fewer strokes.
+- **Strokes, not dots.** A stroke is 3 to 10 stretched splats. Big washes come first, so far away you see the same painting with fewer strokes. Up close wide ones look blurry, so they give way to fine ones there (`inner`).
 - **Hands and animals are solid discs with ink outlines** (`src/look/figures.js`), drawn with depth so splats can pass in front of them. Light and depth come from the limb a disc belongs to, not from the disc, or neighbouring discs disagree and edges turn ragged. The ink line is found in the finished picture of all figures, so it is equally thick around everything. Far away it takes the animal's own colour, or a small animal would be all line.
 - **Splats are sorted only when their order can change:** when you move or others are chosen. Turning around doesn't change how far away they are, so then four times a second is enough. Sorting is the costliest part of a picture.
 - **Figures are sent to the graphics card before you see them,** all in the very first picture, without drawing a disc of them. Otherwise the first coconut you see makes the game stutter.
 - **Thin strands such as hair are a few long discs** (`FigureShape.strand()`), not limbs. As limbs, the hair of one coconut took 20,000 discs. `tests/hands.test.mjs` limits how many a thing may have.
 - **The ground lies a little deeper than it looks.** A splat has one depth, that of its middle, so wide strokes of ground would cover feet. The shader pushes land away from you along the line of sight and enlarges it to match, which looks the same.
-- **The temple's rooms and its porch are solid** (`src/world/stones.js`, made by the workers): splats have no sharp edge and one depth each, so wide strokes faded at corners, flickered on carvings and stuck out of the door. The painting is in `stone.glsl`: blocks, brush marks, joints and moss, in the light of each corner, with ink along the edges (`line.glsl`). `src/world/chamber.js` still paints what is loose with splats. No two surfaces may lie in the same place, which `tests/inside.test.mjs` checks.
+- **The temple's rooms and its porch are solid** (`src/world/stones.js`, made by the workers): splats have no sharp edge and one depth each, so wide strokes faded at corners, flickered on carvings and stuck out of the door. The painting is in `stone.glsl`: blocks, brush marks, joints and moss, in the light of each corner, with ink along the edges (`line.glsl`). The cloth is solid too, for the same reason. `src/world/chamber.js` still paints moss, roots, rubble, dust and light with splats. No two surfaces may lie in the same place, which `tests/inside.test.mjs` checks.
 - **On the threshold nothing from outside is drawn behind you.** `shots --only doorway` walks through the door in small steps and compares neighbouring pictures.
 - **Zones lie over each other with soft, winding borders** (`src/world/zones.js`). Each stroke and plant picks one zone by its place, so both mix at a border. The ground's height, the air, mud and thirst are blended. With one zone all of it is skipped, and nothing about that zone's island changes when another is added elsewhere.
 - **`.spz` models can be plants:** use a path such as `models/tree.spz` as the `kind` in `data/zones/`.
@@ -49,7 +51,7 @@ A zone is one data file, plus one module if data can't say it. `tests/made/marsh
    - `slow` and `thirst`: factors for walking and for the water bar, 1 is as usual.
    - `pools`: `[{ ahead, across, radius }]`, round water to drink from. `level` is optional.
    - `plants`: rules like the shore's. A kind may be one of the shore's, one of your own (step 3) or a `.spz` file. `placed` puts single plants at fixed spots. `food` names what a plant bears.
-   - `totem`: `{ around, inland, gate }`, with `gate` `"arch"`, `"own"` (step 3) or nothing. Each totem gets the next letter of the word in `data/quest.json`, so there can be four.
+   - `totem`: `{ around, inland, gate }`, with `gate` `"arch"`, `"own"` (step 3) or nothing. Each totem gets the next letter of the word in `data/quest.json`, so there can be four. The zone's floor, part and room go in that file too.
    - `animals`: `[{ kind, ahead, across, roam }]`.
    - `ahead` and `across` are metres from the middle of the zone, towards the temple and away from the pond. Only the first zone counts from where you wake.
 3. **For its own shapes, add `"code": true` and `src/world/zones/<id>.js`.** The top of `src/world/zones.js` lists its four parts: `ground` (height, streams, mud), `plants`, `paint` (anything else that is painted, and strokes that travel, as in a waterfall or steam) and `gate` (what stands around the totem). It runs in the workers too, so it may not import three.js. Everything random comes from the seed and the place: use `land.fine()`, `land.patchNoise()` and `brush.random`.
@@ -69,6 +71,7 @@ A new sound of nature, or weather, is not part of a zone yet.
 - **The face is painted in the shader,** not made of discs, so it stays sharp and can change shape.
 - **The fastest pictures of a strike stretch the head** along its path, by bending the line of sight. Moving the discs apart tore it.
 - **Far animals cost less:** three levels of detail, and a new pose only every 2, 4 or 8 pictures.
+- **Another one comes after a minute, out of your sight** (`lie()` in `animals.js`). On some islands you waited for a boar during half of the hunt.
 - **A beaten animal loses its colour,** is a line drawing for a moment and dissolves. All of that takes 2 s, so nobody waits for what it leaves.
 
 ## How to add an animal
@@ -95,7 +98,7 @@ An animal is one data file, plus one module if its body or its day is new. `test
 - **A hit at the wrong time bounces off.** It does half damage, and for 1.2 s hits hurt you three times as much. A right answer clears that. Nothing else holds you back: every tap swings, because a knife that refuses felt broken on a phone.
 - **A swing takes 0.6 s, and no parry counts during it.** Only a dodge breaks it off. So attacking at the wrong time costs you the next parry, and hammering on the screen never wins. The tests try 48 rhythms.
 - **On touch a tap attacks and a drag looks,** decided when the finger lifts. Telling swipes from drags by speed got in the way of turning the view.
-- **What the left hand can do is a menu, opened with a double tap on the hand.** Buttons beside it covered the place where the left thumb walks.
+- **What the left hand can do is a menu, opened with a double tap on the hand.** Buttons beside it covered the place where the left thumb walks. While it is open the other button goes, or the two lie over each other on a phone on its side.
 - **Health and balance belong to the animal, not to the fight,** so a fight can break off and be picked up again.
 - **Ring means parry, burst means dodge,** so shape says it as well as colour and sound. Both keep clear of the animal's eyes. When its head fills the screen, the burst moves up to the brow.
 - **After a perfect dodge the view turns faster for a moment.** The animal rushes past, and without this the slow motion showed only grass.
@@ -116,7 +119,7 @@ An animal is one data file, plus one module if its body or its day is new. `test
 - **A dropped thing gets its resting place at once** (`src/survive/ground.js`), from the shape of the land. Nothing rolls, sinks or is simulated, so it lies in the same place after a reload.
 - **A small star of light marks ripe food and dropped things,** never orange. Coconuts hang low, on young palms, so there is food before you have the knife.
 - **Tall palms give their coconuts to the knife,** with two blows against the trunk. The nut only leaves the palm when it lands in your hand, so breaking off never costs one. The trunk you stand at stays solid, while other plants close to your eyes fade.
-- **Water is offered all around the pond,** not only where you look at it. From the shore you walk to the water first (`src/survive/shore.js`), or you would drink out of the dirt.
+- **Water is offered all around the pond,** not only where you look at it. From the shore you walk to the water first (`src/survive/shore.js`), or you would drink out of the dirt. In the water you drink where you stand.
 - **Hints teach once** (`src/ui/teach.js`). Each is shown once per player, goes when you have done it, and waits for a quiet moment. What was taught is kept in the settings, not in the island's save.
 - **There is one map.** `mapExists()` in `src/quest/rules.js` decides it, and `src/quest/where.js` says where it lies. A second map confused people, and leather has no other use, so animals stop leaving it.
 - **Low health and thirst show at the edges of the picture:** torn paper for hits, cracked earth when you are dry.
@@ -128,7 +131,7 @@ An animal is one data file, plus one module if its body or its day is new. `test
 - **The temple's door gives the map its reason.** It asks for a word and shows where its letters are, so you copy its map onto leather. That works only in front of it.
 - **The door is drawn from the same lines as the map** (`src/quest/chart.js`, `door.js`), so what you copy is what you see. The knife follows those lines, in the leather and in the stone.
 - **Behind the closed door there is nothing.** The rooms are made when the last letter is on the map. Until then nobody can see or reach them (`tests/play.test.mjs` tries).
-- **Whatever can be read in the world can be read as text too,** with a button. The `?`, bars and hands may lie over a stone, but not over that text. While you look at writing, your hands and the button sink out of the way.
+- **Whatever can be read in the world can be read as text too,** with a button. The `?`, bars and hands may lie over a stone, but not over that text. While you look at writing, your hands and the button sink out of the way, and other lines wait.
 - **Nothing the quest needs can be lost.** The map stays where it fell and the game says where. Lost machine parts turn up in their niche.
 
 ## Bait and flight
@@ -153,6 +156,7 @@ An animal is one data file, plus one module if its body or its day is new. `test
 
 ## Look
 
+- **No text under 14 px and no button under 44 px to press,** though buttons on phones look smaller than that: what you can press reaches a little further than what you see. `bot --only sizes` measures it.
 - **The menus follow light and dark mode, the painting doesn't.** The time of day will decide how bright the island is.
 - **The paper's bare edge is wide on the first screen and almost gone in play,** so it frames the title without costing view.
 - **Orange stays out of the world.** It's kept for warnings and the main button.
