@@ -34,7 +34,7 @@ Checked on December 26, 2026 in a cloud session in Auto mode. Run every command 
 - [x] Step 2: One animal
 - [x] Step 3: One fight
 - [x] Step 4: One way to survive
-- [ ] Step 5: One quest, start to finish
+- [x] Step 5: One quest, start to finish
 - [ ] Step 6: Make the small game good
 - [ ] Step 7: Prompt Claude inside the game
 
@@ -178,6 +178,7 @@ From step 5:
 - Step 5: the cloth over the machine is painted with splats, so its edges are soft while all stone around it is sharp.
 - Step 5: on a phone on its side, the one line about copying the map lies over the door's first line for 5 seconds. While you copy on an upright phone, the button covers a word of the door's last line.
 - Step 5: on an upright phone, wall texts are wider than the picture when you stand close. The button shows them whole.
+- Step 5: ready to walk takes 9.4 to 9.7 s of the 10 s allowed on 4G with a slowed processor. It was 8.1 s after step 4. For step 6.
 
 ### Running without me
 
