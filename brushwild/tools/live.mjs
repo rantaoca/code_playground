@@ -50,7 +50,9 @@ async function edits(browser, root) {
   await edit('src/player/player.js', (s) => s.replace("name: 'player',", "name: 'player', edited: 1,"));
   must(await page.evaluate(() => /** @type {any} */ (window).brushwild.modules.get('player').module.edited === 1), 'a behaviour module is swapped');
   const undo = await edit('src/player/walk.js', (s) => s.replace('  return {\n    // wish', '  throw new Error("test failure");\n  return {\n    // wish'));
-  must(/test failure/.test((await state()).oops) && await page.evaluate(() => Boolean(/** @type {any} */ (window).brushwild.get('player').step)), 'a module that fails to start is put back, and the error shows');
+  const broke = (await state()).oops, stands = await page.evaluate(() => Boolean(/** @type {any} */ (window).brushwild.get('player').step));
+  if (!/test failure/.test(broke) || !stands) console.log(`        the page says "${broke}", the player module ${stands ? 'runs' : 'is gone'}`);
+  must(/test failure/.test(broke) && stands, 'a module that fails to start is put back, and the error shows');
   undo();
   await edit('src/ui/ui.js', (s) => `${s}\n}`, { swapped: false });
   must((await state()).oops.length > 0, 'a script with a syntax error leaves the old one running');

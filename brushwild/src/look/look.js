@@ -63,13 +63,20 @@ export default {
     const ink = new Ink(pass, new THREE.Color(0.13, 0.11, 0.17), painter.uniforms);
     shared.figures = ink.scene; // hands, animals and other solid things go here, not in the world
     scene.add(ink.mesh);
-    // Gets the shaders of a new figure ready before it is shown, without holding up the game.
+    // Gets the shaders of something new ready before it is shown, without holding up the game. The library's own way of
+    // waiting trips over things that are thrown away in the meantime, so this one looks after itself.
     shared.prepare = (object) => {
       const before = renderer.getRenderTarget();
       renderer.setRenderTarget(ink.target);
-      const ready = renderer.compileAsync(object, camera);
+      const left = renderer.compile(object, camera);
       renderer.setRenderTarget(before);
-      return ready;
+      return new Promise((done) => {
+        const look = () => {
+          for (const material of left) { const { currentProgram } = /** @type {any} */ (renderer.properties.get(material)); if (!currentProgram || currentProgram.isReady()) left.delete(material); }
+          if (left.size) setTimeout(look, 10); else done(object);
+        };
+        setTimeout(look, 10);
+      });
     };
     const paper = pass('paper', { picture: { value: target.texture }, grain: { value: grain }, part: { value: new THREE.Vector2(1, 1) }, size: { value: new THREE.Vector2(1, 1) }, pixel: { value: 1 }, frame: { value: core.state.mode === 'play' ? 0.1 : 1 }, veil: { value: 0 }, dry: { value: 0 } });
     const paperScene = new THREE.Scene();

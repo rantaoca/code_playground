@@ -110,14 +110,13 @@ export default {
           const figure = this.figure = new AnimalFigure(animal, { vertex: files[SKIN[0]], fragment: files[SKIN[1]] });
           figure.object.visible = false; this.dressed = 'soon';
           figure.uniforms.sun.value.set(island.sun.x, island.sun.y, island.sun.z);
-          // Thrown away while its shaders are still being made, it must wait for them, or the library stumbles.
-          shared.prepare(figure.object).catch(() => {}).then(() => { if (this.figure === figure) this.dressed = 'done'; else figure.dispose(); });
+          shared.prepare(figure.object).catch(() => {}).then(() => { if (this.figure === figure) this.dressed = 'done'; });
           shared.figures.add(figure.object);
         }
         return this.dressed === 'done';
       }
 
-      undress() { if (this.dressed === 'soon') this.figure?.object.removeFromParent(); else this.figure?.dispose(); this.figure = null; this.dressed = null; }
+      undress() { this.figure?.dispose(); this.figure = null; this.dressed = null; }
 
       // dt since the last picture, blend between the last two steps, which picture this is, and how wide the view is.
       draw(dt, blend, turn, lens) {
