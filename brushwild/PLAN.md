@@ -147,6 +147,12 @@ Kept short: what a later step needs and can't see at once in the code. How to ad
 - Step 6: palms, trees, rocks and bushes got sharper strokes close up. Only the nearest ones show them, so they cost hardly any drawing.
 - Step 6: the made-up zone and bird that prove the guides stay in `tests/made/`, as examples to copy from. The game never loads them.
 - Step 6: a later zone is a soft-edged sector between beach and temple, laid over the first one. The beach runs all round. A zone may also reach the water, with `"inland": 0`.
+- Step 7: the real `claude` tool was never run, not even for its help. Everything was checked with a stand-in (`tests/made/standin.mjs`). These options were written from memory and are **unchecked**: `-p`, `--output-format stream-json`, `--verbose`, `--tools`, `--allowedTools` and `--disallowedTools` with rules such as `Edit(./src/**)`, `--permission-mode default`, `--strict-mcp-config` and `--resume`. So are the lines it prints and its error messages. All of it stands at the top of `dev/prompt.mjs`.
+- Step 7: the tool may edit only `src/`, `data/`, `tuning.json` and `index.html`, not the whole folder. The rest contains code or settings that run on the computer itself.
+- Step 7: the keys are T (tell), U (undo) and B (back). They were free, and `dev.mjs` prints them when it starts.
+- Step 7: the replay goes back to the last pause at most. A pause is a cut, since nothing is recorded in it.
+- Step 7: the check is a command of its own, `run.mjs prompt`, and takes about half a minute.
+- Step 7: changed timing numbers now count at once, also in a fight that has already begun. Before, they needed a reload.
 
 ## The quality bar after step 6
 
@@ -179,6 +185,8 @@ Measured on December 27, 2026, in a headless browser without a graphics card. Be
 - Step 6: once, with about 16 pages running on this computer, a double tap on the left hand didn't open its menu in the tap test. More than 100 further double taps all worked, also with the page slowed 14 times, so the cause isn't known. The likeliest one is that the tester's two taps came more than 0.42 s apart. The test now measures that and says so.
 - Checked again after step 6, in turns with step 5 and three times each: walking 3.3 ms against 3.6, six boars with drawing 9.8 ms against 9.2 in the first second and 7.8 against 8.0 later. That is the same within the noise of this computer.
 - Step 6 was only checked in a headless browser. Speed, warmth and Safari's memory on a real phone still have to be measured, with `?test=perf`.
+- Step 7: nobody has used the prompt box with the real tool. First check that it takes the options, that it refuses commands and edits outside the four places, and that it finds the conversation again. Your own settings for the tool count too: hooks in them run as always.
+- Step 7: a replay doesn't restore what is only for show, such as the pose of your hands or splashes. After a change that reloads the page, the recording is gone.
 
 ### Running without me
 

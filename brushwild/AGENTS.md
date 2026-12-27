@@ -4,8 +4,8 @@ A first-person island survival game, painted with Gaussian splats. `PLAN.md` hol
 
 ## Commands
 
-- `node brushwild/dev.mjs` runs the game with live editing, on this computer only.
-- `node brushwild/tools/run.mjs test|shots|film|bot|perf|live|serve` runs the checks. Pictures go to `.out/`, which git ignores.
+- `node brushwild/dev.mjs` runs the game with live editing, on this computer only. It also has the prompt box, see below.
+- `node brushwild/tools/run.mjs test|shots|film|bot|perf|live|prompt|serve` runs the checks. `prompt` tries the prompt box and the replay in a running page, in about half a minute. `prompt again,looks` runs some of its parts. Pictures go to `.out/`, which git ignores.
 - `film eat,fight --size phone,side` makes sheets of small pictures of a movement, and `film play --minutes 8 --every 6` of a whole game. Use it for anything that moves: single pictures have hidden most faults.
 - `?seed=` picks the island, `?debug` shows the numbers, `?quality=1` to `9` holds a quality level, `?test=perf` is the speed test for a real phone, `?test=zoo` shows every kind of animal, `?test=charge` sends one running at you, `?test=rhythm` plays any attack pattern at any tempo, and `?test=quest` jumps to any objective, on this computer only. `?debug` also shows how many milliseconds early or late each parry and dodge was.
 - `shots --only island`, `--only animals`, `--only fight`, `--only survive` or `--only quest` takes a part of the pictures, and `--only twenty,eating` takes some by name.
@@ -21,6 +21,28 @@ A first-person island survival game, painted with Gaussian splats. `PLAN.md` hol
 - **Game code asks for actions, never keys.** Touch, keyboard and controller each turn into the same actions in `src/input/`. For a second after a touch, a mouse press doesn't count: Safari sends one after every tap, and keyboard buttons appeared on phones. `tools/taps.mjs` tries every button that way.
 - **The first land is painted before the libraries are there.** `src/main.js` and `src/world/supply.js` start the workers at once, and everything that needs three.js or Spark is imported by `src/modules.js` meanwhile. So `main.js` and what it imports may not import either. That saves about 3 seconds of the start.
 - **Live editing isn't in the page.** `dev.mjs` adds it when it serves the page, so the public site has no trace of it.
+
+## How to use the prompt box
+
+It changes the game while you play it, through the `claude` command-line tool. That has to be installed on your computer and signed in: run it once in a terminal first.
+
+1. Start `node brushwild/dev.mjs` and open the address it prints. If it can't find the tool: `node brushwild/dev.mjs --tool /path/to/it`.
+2. **T** pauses the game and opens the box. Look at the thing you mean first, since it goes along. Write what should change and press Enter. You can close the box and play on meanwhile: a line at the bottom says what happens.
+3. **B** goes back 5 seconds, or to the last pause if that is less, and plays them again until you press something. So you can feel the same attack with the new numbers.
+4. **U** undoes the last prompt, then the one before. It works after a restart too, and when a change broke the game so much that it doesn't start.
+
+If the box says that the tool doesn't know an option, correct it at the top of `dev/prompt.mjs`. All of them stand there.
+
+## The prompt box
+
+`dev/prompt.mjs` is the half in the server, `dev/page.js` the half in the page. Only `dev.mjs` uses them. The public page never loads, links or mentions them, and a test checks that.
+
+- **Who may use it.** It listens on 127.0.0.1. Every request that does something needs the token made at start, this server's own origin and host, POST and JSON. The host is checked on every request, since another site could give its own name this address. The token stands in the page, not in a script, because other sites can load scripts.
+- **What the tool may do.** Read, and edit `src/`, `data/`, `tuning.json` and `index.html`: what the game loads in the browser. Everything else in the folder runs on your computer, so it is locked twice: by the tool's options, and by comparing the folder afterwards. What changed is put back, and the box says so. That comparison only sees `brushwild/`. Never add an option that skips permissions.
+- **Restore points are copies in `.undo/`,** not git, so they never get in the way of your own commits. Undo only touches files that the prompt changed. If you edited one of them since, it asks first. What it overwrites is kept in `.undo/aside/`. The last 20 of each stay.
+- **While the tool works, the game waits with new files,** so it never gets half of a change. Your own edits wait as well.
+- **The replay copies the state of the rules** twice a second, and records what you press. `dev.mjs` opens up the variables inside the rule modules for it (`openUp`), so those must keep the project's way of writing them: `let`, or `const x = {`, four spaces in. A rule may only depend on the state, the steps, seeded dice and presses. If it needs a timer, use `state.clock`.
+- **No check starts the real tool.** `startDev()` has none unless it is given one, and the checks give it `tests/made/standin.mjs`.
 
 ## The world
 
