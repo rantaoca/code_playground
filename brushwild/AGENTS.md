@@ -28,7 +28,8 @@ A first-person island survival game, painted with Gaussian splats. `PLAN.md` hol
 - **Strokes, not dots.** A stroke is 3 to 10 stretched splats. Big washes come first, so far away you see the same painting with fewer strokes.
 - **Hands and animals are solid discs with ink outlines** (`src/look/figures.js`), drawn with depth so splats can pass in front of them. Light and depth come from the limb a disc belongs to, not from the disc, or neighbouring discs disagree and edges turn ragged. The ink line is found in the finished picture of all figures, so it is equally thick around everything. Far away it takes the animal's own colour, or a small animal would be all line.
 - **Splats are sorted only when their order can change:** when you move or others are chosen. Turning around doesn't change how far away they are, so then four times a second is enough. Sorting is the costliest part of a picture.
-- **New figures are sent to the graphics card early,** one per picture and without drawing a disc of them. Otherwise the first coconut you see makes the game stutter.
+- **Figures are sent to the graphics card before you see them,** all in the very first picture, without drawing a disc of them. Otherwise the first coconut you see makes the game stutter.
+- **Thin strands such as hair are a few long discs** (`FigureShape.strand()`), not limbs. As limbs, the hair of one coconut took 20,000 discs. `tests/hands.test.mjs` limits how many a thing may have.
 - **The ground lies a little deeper than it looks.** A splat has one depth, that of its middle, so wide strokes of ground would cover feet. The shader pushes land away from you along the line of sight and enlarges it to match, which looks the same.
 - **`.spz` models can be plants:** use a path such as `models/tree.spz` as the `kind` in `data/zones/`.
 

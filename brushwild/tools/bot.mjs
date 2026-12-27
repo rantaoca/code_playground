@@ -221,10 +221,11 @@ async function fight(browser, server, name, { seed }) {
     const input = c.get('input'), { press } = input, at = {};
     input.press = (action, time, more) => { at[action] ??= time; press(action, time, more); };
     for (const [event, action] of [['swing', 'attack'], ['guard', 'parry'], ['dodge', 'dodge']]) c.on(event, () => { if (at[action] && !p.stagger) w.slow = Math.max(w.slow, performance.now() - at[action]); at[action] = 0; });
-    w.bring = async () => {
+    // Without bait it breaks off once, below half its health. With bait it stays until the end.
+    w.bring = async (baited = true) => {
       const animals = c.get('animals');
       for (const one of [...animals.list]) animals.remove(one);
-      const me = w.foe = animals.add({ kind: 'boar', seed: 6, size: 1, x: p.x - Math.sin(p.yaw) * 6, z: p.z - Math.cos(p.yaw) * 6, yaw: p.yaw, behave: false });
+      const me = w.foe = animals.add({ kind: 'boar', seed: 6, size: 1, x: p.x - Math.sin(p.yaw) * 6, z: p.z - Math.cos(p.yaw) * 6, yaw: p.yaw, behave: false, ...(baited ? { baited: 1e9 } : {}) });
       while (!me.ready) await new Promise((r) => { setTimeout(r, 20); });
     };
     w.see = () => {
@@ -262,7 +263,13 @@ async function fight(browser, server, name, { seed }) {
   if (count('wait') < 2) throw new Error(`${name}: the practice did not stop at both warnings`);
   say(`learned to parry, dodge and strike in the practice (stopped ${count('wait')} times)`);
   told.length = answers.length = 0;
-  await page.evaluate(() => /** @type {any} */ (window).bring()); // a fresh one for the real fight
+  await page.evaluate(() => /** @type {any} */ (window).bring(false)); // a fresh one, without bait
+  await wait(100); await see();
+  const ran = await play(true, () => told.includes('end')), full = await page.evaluate(() => { const c = /** @type {any} */ (window).brushwild, { foe } = /** @type {any} */ (window); return { health: foe.health, fled: c.state.tally.fled, how: foe.state.flee?.stage ?? null }; });
+  if (told.includes('beaten') || !told.includes('flee') || full.how !== 'run' || full.fled !== 1 || full.health >= 0.5) throw new Error(`${name}: a boar without bait should break off below half its health: ${told} ${JSON.stringify(full)}`);
+  say(`without bait it broke off with ${Math.round(full.health * 100)}% of its health left, and I had ${Math.round(ran.health)}`);
+  told.length = answers.length = 0;
+  await page.evaluate(() => { /** @type {any} */ (window).brushwild.state.player.health = 100; return /** @type {any} */ (window).bring(); }); // one that came to bait
   await wait(100); await see();
   const won = await play(true, () => told.includes('end'));
   if (!told.includes('beaten') || won.health <= 0) throw new Error(`${name}: did not win: ${told}`);

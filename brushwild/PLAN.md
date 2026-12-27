@@ -138,6 +138,7 @@ From step 4:
 - Step 4: after eating, a boar stays unafraid for about a minute. Hit it in that time and it won't run at all.
 - Step 4: bait on water or a cliff calls nobody, and the game says “No animal can get to it there.” It doesn't say anything about which animal.
 - Step 4: the last three islands are saved. “A different island” asks a second time if you have begun one.
+- Step 4: after a reload you come back to the first screen, not to the pause menu. It says “Keep going” and that your island is as you left it.
 - Step 4: dying while the page closes counts too. You wake on the beach, as you would have.
 
 ## Problems left open
