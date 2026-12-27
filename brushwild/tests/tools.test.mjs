@@ -44,6 +44,18 @@ test('the game loads nothing from outside its own folder', () => {
   for (const file of ['index.html', ...files]) assert.doesNotMatch(readFileSync(path.join(ROOT, file), 'utf8').replaceAll('http://www.w3.org/2000/svg', ''), /https?:\/\//, file);
 });
 
-test('live editing stays off the public site', () => {
-  assert.doesNotMatch(readFileSync(path.join(ROOT, 'index.html'), 'utf8'), /dev-client|dev-events/);
+test('live editing and the prompt box stay off the public site', () => {
+  const files = ['index.html', 'tuning.json', ...['src', 'data'].flatMap((dir) => readdirSync(path.join(ROOT, dir), { recursive: true, encoding: 'utf8' }).filter((name) => /\.\w+$/.test(name)).map((name) => `${dir}/${name}`))];
+  for (const file of files) assert.doesNotMatch(readFileSync(path.join(ROOT, file), 'utf8'), /dev-(client|events|page|prompt)|brushwild(Dev|Inside)|(^|[/'"])dev\/|dev\.mjs|\.keep\b/, file);
+});
+
+test('no check can start the real tool behind the prompt box', () => {
+  // Its name stands in one place, in the lines of dev.mjs that only run when you start that file yourself.
+  const main = readFileSync(path.join(ROOT, 'dev.mjs'), 'utf8'), at = main.indexOf('if (process.argv[1] ===');
+  assert.ok(at > 0 && !/['"]claude['"]/.test(main.slice(0, at)) && /\['claude'\]/.test(main.slice(at)));
+  for (const dir of ['tools', 'tests', 'dev']) for (const name of readdirSync(path.join(ROOT, dir), { recursive: true, encoding: 'utf8' }).filter((one) => /\.m?js$/.test(one))) {
+    const text = readFileSync(path.join(ROOT, dir, name), 'utf8');
+    if (name !== 'tools.test.mjs') assert.doesNotMatch(text, /['"`]claude\b/, name);
+    if (name !== 'tools.test.mjs' && /['"]dev\.mjs['"]\), /.test(text)) assert.match(text, /'dev\.mjs'\), '0', '--tool'/, `${name} starts dev.mjs without a stand-in`);
+  }
 });

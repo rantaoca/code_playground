@@ -14,12 +14,12 @@ export default {
   after: ['animals', 'player'],
   start(core) {
     const { state, shared } = core, animals = core.get('animals'), { mover, list } = animals, p = state.player, random = rng(Math.floor(state.clock * 1000) + 5);
-    let fight = null, foe = null, widths = null, known = '', fallen = null;
+    let fight = null, foe = null, widths = null, known = '', from = null, fallen = null;
 
-    // The windows for the device in your hands.
+    // The windows for the device in your hands. from is the numbers they were made of, which may change while you play.
     const timing = () => {
-      const touch = shared.using === 'touch', { relaxed } = state.settings, key = `${touch}${relaxed}`;
-      if (key !== known || !widths) { known = key; widths = windows(core.tuning.timing, { touch, relaxed }); }
+      const touch = shared.using === 'touch', { relaxed } = state.settings, key = `${touch}${relaxed}`, { timing: numbers } = core.tuning;
+      if (key !== known || from !== numbers) { known = key; from = numbers; widths = windows(numbers, { touch, relaxed }); }
       return widths;
     };
     const lane = shared.painter.uniforms.lane.value;
@@ -89,6 +89,12 @@ export default {
         fallen = null; state.tally.woken++;
         Object.assign(p, newPlayer(shared.scene.island), { health: wake.health, water: Math.max(p.water ?? 0, wake.water), veil: 1, turned: (p.turned ?? 0) + 1 });
         core.emit('wake'); core.emit('changed');
+      },
+      // New numbers count at once, also in a fight that has begun.
+      file(path) {
+        if (!fight) return;
+        fight.tuning = core.tuning;
+        if (path === `data/animals/${foe.state.kind}.json`) fight.kind = core.files[path];
       },
       // The grass between you and the animal lies down, and gets up again afterwards.
       frame(dt) {

@@ -14,8 +14,10 @@ const TYPES = {
 
 // routes: { '/path': (req, res) => ... } for anything that isn't a plain file.
 // transform(file, text) can return a changed text for a script, or null to send it as it is.
-export function startServer({ port = 0, root = ROOT, routes = {}, transform = null } = {}) {
+// allow(req, res) can refuse a request before anything else happens, and set headers for every answer.
+export function startServer({ port = 0, root = ROOT, routes = {}, transform = null, allow = null } = {}) {
   const server = http.createServer((req, res) => {
+    if (allow && !allow(req, res)) { res.writeHead(403).end('Refused'); return; }
     let pathname;
     try { pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname); }
     catch { res.writeHead(400).end(); return; }

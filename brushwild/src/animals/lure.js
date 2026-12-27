@@ -22,7 +22,6 @@ export function eatingSpot(mover, { x, z }, reach) {
 export function makeLure({ core, list, mover, random, renew }) {
   const { state } = core, { things } = state, rules = () => core.tuning.bait, idle = (me) => me.rig && me.state.lies === undefined && !me.fighting && !me.state.lure && me.state.flee?.stage !== 'run';
   const lying = () => things.lying ?? [], kindOf = (me) => core.files[`data/animals/${me.state.kind}.json`], find = (id) => lying().find((one) => one.id === id);
-  let wait = 0;
 
   // It lets go of the bait, and the next animal may have it.
   const release = (me) => {
@@ -134,8 +133,7 @@ export function makeLure({ core, list, mover, random, renew }) {
     release,
     // Who smells what. A few times a second is enough.
     tick(dt) {
-      if ((wait -= dt) > 0) return;
-      wait = 0.25;
+      if (Math.floor(state.clock * 4) === Math.floor((state.clock - dt) * 4)) return;
       const { smells, scorns, alone, reach } = rules();
       for (const bait of lying()) {
         if (bait.kind !== 'bait') continue;
