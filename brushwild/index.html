@@ -17,6 +17,9 @@
   <canvas aria-hidden="true"></canvas>
   <div id="touch" tabindex="-1"></div>
   <div id="stick"><i></i></div>
+  <button id="ask" aria-expanded="false" aria-controls="goal" hidden>?</button>
+  <div id="goal" role="status" hidden></div>
+  <div id="read" role="status" hidden></div>
   <button id="menu" aria-label="Pause" hidden></button>
   <button id="mute" aria-pressed="false" aria-label="Mute" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L13 5v14l-5.5-4.5H4z"/><path class="on" d="M16 9c1.5 1.8 1.5 4.2 0 6M18.5 6.5c3 3.2 3 7.8 0 11"/><path class="off" d="m16.5 9.5 5 5m0-5-5 5"/></svg></button>
   <button id="parry" aria-label="Parry" hidden><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M9 33 37 9l3-1-1 3L15 39zM8 30l10 10M13 35l-6 6"/><path d="M30 34c5-1 9-5 10-10"/></svg>Parry</button>
@@ -51,8 +54,16 @@
       </div>
     </div>
   </section>
+  <section id="ending" aria-labelledby="ends" hidden>
+    <div class="card">
+      <h2 id="ends">The end, for now.</h2>
+      <p>This is as far as the story goes today. The island stays yours: hunt, wander, look around.</p>
+      <button class="main" id="stay"><kbd></kbd>Keep playing</button>
+    </div>
+  </section>
   <section id="perf" hidden></section>
   <section id="zoo" hidden></section>
+  <section id="jump" hidden><select aria-label="Jump to a step of the quest"></select></section>
   <pre id="oops" hidden></pre>
   <script type="module" src="src/main.js"></script>
 </body>

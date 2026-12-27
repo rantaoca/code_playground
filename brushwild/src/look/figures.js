@@ -132,7 +132,7 @@ export class Ink {
     this.target.scissorTest = true;
     this.mesh = pass('ink', {
       figures: { value: this.target.texture }, depth: { value: this.target.depthTexture }, part: { value: new THREE.Vector2(1, 1) }, texel: { value: new THREE.Vector2(1, 1) },
-      planes: { value: new THREE.Vector2(0.05, 1000) }, wide: { value: 1.5 }, pixel: { value: 0.001 }, inkColour: { value: colour }, mistColour, mistReach,
+      planes: { value: new THREE.Vector2(0.05, 1000) }, wide: { value: 1.5 }, pixel: { value: 0.001 }, inkColour: { value: colour }, mistColour, mistReach, dim: { value: new THREE.Vector3(1, 1, 1) },
     });
     // Writes the depth of the figures too, so that splats can pass in front of them.
     Object.assign(this.mesh.material, { depthTest: true, depthWrite: true, depthFunc: THREE.AlwaysDepth });
@@ -141,6 +141,10 @@ export class Ink {
   }
 
   resize(width, height) { this.target.setSize(width, height); }
+
+  // Inside the temple the solid walls hide figures, not the strokes on them. So figures are drawn after the strokes, and a
+  // bowl isn't covered by the stone it stands on.
+  follow(inside) { this.mesh.renderOrder = inside ? 5 : -5; Object.assign(this.mesh.material, { transparent: inside, depthFunc: inside ? THREE.LessEqualDepth : THREE.AlwaysDepth }); }
 
   // Call before drawing the world. w and h are the part of the buffer in use.
   draw(renderer, camera, w, h) {

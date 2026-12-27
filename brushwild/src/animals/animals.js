@@ -71,7 +71,7 @@ export default {
         const { at, old, rig } = this;
         old.x = at.x; old.z = at.z; old.yaw = at.yaw;
         if (!rig) return;
-        if (this.state.lies !== undefined) this.lie(dt); else if (!this.fighting && this.behave && !this.flees(dt) && !lure.step(this, dt)) this.behave(this, { you: state.player, mover, random, dt, provoke: () => core.emit('provoke', this) });
+        if (this.state.lies !== undefined) this.lie(dt); else if (!this.fighting && this.behave && !this.flees(dt) && !lure.step(this, dt)) this.behave(this, { you: state.player?.room ? null : state.player, mover, random, dt, provoke: () => core.emit('provoke', this) });
         if (!this.rig) return; // another one has just taken its place
         if (!this.led) { this.left = mover.step(at, dt, { want: this.want, face: this.facing }, this.paces, this.size); mover.push(at, this.size, list); }
         this.said = rig.step(dt); // 'hit' in the step an attack lands, 'done' in the one a move ends, otherwise null

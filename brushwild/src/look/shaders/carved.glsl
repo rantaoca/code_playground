@@ -6,10 +6,11 @@ in vec3 position, light;
 in vec2 uv;
 in float face;         // 1 on the front, less on the edges
 out vec2 at;
-out vec3 lit;
+out vec3 lit, world;
 out float front;
 
 void main() {
+  world = (modelMatrix * vec4(position, 1.0)).xyz;
   at = uv; lit = light; front = face;
   gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0);
 }
@@ -18,15 +19,18 @@ precision highp float;
 uniform sampler2D picture;
 uniform vec3 deep, edge, glow;    // colour in a line, on its lit side, and light that a line gives off
 uniform vec2 texel;
+uniform vec3 eye, frame[4];       // seen from outside, only what lies within the doorway shows (see paint.glsl)
+uniform int through;
 uniform float done, shine;        // how much has been cut, 0 to 1, and how strong it glows
 in vec2 at;
-in vec3 lit;
+in vec3 lit, world;
 in float front;
 out vec4 result;
 
 float depth(vec2 p) { vec3 t = texture(picture, p).rgb; return t.g * step(t.b, done); }
 
 void main() {
+  if (through == 1) for (int i = 0; i < 4; i++) if (dot(world - eye, frame[i]) < 0.0) discard;
   vec3 t = texture(picture, at).rgb;
   float cut = front > 0.99 ? depth(at) : 0.0, below = front > 0.99 ? depth(at + texel * vec2(-1.0, 1.0)) : 0.0;
   vec3 c = lit * mix(0.55, 1.3, t.r) * mix(0.62, 1.0, front);

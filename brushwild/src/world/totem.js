@@ -1,7 +1,7 @@
 // The totems: one stone pillar of about 4 m in every zone that has one, in a spot you remember. The zone's file says where:
 //   "totem": { "around": how far along the coast from where you wake, in radians, away from the pond
 //              "inland": metres from the water, "gate": "arch" for a natural arch of rock over it }
-// The letter and the notches are cut into the side that faces you when you come from there.
+// src/quest/scenery.js cuts the letter and the notches into the side that faces you when you come from there.
 import { clamp, hex, mix, mixColour, smooth } from '../lib/math.js';
 import { GLYPHS } from '../quest/glyphs.js';
 import { notches } from '../quest/rules.js';
@@ -12,6 +12,10 @@ const ARCH = { half: 3.7, tall: 6.4 };
 
 // The lines of a letter on the front, from the middle of the totem's foot: [across, up], in the order they are cut.
 export const letterLines = (letter) => (GLYPHS[letter] ?? []).map((line) => line.map(([x, y]) => [(x - 0.5) * LETTER.wide, LETTER.y + (y - 0.5) * LETTER.tall]));
+
+// The notches below it, the same way, and how far out its front is at a height.
+export const notchLines = (notch) => Array.from({ length: notch }, (_, k) => { const y = 1.24 - (k - (notch - 1) / 2) * 0.17; return [[-0.19, y], [0.19, y]]; });
+export const frontAt = (y) => HALF(clamp(y / TALL)) + 0.012;
 
 export function totemsOf(island, zones, word = '') {
   const with_ = zones.filter((zone) => zone.totem), order = notches(island.seed, with_.length);
@@ -48,12 +52,9 @@ export function totemsOf(island, zones, word = '') {
 export function totemSource(scene, tiers) {
   const { totems, island, palette: c } = scene, { sun, fine } = island;
   const pieces = totems.flatMap((totem) => ['pillar', ...(totem.legs.length ? ['arch'] : [])].map((what, n) => ({ what, i: totem.i, j: n, key: `${totem.i}/${what}`, x: totem.x, z: totem.z })));
-  const last = tiers.length - 1; // the light in the letter: only src/quest/scenery.js asks for it
   return {
     name: 'totem',
-    tiers: tiers.map((tier, t) => ({ ...tier, keys: (x, z, radius) => (t === last ? [] : pieces.filter((one) => Math.hypot(one.x - x, one.z - z) < radius + 8)) })),
-    lightKey: (totem) => ({ ...pieces.find((one) => one.i === totem.i && one.what === 'pillar') }),
-    lightTier: last,
+    tiers: tiers.map((tier) => ({ ...tier, keys: (x, z, radius) => pieces.filter((one) => Math.hypot(one.x - x, one.z - z) < radius + 8) })),
     paint(brush, tierAt, { i, what }) {
       const totem = totems[i], { face: f, across: s } = totem, { random } = brush, detail = tierAt === 2, coarse = tierAt === 0;
       const dir = (a, y, o) => [s.x * a + f.x * o, y, s.z * a + f.z * o], at = { x: totem.x, y: totem.y, z: totem.z };
@@ -90,18 +91,11 @@ export function totemSource(scene, tiers) {
         return at;
       }
 
-      const line = (points, paint) => { for (let k = 1; k < points.length; k++) { const [a0, y0] = points[k - 1], [a1, y1] = points[k], long = Math.hypot(a1 - a0, y1 - y0), parts = Math.max(1, Math.round(long / 0.34)); for (let p = 0; p < parts; p++) paint(mix(a0, a1, (p + 0.5) / parts), mix(y0, y1, (p + 0.5) / parts), (a1 - a0) / long, (y1 - y0) / long, long / parts); } };
-      const front = (y) => HALF(clamp(y / TALL)) + 0.012, lines = letterLines(totem.letter), cuts = Array.from({ length: totem.notch }, (_, k) => 1.24 - (k - (totem.notch - 1) / 2) * 0.17);
-      if (tierAt === last) { // light runs along the letter, then the notches
-        for (const points of lines) line(points, (a, y, da, dy, long) => { brush.colour([1, 0.97, 0.84], 0.04); brush.block(...dir(a, y, front(y) + 0.028), ...dir(da, dy, 0), ...dir(0, 0, 1), long * 1.14, 0.085, 1.9); brush.colour([0.98, 0.93, 0.72]); brush.stroke(...dir(a, y, front(y) + 0.035), ...dir(da, dy, 0), ...dir(0, 0, 1), long * 1.7, 0.34, 0.16); });
-        for (const y of cuts) { brush.colour([1, 0.97, 0.84], 0.04); brush.block(...dir(0, y, front(y) + 0.028), ...dir(1, 0, 0), ...dir(0, 0, 1), 0.36, 0.06, 1.9); }
-        return at;
-      }
       // The pillar: blocks on top of each other, the upper ones a little narrower, each with a rim.
       const blocks = [[-0.3, 0.55, 0.13], [0.55, 1.42, 0], [1.42, 2.68, 0.02], [2.68, 3.3, -0.02], [3.3, 3.62, 0.1], [3.62, TALL, -0.08]];
       const sides = [[[1, 0], [0, 1]], [[1, 0], [0, -1]], [[0, 1], [1, 0]], [[0, 1], [-1, 0]]];
       for (const [y0, y1, more] of blocks) for (const [[ea, eo], [na, no]] of sides) {
-        const half = HALF(clamp((y0 + y1) / 2 / TALL)) + more, rows = coarse ? 1 : detail ? 3 : 2, columns = coarse ? 1 : detail ? 4 : 2, high = (y1 - y0) / rows, long = half * 2 / columns;
+        const half = HALF(clamp((y0 + y1) / 2 / TALL)) + more, rows = coarse ? 1 : 3, columns = coarse ? 2 : detail ? 4 : 3, high = (y1 - y0) / rows, long = half * 2 / columns;
         for (let r = 0; r < rows; r++) for (let q = 0; q < columns; q++) {
           const y = y0 + high * (r + 0.5), e = -half + long * (q + 0.5), a = ea * e + na * half, o = eo * e + no * half, low = 1 - smooth(0.1, 1, y), n = [na, 0.04, no];
           if (!detail) { stone(a, y, o, n, random.bell() * 0.04 + (r === rows - 1 ? 0.05 : -0.03), low > 0.4 && random() < 0.4 ? 0.45 : 0); brush.block(...dir(a, y, o), ...dir(ea, 0, eo), ...dir(na, 0, no), long * 1.03, high * 1.03, 1.85); continue; }
@@ -113,18 +107,11 @@ export function totemSource(scene, tiers) {
         const parts = 3; for (let q = 0; q < parts; q++) { const e = -half + half * 2 * (q + 0.5) / parts, a = ea * e + na * (half + 0.012), o = eo * e + no * (half + 0.012); stone(a, y0, o, [na, -0.3, no], -0.32); brush.stroke(...dir(a, y0 + 0.02, o), ...dir(ea, 0, eo), ...dir(na, 0, no), half * 0.8, 0.06, 1.3); stone(a, y1, o, [na, 0.7, no], 0.22); brush.stroke(...dir(a, y1 - 0.04, o), ...dir(ea, 0, eo), ...dir(na, 0, no), half * 0.8, 0.05, 1.2); }
       }
       // Its flat top, the ledges, and the waves of the shore around the narrow band.
-      for (const [y, half] of [[TALL, HALF(1) - 0.08], [3.62, HALF(0.9) + 0.1], [0.55, HALF(0.1) + 0.13]]) for (let q = 0; q < 4; q++) { const a = (q % 2 - 0.5) * half, o = (Math.floor(q / 2) - 0.5) * half; stone(a, y, o, [0, 1, 0], 0.12, q === 1 ? 0.6 : 0); brush.block(...dir(a, y, o), ...dir(1, 0, 0), 0, 1, 0, half * 1.05, half * 1.05, 1.8); }
+      for (const [y, half] of [[TALL, HALF(1) - 0.08], [3.62, HALF(0.9) + 0.1], [0.55, HALF(0.1) + 0.13]]) for (let q = 0; q < 9; q++) { const wide = half * 0.62, a = (q % 3 - 1) * wide, o = (Math.floor(q / 3) - 1) * wide; stone(a, y, o, [0, 1, 0], 0.12, q % 4 === 1 ? 0.6 : 0); brush.block(...dir(a, y - 0.01, o), ...dir(1, 0, 0), 0, 1, 0, wide * 1.02, wide * 1.02, 1.8); }
       if (!coarse) for (const [[ea, eo], [na, no]] of sides) for (let q = 0; q < 5; q++) for (const [y, bend] of [[2.86, 0.07], [3.08, -0.07]]) {
         const half = HALF(0.72) - 0.02, e = -half + half * 2 * (q + 0.5) / 5, a = ea * e + na * (half + 0.016), o = eo * e + no * (half + 0.016);
         stone(a, y, o, [na, 0, no], -0.36); brush.stroke(...dir(a, y, o), ...dir(ea, 0, eo), ...dir(na, 0, no), 0.25, 0.055, 1.5, bend); stone(a, y, o, [na, 0.6, no], 0.2); brush.stroke(...dir(a + na * 0.004, y - 0.04, o + no * 0.004), ...dir(ea, 0, eo), ...dir(na, 0, no), 0.23, 0.03, 1.2, bend);
       }
-      // The letter and its notches: a deep dark cut, with light on its lower edge.
-      const dark = hex('#4a4257');
-      for (const points of lines) line(points, (a, y, da, dy, long) => {
-        const y2 = front(y);
-        if (!detail) { brush.colour(dark).shift(random.bell() * 0.02); brush.block(...dir(a, y, y2 + 0.012), ...dir(da, dy, 0), ...dir(0, 0, 1), long * 1.16, coarse ? 0.17 : 0.125, 1.95); } else { stone(a, y, y2, [0, 0.5, 1], 0.3); const nx = dy > 0 ? dy : -dy, ny = dy > 0 ? -da : da; brush.stroke(...dir(a + (ny > 0 ? -nx : nx) * 0.07, y - Math.abs(ny) * 0.07, y2 + 0.014), ...dir(da, dy, 0), ...dir(0, 0, 1), long * 1.1, 0.028, 1.3); }
-      });
-      for (const y of cuts) { if (!detail) { brush.colour(dark); brush.block(...dir(0, y, front(y) + 0.012), ...dir(1, 0, 0), ...dir(0, 0, 1), 0.38, coarse ? 0.1 : 0.085, 1.95); } else { stone(0, y, 0.5, [0, 0.5, 1], 0.3); brush.stroke(...dir(0, y - 0.05, front(y) + 0.014), ...dir(1, 0, 0), ...dir(0, 0, 1), 0.38, 0.026, 1.3); } }
       return at;
     },
   };

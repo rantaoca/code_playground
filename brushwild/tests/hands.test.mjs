@@ -228,3 +228,47 @@ test('things are cheap to draw: a coconut once had more discs than ten boars', (
   const one = addThing(new FigureShape(), 0, foods.coconut.shape, foods.coconut.colours), n = one.discs.length, limbs = one.limbs.length / 16; one.repeat(3);
   assert.equal(one.discs.length, 3 * n); assert.equal(one.discs[2 * n + 7], 2); assert.equal(one.discs[2 * n + 15], one.discs[15] + 2 * limbs);
 });
+
+// Making the map, holding it up and cutting a letter into it, with the real lines of a real map.
+const { cutAt, makeChart, SHEET } = await import('../src/quest/chart.js'), { island } = await import('./life.mjs');
+test('the open map lies between thumb and fingers, the knife follows its lines, and nothing cuts into anything', () => {
+  const chart = makeChart(island('hands')), lines = [], v = new THREE.Vector3(), w = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), unsheet = new THREE.Matrix4(), notch = chart.circles[0].notch;
+  for (const wide of [390 / 844, 844 / 390, 1.6]) {
+    const { core, run, hand, knife, live } = hold(wide), { shared, state } = core, { score, engrave } = core.tuning.quest; shared.chart = chart;
+    // Points on the skin of a hand, its fingers and its palm, each with its radius.
+    const skin = (first) => hand.discs.filter((d, i) => d.bone >= first + 1 && d.bone < first + 17 && i % 3 === 0), left = skin(17), right = skin(0), sleeve = (bone) => ({ bones: hand.bones, discs: hand.discs.filter((one) => one.bone === bone) });
+    const bends = (first) => a.setFromMatrixColumn(hand.bones[first], 2).angleTo(b.setFromMatrixColumn(hand.bones[first + 1], 2)) * 180 / Math.PI, top = new THREE.Vector3(0, 0.236, 0);
+    let through = 0, grip = [99, 99], over = 99, off = 0, leftBend = 0, rightBend = 0, share = 0, hidden = 0;
+    const measure = (cutting) => {
+      if (!shared.sheet) return;
+      unsheet.copy(shared.sheet).invert(); const near = [99, 99, 99, 99, 99];
+      for (const d of left) {
+        v.copy(d.at).applyMatrix4(hand.bones[d.bone]).applyMatrix4(unsheet);
+        if (Math.abs(v.x) > SHEET.wide / 2 - 0.001 || Math.abs(v.y) > SHEET.tall / 2 - 0.001) continue;
+        const finger = Math.floor((d.bone - 19) / 3), front = d.bone >= 19 && finger === 0; // the thumb is in front, all else behind
+        through = Math.max(through, (front ? -v.z : v.z) * 1000); if (d.bone >= 19) near[finger] = Math.min(near[finger], Math.abs(v.z) * 1000);
+      }
+      grip = [Math.min(grip[0], near[0]), Math.min(grip[1], Math.max(...near.slice(1, 4)))];
+      leftBend = Math.max(leftBend, bends(17));
+      if (!cutting) return;
+      for (const d of right) { v.copy(d.at).applyMatrix4(hand.bones[d.bone]).applyMatrix4(unsheet); if (Math.abs(v.x) < SHEET.wide / 2 && Math.abs(v.y) < SHEET.tall / 2) over = Math.min(over, v.z * 1000); }
+      const { share: k } = shared.doing; if (k > 0.03 && k < 1) { chart.tip(shared.chartLines, k, w); v.copy(top).applyMatrix4(knife.bones[0]).applyMatrix4(unsheet); off = Math.max(off, Math.hypot(v.x - w.x, v.y - w.y) * 1000); if (w.up === 0) hidden = Math.max(hidden, Math.abs(v.z) * 1000); }
+      rightBend = Math.max(rightBend, bends(0));
+      const { grid } = covered(sleeve(0), shared.camera, 120); share = Math.max(share, grid.reduce((n, cell) => n + cell, 0) / grid.length);
+    };
+    const work = (what, tuning, key, thing) => {
+      shared.chartLines = chart.lines([], key); state.hands.left = thing; run(0.6); shared.doing = { what, t: 0, long: tuning.long, step: 0, share: 0, thing };
+      run(tuning.long, (t) => { Object.assign(shared.doing, { t, share: cutAt(t, tuning) }); if (t > tuning.done) { shared.doing.made = true; state.hands.left = { kind: 'map', of: '' }; shared.raised = true; } if (t > 0.45) measure(!shared.doing.made); });
+      shared.doing = null; run(0.8, () => measure(false));
+    };
+    work('score', score, 'land', { kind: 'leather', of: 'boar' }); work('engrave', engrave, notch, { kind: 'map', of: '' });
+    state.player.speed = 5; run(1.2, () => { state.player.stride += 5 / 60; state.player.yaw += 0.03; measure(false); }); assert.ok(shared.sheet);
+    const cover = covered({ bones: hand.bones, discs: hand.discs.filter((d) => d.bone === 17) }, shared.camera, 150), sleeveLeft = cover.grid.reduce((n, cell) => n + cell, 0) / cover.grid.length;
+    shared.raised = false; run(1); assert.equal(shared.sheet, null); assert.ok(live.parts.made.get('map').figure.object.visible);
+    lines.push(`${wide.toFixed(1)}: ${through.toFixed(1)} mm through the sheet, thumb ${grip[0].toFixed(1)} and fingers ${grip[1].toFixed(1)} mm from it, wrists ${leftBend.toFixed(0)}° and ${rightBend.toFixed(0)}°, right hand ${over.toFixed(0)} mm above it, knife ${off.toFixed(1)} mm beside and ${hidden.toFixed(1)} mm off the line, sleeves ${(sleeveLeft * 100).toFixed(1)}% and ${(share * 100).toFixed(1)}%`);
+    assert.ok(through < 3, `${wide}: a finger goes ${through.toFixed(1)} mm through the map`); assert.ok(Math.max(...grip) < 3, `${wide}: it isn't held: ${grip}`);
+    assert.ok(leftBend < 38 && rightBend < 35, `${wide}: wrists bend ${leftBend.toFixed(0)}° and ${rightBend.toFixed(0)}°`); assert.ok(over > 4, `${wide}: your right hand is ${over.toFixed(1)} mm above the map`);
+    assert.ok(off < 14 && hidden < 6, `${wide}: the knife is ${off.toFixed(1)} mm from the line`); assert.ok(share < 0.07 && sleeveLeft < 0.07, `${wide}: sleeves cover ${share} and ${sleeveLeft}`);
+  }
+  console.log(`# the open map, by shape of screen: ${lines.join(' | ')}`);
+});

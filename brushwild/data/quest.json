@@ -23,7 +23,7 @@
   "looks": {
     "hall": {
       "shafts": [{ "from": [0.2, 0.5], "to": [0, 0.587], "wide": 1.05, "strong": 1 }],
-      "moss": 0.16, "roots": 5, "channels": [], "dark": "#2d2b47", "shade": "#64617f", "stone": "#a99d99", "sun": "#eaddc6", "glow": "#fff4d8"
+      "moss": 0.16, "roots": 5, "channels": [], "dark": "#2d2b47", "shade": "#64617f", "stone": "#a99d99", "sun": "#dccfb9", "glow": "#f3e8d0"
     },
     "water": {
       "shafts": [{ "from": [0.3, 0.68], "to": [0.02, 0.93], "wide": 1.5, "strong": 1 }, { "from": [-0.3, 0.3], "to": [-0.5, 0.42], "wide": 0.6, "strong": 0.75 }],
@@ -36,6 +36,32 @@
   },
   "parts": {
     "valve": { "from": "boar", "floor": 1, "socket": "It was always thirsty." }
+  },
+  "scenery": {
+    "bowl": {
+      "colours": { "stone": "#8f8790", "rim": "#cdc2b4", "dark": "#4a4557" },
+      "shape": [
+        { "a": [0, -0.01, 0], "b": [0, 0.022, 0], "r": [0.15, 0.17], "paint": "stone", "detail": 2.2, "caps": false },
+        { "plate": [0, 0.0225, 0], "r": 0.17, "paint": "rim" },
+        { "plate": [0, 0.0235, 0], "r": 0.146, "paint": "stone" },
+        { "plate": [0.004, 0.0245, 0.006], "r": 0.128, "paint": "dark" }
+      ]
+    },
+    "stand": {
+      "colours": { "iron": "#59616f", "pale": "#9aa4aa", "dark": "#262b38", "brass": "#b79a5a" },
+      "shape": [
+        { "a": [0, 0, 0], "b": [0, 0.06, 0], "r": [0.2, 0.19], "paint": "iron", "detail": 1.5 },
+        { "a": [0, 0.06, 0], "b": [0, 0.8, 0], "r": [0.075, 0.066], "paint": "iron", "detail": 1.1 },
+        { "a": [0, 0.68, 0], "b": [0, 0.72, 0], "r": [0.086, 0.086], "paint": "brass", "detail": 1.4 },
+        { "a": [0, 0.95, -0.17], "b": [0, 0.95, 0.12], "r": [0.15, 0.15], "paint": "iron", "detail": 1.7, "caps": false },
+        { "a": [0, 0.95, 0.12], "b": [0, 0.95, 0.155], "r": [0.166, 0.166], "paint": "brass", "detail": 2, "caps": false },
+        { "plate": [0, 0.95, -0.17], "face": [0, 0, -1], "r": 0.15, "paint": "iron" },
+        { "plate": [0, 0.95, 0.1555], "face": [0, 0, 1], "r": 0.166, "paint": "brass" },
+        { "plate": [0, 0.95, 0.157], "face": [0, 0, 1], "r": 0.132, "paint": "pale" },
+        { "plate": [0, 0.95, 0.1585], "face": [0, 0, 1], "r": 0.11, "paint": "iron" },
+        { "plate": [0, 0.95, 0.16], "face": [0, 0, 1], "r": 0.034, "paint": "dark" }
+      ]
+    }
   },
   "metal": "There was metal in its stomach."
 }

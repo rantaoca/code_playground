@@ -3,6 +3,8 @@
 //   shared.doing   what your hands are busy with: { what, t, long, ... }, or null. what is pick, drop, eat, cut or drink
 //   core.on('did', ({ what, ... }) => ...)   each small moment of it, for sounds and splashes
 //   core.on('changed')                       something lasting changed: a good moment to save
+// Other modules add more to do with add({ targets(offer), uses: { kind() {} } }): a target has a label and act(), and may
+// start something with begin(what, seconds, { go(now), busy, slow, again }).
 import { span, turnTo } from '../lib/math.js';
 import { lieAt, lieIn, restingPlace } from './ground.js';
 import { about, cut, eat, hold, letGo, ripe, thirst, WATER } from './rules.js';
@@ -24,7 +26,7 @@ export default {
       Object.assign(one, one.room ? lieIn(inside, one.room, one.x, one.z) : lieAt(island, one.x, one.z));
     }
     for (const id in things.picked) if (state.clock - things.picked[id] > rules().grows.after) delete things.picked[id];
-    const plants = scene.foodPlants(book().foods);
+    const plants = scene.foodPlants(book().foods), learned = new Set();
     let near = null, look = 0;
     shared.doing = null;
 
@@ -59,11 +61,12 @@ export default {
       };
       const { knife } = things;
       if (!knife.taken) offer('knife', knife.x, knife.z, core.tuning.touch.far, { thing: knife });
-      for (const one of things.lying) if (!(one.by && one.left < 1)) offer('lying', one.x, one.z, hand.reach, { thing: one, y: one.y }); // not out of an animal's mouth
+      for (const one of things.lying) if (!(one.by && one.left < 1) && Math.abs(one.y - p.y) < 2.4) offer('lying', one.x, one.z, hand.reach, { thing: one, y: one.y }); // not out of an animal's mouth
       for (const plant of plants) {
         if (Math.abs(plant.x - p.x) > 4 || Math.abs(plant.z - p.z) > 4) continue;
         plant.fruits.forEach((fruit, i) => { const id = `${plant.id}/${i}`; if (grown(id) >= 1) offer('fruit', fruit.x, fruit.z, hand.reach, { thing: { kind: 'food', of: plant.of }, id, y: fruit.y }); });
       }
+      for (const { targets } of learned) targets?.(offer);
       if (!best && p.water < drink.enough && !p.room && island.inland(p.x, p.z) > 6 && (island.pondEdge(p.x - sin * 1.1, p.z - cos * 1.1) < 0.7 || island.pondEdge(p.x, p.z) < 0.4)) best = { what: 'water', x: p.x - sin, z: p.z - cos };
       return best;
     };
@@ -71,6 +74,7 @@ export default {
     const begin = (what, long, more = {}) => { shared.doing = { what, t: 0, long, step: 0, ...more }; did(`${what} starts`); };
     // Breaks off what you were doing. Whatever you held is still in your hand.
     const stop = () => { if (shared.doing) { const { what } = shared.doing; shared.doing = null; did('stopped', { was: what }); } };
+    const busy = () => Boolean(shared.doing) && (BUSY.has(shared.doing.what) || shared.doing.busy === true);
     const armed = () => { if (hands.right === 'knife') return true; say('You need the knife for that.'); return false; };
 
     const press = {
@@ -79,11 +83,13 @@ export default {
         if (!target || shared.taking) return;
         if (target.what === 'knife') { shared.taking = { t: 0, thing: 'knife' }; core.emit('take', 'knife'); return; }
         if (target.what === 'water') { begin('drink', rules().drink.long); return; }
+        if (target.act && !(target.takes && hands.left)) { target.act(); return; }
         if (hands.left) { say(`Hand full. Drop the ${nameOf(hands.left)} first.`); did('full'); return; }
         begin('pick', rules().hand.pick, { target });
       },
       use() {
         if (!hands.left) return;
+        for (const { uses } of learned) if (uses?.[hands.left.kind]) { uses[hands.left.kind](); return; }
         if (hands.left.kind !== 'food') { say(about(hands.left, book())?.use ?? 'Nothing happens.'); return; }
         if (armed()) begin('eat', book().foods[hands.left.of].eat.long, { thing: { ...hands.left } });
       },
@@ -111,6 +117,7 @@ export default {
         if (now.step || now.t < rules().hand.dropped) return;
         now.step = 1;
         const one = lay(letGo(state), p, p.yaw, { mine: true });
+        state.tally.dropped++;
         did('dropped', { thing: one });
       },
       eat(now) {
@@ -135,7 +142,7 @@ export default {
         const n = now.step, next = n % 2 ? sips[n >> 1] : cups[n >> 1];
         if (next === undefined || now.t < next) return;
         now.step++;
-        if (n % 2) { p.water = Math.min(WATER, p.water + water); did('gulp'); core.emit('changed'); } else did('cup');
+        if (n % 2) { if (n === 1) state.tally.drunk++; p.water = Math.min(WATER, p.water + water); did('gulp'); core.emit('changed'); } else did('cup');
       },
     };
 
@@ -144,11 +151,11 @@ export default {
         if (state.mode !== 'play' || !press[action] || p.health <= 0) return;
         if (action === 'touch' && !shared.doing) { press.touch(); return; }
         // The same button again breaks it off.
-        if (shared.doing) { if (BUSY.has(shared.doing.what) && shared.doing.t > 0.35 && (action === { eat: 'use', cut: 'bait', drink: 'touch' }[shared.doing.what])) stop(); return; }
+        if (shared.doing) { const { what, t, again } = shared.doing; if (busy() && t > 0.35 && action === (again ?? { eat: 'use', cut: 'bait', drink: 'touch' }[what])) stop(); return; }
         if (action !== 'touch') press[action]();
       }),
       core.on('dodge', stop),
-      core.on('fight', ({ name }) => { if (name === 'wound' && BUSY.has(shared.doing?.what)) stop(); }),
+      core.on('fight', ({ name }) => { if (name === 'wound' && busy()) stop(); }),
       // What you held lies where you fell.
       core.on('fallen', () => { stop(); if (hands.left) lay(letGo(state), p, p.yaw, { mine: true }); core.emit('changed'); }),
       // A beaten animal leaves its leather and meat.
@@ -160,18 +167,19 @@ export default {
     ];
 
     return {
-      plants, lay, grown, nameOf,
+      plants, lay, grown, nameOf, begin, quit: stop, armed,
+      add(more) { learned.add(more); return () => { learned.delete(more); }; },
       get near() { return near; },
       get about() { return about(hands.left, book()); },
-      get guardDown() { return BUSY.has(shared.doing?.what); },
+      get guardDown() { return busy(); },
       // How fast you can walk right now, as a share.
-      get slow() { return shared.doing ? rules().slow[shared.doing.what] : 1; },
+      get slow() { return shared.doing ? shared.doing.slow ?? rules().slow[shared.doing.what] : 1; },
       step(dt) {
         if (p.health > 0) thirst(p, dt, Boolean(shared.foe), rules().thirst);
         const now = shared.doing;
         if (now) {
           now.t += dt;
-          go[now.what](now);
+          (now.go ?? go[now.what])(now);
           if (shared.doing === now && now.t >= now.long) { shared.doing = null; did('done', { was: now.what }); }
         }
         if ((look -= dt) < 0) { look = 0.05; near = shared.doing || p.health <= 0 ? null : reachable(); }

@@ -8,6 +8,7 @@ uniform vec2 planes;         // near and far
 uniform float wide, pixel;   // thickness in pixels, and the size of a pixel 1 m away, in metres
 uniform vec3 inkColour, mistColour;
 uniform float mistReach;
+uniform vec3 dim;            // the light where you are: white under the open sky
 in vec2 uv;
 out vec4 result;
 
@@ -42,6 +43,6 @@ void main() {
   // Lines inside the shape fade in with the size of the fold. Along the outline, ink bleeds a little into the last pixel, which hides the stairs.
   // Further than your own hands, small steps between the discs of a skin don't count.
   float crease = smoothstep(4.0, 7.0, fold / max(wide * pixel * away, 0.0032 * smoothstep(0.9, 2.0, away))), bleed = smoothstep(1.0, 7.0, empty) * 0.75;
-  result = vec4(mix(texture(figures, p).rgb, line(away, p), max(crease, bleed)), 1.0);
+  result = vec4(mix(texture(figures, p).rgb * dim, line(away, p), max(crease, bleed)), 1.0);
   gl_FragDepth = here;
 }

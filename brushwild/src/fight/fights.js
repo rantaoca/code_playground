@@ -30,7 +30,7 @@ export default {
 
     // more: only (one pattern), gentle (nothing costs health), practice
     const begin = (me, more = {}) => {
-      if (fight || fallen || !me.rig || me.state.lies !== undefined || running(me)) return null;
+      if (fight || fallen || p.room || !me.rig || me.state.lies !== undefined || running(me)) return null;
       foe = shared.foe = me; me.fighting = true; me.stand();
       const kind = me.entry.kind, others = list;
       fight = new Fight({
@@ -78,7 +78,7 @@ export default {
       begin, timing,
       get now() { return fight; }, get fallen() { return Boolean(fallen); },
       step(dt) {
-        if (fight) { if (!list.includes(foe)) fight.end('gone'); else if (!fight.over) fight.step(dt, state.clock); if (fight.over) finish(fight.over); }
+        if (fight) { if (!list.includes(foe)) fight.end('gone'); else if (p.room && !fight.over) fight.end('lost'); else if (!fight.over) fight.step(dt, state.clock); if (fight.over) finish(fight.over); }
         if (p.health <= 0 && !fallen) { fallen = { t: 0 }; core.emit('fallen'); }
         if (!fallen) return;
         // You wake on the beach, weak and a little less thirsty. The island stays as it was.

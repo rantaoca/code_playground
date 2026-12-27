@@ -33,7 +33,7 @@ export function makeInside(temple, floors) {
   const last = rooms.at(-1), front = last.v1 === FRONT.v1;
 
   const solid = (room, u, v, wide, deep, tall, name = '') => { const one = { name, room, u, v, u0: u - wide, u1: u + wide, v0: v - deep, v1: v + deep, y: rooms.find((r) => r.name === room).y0, tall }; solids.push(one); return one; };
-  const spots = { altar: solid('hall', 0, 23.2, 1.25, 0.6, 1.02, 'altar'), stele: solid('hall', 3.15, 22.3, 0.8, 0.2, 2, 'stele') };
+  /** @type {any} */ const spots = { altar: solid('hall', 0, 23.2, 1.25, 0.6, 1.02, 'altar'), stele: solid('hall', 3.15, 22.3, 0.8, 0.2, 2, 'stele') };
   for (const u of [-4.4, 4.4]) for (const v of [20.2, 27.6]) solid('hall', u, v, 0.45, 0.45, 5, 'pillar');
   for (const room of rooms) if (room.floor) for (const u of [-4.8, 4.8]) for (const v of [room.v0 + 5.2, room.v1 - 5.6]) solid(room.name, u, v, 0.5, 0.5, 4.2, 'pillar');
   // The machine stands in the middle of the last room, a row of sockets before it, and the workbench by the wall.
@@ -47,6 +47,8 @@ export function makeInside(temple, floors) {
   // The walls with writing: on each floor the one you see when you come in. The bait for the next floor is beside it.
   spots.walls = rooms.filter((room) => room.floor).map((room) => { const back = room.v0 === BACK.v0; return { room: room.name, floor: room.floor, u: 0, v: back ? room.v0 : room.v1, face: back ? 1 : -1, y: room.y0 + 2.05, wide: 7.4, tall: 2.9 }; });
   spots.baits = floors.map((_, i) => (i === 0 ? { room: 'hall', floor: 1, u: spots.stele.u, v: spots.stele.v1, face: 1, y: ground + 1.12, wide: 1.36, tall: 1.36 } : { ...spots.walls[i - 1], floor: i + 1, u: 5.9, y: rooms[i].y0 + 1.7, wide: 2.2, tall: 2.2 }));
+
+  spots.entrance = { u: 0, v: porch.out + 0.3, face: 1, y: base + 6.42, wide: 5.2, tall: 1.5 }; // over the door, outside
 
   const byName = new Map(spaces.map((space) => [space.name, space]));
   const floorIn = (space, v) => (space.y0 === space.y1 ? space.y0 : mix(space.y0, space.y1, clamp((v - space.v0) / (space.v1 - space.v0))));
@@ -73,7 +75,7 @@ export function makeInside(temple, floors) {
 
   const { local, world } = temple;
   return {
-    spaces, rooms, solids, gates, spots, byName, ground, names,
+    temple, spaces, rooms, solids, gates, spots, byName, ground, names,
     find, stand, floorIn, local, world,
     // How high the floor of a room is at a place in the world.
     floorAt(name, x, z) { const space = byName.get(name); return space ? floorIn(space, local(x, z).v) : ground; },
@@ -91,6 +93,8 @@ export function makeInside(temple, floors) {
       } else if (space.kind === 'door') { list.add('hall'); if (open('stairs 1')) list.add('stairs 1'); } else if (space.kind === 'stairs') { list.add(roomOf(space.k)); list.add(roomOf(space.k + 1)); if (space.k === 0) list.add('door'); }
       return list;
     },
+    // The rooms you can walk to from outside, with the slabs as they are now.
+    reached() { const list = new Set(['door', 'hall']); for (const gate of gates) { if (!gate.open) break; list.add(gate.space); list.add(names[gate.k + 1]); } return list; },
     // Is a name in a save still a place?
     has: (name) => byName.has(name),
   };

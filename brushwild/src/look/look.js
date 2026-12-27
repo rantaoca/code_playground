@@ -175,6 +175,8 @@ export default {
         sky.material.uniforms.lens.value.set(1 / camera.projectionMatrix.elements[0], 1 / camera.projectionMatrix.elements[5]);
         sky.material.uniforms.clock.value = state.clock;
         renderer.info.reset();
+        ink.follow(painter.view.inside);
+        if (shared.dim) ink.mesh.material.uniforms.dim.value.copy(shared.dim);
         ink.draw(renderer, camera, w, h);
         // The zoo can show animals on a plain background, without the island.
         spark.visible = painter.object.visible = sky.visible = !shared.plain;

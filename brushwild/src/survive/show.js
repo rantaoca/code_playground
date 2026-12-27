@@ -56,7 +56,10 @@ export default {
         const dx = x - p.x, dz = z - p.z, d = span(dx, dz);
         if (d < far && (d < 3 || -dx * sin - dz * cos > d * 0.1)) near.push({ ...one, d });
       };
-      for (const one of state.things.lying) see(one.x, one.z, FAR, { thing: one, x: one.x, y: one.y, z: one.z });
+      const rooms = shared.painter?.view.rooms, seen = (room) => !room || !rooms || rooms.has(room);
+      for (const one of state.things.lying) if (seen(one.room)) see(one.x, one.z, FAR, { thing: one, x: one.x, y: one.y, z: one.z });
+      // What stands in its place, such as meat on the altar: src/quest/scenery.js says where.
+      for (const one of shared.placed ?? []) if (seen(one.room)) see(one.x, one.z, FAR, one);
       for (const plant of live.plants) {
         if (Math.abs(plant.x - p.x) > FAR || Math.abs(plant.z - p.z) > FAR) continue;
         plant.fruits.forEach((fruit, i) => { const id = `${plant.id}/${i}`; if (live.grown(id) > 0) see(fruit.x, fruit.z, FAR, { thing: { kind: 'food', of: plant.of }, id, plant, x: fruit.x, y: fruit.y, z: fruit.z }); });
@@ -79,7 +82,7 @@ export default {
           if (figure.next >= MOST) continue; // the nearest come first
           const seed = seedOf(id ?? thing.id);
           let { y } = one, size;
-          if (plant) {
+          if (one.turn) { at.set(x, y, z); q.setFromEuler(e.set(one.turn[0], one.turn[1], one.turn[2])).multiply(own.setFromEuler(e.set(0, one.turn[3] ?? 0, 0))); ({ size } = one); } else if (plant) {
             // It hangs from its stalk and sways a little.
             const ripe = live.grown(id), swing = still ? 0 : 0.09 * Math.sin(clock * 1.5 + seed * TAU) + 0.03 * Math.sin(clock * 3.7 + seed * 40), hangs = 0.1;
             size = facts.grows.size * (0.25 + 0.75 * ripe);

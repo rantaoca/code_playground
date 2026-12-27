@@ -56,21 +56,29 @@ const play = (page, scene) => page.evaluate(async (scene) => {
     }
   }
   if (!core.shared.doing) await run(scene === 'coming' ? 0 : 1.4);
-  // The land arrives without time moving on, then everything is drawn until the order of the splats is final.
-  const frozen = core.frozen; core.frozen = Infinity;
-  for (let i = 0; i < 4000 && (i < 40 || core.get('world').pending); i++) { core.frame(now += 1); if (i % 4 === 0) await wait(); }
-  core.drawing = true;
-  for (let i = 0; i < 3; i++) { core.frame(now += 1); while (core.shared.sorting()) await new Promise((r) => { setTimeout(r, 2); }); }
-  core.frame(now += 1); core.frozen = frozen;
+  await /** @type {any} */ (window).brushwildStill();
   return { held: state.hands.left?.kind ?? 'nothing', doing: core.shared.doing?.what, health: Math.round(p.health), water: Math.round(p.water), animals: animals.list.length };
 }, scene);
+
+// Draws the moment as it is. The land arrives without time moving on, then everything is drawn until the order of the
+// splats is final.
+export const still = (page) => page.evaluate(() => {
+  /** @type {any} */ (window).brushwildStill = async () => {
+    const core = /** @type {any} */ (window).brushwild, wait = (ms) => new Promise((r) => { setTimeout(r, ms); }), { frozen } = core; let now = core.lastTime;
+    core.frozen = Infinity;
+    for (let i = 0; i < 4000 && (i < 40 || core.get('world').pending || !core.get('scenery').ready && i < 120); i++) { core.frame(now += 1); if (i % 4 === 0) await wait(0); }
+    core.drawing = true;
+    for (let i = 0; i < 3; i++) { core.frame(now += 1); while (core.shared.sorting()) await wait(2); }
+    core.frame(now += 1); core.frozen = frozen;
+  };
+});
 
 export async function surviveShots(browser, server, { only, sizes, devices, query, say }) {
   const wanted = SCENES.filter((name) => !only || only.includes('survive') || only.includes(name));
   return Promise.all(sizes.map(async (size) => {
     const { page, log, context } = await openGame(browser, server, query, devices[size]);
     await page.evaluate((using) => /** @type {any} */ (window).brushwild.get('input').use(using), size === 'computer' ? 'keys' : 'touch');
-    await settle(page, { draw: 0 });
+    await settle(page, { draw: 0 }); await still(page);
     for (const scene of wanted) {
       const what = await play(page, scene), file = path.join(OUT, `survive-${size}-${scene}.png`);
       await page.screenshot({ path: file, timeout: 90000 });

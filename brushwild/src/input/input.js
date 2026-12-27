@@ -2,8 +2,9 @@
 //   input.x, input.z   where to walk, -1 to 1: right and ahead
 //   input.turnX, turnY how far the view should turn since last asked, in radians. Read with takeTurn().
 //   input.take(action) a press that nobody used yet, made at most `memory` ms ago. Its `at` is the game time of the press.
+//   input.holding(action) whether the button for it is still down
 // The actions: attack (with x and y, the way of the swipe), parry, dodge (with x and z, the way to go), touch, and for what
-// the left hand holds use, drop and bait.
+// the left hand holds use, drop and bait. ask is the ? button.
 import desk from './desk.js';
 import pad from './pad.js';
 import { Presses } from './presses.js';
@@ -13,7 +14,7 @@ export default {
   name: 'input',
   order: 10,
   start(core) {
-    const presses = new Presses(core), sources = [];
+    const presses = new Presses(core), sources = [], down = new Set();
     let turnX = 0, turnY = 0;
     const input = {
       x: 0, z: 0,
@@ -27,6 +28,8 @@ export default {
         if (core.state.mode === 'play') presses.add(action, time, more);
         core.emit('press', action);
       },
+      hold(action, yes) { if (yes) down.add(action); else down.delete(action); },
+      holding: (action) => down.has(action),
       // With keep, the press stays where it is: whoever is busy can see that it waits.
       take: (action, keep = false) => presses.take(action, core.tuning.input.memory / 1000, keep),
       step() {
@@ -37,7 +40,7 @@ export default {
       frame(dt) { for (const source of sources) source.poll?.(dt); },
       stop() { off(); for (const source of sources) source.stop(); },
     };
-    const off = core.on('mode', () => presses.clear());
+    const off = core.on('mode', () => { presses.clear(); down.clear(); });
     core.shared.using ??= core.shared.device.phone ? 'touch' : 'keys';
     for (const make of [touch, desk, pad]) sources.push(make(core, input));
     return input;

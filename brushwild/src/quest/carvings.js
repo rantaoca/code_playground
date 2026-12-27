@@ -1,0 +1,142 @@
+// Draws what is carved in stone as pictures for the plates in src/look/shell.js: writing, slabs, and animals bending over
+// their bait. An animal and a food are drawn from their own data files, so a new one needs no drawing.
+// In the picture red says how light the stone is, green how deep a line is cut, and blue when it was cut, from 0 to 1.
+import { clamp, mix, TAU } from '../lib/math.js';
+import { rng } from '../lib/random.js';
+
+const STONE = 145; // the red of plain stone
+
+function stone(place, pixels, seed) {
+  const canvas = document.createElement('canvas'), pen = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d')), random = rng(seed);
+  canvas.width = pixels; canvas.height = Math.max(16, Math.round(pixels * place.tall / place.wide));
+  const W = canvas.width, H = canvas.height, unit = pixels / place.wide; // points for each metre
+  pen.fillStyle = `rgb(${STONE} 0 0)`; pen.fillRect(0, 0, W, H);
+  // Broad, soft brush strokes, like the painted stone around it.
+  const many = Math.round(90 * place.wide * place.tall + 60);
+  for (let i = 0; i < many; i++) {
+    const k = clamp(Math.round(STONE + random.bell() * 46), 40, 230), long = (0.1 + 0.32 * random()) * unit, turn = (random() - 0.5) * 0.7 + (random() < 0.3 ? Math.PI / 2 : 0);
+    pen.globalAlpha = 0.16 + 0.24 * random(); pen.fillStyle = `rgb(${k} 0 0)`; pen.beginPath(); pen.ellipse(random() * W, random() * H, long, long * (0.16 + 0.2 * random()), turn, 0, TAU); pen.fill();
+  }
+  // Worn edges.
+  for (let i = 0; i < 60; i++) { const side = Math.floor(random() * 4), t = random(), x = side < 2 ? t * W : side === 2 ? 0 : W, y = side < 2 ? (side ? H : 0) : t * H, r = (0.015 + 0.05 * random()) * unit; pen.globalAlpha = 0.5; pen.fillStyle = `rgb(${random() < 0.5 ? 66 : 200} 0 0)`; pen.beginPath(); pen.ellipse(x, y, r * 2, r, side < 2 ? 0 : Math.PI / 2, 0, TAU); pen.fill(); }
+  pen.globalAlpha = 1; pen.lineCap = pen.lineJoin = 'round';
+  return { canvas, pen, W, H, unit };
+}
+
+const FONT = "600 {}px ui-serif, Georgia, 'Times New Roman', serif";
+
+// Writing, as large as it fits. number: a small number carved at the top left.
+export function drawText(words, place, { pixels = 1024, number = 0 } = {}) {
+  const { canvas, pen, W, H, unit } = stone(place, pixels, words.length), margin = Math.min(0.24 * unit, W * 0.06, H * 0.14), parts = words.split('\n\n');
+  const breakUp = (size) => {
+    pen.font = FONT.replace('{}', String(size)); const lines = [];
+    parts.forEach((part, i) => {
+      if (i) lines.push(null); let line = '';
+      for (const word of part.split(' ')) { const next = line ? `${line} ${word}` : word; if (line && pen.measureText(next).width > W - margin * 2) { lines.push(line); line = word; } else line = next; }
+      lines.push(line);
+    });
+    return lines;
+  };
+  const tallOf = (lines, size) => lines.reduce((n, line) => n + size * (line === null ? 0.5 : 1.28), 0);
+  let size = Math.round(H * 0.5), lines = breakUp(size);
+  while (size > 6 && (tallOf(lines, size) > H - margin * 2 || lines.some((line) => line && pen.measureText(line).width > W - margin * 2))) { size = Math.floor(size * 0.95); lines = breakUp(size); }
+  pen.globalCompositeOperation = 'lighter'; pen.fillStyle = 'rgb(0 255 0)'; pen.textAlign = 'center'; pen.textBaseline = 'middle';
+  let y = (H - tallOf(lines, size)) / 2;
+  for (const line of lines) { const high = size * (line === null ? 0.5 : 1.28); if (line) pen.fillText(line, W / 2, y + high / 2); y += high; }
+  // A frame cut around it.
+  pen.strokeStyle = 'rgb(0 150 0)'; pen.lineWidth = Math.max(1.5, 0.014 * unit); const f = margin * 0.42; pen.strokeRect(f, f, W - 2 * f, H - 2 * f);
+  if (number) { pen.font = FONT.replace('{}', String(Math.round(H * 0.24))); pen.textAlign = 'left'; pen.fillText(String(number), margin * 0.9, H * 0.24); }
+  pen.globalCompositeOperation = 'source-over';
+  return canvas;
+}
+
+// A slab with n notches, one for each floor further down. 0 is plain.
+export function drawSlab(n) {
+  const { canvas, pen, W, H } = stone({ wide: 1.6, tall: 1.7 }, 420, 40 + n);
+  pen.globalCompositeOperation = 'lighter'; pen.strokeStyle = 'rgb(0 190 0)'; pen.lineWidth = 7;
+  if (n) { pen.strokeRect(W * 0.09, H * 0.07, W * 0.82, H * 0.86); pen.strokeStyle = 'rgb(0 255 0)'; pen.lineWidth = 15; for (let i = 0; i < n; i++) { const y = H * 0.36 + (i - (n - 1) / 2) * 34; pen.beginPath(); pen.moveTo(W * 0.38, y); pen.lineTo(W * 0.62, y); pen.stroke(); } }
+  pen.globalCompositeOperation = 'source-over';
+  return canvas;
+}
+
+// The back of a niche: the outline of the part that belongs there, a little larger than the part itself.
+export function drawNiche({ shape }, size, place) {
+  const { canvas, pen, W, H, unit } = stone(place, 420, 60), art = document.createElement('canvas'); art.width = W; art.height = H;
+  const ink = /** @type {CanvasRenderingContext2D} */ (art.getContext('2d')); ink.lineCap = 'round';
+  const X = (x) => W / 2 + x * size * unit, Y = (z) => H / 2 + z * size * unit, all = (more) => {
+    for (const one of shape) {
+      if (one.ring) { ink.lineWidth = Math.max(1, (one.thick * 2 * size + more) * unit); ink.beginPath(); ink.arc(X(one.ring[0]), Y(one.ring[2]), one.r * size * unit, 0, TAU); ink.stroke(); }
+      if (one.a) { ink.lineWidth = Math.max(1, ((one.r[0] + one.r[1]) * size + more) * unit); ink.beginPath(); ink.moveTo(X(one.a[0]), Y(one.a[2])); ink.lineTo(X(one.b[0]) + 0.01, Y(one.b[2])); ink.stroke(); }
+    }
+  };
+  ink.strokeStyle = 'rgb(0 255 0)'; all(0.075); ink.globalCompositeOperation = 'destination-out'; all(0.04);
+  pen.globalCompositeOperation = 'lighter'; pen.drawImage(art, 0, 0); pen.strokeStyle = 'rgb(0 220 0)'; pen.lineWidth = 12; pen.strokeRect(6, 6, W - 12, H - 12); pen.globalCompositeOperation = 'source-over';
+  return canvas;
+}
+
+// --- An animal bending over its bait, from the side ---
+
+// What an animal looks like from the side: lists of circles along lines, in metres, x to the front and y up. The neck bends
+// until the mouth is just over the food. Pure, so a test can look at it.
+export function sideOf(kind, food, { wide = 1.36 } = {}) {
+  const parent = new Map(kind.bones.map((bone) => [bone.name, bone])), under = (name, top) => { for (let bone = parent.get(name); bone; bone = parent.get(bone.in)) if (bone.name === top) return true; return false; };
+  const neck = parent.get('neck') ?? parent.get('head'), head = parent.get('head'), root = [neck.at[2], neck.at[1]], nod = [head.at[2], head.at[1]];
+  const snout = kind.flesh.filter((one) => one.bone === 'head').reduce((best, one) => (one.to[2] > best.to[2] ? one : best)), tip = [snout.to[2] + snout.r[1] * 0.7, snout.to[1]];
+  const turn = (/** @type {number[]} */ [x, y], /** @type {number[]} */ [cx, cy], w) => { const c = Math.cos(w), s = Math.sin(w); return [cx + (x - cx) * c + (y - cy) * s, cy - (x - cx) * s + (y - cy) * c]; };
+  // First the neck goes down as far as it needs to, up to about 50 degrees, then the head tips.
+  const r = 0.118 * (nod[1] / 0.75), goal = r * 2.1, bend = (p, a, b) => turn(turn(p, nod, b), root, a);
+  let a = 0, b = 0; while (a < 0.95 && bend(tip, a, b)[1] > goal) { a += 0.02; b += 0.006; } while (b < 0.7 && bend(tip, a, b)[1] > goal) b += 0.02;
+  const put = (bone, [, y, z]) => (under(bone, 'head') ? bend([z, y], a, b) : under(bone, 'neck') ? turn([z, y], root, a) : [z, y]);
+  const shapes = /** @type {any[]} */ ([]), limb = (bone, points, radii, layer, line = 1) => shapes.push({ layer, line, points: points.map((p) => put(bone, p)), radii });
+  for (const one of kind.flesh) { const leg = /^(front|back)/.test(one.bone), high = one.squash?.[1] ?? 1; if (leg) limb(one.bone, [one.from, one.to], one.r.map((x) => x * high), 'far'); limb(one.bone, [one.from, one.to], one.r.map((x) => x * high), leg ? 'near' : 'body'); }
+  for (const one of kind.jaw ?? []) limb(one.bone, [one.from, one.to], one.r.map((x) => x * (one.squash?.[1] ?? 1)), 'body');
+  for (const [leg, { joints }] of Object.entries(kind.legs ?? {})) { const foot = joints.at(-1), hoof = kind.hooves?.r?.[0] ?? 0.04; for (const layer of ['far', 'near']) limb(`${leg}Cannon`, [[foot[0], foot[1], foot[2]], [foot[0], 0.03, foot[2] + 0.02]], [hoof * 0.9, hoof], layer); }
+  for (const one of kind.tubes ?? []) { const bone = one.bone ?? one.bones?.[0]; if (one.name !== 'ruff') limb(bone, one.points, one.points.map((_, i) => one.r[i] ?? one.r.at(-1)), 'over', 0.8); }
+  if (kind.mane) { // tufts along the back
+    const { path, tall, wide: w } = kind.mane, n = path.length;
+    for (let i = 0; i < (n - 1) * 2; i++) { const k = Math.floor(i / 2), t = (i % 2) / 2, at = path[k].map((x, j) => mix(x, path[k + 1][j], t)), high = mix(tall[k], tall[k + 1], t), bone = at[2] > nod[0] ? 'head' : at[2] > root[0] ? 'neck' : 'chest'; limb(bone, [at, [at[0], at[1] + high * 0.75, at[2] - high * 0.75]], [mix(w[k], w[k + 1], t) * 0.7, 0.004], 'body'); }
+  }
+  // The far legs stand a little further along, so that you see all four.
+  for (const one of shapes) if (one.layer === 'far') one.points = one.points.map(([x, y]) => [x + 0.13 * nod[1], y + 0.02]);
+  const mouth = bend(tip, a, b), eye = kind.eyes?.at ? put('head', kind.eyes.at) : null, bait = [mouth[0] + r * 0.55, r];
+  // The food, as large as it needs to be to be recognised, next to its other half.
+  const all = shapes.flatMap((one) => one.points.map((p, i) => [p, one.radii[i]])), left = Math.min(...all.map(([p, x]) => p[0] - x)), right = Math.max(...all.map(([p, x]) => p[0] + x), bait[0] + r * 3.4), top = Math.max(...all.map(([p, x]) => p[1] + x));
+  return { shapes, eye, mouth, bait, r, box: [left, 0, right, top], wide };
+}
+
+export function drawBait(kind, food, place) {
+  const PIXELS = 900, { canvas, pen, W, H, unit } = stone(place, PIXELS, 77), side = sideOf(kind, food, place), [x0, , x1, y1] = side.box, room = 0.115 * unit;
+  const scale = Math.min((W - room * 2) / (x1 - x0), (H - room * 2.6) / y1), ox = (W - (x1 - x0) * scale) / 2 - x0 * scale, oy = H / 2 + y1 * scale / 2 + room * 0.1, X = (x) => ox + x * scale, Y = (y) => oy - y * scale, line = 0.021 * unit;
+  const art = document.createElement('canvas'); art.width = W; art.height = H; const main = /** @type {CanvasRenderingContext2D} */ (art.getContext('2d')), rim = document.createElement('canvas'); rim.width = W; rim.height = H; const edge = /** @type {CanvasRenderingContext2D} */ (rim.getContext('2d'));
+  // A limb is many circles. more makes it larger all around.
+  const fill = (to, { points, radii }, more) => {
+    to.beginPath();
+    for (let i = 1; i < points.length; i++) { const [[ax, ay], [bx, by]] = [points[i - 1], points[i]], n = 24; for (let k = 0; k <= n; k++) { const t = k / n, r = Math.max(0.5, mix(radii[i - 1], radii[i], t) * scale + more), x = X(mix(ax, bx, t)), y = Y(mix(ay, by, t)); to.moveTo(x + r, y); to.arc(x, y, r, 0, TAU); } }
+    to.fill();
+  };
+  // Everything in a layer melts together, with one line around it. It hides the layers behind it.
+  const layer = (list) => {
+    if (!list.length) return;
+    edge.globalCompositeOperation = 'source-over'; edge.clearRect(0, 0, W, H); edge.fillStyle = '#fff'; for (const one of list) fill(edge, one, line * 0.5 * one.line);
+    edge.globalCompositeOperation = 'destination-out'; for (const one of list) fill(edge, one, -line * 0.5 * one.line);
+    main.globalCompositeOperation = 'destination-out'; main.fillStyle = '#fff'; for (const one of list) fill(main, one, 0);
+    main.globalCompositeOperation = 'source-over'; main.drawImage(rim, 0, 0);
+  };
+  const of = (name) => side.shapes.filter((one) => one.layer === name);
+  layer(of('far')); layer([...of('body'), ...of('near')]); for (const one of of('over')) layer([one]);
+  main.strokeStyle = main.fillStyle = '#fff'; main.lineCap = main.lineJoin = 'round'; main.lineWidth = line;
+  if (side.eye) { main.beginPath(); main.arc(X(side.eye[0]), Y(side.eye[1]), line * 0.95, 0, TAU); main.fill(); }
+  // The ground, and the food on it: whole and cut open, drawn from its own shape.
+  main.beginPath(); main.moveTo(X(x0) - room * 0.3, Y(0) + line * 0.5); main.lineTo(X(x1) + room * 0.3, Y(0) + line * 0.5); main.stroke();
+  const { bait, r } = side, body = food.shape.find((one) => one.r && one.b) ?? { r: [1, 1], a: [0, 0, 0], b: [0, 0, 0] }, big = Math.max(...body.r, 0.001), k = r / (big + Math.hypot(...body.a.map((x, i) => x - body.b[i])) / 2);
+  const whole = { points: [body.a, body.b].map(([x, y]) => [bait[0] + r * 1.9 + x * k, r + y * k]), radii: body.r.map((x) => x * k), line: 1 };
+  layer([whole]);
+  for (const one of food.shape) if (one.a && one !== body && one.paint === 'eye') { main.beginPath(); main.arc(X(bait[0] + r * 1.9 + one.a[0] * k), Y(r + one.a[1] * k), line * 0.62, 0, TAU); main.fill(); }
+  const cx = X(bait[0]), cy = Y(r * 0.86), R = r * scale; // cut open: you look into the bowl of it
+  main.globalCompositeOperation = 'destination-out'; main.beginPath(); main.ellipse(cx, cy, R, R * 0.4, 0, 0, TAU); main.arc(cx, cy, R, 0, Math.PI); main.fill(); main.globalCompositeOperation = 'source-over';
+  main.beginPath(); main.arc(cx, cy, R, 0, Math.PI); main.stroke(); main.beginPath(); main.ellipse(cx, cy, R, R * 0.4, 0, 0, TAU); main.stroke(); main.lineWidth = line * 0.6; main.beginPath(); main.ellipse(cx, cy, R * 0.66, R * 0.24, 0, 0, TAU); main.stroke();
+  // Into the stone, from the tail to the food.
+  main.globalCompositeOperation = 'source-in'; const sweep = main.createLinearGradient(X(x0), 0, X(x1), 0); sweep.addColorStop(0, 'rgb(0 255 3)'); sweep.addColorStop(1, 'rgb(0 255 245)'); main.fillStyle = sweep; main.fillRect(0, 0, W, H);
+  pen.globalCompositeOperation = 'lighter'; pen.drawImage(art, 0, 0); pen.strokeStyle = 'rgb(0 150 0)'; pen.lineWidth = 0.012 * unit; pen.strokeRect(room * 0.4, room * 0.4, W - room * 0.8, H - room * 0.8); pen.globalCompositeOperation = 'source-over';
+  return canvas;
+}

@@ -1,0 +1,56 @@
+// Pictures of the quest: the map, the totem, the temple from the door to the machine, and the ? at the top. Each moment is
+// set up with ?test=quest and played with the real rules on a made-up clock. Only the last picture is drawn.
+import path from 'node:path';
+import { openGame, OUT, settle } from './game.mjs';
+import { still } from './survive.mjs';
+
+export const QUEST = ['scoring', 'map', 'mapwalk', 'totemfar', 'totem', 'engraving', 'lettered', 'entrance', 'look', 'step', 'hall', 'back', 'altar', 'carving', 'meats', 'niches', 'stairs', 'upstairs', 'floor', 'floorback', 'wall', 'reading', 'machine', 'socket', 'running', 'ending', 'ask', 'asklong'];
+
+const play = (page, scene) => page.evaluate(async (scene) => {
+  const core = /** @type {any} */ (window).brushwild, { state, shared } = core, { inside, totems, island } = shared.scene, { spots } = inside, p = state.player, q = state.quest, input = core.get('input'), jump = core.get('jump'), dt = 1000 / 60;
+  const wait = () => new Promise((r) => { setTimeout(r); }); let now = core.lastTime || 1000;
+  core.drawing = false; core.halt(); core.now = () => core.lastTime;
+  const run = async (seconds) => { for (let i = 0; i < seconds * 60; i++) { core.frame(now += dt); if (i % 30 === 0) await wait(); } };
+  const press = async (action, seconds) => { input.press(action, core.lastTime); await run(seconds); };
+  // u, v: where you stand in the temple's own directions. to: what you look at, with its height above the floor.
+  const stand = (room, u, v, to, high = 1.6) => { const at = inside.world(u, v), goal = inside.world(to[0], to[1]); Object.assign(p, { ...at, room, y: room ? inside.floorAt(room, at.x, at.z) : island.floor(at.x, at.z), vx: 0, vz: 0 }); p.yaw = Math.atan2(at.x - goal.x, at.z - goal.z); p.pitch = Math.atan2(high - 1.6, Math.hypot(at.x - goal.x, at.z - goal.z)); };
+  state.settings.practised = true; for (const one of [...core.get('animals').list]) if (scene !== 'x') core.get('animals').remove(one);
+  document.getElementById('ending').hidden = true; core.setMode('play'); input.hold('use', false);
+  const floor = inside.byName.get('floor 1'), last = inside.byName.get(spots.machine.room), wall = spots.walls[0], from = (id) => jump.to(id), totem = totems[0], away = (d, side = 0) => { p.x = totem.x + totem.face.x * d + totem.across.x * side; p.z = totem.z + totem.face.z * d + totem.across.z * side; p.y = island.floor(p.x, p.z); p.yaw = Math.atan2(p.x - totem.x, p.z - totem.z); p.room = null; };
+  if (scene === 'scoring') { from('map'); await run(1); input.hold('use', true); await press('use', 2.1); }
+  else if (scene === 'map' || scene === 'mapwalk') { from('totems'); const at = island.place(20, 3 * island.side); Object.assign(p, { x: at.x, z: at.z, y: island.floor(at.x, at.z), yaw: island.yaw, pitch: scene === 'map' ? -0.1 : -0.02 }); if (scene === 'mapwalk') q.letters = [1]; await run(1); await press('use', 1.5); }
+  else if (scene === 'totemfar') { from('totems'); away(42, 9); p.pitch = 0.05; await run(1); } else if (scene === 'totem') { from('totems'); away(6.5, 1); p.pitch = 0.1; await run(1); }
+  else if (scene === 'engraving' || scene === 'lettered') { from('totems'); away(1.9); p.pitch = 0.02; await run(1); await press('touch', scene === 'engraving' ? 1.7 : 3.1); }
+  else if (scene === 'entrance') { from('temple'); stand(null, 1, 46, [0, 37], 3); await run(1); } else if (scene === 'look') { from('temple'); stand(null, 0.4, 41.5, [0, 30], 1.6); await run(1); }
+  else if (scene === 'step') { from('temple'); stand('door', 0, 36, [0, 24], 1.5); await run(1); } else if (scene === 'hall') { from('temple'); stand('hall', 0.6, 31, [0, 18], 1.5); await run(1); }
+  else if (scene === 'back') { from('temple'); stand('hall', -2.6, 19.2, [0.4, 36], 1.8); await run(1); } else if (scene === 'altar') { from('temple'); await run(1); stand('hall', 0.3, 24.8, [0.2, 23.2], 0.6); await run(0.4); await press('touch', 0.9); }
+  else if (scene === 'carving') { from('offer 1'); stand('hall', spots.baits[0].u, 25, [spots.baits[0].u, spots.baits[0].v], 1.1); await run(6); } else if (scene === 'meats') { from('offer 1'); q.given = [1]; await run(1); await press('touch', 1.6); }
+  else if (scene === 'niches') { from('mend'); state.hands.left = null; q.niche = Object.keys(core.get('quest').book.parts); core.emit('changed'); stand('hall', -1.7, 20.4, [-3.4, 17], 1.4); await run(1); }
+  else if (scene === 'stairs') { from('read 1'); await run(1); } else if (scene === 'upstairs') { from('read 1'); stand('stairs 1', 0, 8, [0, 17], 3.6); await run(1); }
+  else if (scene === 'floor') { from('read 1'); stand('floor 1', 0.6, floor.v1 - 0.8, [0, floor.v0], 1.7); await run(1); } else if (scene === 'floorback') { from('read 1'); stand('floor 1', -3, floor.v0 + 2.4, [0.5, floor.v1], 1.6); await run(1); }
+  else if (scene === 'wall') { from('read 1'); stand('floor 1', 0, wall.v + wall.face * 4.4, [0, wall.v], 2); await run(1); } else if (scene === 'reading') { from('read 1'); stand('floor 1', 0, wall.v + wall.face * 3.2, [0, wall.v], 2); await run(1); await press('touch', 0.5); }
+  else if (scene === 'machine') { from('mend'); const side = spots.sockets.face; stand(last.name, 2.6, side > 0 ? last.v1 - 1.4 : last.v0 + 1.4, [-0.6, spots.machine.v], 1.3); await run(1); } else if (scene === 'socket') { from('mend'); await run(1); }
+  else if (scene === 'running' || scene === 'ending') { from('mend'); await run(1); await press('touch', scene === 'running' ? 4 : 7); }
+  else if (scene === 'ask') { from('totems'); await run(1); await press('ask', 0.4); } else if (scene === 'asklong') { from('offer 1'); q.seen = [1]; q.given = [1]; await run(1); await press('ask', 0.4); }
+  await /** @type {any} */ (window).brushwildStill();
+  return { holds: state.hands.left?.kind ?? 'nothing', does: shared.doing?.what ?? 'nothing', room: p.room ?? 'outside', says: core.get('quest').now.text, near: core.get('things').near?.label ?? '', splats: shared.spark.activeSplats };
+}, scene);
+
+export async function questShots(browser, server, { only, sizes, devices, query, say }) {
+  const wanted = QUEST.filter((name) => !only || only.includes('quest') || only.includes(name));
+  return Promise.all(sizes.map(async (size) => {
+    const { page, log, context } = await openGame(browser, server, `${query}&test=quest`, devices[size]);
+    await page.evaluate((using) => /** @type {any} */ (window).brushwild.get('input').use(using), size === 'computer' ? 'keys' : 'touch');
+    await page.addStyleTag({ content: '#jump { display: none !important; }' });
+    await settle(page, { draw: 0 }); await still(page);
+    for (const scene of wanted) {
+      const what = await play(page, scene), file = path.join(OUT, `quest-${size}-${scene}.png`);
+      await page.screenshot({ path: file, timeout: 90000 });
+      say(`${path.basename(file)}  ${Math.round(what.splats / 1000)}k splats, ${what.room}, holds ${what.holds}, does ${what.does}, "${what.near}", "${what.says}"`);
+    }
+    const wrong = log.problems();
+    if (wrong.length) console.error(size, wrong);
+    await context.close();
+    return wrong.length > 0;
+  }));
+}

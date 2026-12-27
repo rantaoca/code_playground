@@ -108,6 +108,8 @@ From step 4:
 - Part of that last difference is the check itself. It holds the quality level, and then the detail jumps at once and land is planned again. The rest is two more drawing calls, for coconuts and their stars.
 - Seen from 15 m on an upright phone, a coconut is only a few pixels wide. Its star of light is what you notice.
 
+**Step 5 so far (remove when it is finished).** Done: the rules (`src/quest/rules.js`), the rooms, the map and totem, the altar, walls, bait carving, niches, machine, `?`, placeholder ending, `?test=quest`, pictures with `shots --only quest`. Open: sounds, the tester that plays the quest, rows for the temple in `perf`, tests of the modules under random orders, looking through all pictures, notes here and in `AGENTS.md`.
+
 ## Decisions
 
 - Asked for by the user: push to the pull request after every step, and keep the home page card linking to the game.

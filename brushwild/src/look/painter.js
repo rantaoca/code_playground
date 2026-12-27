@@ -56,7 +56,7 @@ export class Painter {
       eye: { value: new THREE.Vector3() }, mistColour: { value: new THREE.Color() }, detail: { value: 1 }, clock: { value: 0 },
       wind: { value: 1 }, mistReach: { value: 260 }, painted: { value: 0 }, farPlants: { value: 1 },
       shades: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, shadeCount: { value: 0 }, lane: { value: new THREE.Vector4() },
-      frame: { value: Array.from({ length: 4 }, () => new THREE.Vector3()) }, through: { value: 0 },
+      frame: { value: Array.from({ length: 4 }, () => new THREE.Vector3()) }, through: { value: 0 }, hollow: { value: new THREE.Vector4() },
     };
     this.object = new SplatGenerator({ numSplats: 0 });
     this.object.frustumCulled = false;

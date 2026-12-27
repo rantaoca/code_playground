@@ -143,10 +143,10 @@ export default {
       const kind = note.ask === 'parry' ? RING : BURST, own = 0.36 * me.size * scale(at.ahead), most = 78 * k, size = clamp(own, 40 * k, most);
       flash = { note, t };
       if (at.inside) {
-        const x = clamp(at.x, size + 8, width - size - 8), y = clamp(at.y, size + 40 + safe.top, height * 0.66);
+        const x = clamp(at.x, size + 8, width - size - 8), y = clamp(at.y, size + 72 + safe.top, height * 0.66); // below the ?
         if (kind === RING) put(RING, x, y, size * 2.9, size * 2.9, t, shown, 0, size * 2.7, size, 0, 0, ORANGE, 0.37);
         // It goes around the eyes. When the head fills the screen, it moves up to the brow, so that they stay in sight.
-        else put(BURST, x, Math.max(y - clamp((own - most) * 2.5, 0, size * 1.9), size * 1.6 + 40 + safe.top), size * 2.1, size * 2.1, t, shown, 0.2, 0, size * 1.7, 0, 0, ORANGE, note.i * 0.13 + 0.21);
+        else put(BURST, x, Math.max(y - clamp((own - most) * 2.5, 0, size * 1.9), size * 1.6 + 60 + safe.top), size * 2.1, size * 2.1, t, shown, 0.2, 0, size * 1.7, 0, 0, ORANGE, note.i * 0.13 + 0.21);
         return;
       }
       // Out of sight: the same mark at the edge of the screen, with a stroke that points to it.
@@ -160,7 +160,7 @@ export default {
       const p = state.player, playing = state.mode === 'play', k = clamp(Math.min(width, height) / 390, 1, 1.35);
       follow(mine, p.health / FULL, dt);
       mine.shown = ease(mine.shown, playing ? 1 : 0, 9, dt);
-      const long = 78 * k, low = p.health < 30 && playing && !shared.stillness ? 0.5 + 0.5 * Math.sin(state.clock * 7) : 0;
+      const long = Math.min(78 * k, (width / 2 - 64 - safe.left) / 2), low = p.health < 30 && playing && !shared.stillness ? 0.5 + 0.5 * Math.sin(state.clock * 7) : 0;
       put(BAR, 22 + safe.left + long, 34 + safe.top, long, 14 * k, 0, mine.shown, 0, mine.left, mine.lost, (15 + low * 2.5) * k, 0, INK, 0.13);
       // Water, right below it: thinner, blue, and brown when you are drying out.
       const { dry } = core.tuning.survive.thirst, water = p.water ?? 100, parched = clamp(1 - water / dry), beat = parched && playing && !shared.stillness ? 0.5 + 0.5 * Math.sin(state.clock * 5) : 0;
@@ -179,7 +179,7 @@ export default {
       its.bright = ease(its.bright, fight?.phase === 'stun' ? 1 : 0, 8, dt);
       const at = project(me.rig.x, me.rig.y + 1.32 * me.size, me.rig.z);
       if (at.ahead < 0.2 || at.x < -40 || at.x > width + 40) return;
-      const wide = 62 * k, x = clamp(at.x, wide + 14, width - wide - 14), y = clamp(at.y - 20 * k, 62 + safe.top + 14 * k, height * 0.6);
+      const wide = 62 * k, x = clamp(at.x, wide + 14, width - wide - 14), y = clamp(at.y - 20 * k, 74 + safe.top + 14 * k, height * 0.6);
       put(BAR, x, y, wide, 11 * k, 0, its.shown, 0, its.left, its.lost, 10 * k, 0, INK, 0.71);
       put(BAR, x, y + 12.5 * k, wide * 0.86, 8 * k, 0, its.shown, 0, its.balance, 0, 5.5 * k, 1, BALANCE.map((c) => mix(c, 1, its.bright * 0.6)), 0.29);
     };

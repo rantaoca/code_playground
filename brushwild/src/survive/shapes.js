@@ -2,6 +2,7 @@
 // A shape is a list of parts, in metres, with y up and the middle of the thing at 0. paint names one of its colours.
 //   { a, b, r: [ra, rb], paint, ... }      a limb, with the options of FigureShape.limb()
 //   { plate, face, r, paint }              a flat round face at a point, such as a cut
+//   { ring, face, r, thick, pieces, paint } a ring around a point, from that many short limbs
 //   { hair, on: [across, up], long, wide } that many strands combed down over an egg of this size
 //   { heap, r, big, paint, skin }          that many cut pieces in a heap with this radius
 import * as THREE from 'three';
@@ -18,6 +19,10 @@ export function addThing(shape, bone, parts, colours, fine = 1) {
     if (part.plate) {
       const n = part.face ?? [0, 1, 0];
       shape.disc(bone, ...part.plate, ...n, part.r, paint(part.paint), { along: Math.abs(n[0]) > 0.7 ? [0, 0, 1] : [1, 0, 0] });
+    } else if (part.ring) {
+      const n = new THREE.Vector3(...part.face).normalize(), u = new THREE.Vector3(Math.abs(n.x) > 0.7 ? 0 : 1, 0, Math.abs(n.x) > 0.7 ? 1 : 0).cross(n).normalize(), v = new THREE.Vector3().crossVectors(n, u), names = [part.paint].flat();
+      const at = (i) => { const w = i / part.pieces * TAU; return part.ring.map((x, k) => x + (u.getComponent(k) * Math.cos(w) + v.getComponent(k) * Math.sin(w)) * part.r); };
+      for (let i = 0; i < part.pieces; i++) shape.limb(bone, at(i), at(i + 1), part.thick, part.thick, paint(names[i % names.length]), { up: part.face, detail: (part.detail ?? 1) * fine });
     } else if (part.hair) {
       const [wide, high] = part.on, names = [part.paint].flat(), many = Math.round(part.hair * Math.min(1, fine * 1.4)), thick = part.wide * Math.sqrt(part.hair / many);
       for (let i = 0; i < many; i++) {

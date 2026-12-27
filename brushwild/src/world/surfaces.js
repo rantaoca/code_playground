@@ -61,7 +61,7 @@ export function lightIn(inside, quest, name) {
       const du = -u, dv = 37.5 - v, dy = room.y0 + 2.4 - y, d = Math.hypot(du, dv, dy), face = Math.max(0, (nu * du + nv * dv + ny * dy) / d);
       const fan = space.kind === 'door' ? 1 : 1 - smooth(1.5 + (32 - v) * 0.3, 3.4 + (32 - v) * 0.75, Math.abs(u));
       k += (0.12 + 0.88 * face) * fan * 34 / (d * d + 26);
-      if (space.kind === 'door') k += 0.55 * smooth(33.5, 38.6, v);
+      if (space.kind === 'door') k += 0.26 * smooth(33.5, 38.6, v);
     } else if (level === null) {
       // Stairs get what falls in from above, and a little from below.
       const down = space.y0 < space.y1 ? (v1 - v) / (v1 - v0) : (v - v0) / (v1 - v0);
@@ -82,7 +82,7 @@ export function lightIn(inside, quest, name) {
       k *= mix(0.72, 1, smooth(0, 1.3, near));
       k *= mix(1, 0.62, smooth(space.wall - 0.6, space.tall, y - space.y0));
     }
-    return Math.max(k, k + sun * 0.75);
+    return Math.max(k, k * (1 - sun * 0.35) + sun * 0.62);
   };
   const ramp = (of) => ['dark', 'shade', 'stone', 'sun', 'glow'].map((key) => hex(of[key])), own = ramp(look), other = below ? ramp(below) : own;
   const colour = (k, along = 0) => { // along: 0 to 1 on the way down a flight of stairs

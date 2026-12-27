@@ -10,9 +10,9 @@ const HOW = {
 };
 // The pause menu lists the controls, for anyone who skipped the practice.
 const KEYS = {
-  touch: { Attack: 'Tap or swipe, right side', Parry: 'Parry button', Dodge: 'Flick, left side', Drop: 'Hold the left button' },
-  keys: { Attack: 'Click', Parry: 'Right click', Dodge: 'Space', 'Pick up, drink': 'E', Eat: 'F', 'Make bait': 'R', Drop: 'Q', Mute: 'M' },
-  pad: { Attack: 'X', Parry: 'LB', Dodge: 'B', 'Pick up, drink': 'A', Eat: 'D-pad up', 'Make bait': 'D-pad left', Drop: 'D-pad down', Mute: 'Y when paused' },
+  touch: { Attack: 'Tap or swipe, right side', Parry: 'Parry button', Dodge: 'Flick, left side', Drop: 'Hold the left button', '?': 'Tap it' },
+  keys: { Attack: 'Click', Parry: 'Right click', Dodge: 'Space', 'Pick up, drink': 'E', 'Eat, make, open': 'F', 'Make bait': 'R', Drop: 'Q', '?': 'H', Mute: 'M' },
+  pad: { Attack: 'X', Parry: 'LB', Dodge: 'B', 'Pick up, drink': 'A', 'Eat, make, open': 'D-pad up', 'Make bait': 'D-pad left', Drop: 'D-pad down', '?': 'View button', Mute: 'Y when paused' },
 };
 const ARMED = { touch: 'Tap or swipe on the right to use the knife.', keys: 'Click to use the knife.', pad: 'X to use the knife.' };
 // The practice, one sentence at a time.
@@ -94,9 +94,13 @@ export default {
     listen(prompt, 'pointerdown', (event) => { event.preventDefault(); core.get('input').press('touch', event.timeStamp); });
     // What you hold: a tap uses it, holding the button drops it. If it can only be dropped, a tap is enough.
     const press = (action, event) => core.get('input').press(action, event.timeStamp);
-    listen(use, 'pointerdown', (event) => { event.preventDefault(); if (state.hands.left?.kind !== 'food' && shared.using === 'touch') press('drop', event); else { pressed = performance.now(); dropped = false; } });
-    listen(window, 'pointerup', (event) => { if (pressed && !dropped && event.target instanceof Node && use.contains(event.target)) press('use', event); pressed = 0; });
-    listen(window, 'pointercancel', () => { pressed = 0; });
+    listen(use, 'pointerdown', (event) => {
+      event.preventDefault();
+      const facts = core.get('things').about;
+      if (facts?.holds) { core.get('input').hold('use', true); press('use', event); } else if (state.hands.left?.kind !== 'food' && !facts?.button && shared.using === 'touch') press('drop', event); else { pressed = performance.now(); dropped = false; }
+    });
+    listen(window, 'pointerup', (event) => { core.get('input').hold('use', false); if (pressed && !dropped && event.target instanceof Node && use.contains(event.target)) press('use', event); pressed = 0; });
+    listen(window, 'pointercancel', () => { core.get('input').hold('use', false); pressed = 0; });
     listen(bait, 'pointerdown', (event) => { event.preventDefault(); press('bait', event); });
     listen(drop, 'pointerdown', (event) => { event.preventDefault(); press('drop', event); });
     listen(view, 'input', () => { state.settings.view = Number(view.value); core.emit('settings'); });
@@ -115,24 +119,25 @@ export default {
       frame() {
         if (start.disabled && core.ready) { start.disabled = false; start.textContent = state.awake ? 'Keep going' : 'Start'; }
         const things = core.get('things'), near = state.mode === 'play' && !shared.taking && !shared.doing ? things?.near : null;
-        const name = near ? TOUCH[near.what](near.thing && near.what !== 'knife' ? things.nameOf(near.thing) : '') : null;
+        const name = near ? near.label ?? TOUCH[near.what](near.thing && near.what !== 'knife' ? things.nameOf(near.thing) : '') : null;
         if (name !== showing) {
           showing = name; prompt.hidden = !name;
           if (name) {
-            const food = near.thing?.kind === 'food' && state.known[near.thing.of] ? core.files['data/foods.json'][near.thing.of].says : '', [title, more] = prompt.lastElementChild.children;
+            const food = near.thing?.kind === 'food' && state.known[near.thing.of] ? core.files['data/foods.json'][near.thing.of].says : near.more ?? '', [title, more] = prompt.lastElementChild.children;
             title.textContent = name; more.textContent = food; prompt.firstElementChild.textContent = NAMES[shared.using].touch;
           }
         }
-        const { left } = state.hands, has = state.mode === 'play' && left && !shared.doing && !lesson ? left.kind : null;
+        // While you hold a button to make something, it stays where it is.
+        const { left } = state.hands, works = shared.doing?.what === 'score' && !shared.doing.made, has = state.mode === 'play' && left && (!shared.doing || works) && !lesson ? `${left.kind}${shared.raised ? ' open' : ''}` : null;
         if (has !== holds) {
           holds = has; held.hidden = !has; pressed = 0;
-          const food = has === 'food', touch = shared.using === 'touch';
-          use.hidden = !food && !touch; bait.hidden = !food; drop.hidden = touch;
-          use.lastElementChild.innerHTML = food ? `Eat${touch ? '<small>Hold to drop</small>' : ''}` : 'Drop';
+          const food = left?.kind === 'food', touch = shared.using === 'touch', facts = has ? things.about : null, does = food ? 'Eat' : shared.raised ? facts?.closes : facts?.button;
+          use.hidden = !does && !touch; bait.hidden = !food; drop.hidden = touch && !facts?.holds;
+          use.lastElementChild.innerHTML = does ? `${does}${facts?.holds ? '<small>Hold</small>' : touch ? '<small>Hold to drop</small>' : ''}` : 'Drop';
         }
         // The button fills while you hold it.
         const full = pressed ? (performance.now() - pressed - 90) / (core.tuning.survive.hand.hold - 90) : 0;
-        const bar = Math.max(0, Math.min(1, full));
+        const bar = works ? shared.doing.share ?? 0 : Math.max(0, Math.min(1, full));
         if (bar !== filled) { filled = bar; /** @type {HTMLElement} */ (use.firstElementChild).style.transform = `scaleX(${bar})`; }
         if (full >= 1 && !dropped) { dropped = true; pressed = 0; core.get('input').press('drop'); }
         const fights = state.mode === 'play' && Boolean(shared.foe) && shared.using === 'touch';

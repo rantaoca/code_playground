@@ -201,13 +201,13 @@ export function chamberSource(scene, tiers, quest) {
         const wide = (one.u1 - one.u0) / 2, deep = (one.v1 - one.v0) / 2, y = one.y, n = detail ? 74 : 40, high = one.tall;
         const outline = (w) => { const c = Math.cos(w), s = Math.sin(w), k = (Math.abs(c) ** 5 + Math.abs(s) ** 5) ** -0.2; return [c * k * wide, s * k * deep]; };
         const top = (u) => high * (0.86 + 0.14 * smooth(0.5, -0.4, u / wide)) - (u > wide * 0.45 ? 0.3 : 0); // higher on one side
-        const linen = (p, nn, more) => brush.colour(shades(LINEN, bright(...p, ...nn) * 0.95 + more)).shift(random.bell() * 0.02);
+        const linen = (p, nn, more) => brush.colour(shades(LINEN, bright(...p, ...nn) * 0.66 + more)).shift(random.bell() * 0.02);
         for (let i = 0; i < n; i++) {
           const w = (i + random() * 0.4) / n * Math.PI * 2, [u, v] = outline(w), fold = Math.sin(w * 13 + Math.sin(w * 5) * 1.4), out = 1 + 0.045 * fold, h = top(u), nn = unit([Math.cos(w) + Math.cos(w + 1.57) * fold * 0.5, Math.sin(w) + Math.sin(w + 1.57) * fold * 0.5, 0.12]);
           const rows = detail ? 2 : 3, hem = 0.2 + 0.09 * Math.sin(w * 4 + 1);
           for (let r = 0; r < rows; r++) {
             const t = (r + 0.5) / rows, flare = 1 + 0.07 * (1 - t), p = [one.u + u * out * flare, one.v + v * out * flare, y + mix(hem, h, t)];
-            linen(p, nn, fold * 0.14 + (detail ? (random() < 0.5 ? 0.12 : -0.14) : 0)); stroke(p, [random.bell() * 0.05, random.bell() * 0.05, 1], nn, (h - hem) / rows * 1.35, detail ? 0.05 : wide * 0.26, detail ? 0.9 : 1.7, random.bell() * 0.03);
+            linen(p, nn, fold * 0.17 - 0.1 * (1 - t) + (detail ? (random() < 0.5 ? 0.12 : -0.14) : 0)); stroke(p, [random.bell() * 0.05, random.bell() * 0.05, 1], nn, (h - hem) / rows * 1.35, detail ? 0.05 : wide * 0.26, detail ? 0.9 : 1.7, random.bell() * 0.03);
           }
           if (!detail) { const p = [one.u + u * 0.94, one.v + v * 0.94, y + 0.12]; brush.colour(shades(METAL, bright(...p, ...nn) * 0.8)); stroke(p, [-Math.sin(w), Math.cos(w), 0], nn, wide * 0.3, 0.26, 1.7); }
         }

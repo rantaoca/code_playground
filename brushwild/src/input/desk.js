@@ -1,7 +1,7 @@
 // Mouse and keyboard. The mouse is captured while playing. Where that isn't possible, drag to look.
 // Left button attacks, along the way the mouse was moving. Right button parries.
 const KEYS = { KeyW: [0, 1], KeyS: [0, -1], KeyA: [-1, 0], KeyD: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
-const ACTIONS = { Space: 'dodge', KeyE: 'touch', KeyF: 'use', KeyQ: 'drop', KeyR: 'bait' };
+const ACTIONS = { Space: 'dodge', KeyE: 'touch', KeyF: 'use', KeyQ: 'drop', KeyR: 'bait', KeyH: 'ask' };
 
 export default function desk(core, input) {
   const layer = /** @type {HTMLElement} */ (document.querySelector('#touch')), held = new Set(), source = { x: 0, z: 0, stop };
@@ -19,10 +19,10 @@ export default function desk(core, input) {
     if (!KEYS[event.code] && !ACTIONS[event.code]) return;
     event.preventDefault();
     input.use('keys');
-    if (KEYS[event.code]) { held.add(event.code); walk(); } else if (!event.repeat) input.press(ACTIONS[event.code], event.timeStamp);
+    if (KEYS[event.code]) { held.add(event.code); walk(); } else if (!event.repeat) { input.hold(ACTIONS[event.code], true); input.press(ACTIONS[event.code], event.timeStamp); }
   };
-  const up = (event) => { if (held.delete(event.code)) walk(); };
-  const letGo = () => { held.clear(); walk(); dragging = false; };
+  const up = (event) => { if (held.delete(event.code)) walk(); if (ACTIONS[event.code]) input.hold(ACTIONS[event.code], false); };
+  const letGo = () => { held.clear(); for (const code in ACTIONS) input.hold(ACTIONS[code], false); walk(); dragging = false; };
   const capture = () => {
     if (input.using === 'touch' || document.pointerLockElement === layer) return;
     try { /** @type {any} */ (layer.requestPointerLock())?.catch?.(() => {}); } catch { /* Not possible here: dragging still works. */ }

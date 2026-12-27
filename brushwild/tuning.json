@@ -18,7 +18,12 @@
     "slow": { "eat": 0.4, "cut": 0.4, "drink": 0, "pick": 0.6, "drop": 0.8 },
     "most": 60
   },
-  "quest": { "offering": 3, "odds": { "chance": 0.33333, "patience": 10, "grows": 0.05, "most": 30 } },
+  "quest": {
+    "offering": 3, "odds": { "chance": 0.33333, "patience": 10, "grows": 0.05, "most": 30 },
+    "score": { "long": 4.4, "cuts": [0.75, 1.2, 1.65, 2.1, 2.55, 3, 3.45, 3.8], "done": 4.1 },
+    "engrave": { "long": 3.6, "cuts": [0.75, 1.2, 1.65, 2.1], "done": 2.6 },
+    "give": { "long": 0.8, "gives": 0.38 }, "slab": 3.2, "carve": 3.4, "hum": 4.2
+  },
   "animals": { "lies": 5, "fades": 2.2, "back": 150 },
   "bait": { "smells": 60, "arrives": 19, "wary": 5.5, "eats": 5, "stays": 60, "scorns": 14, "alone": 18, "from": [36, 50], "unseen": 30, "reach": 1.6 },
   "flee": { "far": 40, "tired": 0.86, "print": 1.5, "found": 8, "fades": 3 },
@@ -73,8 +78,7 @@
     "totem": [
       { "perStroke": 7, "reach": 10000, "inner": 13, "bias": 0.5 },
       { "perStroke": 6, "reach": 46, "inner": 0, "bias": 0.15 },
-      { "perStroke": 4, "reach": 13, "inner": 0, "bias": 0 },
-      { "perStroke": 6, "reach": 60, "inner": 0, "bias": -0.05 }
+      { "perStroke": 4, "reach": 13, "inner": 0, "bias": 0 }
     ],
     "chamber": [
       { "perStroke": 6, "reach": 90, "inner": 0, "bias": 0.12 },

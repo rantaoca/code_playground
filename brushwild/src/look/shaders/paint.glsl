@@ -11,6 +11,7 @@ uniform int shadeCount;
 uniform vec4 lane;                   // a fight: where the animal stands, how much room it needs, and 0 to 1 how much this applies
 
 uniform vec3 frame[4];               // the doorway of the temple as you see it: four planes through your eyes
+uniform vec4 hollow;                 // the passage behind the doorway: its way out (x, z), how far out it ends, and its top. 0 in w: it isn't open
 uniform int through;                 // 0: no doorway in sight, 1: you look in from outside, 2: you look out from inside
 
 // Splats are drawn from far to near. This moves one splat back in that order: washes go under the strokes on top of them.
@@ -86,6 +87,15 @@ void paint(int index, out Gsplat splat) {
       splat.scales *= 1.0 - 0.45 * open * smoothstep(0.1, 0.5, tall);
       thin = 1.0 - open * 0.92 * smoothstep(0.32, 0.6, tall - down);
     } else thin = 1.0 - open * 0.8 * smoothstep(0.45, 0.8, tall);
+  }
+
+  // The outside of the temple is cut open where the passage runs. From inside, none of it is in sight.
+  if (hollow.w > 0.0 && kind != 5) {
+    float ahead = dot(world.xz, hollow.xy), across = abs(world.x * hollow.y - world.z * hollow.x);
+    if (ahead < hollow.z - 0.12) {
+      if (through == 2 || (across < 1.95 && world.y < hollow.w && ahead > 0.0)) return;
+      if (through == 1 && ahead > 0.0) { bool seen = true; for (int i = 0; i < 4; i++) seen = seen && dot(world - eye, frame[i]) > 0.0; if (seen) return; }
+    }
   }
 
   // Through the doorway you see only what lies within its frame, so nothing shows through the walls beside it.
