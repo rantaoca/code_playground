@@ -88,7 +88,7 @@ export async function surviveShots(browser, server, { only, sizes, devices, quer
       const what = await play(page, scene), file = path.join(OUT, `survive-${size}-${scene}.png`);
       // The menu closes after 4 s, and the picture takes longer, so it opens at the very end.
       if (scene.endsWith('menu')) await page.evaluate(() => { const core = /** @type {any} */ (window).brushwild; core.drawing = false; core.frame(core.lastTime + 1); core.emit('hand'); core.frame(core.lastTime + 1); core.drawing = true; });
-      await page.screenshot({ path: file, timeout: 90000 });
+      await page.screenshot({ path: file, timeout: 90000, animations: 'disabled' });
       say(`${path.basename(file)}  holds ${what.held}, ${what.doing ?? 'does nothing'}, health ${what.health}, water ${what.water}`);
     }
     const wrong = log.problems();

@@ -16,7 +16,7 @@ export const CUPPED = { x: 0.0432, turn: 0.09, roll: 0.36 }, ONE_PALM = { x: 0.0
 // PINCH is where the left hand is on it: the fingers behind the sheet, the thumb in front, at the lower left.
 const LEAN = 0.6, SLANT = 0.62;
 const sheetTurn = new THREE.Quaternion().setFromEuler(new THREE.Euler(-LEAN, 0.05, 0.035, 'YXZ')), lowTurn = new THREE.Quaternion().setFromEuler(new THREE.Euler(-1.12, 0.3, 0.1, 'YXZ'));
-const slantS = Math.sin(SLANT), slantC = Math.cos(SLANT), PLANE = 0.0215, EDGE = 0.07;
+const slantS = Math.sin(SLANT), slantC = Math.cos(SLANT), PLANE = 0.0215, EDGE = 0.086;
 // The hand's own axes on the sheet: x along (-c, s, 0), its back away from you, its fingers up and to the right.
 const pinchTurn = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(vec(-slantC, slantS, 0), vec(0, 0, -1), vec(-slantS, -slantC, 0)));
 const pinchAt = vec(-0.064, -0.136, -PLANE).addScaledVector(vec(-slantC, slantS, 0), -0.02).addScaledVector(vec(-slantS, -slantC, 0), EDGE);
@@ -25,10 +25,13 @@ const turned = new THREE.Quaternion(), place = vec(), carried = vec();
 // Where the sheet is on a screen of this shape. up is 0 when your hand carries it low, 1 when it is raised.
 export const sheetAt = ({ spread, low, back }, out, up = 1) => {
   const wide = clamp((spread - 0.12) / 0.13);
-  place.set(mix(0.004, -0.05, wide), mix(-0.105, -0.092, wide), mix(-0.44, -0.4, wide));
+  place.set(mix(0.004, -0.05, wide), mix(-0.105, -0.072, wide), mix(-0.44, -0.462, wide)); // all of it in the picture, also on a phone on its side
   carried.copy(pinchAt).applyQuaternion(lowTurn).negate(); carried.x -= spread * 0.96; carried.y += low - 0.012; carried.z += back - 0.04;
   return out.compose(carried.lerp(place, up), turned.slerpQuaternions(lowTurn, sheetTurn, up), one);
 };
+
+// Where the knife hand waits while you read: in front of the sheet's plane and beside it, or below the picture on a narrow screen.
+export const asideOf = ({ spread, low, back }, out) => { const wide = clamp((spread - 0.12) / 0.13); return out.set(spread + 0.06, low - mix(0.24, 0.06, wide), back + mix(0.17, 0.02, wide)); };
 
 // How high the blade is above what it knocks on, this long before (below 0) or after the knock.
 const blow = (t) => (t < -0.3 ? 0.055 : t < -0.09 ? mix(0.055, 0.105, smooth(-0.3, -0.09, t)) : t < 0 ? mix(0.105, 0, (t + 0.09) / 0.09) : mix(0, 0.055, smooth(0.03, 0.2, t)));
@@ -117,7 +120,7 @@ export function makeDoing() {
       // What you hold stays out of the way.
       if (!both) { out.left = left; left.bent = false; left.turn = null; left.at.set(-spread * 1.12, low * 1.06, back); }
     } else if (now.what === 'score' || now.what === 'engrave') {
-      if (now.made) { out.right = right; right.at.set(spread + 0.07, low * 1.25, back + 0.02); right.turn = [0.42, 0.42, -1.18]; } else if (sheet && tip) {
+      if (now.made) { out.right = right; asideOf(frame, right.at); right.turn = [0.42, 0.42, -1.18]; } else if (sheet && tip) {
         // The point of the knife follows the line, its handle towards you and out of the way.
         out.right = right; right.point.set(tip.x, tip.y, 0.001 + 0.011 * tip.up).applyMatrix4(sheet); right.reach = 0.235;
         right.tip = [-0.93, -0.18, -0.32]; right.rate = now.share > 0.01 ? 85 : 26;

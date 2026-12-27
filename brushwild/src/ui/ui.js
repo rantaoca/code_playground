@@ -40,7 +40,7 @@ export default {
     const listen = (on, name, run) => { on.addEventListener(name, run); undo.push(() => on.removeEventListener(name, run)); };
     const parry = $('parry'), word = $('word'), held = $('held'), use = $('use'), bait = $('bait'), drop = $('drop');
     let holds = null, open = 0, pressing = false, had = null, filled = -1; // open: until when the menu of the left hand shows on touch
-    let sayUntil = 0, showing = null, told = null, wordUntil = 0, lesson = null, dim = false;
+    let sayUntil = 0, showing = null, told = null, wordUntil = 0, lesson = null, dim = false, reads = false;
 
     const tell = (text, seconds = 5) => { say.textContent = text; say.classList.add('on'); sayUntil = performance.now() + seconds * 1000; };
     const card = $('lesson'), gesture = $('gesture'), skip = $('skip'), mute = $('mute'), sound = /** @type {HTMLInputElement} */ ($('sound')), relaxed = /** @type {HTMLInputElement} */ ($('relaxed'));
@@ -161,6 +161,7 @@ export default {
         // No parry counts during a swing, except a press shortly before its end.
         const swings = Boolean(state.player.attack) && core.tuning.moves.swing.length - state.player.attack.t > core.tuning.input.memory / 1000;
         if (swings !== dim) { dim = swings; parry.classList.toggle('dim', dim); }
+        if (reads !== Boolean(shared.raised)) { reads = Boolean(shared.raised); document.body.classList.toggle('reads', reads); }
         if (wordUntil && performance.now() > wordUntil) { wordUntil = 0; word.classList.remove('on'); }
         if (sayUntil && performance.now() > sayUntil) { sayUntil = 0; say.classList.remove('on'); }
       },

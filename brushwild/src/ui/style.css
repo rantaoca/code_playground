@@ -111,15 +111,17 @@ kbd:empty { display: none; }
 /* On a phone it sits by the right thumb, so the left one can walk. */
 body[data-using=touch] #prompt { left: auto; right: calc(20px + var(--right)); transform: none; bottom: calc(19% + var(--bottom)); min-height: 46px; padding: 0 16px; font-size: 15px; }
 body[data-using=touch] #prompt small { font-size: 13px; }
+/* While the map is raised, the button stands above it, or beside it on a wide screen. */
+body.reads #prompt, body.reads[data-using=touch] #prompt { bottom: calc(58% + var(--bottom)); }
 /* What your left hand can do. On a phone it is a small menu that opens above the hand, see ui.js. */
 #held { position: absolute; left: calc(18px + var(--left)); bottom: calc(18px + var(--bottom)); display: flex; gap: 8px; }
 #held button { padding: 0 16px 0 10px; border: 0; font-weight: 500; }
 #use { position: relative; overflow: hidden; }
 #use i { position: absolute; inset: 0; background: var(--ink); opacity: 0.22; transform: scaleX(0); transform-origin: left; }
-body[data-using=touch] #held { flex-direction: column; align-items: stretch; gap: 0; background: var(--paper); border: 2px solid var(--ink); animation: grow 0.12s ease-out; transform-origin: 30% 100%; }
+body[data-using=touch] #held { flex-direction: column; align-items: stretch; gap: 0; background: var(--paper); border: 2px solid var(--ink); animation: grow 0.1s ease-out; transform-origin: 30% 100%; }
 body[data-using=touch] #held button { min-height: 46px; min-width: 118px; padding: 0 16px; justify-content: flex-start; font-size: 15px; font-weight: 600; touch-action: none; }
 body[data-using=touch] #held button + button { border-top: 1px solid var(--line); }
-@keyframes grow { from { transform: scale(0.8); opacity: 0; } }
+@keyframes grow { from { transform: scale(0.8); } }
 /* Smaller buttons on phones. What you can press stays larger than what you see: at least 44 px. */
 body[data-using=touch] :is(#menu, #mute, #ask) { width: 36px; min-width: 36px; height: 36px; min-height: 36px; }
 body[data-using=touch] :is(#menu, #mute, #ask)::after { content: ''; position: absolute; inset: -6px; }
@@ -179,6 +181,7 @@ body:has(#zoo.rhythm) #say, body:has(#zoo.charge) #say { display: none; }
   #pause label { grid-column: 2; }
   #pause label:last-of-type { border: 0; }
   #prompt, body[data-using=touch] #prompt { left: 50%; right: auto; transform: translateX(-50%); bottom: calc(16px + var(--bottom)); }
+  body.reads #prompt, body.reads[data-using=touch] #prompt { left: 64%; transform: none; bottom: 40%; }
   #say { top: calc(76px + var(--top)); }
   #goal { top: calc(72px + var(--top)); font-size: 17px; }
   #read { top: calc(74px + var(--top)); font-size: 17px; line-height: 1.42; padding: 12px 18px; max-height: calc(100% - 84px - var(--top) - var(--bottom)); }

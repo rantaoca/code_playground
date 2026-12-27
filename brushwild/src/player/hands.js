@@ -6,7 +6,7 @@ import { Figure, FigureShape } from '../look/figures.js';
 import { cutAt } from '../quest/chart.js';
 import { about } from '../survive/rules.js';
 import { addThing, placed } from '../survive/shapes.js';
-import { CUPPED, makeDoing, ONE_PALM, PINCH, sheetAt, vec } from './doing.js';
+import { asideOf, CUPPED, makeDoing, ONE_PALM, PINCH, sheetAt, vec } from './doing.js';
 
 const SKIN = hex('#dba884'), NAIL = mixColour(SKIN, [1, 0.93, 0.9], 0.6), LINEN = hex('#f1e7d3'), SEAM = hex('#c7b59c'), STEEL = hex('#e3ebee'), CORD = hex('#7d4450'), CORD_LIGHT = hex('#b98a86'), BRASS = hex('#cdb27a');
 const VERT = 'src/look/shaders/figure.vert.glsl', FRAG = 'src/look/shaders/figure.frag.glsl';
@@ -30,7 +30,7 @@ const POSES = {
   // close together, and the outer side of the little finger is straight, so that it meets the other hand's (see CUPPED).
   scoop: { thumb: [0.62, 0.12, -0.7, 0.1, 0.15], fingers: [[0.206, 0.3475, 0.261, -0.049], [0.248, 0.334, 0.251, 0.016], [0.256, 0.249, 0.187, 0.074], [0.252, 0.079, 0.059, 0.154]] },
   // Holds a sheet at its edge, leather or map: four fingers lie behind it, and the thumb presses it from the front.
-  pinch: { thumb: [0.598, -0.087, -3.001, 0.4, 0.385], fingers: [[0.13, 0.12, 0.04], [0.14, 0.1, 0.04], [0.15, 0.08, 0.08], [0.14, 0.12, 0.06]] },
+  pinch: { thumb: [0.688, 0.155, -2.688, 0.414, 0.724], fingers: [[0.161, 0.05, 0.05], [0.162, 0.049, 0.048], [0.156, 0.071, 0.05], [0.17, 0.05, 0.05]] },
   reach: { thumb: [0.05, 0.69, -1.1, 0.2, 0.1], fingers: [[0.15, 0.3, 0.2], [0.18, 0.32, 0.2], [0.22, 0.34, 0.2], [0.3, 0.36, 0.2]] },
 };
 
@@ -227,7 +227,7 @@ export default {
           arm.calm = fights || works ? 0 : arm.calm + dt;
           m.decompose(arm.to, arm.turn, one);
           if (hand === 1 && flat && !fights) { fit.decompose(arm.to, arm.turn, one); arm.to.x += lag.x * 0.6 + step * 0.004; arm.to.y += breath * 0.6 + lag.y * 0.6 - Math.abs(step) * 0.008 - hide; }
-          if (hand === 0 && !works) { arm.to.x += 0.05 * up; arm.to.y -= 0.06 * up; } // the knife leaves the map in view
+          if (hand === 0 && !works && up) { asideOf(rest, E); arm.to.lerp(E, up); } // the knife leaves the map in view
           if (hand === 0 && busy) {
             // The blade is drawn back, swings past you, and points ahead when it arrives. A hit at the wrong time throws it back.
             const { x: dx, y: dy, bounced } = p.attack, a = bounced && swinging > hit ? mix(-0.05, -0.95, smooth(0, 0.2, swinging - hit)) : mix(-1.2, 1.35, smooth(hit - 0.09, hit + 0.1, swinging)) + 0.2 * smooth(hit + 0.1, through, swinging), sin = Math.sin(a), cos = Math.cos(a), along = mix(-0.12, 0.15, (a + 1.15) / 2.5);

@@ -238,7 +238,7 @@ test('a sheet, blank or scored, low or raised, lies between thumb and fingers, t
     // Points on the skin of a hand, its fingers and its palm, each with its radius.
     const skin = (first) => hand.discs.filter((d, i) => d.bone >= first + 1 && d.bone < first + 17 && i % 3 === 0), left = skin(17), right = skin(0), sleeve = (bone) => ({ bones: hand.bones, discs: hand.discs.filter((one) => one.bone === bone) });
     const bends = (first) => a.setFromMatrixColumn(hand.bones[first], 2).angleTo(b.setFromMatrixColumn(hand.bones[first + 1], 2)) * 180 / Math.PI, top = new THREE.Vector3(0, 0.236, 0);
-    let through = 0, grip = [99, 99], over = 99, off = 0, leftBend = 0, rightBend = 0, share = 0, hidden = 0;
+    let through = -99, thumbUp = 0, shut = -9, clear = 99, grip = [99, 99], over = 99, off = 0, leftBend = 0, rightBend = 0, share = 0, hidden = 0;
     const measure = (cutting) => {
       if (!shared.sheet) return;
       unsheet.copy(shared.sheet).invert(); const near = [99, 99, 99, 99, 99];
@@ -247,10 +247,12 @@ test('a sheet, blank or scored, low or raised, lies between thumb and fingers, t
         if (insideHide(v.x, v.y) < 0.001) continue;
         v.z -= bend(v.x, v.y, shared.sheetLow);
         const finger = Math.floor((d.bone - 19) / 3), front = d.bone >= 19 && finger === 0; // the thumb is in front, all else behind
-        through = Math.max(through, (front ? -v.z : v.z) * 1000); if (d.bone >= 19) near[finger] = Math.min(near[finger], Math.abs(v.z) * 1000);
+        through = Math.max(through, (front ? -v.z : v.z) * 1000); if (front) thumbUp = Math.max(thumbUp, insideHide(v.x, v.y) * 1000); if (d.bone >= 19) near[finger] = Math.min(near[finger], Math.abs(v.z) * 1000);
       }
       grip = [Math.min(grip[0], near[0]), Math.min(grip[1], Math.max(...near.slice(1, 4)))];
       leftBend = Math.max(leftBend, bends(17));
+      // The knife stays clear of the sheet on one side of it, except where it cuts.
+      if (!shared.doing) for (const d of knife.discs) { v.copy(d.at).applyMatrix4(knife.bones[0]).applyMatrix4(unsheet); if (insideHide(v.x, v.y) > 0) clear = Math.min(clear, Math.abs(v.z - bend(v.x, v.y, shared.sheetLow)) * 1000); }
       if (!cutting) return;
       for (const d of right) { v.copy(d.at).applyMatrix4(hand.bones[d.bone]).applyMatrix4(unsheet); if (insideHide(v.x, v.y) > 0) over = Math.min(over, v.z * 1000); }
       const { share: k } = shared.doing; if (k > 0.03 && k < 1) { chart.tip(shared.chartLines, k, w); v.copy(top).applyMatrix4(knife.bones[0]).applyMatrix4(unsheet); off = Math.max(off, Math.hypot(v.x - w.x, v.y - w.y) * 1000); if (w.up === 0) hidden = Math.max(hidden, Math.abs(v.z) * 1000); }
@@ -265,6 +267,8 @@ test('a sheet, blank or scored, low or raised, lies between thumb and fingers, t
     work('score', score, 'land', { kind: 'leather', of: 'boar' }); work('engrave', engrave, notch, { kind: 'map', of: '' });
     state.player.speed = 5; run(1.2, () => { state.player.stride += 5 / 60; state.player.yaw += 0.03; measure(false); }); assert.ok(shared.sheet);
     const cover = covered({ bones: hand.bones, discs: hand.discs.filter((d) => d.bone === 17) }, shared.camera, 150), sleeveLeft = cover.grid.reduce((n, cell) => n + cell, 0) / cover.grid.length;
+    // All of the map is in the picture while you read it: the coast, every circle and every letter.
+    { const { camera } = shared, view = camera.projectionMatrix.clone().multiply(camera.matrixWorld.clone().invert()); for (const { points } of chart.lines([notch], null)) for (const [x, y] of points) { v.set(x, y, 0).applyMatrix4(shared.sheet).applyMatrix4(view); shut = Math.max(shut, Math.abs(v.x), Math.abs(v.y)); } }
     // Carried low, and on its way up and down, as a map and as leather.
     const middle = new THREE.Vector3(); let jump = 0, last = null;
     const watch = () => { measure(false); middle.setFromMatrixPosition(shared.sheet); if (last) jump = Math.max(jump, middle.distanceTo(last) * 1000); (last ??= new THREE.Vector3()).copy(middle); };
@@ -277,8 +281,9 @@ test('a sheet, blank or scored, low or raised, lies between thumb and fingers, t
     const covers = [...shade].filter((one) => one.split(',').every((k) => Math.abs(Number(k)) <= 25)).length / 51 ** 2;
     lows.push(`${wide.toFixed(1)}: up to ${((high + 1) * 50).toFixed(0)}% of the height, ${(covers * 100).toFixed(0)}% of the picture`);
     assert.ok(high < -0.08 && covers < 0.14, `${wide}: the low sheet reaches ${high.toFixed(2)} and covers ${covers.toFixed(2)}`);
-    lines.push(`${wide.toFixed(1)}: ${through.toFixed(1)} mm through the sheet, thumb ${grip[0].toFixed(1)} and fingers ${grip[1].toFixed(1)} mm from it, wrists ${leftBend.toFixed(0)}° and ${rightBend.toFixed(0)}°, right hand ${over.toFixed(0)} mm above it, knife ${off.toFixed(1)} mm beside and ${hidden.toFixed(1)} mm off the line, sleeves ${(sleeveLeft * 100).toFixed(1)}% and ${(share * 100).toFixed(1)}%`);
-    assert.ok(through < 3, `${wide}: a finger goes ${through.toFixed(1)} mm through the map`); assert.ok(Math.max(...grip) < 3, `${wide}: it isn't held: ${grip}`);
+    lines.push(`${wide.toFixed(1)}: ${through.toFixed(1)} mm through the sheet, the thumb ${thumbUp.toFixed(0)} mm onto it, lines up to ${shut.toFixed(2)} of the picture, thumb ${grip[0].toFixed(1)} and fingers ${grip[1].toFixed(1)} mm from it, wrists ${leftBend.toFixed(0)}° and ${rightBend.toFixed(0)}°, right hand ${over.toFixed(0)} mm above it, knife ${off.toFixed(1)} mm beside and ${hidden.toFixed(1)} mm off the line, sleeves ${(sleeveLeft * 100).toFixed(1)}% and ${(share * 100).toFixed(1)}%`);
+    assert.ok(through < 0.2, `${wide}: a finger goes ${through.toFixed(1)} mm through the map`); assert.ok(thumbUp < 24, `${wide}: the thumb covers ${thumbUp.toFixed(0)} mm of the map`); assert.ok(shut < 0.97, `${wide}: the map reaches ${shut.toFixed(2)} of the way to the edge of the picture`); assert.ok(Math.max(...grip) < 3, `${wide}: it isn't held: ${grip}`);
+    assert.ok(clear > 2, `${wide}: the knife comes within ${clear.toFixed(1)} mm of the sheet`);
     assert.ok(leftBend < 38 && rightBend < 35, `${wide}: wrists bend ${leftBend.toFixed(0)}° and ${rightBend.toFixed(0)}°`); assert.ok(over > 4, `${wide}: your right hand is ${over.toFixed(1)} mm above the map`);
     assert.ok(off < 14 && hidden < 6, `${wide}: the knife is ${off.toFixed(1)} mm from the line`); assert.ok(share < 0.07 && sleeveLeft < 0.07, `${wide}: sleeves cover ${share} and ${sleeveLeft}`);
   }

@@ -25,22 +25,25 @@ export default {
     // The grain of the leather is painted once and kept.
     const grain = document.createElement('canvas'); grain.width = WIDE; grain.height = TALL;
     { const g = /** @type {CanvasRenderingContext2D} */ (grain.getContext('2d')), random = rng(8);
-      g.fillStyle = 'rgb(128 0 255)'; g.fillRect(0, 0, WIDE, TALL);
-      for (let i = 0; i < 900; i++) { const big = random() < 0.12, k = Math.round(128 + random.bell() * (big ? 26 : 44)); g.globalAlpha = big ? 0.16 : 0.3; g.fillStyle = `rgb(${k} 0 255)`; g.beginPath(); g.ellipse(random() * WIDE, random() * TALL, (big ? 60 : 9) * (0.4 + random()), (big ? 40 : 4) * (0.4 + random()), random() * 6, 0, 7); g.fill(); } }
+      g.fillStyle = 'rgb(128 0 0)'; g.fillRect(0, 0, WIDE, TALL);
+      for (let i = 0; i < 900; i++) { const big = random() < 0.12, k = Math.round(128 + random.bell() * (big ? 26 : 44)); g.globalAlpha = big ? 0.16 : 0.3; g.fillStyle = `rgb(${k} 0 0)`; g.beginPath(); g.ellipse(random() * WIDE, random() * TALL, (big ? 60 : 9) * (0.4 + random()), (big ? 40 : 4) * (0.4 + random()), random() * 6, 0, 7); g.fill(); } }
+    // The lines are drawn apart from it, so a line that isn't cut yet leaves no trace in the leather: green is depth, blue the time of the cut.
+    const marks = document.createElement('canvas'); marks.width = WIDE; marks.height = TALL;
+    const cutter = /** @type {CanvasRenderingContext2D} */ (marks.getContext('2d'));
     let drawn = '', lines = [];
     const draw = (letters, fresh) => {
       const key = `${letters}/${fresh}`; if (key === drawn) return;
       drawn = key; lines = shared.chartLines = chart.lines(letters, fresh);
-      pen.globalAlpha = 1; pen.drawImage(grain, 0, 0); pen.lineCap = 'round'; pen.lineJoin = 'round';
-      for (const { points, wide, from, to } of lines) { // green is depth, blue the time of the cut
-        pen.lineWidth = wide / FULL.wide * WIDE;
+      const stroke = (points, colour, wide) => { cutter.strokeStyle = colour; cutter.lineWidth = wide; cutter.beginPath(); points.forEach(([x, y], i) => (i ? cutter.lineTo(px(x), py(y)) : cutter.moveTo(px(x), py(y)))); cutter.stroke(); };
+      cutter.globalCompositeOperation = 'source-over'; cutter.fillStyle = 'rgb(0 0 255)'; cutter.fillRect(0, 0, WIDE, TALL); cutter.lineCap = cutter.lineJoin = 'round';
+      // First the times, a little wider than the lines so that their soft edges have the right one. Where two lines cross, the earlier one counts.
+      for (const { points, wide, from, to } of lines.toReversed()) {
         const parts = to > from ? points.length - 1 : 1;
-        for (let k = 0; k < parts; k++) {
-          pen.strokeStyle = `rgb(110 255 ${Math.round((from + (to - from) * (k + 0.5) / parts) * 250)})`; pen.beginPath();
-          const part = parts > 1 ? points.slice(k, k + 2) : points;
-          part.forEach(([x, y], i) => (i ? pen.lineTo(px(x), py(y)) : pen.moveTo(px(x), py(y)))); pen.stroke();
-        }
+        for (let k = parts - 1; k >= 0; k--) stroke(parts > 1 ? points.slice(k, k + 2) : points, `rgb(0 0 ${Math.round((from + (to - from) * (k + 0.5) / parts) * 250)})`, wide / FULL.wide * WIDE + 5);
       }
+      cutter.globalCompositeOperation = 'lighten';
+      for (const { points, wide } of lines) stroke(points, 'rgb(0 255 0)', wide / FULL.wide * WIDE);
+      pen.globalCompositeOperation = 'source-over'; pen.drawImage(grain, 0, 0); pen.globalCompositeOperation = 'lighten'; pen.drawImage(marks, 0, 0);
       texture.needsUpdate = true;
     };
     draw(state.quest.letters, state.hands.left?.kind === 'leather' ? 'land' : null);

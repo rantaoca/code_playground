@@ -31,7 +31,6 @@ void main() {
   float inside = (texture(edge, at).r - 0.5) * 2.0 * reach;
   if (inside < 0.0) discard;
   vec3 t = texture(picture, at).rgb;
-  t.r = mix(0.5, t.r, 1.0 - t.g * (1.0 - step(t.b, done) * (1.0 - blank))); // a line that isn't cut yet doesn't show
   vec3 n = normalize(gl_FrontFacing ? facing : -facing);
   float light = smoothstep(0.0, 0.5, dot(n, normalize(sun)) * 0.5 + 0.5);
   if (!gl_FrontFacing) { // the hair side: dark, with short strokes
