@@ -47,8 +47,8 @@ export default {
         loaded.set(item.id, group);
         group.patches.push(patch);
         painter.addCopy(group, patch, {
-          ...result.at, reach: spec.reach, inner: result.at.inner ?? spec.inner ?? 0, bias: spec.bias ?? 0, tint: result.at.motion ?? [1, 1, 1],
-          kind: item.key.space ? 'inner' : spec.foam ? 'foam' : spec.sea ? 'water' : 'still',
+          ...result.at, reach: spec.reach, inner: result.at.inner ?? spec.inner ?? 0, bias: spec.bias ?? 0, tint: result.at.motion ?? result.at.flow?.way ?? [1, 1, 1], sway: result.at.flow?.speed ?? 0,
+          kind: item.key.space ? 'inner' : result.at.flow ? 'flow' : spec.foam ? 'foam' : spec.sea ? 'water' : 'still',
         });
       },
       drop(id) { const group = loaded.get(id); if (group) painter.removeGroup(group); loaded.delete(id); },

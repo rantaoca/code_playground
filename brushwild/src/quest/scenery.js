@@ -200,7 +200,7 @@ export default {
         rings.forEach((mesh, i) => { const t = smooth(0.8, 1, locks[i]); mesh.visible = last && t > 0; mesh.material.uniforms.shine.value = t * 0.9; mesh.material.uniforms.done.value = 1; });
 
         // Your hands and what lies here take on the light of the room.
-        if (p.room) { const { bright, colour } = lightOf(p.room), at = inside.local(p.x, p.z), k = clamp(bright(at.u, at.v, p.y + 1.1, 0, 0, 1) * 0.8 + 0.42), c = colour(k * 1.2), top = Math.max(...c); goal.fromArray(c).multiplyScalar((0.62 + 0.38 * k) / top); } else goal.fromArray(white);
+        if (p.room) { const { bright, colour } = lightOf(p.room), at = inside.local(p.x, p.z), k = clamp(bright(at.u, at.v, p.y + 1.1, 0, 0, 1) * 0.8 + 0.42), c = colour(k * 1.2), top = Math.max(...c); goal.fromArray(c).multiplyScalar((0.62 + 0.38 * k) / top); } else goal.fromArray(shared.air?.light ?? white);
         dim.lerp(goal, 1 - Math.exp(-3 * dt)); shared.dim = dim;
       },
       stop() { stopped = true; for (const run of undo) run(); for (const one of keep) { one.removeFromParent(); one.traverse((mesh) => { mesh.geometry?.dispose(); mesh.material?.uniforms.picture?.value.dispose(); mesh.material?.dispose(); }); } marks?.dispose(); bowls.dispose(); stands.dispose(); shared.placed = shared.dim = null; painter.look(false, [], true, null); painter.uniforms.hollow.value.w = 0; },

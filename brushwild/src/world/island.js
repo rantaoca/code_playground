@@ -2,10 +2,12 @@
 // Pure maths with no drawing, so the page (for walking), the workers (for painting) and the tests share it.
 import { clamp, mix, smooth } from '../lib/math.js';
 import { hash, noise, rng } from '../lib/random.js';
+import { makeZones } from './zones.js';
 
 export const PLANT_CELL = 16;
 
-export function makeIsland(seed, spec) {
+// zones: the files of its zones (see zones.js).
+export function makeIsland(seed, spec, specs = []) {
   const half = spec.size / 2;
   const coastNoise = noise(hash(seed, 1)), hillNoise = noise(hash(seed, 2)), fine = noise(hash(seed, 3)), patchNoise = noise(hash(seed, 4));
   const random = rng(hash(seed, 5));
@@ -50,12 +52,17 @@ export function makeIsland(seed, spec) {
   const knifeAt = place(5.2, side * 0.3);
   const pondAt = place(29, side * 9.5);
   const pond = { x: pondAt.x, z: pondAt.z, radius: 9.5, level: 0.95 };
-  // Distance from the pond's edge: negative inside. The edge wobbles.
-  const pondEdge = (x, z) => {
-    const dx = x - pond.x, dz = z - pond.z, d = Math.sqrt(dx * dx + dz * dz);
-    if (d > 40) return d - pond.radius;
-    return d - pond.radius * (1 + 0.2 * fine(x * 0.11 + 40, z * 0.11));
+  // All fresh water you can drink from: the pond near the start, and the pools of the zones.
+  const pools = [pond];
+  // Distance from a pool's edge: negative inside. The edge wobbles.
+  const edgeOf = (pool, x, z) => {
+    const dx = x - pool.x, dz = z - pool.z, d = Math.sqrt(dx * dx + dz * dz);
+    if (d > pool.radius + 30.5) return d - pool.radius;
+    return d - pool.radius * (1 + 0.2 * fine(x * 0.11 + 40, z * 0.11));
   };
+  // The nearest pool, and how far its edge is.
+  const poolAt = (x, z) => { let best = pond, least = edgeOf(pond, x, z); for (let i = 1; i < pools.length; i++) { const p = edgeOf(pools[i], x, z); if (p < least) { least = p; best = pools[i]; } } return best; };
+  const pondEdge = (x, z) => { let least = edgeOf(pond, x, z); for (let i = 1; i < pools.length; i++) least = Math.min(least, edgeOf(pools[i], x, z)); return least; };
 
   // The open strip between where you wake and the pond, so its water shows from there.
   const toPond = (x, z) => {
@@ -83,7 +90,10 @@ export function makeIsland(seed, spec) {
     return Math.sqrt(best);
   };
 
-  const height = (x, z) => {
+  const zones = makeZones({ seed, half, start, out, right, side, place, yaw: Math.atan2(out.x, out.z), coast, inland, temple, pathGap, fine, patchNoise, hillNoise }, specs);
+
+  // The land before any pool is dug into it.
+  const rough = (x, z) => {
     const d = inland(x, z);
     if (d < -60) return -5;
     // Beach: under water, then a wet slope, then a low dune.
@@ -99,16 +109,24 @@ export function makeIsland(seed, spec) {
       const wall = edge < 2 ? Math.min(y, -0.6 + 0.5 * fine(x * 0.4, z * 0.4)) : mix(-0.4, top, smooth(4, 10, edge)) + 0.5 * fine(x * 0.25, z * 0.25);
       y = mix(y, d < 46 ? mix(wall, top, smooth(12, 40, d)) : mix(top, y, smooth(46, 80, d)), c);
     }
+    y = zones.height(x, z, y);
     const r = Math.sqrt(x * x + z * z);
-    if (r < 90) y = mix(temple.base, y, smooth(temple.foot + 8, 88, r));
-    // Keep the view from the beach to the pond open, and the pond in a hollow.
-    const p = pondEdge(x, z);
-    if (p < 26) {
-      y = mix(pond.level + 0.32 + 0.02 * Math.max(0, p), y, smooth(2, 26, p));
-      if (p < 2) y = mix(pond.level - 1.1, y, smooth(-5, 2, p));
+    return r < 90 ? mix(temple.base, y, smooth(temple.foot + 8, 88, r)) : y;
+  };
+  for (const { data, place: spotOf } of zones.list) for (const { ahead, across, radius, level } of data.pools ?? []) { const at = spotOf(ahead, across); pools.push({ ...at, radius, level: level ?? rough(at.x, at.z) - 0.3 }); }
+  const height = (x, z) => {
+    let y = rough(x, z);
+    // Every pool lies in a hollow. For the pond near the start that keeps the view from the beach open.
+    for (let i = 0; i < pools.length; i++) {
+      const { level } = pools[i], p = edgeOf(pools[i], x, z);
+      if (p >= 26) continue;
+      y = mix(level + 0.32 + 0.02 * Math.max(0, p), y, smooth(2, 26, p));
+      if (p < 2) y = mix(level - 1.1, y, smooth(-5, 2, p));
     }
     return y;
   };
+  // How high the water stands here, -100 where there is none.
+  const waterAt = (x, z) => (inland(x, z) < 6 ? 0 : pondEdge(x, z) < 1 ? poolAt(x, z).level : zones.water(x, z));
 
   // Where feet stand: the ground, or the temple's steps.
   const floor = (x, z) => Math.max(height(x, z), temple.top(x, z));
@@ -121,8 +139,8 @@ export function makeIsland(seed, spec) {
   };
 
   return {
-    seed, spec, half, start, out, right, side, sun, pond, temple, path, place, spot,
-    coast, inland, height, floor, normal, pondEdge, toPond, pathGap, cliffAt, patchNoise, fine,
+    seed, spec, half, start, out, right, side, sun, pond, pools, zones, temple, path, place, spot,
+    coast, inland, height, floor, normal, pondEdge, poolAt, waterAt, toPond, pathGap, cliffAt, patchNoise, fine,
     yaw: Math.atan2(out.x, out.z), // looking inland from the start
     knife: { ...knifeAt, y: height(knifeAt.x, knifeAt.z), yaw: Math.atan2(-out.z, out.x) + 0.3 },
   };

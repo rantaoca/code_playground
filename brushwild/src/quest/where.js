@@ -6,7 +6,7 @@ const NEAR = 14;
 export function whereIs({ island, totems = [] }, { x, z, room = null }) {
   if (room) return 'It lies in the temple.';
   const { u, v } = island.temple.local(x, z), { foot } = island.temple, beach = island.inland(x, z);
-  const marks = [['the pond', island.pondEdge(x, z)], ['the temple', span(Math.max(0, Math.abs(u) - foot), Math.max(0, Math.abs(v) - foot))], [totems.length > 1 ? 'a totem' : 'the totem', Math.min(...totems.map((one) => span(one.x - x, one.z - z)))]];
+  const marks = [[island.pools?.length > 1 ? 'a pond' : 'the pond', island.pondEdge(x, z)], ['the temple', span(Math.max(0, Math.abs(u) - foot), Math.max(0, Math.abs(v) - foot))], [totems.length > 1 ? 'a totem' : 'the totem', Math.min(...totems.map((one) => span(one.x - x, one.z - z)))]];
   const [name, far] = marks.sort((a, b) => a[1] - b[1])[0];
   if (far < NEAR) return `It lies near ${name}.`;
   if (beach < 0) return 'It floats near the beach.';

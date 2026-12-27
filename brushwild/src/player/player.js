@@ -91,7 +91,7 @@ export default {
         camera.rotation.set(p.pitch - lockPitch * back + (1 - up) * 0.28 - kneel * (0.42 + p.pitch * 0.8) + jx, p.yaw - lockYaw * back + jy, (1 - up) * 0.12 + down * 0.5 + jy * 1.4 + floored * 0.12, 'YXZ');
         camera.updateMatrixWorld(); // for all that follows your eyes. Without it, your hands are one picture behind.
         // The mist out at sea.
-        const { mistReach } = core.tuning.sky, look = shared.painter?.uniforms;
+        const { mistReach } = shared.air ?? core.tuning.sky, look = shared.painter?.uniforms;
         if (look) look.mistReach.value = mix(mistReach * (shared.quality?.now.far ? 1 : 0.8), 5, Math.sqrt(p.veil));
         shared.veil = p.veil;
       },

@@ -9,10 +9,12 @@ import { totemsOf } from './totem.js';
 
 // quest is data/quest.json: how many floors the temple has, and the word on the totems.
 export function makeScene(seed, spec, zones, quest = { floors: [], word: '' }) {
-  const island = makeIsland(seed, spec), inside = makeInside(island.temple, quest.floors), totems = totemsOf(island, zones, quest.word);
-  const zone = zones[0]; // One zone for now. With more, pick by position here.
-  const palette = Object.fromEntries(Object.entries(zone.palette).map(([name, text]) => [name, hex(text)]));
-  const rules = zone.plants.map((rule) => ({ ...rule, id: hashText(rule.kind + (rule.name ?? '')) }));
+  const island = makeIsland(seed, spec, zones), inside = makeInside(island.temple, quest.floors), totems = totemsOf(island, zones, quest.word);
+  const areas = island.zones, { several } = areas;
+  // A zone's file only names the colours that differ from the first zone's.
+  const palettes = zones.map((zone) => Object.fromEntries(Object.entries({ ...zones[0].palette, ...zone.palette }).map(([name, text]) => [name, hex(text)]))), palette = palettes[0];
+  const paletteAt = several ? (x, z) => palettes[areas.pick(x, z)] : () => palette;
+  const rules = areas.list.flatMap(({ k, id, data }) => data.plants.map((rule) => ({ ...rule, zone: k, id: hashText((k ? id : '') + rule.kind + (rule.name ?? '')) })));
   const { start, out, right, side, sun, temple } = island;
 
   // The view from where you wake to the pond and the temple stays free of tall plants.
@@ -26,6 +28,7 @@ export function makeScene(seed, spec, zones, quest = { floors: [], word: '' }) {
     const d = island.inland(x, z);
     if (d < rule.inland[0] || d > rule.inland[1]) return 0;
     let chance = rule.chance;
+    if (several && !(chance *= areas.weigh(x, z)[rule.zone])) return 0;
     if (rule.clump) chance *= smooth(-0.15, 0.4, island.patchNoise(x / rule.clump + rule.id % 97, z / rule.clump));
     if (rule.pond) {
       const p = island.pondEdge(x, z);
@@ -47,7 +50,7 @@ export function makeScene(seed, spec, zones, quest = { floors: [], word: '' }) {
     const light = (r(3) - 0.5) * 2 * (rule.vary ?? 0.08), warm = (r(4) - 0.5) * (rule.vary ?? 0.08);
     return {
       kind: rule.kind, variant: given.variant ?? hash(h, 5) % (rule.variants ?? 1), rule,
-      x, z, y: (rule.floats ? island.pond.level : island.height(x, z)) - (rule.sink ?? 0) * size, yaw: given.yaw ?? r(2) * Math.PI * 2, size,
+      x, z, y: (rule.floats ? island.poolAt(x, z).level : island.height(x, z)) - (rule.sink ?? 0) * size, yaw: given.yaw ?? r(2) * Math.PI * 2, size,
       tint: [1 + light + warm, 1 + light, 1 + light - warm],
     };
   };
@@ -60,11 +63,11 @@ export function makeScene(seed, spec, zones, quest = { floors: [], word: '' }) {
     return spot;
   };
   const grows = (rule, { h, x, z }) => { const chance = allowed(rule, x, z); return chance > 0 && (hash(h, 9) & 0xffff) / 0xffff < chance; };
-  // The ones the zone's file puts at a fixed place, seen from where you wake.
-  const placed = (zone.placed ?? []).map((piece, n) => {
-    const at = island.place(piece.ahead, piece.across * side), rule = rules.find((r) => r.kind === piece.kind);
-    return { ...make(rule, hash(seed, 77, n), at.x, at.z, { ...piece, yaw: piece.yaw === undefined ? undefined : island.yaw + piece.yaw * side }), ...(piece.bears === undefined ? {} : { bears: piece.bears }) };
-  });
+  // The ones a zone's file puts at a fixed place.
+  const placed = areas.list.flatMap(({ k, data, place, yaw }) => (data.placed ?? []).map((piece, n) => {
+    const at = place(piece.ahead, piece.across), rule = rules.find((r) => r.zone === k && r.kind === piece.kind);
+    return { ...make(rule, hash(seed, 77, n + k * 1000), at.x, at.z, { ...piece, yaw: piece.yaw === undefined ? undefined : yaw + piece.yaw * side }), ...(piece.bears === undefined ? {} : { bears: piece.bears }) };
+  }));
 
   const cells = new Map();
   const plantsIn = (cx, cz) => {
@@ -73,7 +76,9 @@ export function makeScene(seed, spec, zones, quest = { floors: [], word: '' }) {
     if (known) return known;
     /** @type {any[] & { solid?: any[] }} */ const list = [];
     const x0 = cx * PLANT_CELL, z0 = cz * PLANT_CELL, x1 = x0 + PLANT_CELL, z1 = z0 + PLANT_CELL;
+    const here = areas.list.map(({ k }) => areas.touches(k, x0, z0, PLANT_CELL));
     for (const rule of rules) {
+      if (!here[rule.zone]) continue;
       const s = rule.spacing;
       for (let i = Math.floor(x0 / s) - 1; i <= x1 / s; i++) for (let j = Math.floor(z0 / s) - 1; j <= z1 / s; j++) {
         const { h, x, z } = spotOf(rule, i, j);
@@ -104,7 +109,7 @@ export function makeScene(seed, spec, zones, quest = { floors: [], word: '' }) {
     for (const rule of rules) {
       if (!foods[rule.food]) continue;
       const s = rule.spacing, edge = Math.ceil(island.half * 1.2 / s);
-      for (let i = -edge; i <= edge; i++) for (let j = -edge; j <= edge; j++) if (grows(rule, spotOf(rule, i, j))) bear(make(rule, spot.h, spot.x, spot.z), rule.food, `${rule.kind}/${i},${j}`, spot.h);
+      for (let i = -edge; i <= edge; i++) for (let j = -edge; j <= edge; j++) if (grows(rule, spotOf(rule, i, j))) bear(make(rule, spot.h, spot.x, spot.z), rule.food, `${rule.zone ? `${areas.list[rule.zone].id} ` : ''}${rule.kind}/${i},${j}`, spot.h);
       placed.forEach((plant, n) => { if (plant.rule === rule) bear(plant, rule.food, `${rule.kind}/placed ${n}`, hash(seed, 78, n)); });
     }
     return bearing;
@@ -150,5 +155,5 @@ export function makeScene(seed, spec, zones, quest = { floors: [], word: '' }) {
     return clamp(dark);
   };
 
-  return { island, inside, totems, zone, palette, plantsIn, foodPlants, near, solids, shade };
+  return { island, inside, totems, palette, palettes, paletteAt, plantsIn, foodPlants, near, solids, shade };
 }

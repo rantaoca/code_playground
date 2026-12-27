@@ -4,12 +4,13 @@ import { clamp, mix, mixColour, smooth } from '../lib/math.js';
 
 // Spreads n points evenly over a square cell. Any first part of the list is spread evenly too,
 // so leaving out the last strokes thins a layer without leaving holes.
-function spread(brush, cell, n, visit) {
+export function spread(brush, cell, n, visit) {
   const a = brush.random(), b = brush.random();
   for (let i = 0; i < n; i++) visit(((a + i * 0.7548776662466927) % 1) * cell, ((b + i * 0.5698402909980532) % 1) * cell, i);
 }
 
-const cellKeys = (cell, limit) => (x, z, radius) => {
+// Which cells of a layer there are within a distance. limit(x, z, half) says whether a cell is needed at all.
+export const cellKeys = (cell, limit) => (x, z, radius) => {
   const keys = [], reach = radius + cell * 0.71;
   for (let i = Math.floor((x - reach) / cell); i <= (x + reach) / cell; i++) for (let j = Math.floor((z - reach) / cell); j <= (z + reach) / cell; j++) {
     const cx = (i + 0.5) * cell, cz = (j + 0.5) * cell;
@@ -18,9 +19,11 @@ const cellKeys = (cell, limit) => (x, z, radius) => {
   return keys;
 };
 
+const PLAIN = {}; // a zone's file may say "cover": { "grass": 0 to 1, how much of its grass grows, "rock": 0 to 1, how much of it is bare rock }
+
 export function landSource(scene, tiers) {
-  const { island, palette: c, shade } = scene;
-  const { temple } = island;
+  const { island, paletteAt, shade } = scene;
+  const { temple, zones } = island;
   return {
     name: 'land',
     tiers: tiers.map((t) => ({ ...t, keys: cellKeys(t.cell, (x, z, r) => island.inland(x, z) > -r - 6 && Math.hypot(x, z) > temple.wide * 0.6 - r) })),
@@ -30,6 +33,7 @@ export function landSource(scene, tiers) {
       spread(brush, cell, Math.round(cover * cell * cell / (size * width)), (px, pz) => {
         const x = i * cell + px, z = j * cell + pz, d = island.inland(x, z);
         if (d < -4.5) return;
+        const zone = zones.list[zones.pick(x, z)], c = paletteAt(x, z), { grass: grows = 1, rock: stony = 0 } = zone.data.cover ?? PLAIN;
         const at = temple.local(x, z), wall = Math.max(Math.abs(at.u), Math.abs(at.v));
         if (wall < temple.wide - size * 0.3) return;
         const y = island.height(x, z), n = island.normal(x, z, Math.max(0.35, size * 0.25), normal), slope = 1 - n.y;
@@ -42,8 +46,8 @@ export function landSource(scene, tiers) {
         const paved = 1 - smooth(-3, 3.5, wall - temple.foot + fine * 2);
         const near = wall < temple.foot + 12 ? temple.local(x, z) : null, step = near ? (1 - smooth(2, 2.8, Math.abs(near.u) + fine * 0.6)) * (1 - smooth(temple.porch.out + 4, temple.porch.out + 7, near.v + fine)) * smooth(temple.porch.out - 2, temple.porch.out - 1, near.v) : 0; // bare ground before the door
         const path = Math.max(d > 7 ? (1 - smooth(1.05, 1.9, gap + fine * 0.55)) : 0, paved, step);
-        const grass = smooth(19, 30, d + fine * 6 + broad * 5) * (1 - path) * smooth(0.1, 1.1, p + fine * 0.5);
-        const rocky = Math.max(smooth(0.22, 0.4, slope), cliff * (1 - smooth(9, 15, d + fine * 3)));
+        const grass = smooth(19, 30, d + fine * 6 + broad * 5) * (1 - path) * smooth(0.1, 1.1, p + fine * 0.5) * grows;
+        const rocky = Math.max(smooth(0.22, 0.4, slope), cliff * (1 - smooth(9, 15, d + fine * 3)), stony * (1 - path));
 
         // Strokes on slopes and beaches run level, along the contour.
         let dx = -n.z, dz = n.x;
@@ -158,21 +162,22 @@ export function foamSource(scene, { cell, reach }) {
   };
 }
 
-// The pond: a pale reflection of the sky, dark under the far bank.
+// The ponds: a pale reflection of the sky, dark under the far bank.
 export function pondSource(scene, tiers) {
-  const { island, palette: c } = scene, { pond } = island;
-  const key = { key: '0', i: 0, j: 0, x: pond.x, z: pond.z };
+  const { island, paletteAt } = scene, { pools } = island;
+  const keys = pools.map((pool, i) => ({ key: `${i}`, i, j: 0, x: pool.x, z: pool.z }));
   return {
     name: 'pond',
-    tiers: tiers.map((t) => ({ ...t, water: true, keys: (x, z, radius) => (Math.hypot(x - pond.x, z - pond.z) < radius + pond.radius ? [key] : []) })),
-    paint(brush, tier) {
+    tiers: tiers.map((t) => ({ ...t, water: true, keys: (x, z, radius) => keys.filter((key) => Math.hypot(x - key.x, z - key.z) < radius + pools[key.i].radius) })),
+    paint(brush, tier, { i }) {
+      const pond = pools[i], c = paletteAt(pond.x, pond.z), last = i ? (x, z) => island.poolAt(x, z) === pond : () => true;
       const { stroke: size, cover } = tiers[tier], width = size * 0.2, random = brush.random, span = pond.radius * 2.6;
       // Strokes lie across the view from the beach, so the reflections read as level water.
       const { right, out } = island;
       spread(brush, span, Math.round(cover * span * span / (size * width)), (px, pz) => {
         const across = px - span / 2, away = pz - span / 2;
         const x = pond.x + right.x * across - out.x * away, z = pond.z + right.z * across - out.z * away, p = island.pondEdge(x, z);
-        if (p > -0.05 - size * 0.1) return;
+        if (p > -0.05 - size * 0.1 || !last(x, z)) return;
         const rim = 1 - smooth(0, 3.2, -p), far = smooth(-0.2, 0.75, away / pond.radius);
         const ripple = island.fine(x * 0.3, z * 0.9);
         let tone = mixColour(c.pondSky, c.pond, clamp(0.45 + ripple * 0.9));

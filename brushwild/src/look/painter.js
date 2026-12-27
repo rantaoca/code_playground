@@ -8,7 +8,7 @@ import { dyno, SplatGenerator } from '@sparkjsdev/spark';
 
 const PAGE = 1024, WIDTH = 2048, BLOCK = 64, COPY_FLOATS = 16;
 const AGAIN = Math.cos(4 * Math.PI / 180); // choose again after turning this far, about half of what is chosen beyond the edges
-const KIND = { still: 0, plant: 1, water: 2, foam: 3, solid: 4, inner: 5 };
+const KIND = { still: 0, plant: 1, water: 2, foam: 3, solid: 4, inner: 5, flow: 6 };
 
 export class Painter {
   constructor(renderer, { capacity, drawn, copies }) {

@@ -3,9 +3,9 @@
 // the picture is drawn into part of a fixed buffer and stretched over the canvas.
 import * as THREE from 'three';
 import { SparkRenderer } from '@sparkjsdev/spark';
-import { hex } from '../lib/math.js';
 import { countGraphics } from '../memory.js';
 import { noise } from '../lib/random.js';
+import { makeAir } from './air.js';
 import { Ink } from './figures.js';
 import { Painter } from './painter.js';
 
@@ -85,11 +85,11 @@ export default {
     shared.page = paperScene; // what lies on the paper is drawn with it, in one go
 
     const readColours = () => {
-      const { sky: s } = core.tuning, set = (c, text) => { const [r, g, b] = hex(text); c.setRGB(r, g, b); };
-      set(mist, s.mist); set(sky.material.uniforms.warm.value, s.warm); set(sky.material.uniforms.zenith.value, s.zenith); set(sky.material.uniforms.middle.value, s.middle);
-      set(painter.uniforms.mistColour.value, s.mist);
-      painter.uniforms.mistReach.value = s.mistReach;
+      const { mist: m, warm, zenith, middle } = air.air, { uniforms } = sky.material;
+      mist.fromArray(m); painter.uniforms.mistColour.value.fromArray(m);
+      uniforms.warm.value.fromArray(warm); uniforms.zenith.value.fromArray(zenith); uniforms.middle.value.fromArray(middle);
     };
+    const air = makeAir(core); shared.air = air.air; // player.js sets how far you see, since it also makes the mist at sea
     readColours();
 
     // If an edited shader doesn't compile, go back to the one that did.
@@ -126,7 +126,7 @@ export default {
     return {
       resize,
       file(path, value) {
-        if (path === 'tuning.json') readColours();
+        if (path === 'tuning.json') air.read();
         else if (path.startsWith(SHADERS)) { trying = path; setShader(path, value); }
       },
       stop() {
@@ -136,6 +136,7 @@ export default {
       },
       frame(dt) {
         const { state } = core, { quality } = shared, u = painter.uniforms;
+        if (air.frame(dt, shared.scene, state.player)) readColours();
         const wide = camera.aspect;
         // Upright phones see more up and down, wide screens more to the sides.
         const view = (wide < 1 ? 70 : 60 - Math.max(0, wide - 1.6) * 4) * state.settings.view;

@@ -5,7 +5,8 @@ import { Core, newState } from './core.js';
 import { countMemory } from './memory.js';
 import { Quality } from './quality.js';
 import { makeSaves } from './save.js';
-import { makeSupply } from './world/supply.js';
+import { makeSupply, zonesOf } from './world/supply.js';
+import { loadCode } from './world/zones.js';
 
 const modules = import('./modules.js');
 modules.catch(() => {}); // begin() waits for it and reports what goes wrong
@@ -37,6 +38,7 @@ async function begin() {
     const zone = files[`data/zones/${name}.json`] = await load(`data/zones/${name}.json`), kinds = new Set((zone.animals ?? []).map(({ kind }) => `data/animals/${kind}.json`));
     await Promise.all([...kinds].map(async (path) => { files[path] = await load(path); }));
   }));
+  await loadCode(zonesOf(files));
 
   // The local dev server can hand over the place you were in before the page reloaded.
   const kept = /** @type {any} */ (globalThis).brushwildPlace, saves = makeSaves(store), seed = query.get('seed') ?? saves.seed ?? store.get('seed') ?? String(Math.floor(Math.random() * 1e6));

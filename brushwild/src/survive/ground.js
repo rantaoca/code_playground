@@ -2,13 +2,12 @@
 // a rock or the temple, and on top of water. It never moves from there. No browser in here, so the tests can drop things
 // all over the island.
 import { span } from '../lib/math.js';
-import { waterAt } from '../player/walk.js';
 
 const FAR = [0.85, 0.62, 0.45], WAYS = [0, 0.4, -0.4, 0.85, -0.85, 1.35, -1.35, 2, -2, Math.PI], EVEN = 0.14, GAP = 0.34, SWIM = 40;
 
 // The height something lies at: on the ground, on the temple's steps, or afloat.
 export function lieAt(island, x, z) {
-  const floor = island.floor(x, z), water = waterAt(island, x, z);
+  const floor = island.floor(x, z), water = island.waterAt(x, z);
   return { y: Math.max(floor, water), wet: water > floor + 0.02 };
 }
 

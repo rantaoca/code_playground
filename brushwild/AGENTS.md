@@ -33,7 +33,30 @@ A first-person island survival game, painted with Gaussian splats. `PLAN.md` hol
 - **The ground lies a little deeper than it looks.** A splat has one depth, that of its middle, so wide strokes of ground would cover feet. The shader pushes land away from you along the line of sight and enlarges it to match, which looks the same.
 - **The temple's rooms and its porch are solid** (`src/world/stones.js`, made by the workers): splats have no sharp edge and one depth each, so wide strokes faded at corners, flickered on carvings and stuck out of the door. The painting is in `stone.glsl`: blocks, brush marks, joints and moss, in the light of each corner, with ink along the edges (`line.glsl`). `src/world/chamber.js` still paints what is loose with splats. No two surfaces may lie in the same place, which `tests/inside.test.mjs` checks.
 - **On the threshold nothing from outside is drawn behind you.** `shots --only doorway` walks through the door in small steps and compares neighbouring pictures.
+- **Zones lie over each other with soft, winding borders** (`src/world/zones.js`). Each stroke and plant picks one zone by its place, so both mix at a border. The ground's height, the air, mud and thirst are blended. With one zone all of it is skipped, and nothing about that zone's island changes when another is added elsewhere.
 - **`.spz` models can be plants:** use a path such as `models/tree.spz` as the `kind` in `data/zones/`.
+
+## How to add a zone
+
+A zone is one data file, plus one module if data can't say it. `tests/made/marsh.json` and `marsh.js` are a small complete example that uses everything below. The tests build an island with it, the game doesn't.
+
+1. **Name it** in `data/zones.json`. The first zone runs all round the island and shows wherever no other one lies. Later ones lie on top of earlier ones.
+2. **Write `data/zones/<id>.json`:**
+   - `name`, and `place`: `{ "around": radians along the coast from where you wake, away from the pond, "wide": radians, "inland": metres from the water where it begins, "soft": metres, half the width of its border }`. It ends 16 m before the temple.
+   - `palette`: only the colours that differ from the shore's. Where no grass grows, `sand` shows inland too, so give it the colour of your ground.
+   - `cover`: `{ "grass": 0 to 1, "rock": 0 to 1 }`, how much of the grass grows and how much ground is bare rock.
+   - `air`: any of `mist`, `warm`, `middle`, `zenith` (colours), `mistReach` (metres) and `light` (three factors for hands, things and animals). It changes slowly at the border.
+   - `slow` and `thirst`: factors for walking and for the water bar, 1 is as usual.
+   - `pools`: `[{ ahead, across, radius }]`, round water to drink from. `level` is optional.
+   - `plants`: rules like the shore's. A kind may be one of the shore's, one of your own (step 3) or a `.spz` file. `placed` puts single plants at fixed spots. `food` names what a plant bears.
+   - `totem`: `{ around, inland, gate }`, with `gate` `"arch"`, `"own"` (step 3) or nothing. Each totem gets the next letter of the word in `data/quest.json`, so there can be four.
+   - `animals`: `[{ kind, ahead, across, roam }]`.
+   - `ahead` and `across` are metres from the middle of the zone, towards the temple and away from the pond. Only the first zone counts from where you wake.
+3. **For its own shapes, add `"code": true` and `src/world/zones/<id>.js`.** The top of `src/world/zones.js` lists its four parts: `ground` (height, streams, mud), `plants`, `paint` (anything else that is painted, and strokes that travel, as in a waterfall or steam) and `gate` (what stands around the totem). It runs in the workers too, so it may not import three.js. Everything random comes from the seed and the place: use `land.fine()`, `land.patchNoise()` and `brush.random`.
+4. **Reload the page once.** After that, all of it can be edited live.
+5. **Check it:** `run.mjs test`, then `shots --only island`, `bot --only quest` and `perf`. Splats count for the busiest view, so look at the row "most splats". A plant that is seen from everywhere (`reach` 1e4) costs the most: give it a coarse layer of 5 to 40 strokes and put the rest in layers with a short `reach`.
+
+A new sound of nature, or weather, is not part of a zone yet.
 
 ## Animals
 

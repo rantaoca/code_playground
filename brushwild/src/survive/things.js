@@ -86,7 +86,7 @@ export default {
       }
       for (const { targets } of learned) targets?.(offer);
       // In the pond and around it you can always drink, unless you look at something else you could touch, or at the open map.
-      if (!p.room && !shared.raised && !(best && looksAt(best)) && island.pondEdge(p.x, p.z) < drink.near) best = { what: 'water', ...island.pond };
+      if (!p.room && !shared.raised && !(best && looksAt(best)) && island.pondEdge(p.x, p.z) < drink.near) best = { what: 'water', ...island.poolAt(p.x, p.z) };
       return best;
     };
 
@@ -177,7 +177,7 @@ export default {
         did('picked', { thing: hands.left, from: 'palm' }); core.emit('changed');
       },
       drink(now, dt) {
-        const { cups, sips, water, edge } = rules().drink, { pond } = island;
+        const { cups, sips, water, edge } = rules().drink, pond = island.poolAt(p.x, p.z);
         if (now.t < 0.95 && island.pondEdge(p.x, p.z) > edge - 0.5) approach(pond.x, pond.z, 99, dt); // looks at the water
         const n = now.step, next = n % 2 ? sips[n >> 1] : cups[n >> 1];
         if (next === undefined || now.t < next) return;
@@ -225,7 +225,7 @@ export default {
       // How fast you can walk right now, as a share.
       get slow() { return shared.doing ? shared.doing.slow ?? rules().slow[shared.doing.what] : 1; },
       step(dt) {
-        if (p.health > 0) thirst(p, dt, Boolean(shared.foe), rules().thirst);
+        if (p.health > 0) thirst(p, dt * (p.room ? 1 : island.zones.thirst(p.x, p.z)), Boolean(shared.foe), rules().thirst);
         const now = shared.doing;
         if (now) {
           now.t += dt;

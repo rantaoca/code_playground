@@ -7,7 +7,7 @@ import { hex, mix, mixColour } from '../lib/math.js';
 import { trunkOf } from './palm.js';
 
 const UP = [0, 1, 0];
-const C = Object.fromEntries(Object.entries({
+export const C = Object.fromEntries(Object.entries({
   leafSun: '#d3d878', leaf: '#93b356', leafMid: '#6a9652', leafDeep: '#3f7459', leafCool: '#3d6a72', leafShade: '#405f7c',
   bark: '#b59a84', barkSun: '#dcc6a8', barkShade: '#7d6f7d', husk: '#8a7358',
   rock: '#b1a69f', rockSun: '#e9dfcf', rockShade: '#7a778f', rockDeep: '#5f6080', moss: '#8fa566',
@@ -23,7 +23,7 @@ const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a
 const unit = (a) => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 
 // The crown of a palm: fronds that rise, arch over and hang down, with leaflets on both sides.
-function fronds(random, { far, mid, near }, crown, { count, short, full }) {
+export function fronds(random, { far, mid, near }, crown, { count, short, full }) {
   for (let i = 0; i < count; i++) {
     const young = i % 3 === 0, a = i / count * 6.283 * 1.618 * 3 + random() * 0.35, dir = [Math.cos(a), Math.sin(a)];
     const long = (young ? short : full) * (0.88 + 0.26 * random()), rise = young ? 0.95 + 0.25 * random() : 0.42 + 0.3 * random(), fall = young ? 0.85 : 0.95 + 0.4 * random();
@@ -52,7 +52,7 @@ function fronds(random, { far, mid, near }, crown, { count, short, full }) {
 
 // A trunk you stand right in front of: strokes that lie on it all around, so its sides are sharp. It takes over from the long,
 // wide strokes of the same piece, which are a layer of their own and go as you come near.
-function bark(brush, random, at, radius, from, to, rings, per, up = false) {
+export function bark(brush, random, at, radius, from, to, rings, per, up = false) {
   for (let i = 0; i < rings; i++) {
     const t = mix(from, to, (i + 0.5) / rings), m = at(t), high = (at(to)[1] - at(from)[1]) / rings, r = radius(t), turn = random() * 6.283;
     for (let k = 0; k < per; k++) {
@@ -110,7 +110,7 @@ function lowpalm(random, layer, variant) {
 }
 
 // Leaves on a rounded clump: dark and cool below, bright on top.
-function clump(brush, random, cx, cy, cz, rx, ry, count, size, options = {}) {
+export function clump(brush, random, cx, cy, cz, rx, ry, count, size, options = {}) {
   const { dark = C.leafCool, body = C.leafMid, sun = C.leafSun, shell = 0.8, long = 1.7, alpha = 1.25 } = options;
   for (let i = 0; i < count; i++) {
     const y = 1 - 1.75 * ((i + 0.5) / count) , r = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.39996 + random();
@@ -228,7 +228,7 @@ function log(random, layer, variant) {
 }
 
 // Upright blades fanning out from one spot. Tips are lighter than the foot.
-function blades(brush, random, count, tall, wide, fan, foot, tip, spread = 0.12) {
+export function blades(brush, random, count, tall, wide, fan, foot, tip, spread = 0.12) {
   for (let i = 0; i < count; i++) {
     const a = i * 2.39996 + random(), out = fan * (0.35 + 0.65 * random()), h = tall * (0.7 + 0.45 * random());
     const x = Math.cos(a) * spread * random(), z = Math.sin(a) * spread * random();

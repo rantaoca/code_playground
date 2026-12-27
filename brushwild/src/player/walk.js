@@ -17,9 +17,6 @@ export const SWAY = 2.05;
 const walked = (p, dt) => { p.pace = (p.pace ?? 0) + (Math.min(6, p.speed) - (p.pace ?? 0)) * (1 - Math.exp(-7 * dt)); p.stride += p.pace * dt; };
 export const gait = (p, blend = 1) => { const pace = p.pace ?? 0; return { much: smooth(0, 4, pace), phase: (p.stride - pace * STEP * (1 - blend)) * SWAY }; };
 
-// How high the water stands here, -100 where there is none.
-export const waterAt = (island, x, z) => (island.inland(x, z) < 6 ? 0 : island.pondEdge(x, z) < 1 ? island.pond.level : -100);
-
 export function makeWalker(scene, tuning) {
   const { island, inside } = scene;
 
@@ -69,7 +66,7 @@ export function makeWalker(scene, tuning) {
         used = true;
       }
 
-      const swims = p.depth > tuning().body.swimDepth, slow = mix(1, wade, smooth(0.25, 1, p.depth)), top = swims ? swim : run * slow;
+      const swims = p.depth > tuning().body.swimDepth, slow = mix(1, wade, smooth(0.25, 1, p.depth)) * (p.room ? 1 : island.zones.slow(p.x, p.z)), top = swims ? swim : run * slow;
       const go = toWorld(wish.x, wish.z);
       const hold = 1 - Math.exp(-grip * dt);
       p.vx += (go.x * top - p.vx) * hold; p.vz += (go.z * top - p.vz) * hold;
@@ -99,7 +96,7 @@ export function makeWalker(scene, tuning) {
       }
       p.speed = span(p.x - x0, p.z - z0) / dt;
 
-      const floor = island.floor(p.x, p.z), water = waterAt(island, p.x, p.z), { swimDepth } = tuning().body;
+      const floor = island.floor(p.x, p.z), water = island.waterAt(p.x, p.z), { swimDepth } = tuning().body;
       p.depth = Math.max(0, water - floor);
       const rest = p.depth > swimDepth ? water - swimDepth : floor;
       if (p.y > rest + 0.55) { p.vy -= 18 * dt; p.y = Math.max(rest, p.y + p.vy * dt); } else { p.vy = 0; p.y += (rest - p.y) * (1 - Math.exp(-16 * dt)); }

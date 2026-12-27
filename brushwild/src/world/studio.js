@@ -12,12 +12,13 @@ import { templeSource } from './temple.js';
 import { totemSource } from './totem.js';
 
 export function makeSources(scene, layers, quest) {
-  const list = [landSource(scene, layers.land), seaSource(scene, layers.sea, layers), foamSource(scene, layers.foam), pondSource(scene, layers.pond), templeSource(scene, layers.temple), totemSource(scene, layers.totem), ...(quest ? [chamberSource(scene, layers.chamber, quest)] : [])];
+  const own = scene.island.zones.list.flatMap((zone) => zone.code.paint?.(scene, zone) ?? []);
+  const list = [landSource(scene, layers.land), seaSource(scene, layers.sea, layers), foamSource(scene, layers.foam), pondSource(scene, layers.pond), templeSource(scene, layers.temple), totemSource(scene, layers.totem), ...own, ...(quest ? [chamberSource(scene, layers.chamber, quest)] : [])];
   return Object.fromEntries(list.map((source) => [source.name, source]));
 }
 
 export function makeStudio(seed, spec, zones, layers, quest) {
-  const scene = makeScene(seed, spec, zones, quest), sources = makeSources(scene, layers, quest);
+  const scene = makeScene(seed, spec, zones, quest), sources = makeSources(scene, layers, quest), plants = Object.assign({}, PLANTS, ...scene.island.zones.list.map((zone) => zone.code.plants));
   return {
     scene, sources,
     patch(name, tier, key) {
@@ -33,7 +34,8 @@ export function makeStudio(seed, spec, zones, layers, quest) {
         made.push({ brush, options });
         return brush;
       };
-      PLANTS[kind](random, layer, variant);
+      if (!plants[kind]) throw new Error(`No plant is called ${kind}`);
+      plants[kind](random, layer, variant);
       return made.map(({ brush, options }) => ({ ...options, patch: brush.finish() }));
     },
     // The solid, painted stone of a room or of the porch, and the brush marks for it.

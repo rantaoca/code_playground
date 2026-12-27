@@ -7,9 +7,9 @@ const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
 const NAMES = { keys: { touch: 'E', skip: 'Enter', use: 'F', drop: 'Q', bait: 'R' }, pad: { touch: 'A', skip: 'Y', use: '↑', drop: '↓', bait: '←' }, touch: { touch: '', skip: '', use: '', drop: '', bait: '' } };
 // The pause menu lists the controls, for anyone who skipped the practice.
 const KEYS = {
-  touch: { Attack: 'Tap', Look: 'Drag, right side', Parry: 'Parry button', Dodge: 'Flick, left side', 'Eat, make, drop': 'Double tap the left hand', '?': 'Tap it' },
-  keys: { Attack: 'Click', Parry: 'Right click', Dodge: 'Space', 'Pick up, drink': 'E', 'Eat, make, open': 'F', 'Make bait': 'R', Drop: 'Q', '?': 'H', Mute: 'M' },
-  pad: { Attack: 'X', Parry: 'LB', Dodge: 'B', 'Pick up, drink': 'A', 'Eat, make, open': 'D-pad up', 'Make bait': 'D-pad left', Drop: 'D-pad down', '?': 'View button', Mute: 'Y when paused' },
+  touch: { Walk: 'Drag, left side', Look: 'Drag, right side', Attack: 'Tap', Parry: 'Parry button', Dodge: 'Flick, left side', 'Eat, make, drop': 'Double tap left hand' },
+  keys: { Walk: 'W A S D', Attack: 'Click', Parry: 'Right click', Dodge: 'Space', 'Pick up, drink': 'E', 'Eat, make, open': 'F', 'Make bait': 'R', Drop: 'Q', '?, mute': 'H, M' },
+  pad: { Walk: 'Left stick', Attack: 'X', Parry: 'LB', Dodge: 'B', 'Pick up, drink': 'A', 'Eat, make, open': 'D-pad up', 'Make bait': 'D-pad left', Drop: 'D-pad down', '?': 'View button', Mute: 'Y when paused' },
 };
 const MENU = 4000; // how long the menu of the left hand stays, in ms
 // The practice, one sentence at a time.

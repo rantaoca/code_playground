@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newState, STEP } from '../src/core.js';
 import { hashText, rng } from '../src/lib/random.js';
-import { makeWalker, waterAt } from '../src/player/walk.js';
+import { makeWalker } from '../src/player/walk.js';
 import { lieAt, restingPlace } from '../src/survive/ground.js';
 import { about } from '../src/survive/rules.js';
 import { makeScene } from '../src/world/scene.js';
@@ -163,7 +163,7 @@ test('anywhere in the pond and up to 2.5 m around it you can drink, whichever wa
       const dry = pondEdge(x, z) > tuning.survive.drink.edge + 0.12, before = p.water; let fast = 0, took = 0; press('touch', 0.02); assert.equal(core.shared.doing?.what, dry ? 'walk' : 'drink');
       run(4, () => { if (core.shared.doing?.what !== 'walk') return true; took += 1 / 120; fast = Math.max(fast, p.speed); });
       assert.equal(core.shared.doing?.what, 'drink'); assert.ok(fast < 3.6 && took < 2.2, `walked ${took.toFixed(1)} s at ${fast.toFixed(1)} m/s`); run(1);
-      const ahead = { x: p.x - Math.sin(p.yaw) * 0.6, z: p.z - Math.cos(p.yaw) * 0.6 }; edge = Math.max(edge, pondEdge(p.x, p.z)); if (dry) { dries++; if (waterAt(scene.island, ahead.x, ahead.z) - floor(ahead.x, ahead.z) > 0.03) wets++; }
+      const ahead = { x: p.x - Math.sin(p.yaw) * 0.6, z: p.z - Math.cos(p.yaw) * 0.6 }; edge = Math.max(edge, pondEdge(p.x, p.z)); if (dry) { dries++; if (scene.island.waterAt(ahead.x, ahead.z) - floor(ahead.x, ahead.z) > 0.03) wets++; }
       assert.ok(p.water >= before - 1, 'breaks nothing'); run(3.4); assert.ok(p.water > 60 || k % 2, `${p.water} water after drinking at ${floor(x, z).toFixed(1)}`);
     }
     // A thing that lies there is offered while you look at it, and water otherwise.
@@ -212,7 +212,7 @@ test('a dropped thing lies within reach on dry ground or on the water, wherever 
       const at = restingPlace(scene, p, p.yaw, lying);
       many++;
       const { y } = lieAt(island, at.x, at.z), far = Math.hypot(at.x - p.x, at.z - p.z);
-      assert.equal(at.y, y); assert.ok(at.y >= island.floor(at.x, at.z) - 1e-6 && at.y >= waterAt(island, at.x, at.z) - 1e-6, 'it does not sink');
+      assert.equal(at.y, y); assert.ok(at.y >= island.floor(at.x, at.z) - 1e-6 && at.y >= island.waterAt(at.x, at.z) - 1e-6, 'it does not sink');
       assert.ok(island.inland(at.x, at.z) > -46, 'not far out at sea');
       if (island.inland(p.x, p.z) > -40) { furthest = Math.max(furthest, far); assert.ok(far < 1 && Math.abs(at.y - Math.max(p.y, lieAt(island, p.x, p.z).y)) < 0.7, `${far.toFixed(2)} m away, ${(at.y - p.y).toFixed(2)} m higher`); }
       if (at.wet) wet++; if (Math.abs(island.floor(at.x + 0.5, at.z) - island.floor(at.x - 0.5, at.z)) > 0.35) steep++;

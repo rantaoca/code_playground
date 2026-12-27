@@ -12,7 +12,7 @@ const QUEUE = 2, FIRST = 12; // jobs a worker has at most, in play and while the
 
 // The part of the data files that the island is made from. When it changes, the island is made anew.
 export const recipe = (files) => JSON.stringify([files['tuning.json'].island, files['tuning.json'].layers, zonesOf(files), files['data/quest.json']]);
-export const zonesOf = (files) => files['data/zones.json'].map((name) => files[`data/zones/${name}.json`]);
+export const zonesOf = (files) => files['data/zones.json'].map((id) => ({ id, ...files[`data/zones/${id}.json`] }));
 
 export function makeSupply({ files, seed: named, onError }) {
   const seed = typeof named === 'number' ? named : hashText(String(named));
