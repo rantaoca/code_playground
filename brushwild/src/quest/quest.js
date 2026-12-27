@@ -1,13 +1,17 @@
-// The quest as you play it: scoring the map, the totem, the altar, the walls, the niches and the machine. The rules are in
-// rules.js. src/quest/scenery.js and map.js draw it, and src/ui/ask.js shows the ? and what you read.
+// The quest as you play it: the door of the temple and the map you copy from it, the totem, the altar, the walls, the niches
+// and the machine. The rules are in rules.js. src/quest/scenery.js and map.js draw it, and src/ui/ask.js shows the ? and
+// what you read.
 //   core.get('quest').now     { id, text }: what to do now
 //   shared.quest              what is moving: slabs (0 shut to 1 open, one for each stair), lights (for each totem), carved
-//                             (for each floor's bait), hum (the machine, 0 to 1), score (how much of the map is cut)
+//                             (for each floor's bait), door (0 shut to 1 open), hum (the machine, 0 to 1), score (how much
+//                             of the map is cut), plan (what is carved in the door, see door.js)
 //   shared.raised             whether you hold the map up
 //   core.on('read', ({ text, room }))   you read something. core.on('objective') the sentence of the ? has changed
-import { clamp, span } from '../lib/math.js';
+import * as THREE from 'three';
+import { clamp, span, turnTo } from '../lib/math.js';
 import { about } from '../survive/rules.js';
-import { cutAt } from './chart.js';
+import { cutAt, makeChart } from './chart.js';
+import { doorPlan, MAP } from './door.js';
 import * as rules from './rules.js';
 import { whereIs } from './where.js';
 
@@ -16,20 +20,23 @@ export default {
   order: 22,
   after: ['things'],
   start(core) {
-    const { state, shared, files } = core, { scene } = shared, { inside, totems } = scene, { spots, gates } = inside, p = state.player, q = state.quest, live = core.get('things');
+    const { state, shared, files } = core, { scene } = shared, { inside, totems } = scene, { spots, gates, way } = inside, p = state.player, q = state.quest, live = core.get('things');
     const book = () => rules.questBook(files), tuning = () => core.tuning.quest, floors = book().floors.length, parts = Object.keys(book().parts);
     const say = (text) => core.emit('say', text), did = (what, more) => core.emit('did', { what, ...more }), changed = () => core.emit('changed');
     const nameOf = (kind) => about({ kind, of: '' }, { foods: {}, things: files['data/things.json'] })?.name ?? kind;
     // Slabs that should be open: the stair to each floor, and the last one once the last wall is read.
     const opens = (k) => (k < floors ? rules.isOpen(state, book(), k + 1) : rules.lastRead(state, book()));
-    /** @type {{ slabs: number[], lights: number[], carved: number[], hum: number, score: number, share: number, lit: any }} */ const now = shared.quest = { slabs: gates.map((_, k) => (opens(k) ? 1 : 0)), lights: totems.map(() => 0), carved: Array.from({ length: floors }, (_, i) => (rules.isCarved(state, book(), i + 1) ? 1 : 0)), hum: q.ended ? 1 : 0, score: 0, share: 0, lit: null };
+    /** @type {{ slabs: number[], lights: number[], carved: number[], door: number, plan: any, hum: number, score: number, share: number, lit: any }} */ const now = shared.quest = { slabs: gates.map((_, k) => (opens(k) ? 1 : 0)), lights: totems.map(() => 0), carved: Array.from({ length: floors }, (_, i) => (rules.isCarved(state, book(), i + 1) ? 1 : 0)), door: q.open ? 1 : 0, plan: doorPlan(makeChart(scene), totems), hum: q.ended ? 1 : 0, score: 0, share: 0, lit: null };
     gates.forEach((gate, k) => { gate.open = now.slabs[k] > 0; });
-    shared.raised = false;
+    // The rooms are made ready as soon as you know the word, so that nothing is missing when the door opens.
+    const wakes = () => { way.open = now.door > 0.86; way.wakes = q.open || q.letters.length >= totems.length; };
+    wakes(); shared.raised = false;
 
-    // A save can be damaged, and a slab can be shut again in a later version. Nothing may be behind it, neither you nor a thing.
-    const reached = inside.reached(), hall = inside.byName.get('hall'), front = inside.world(1.7, 28.6);
-    if (p.room) { const { u, v } = inside.local(p.x, p.z); if (!reached.has(p.room) || !inside.stand(u, v, inside.floorAt(p.room, p.x, p.z))) Object.assign(p, front, { room: 'hall', y: hall.y0 }); }
-    for (const one of state.things.lying) if (one.room && (!reached.has(one.room) || inside.find(inside.local(one.x, one.z).u, inside.local(one.x, one.z).v, one.y)?.name !== one.room)) Object.assign(one, front, { room: 'hall', y: hall.y0 });
+    // A save can be damaged or older than the door, and a slab can be shut again in a later version. Nothing may be behind
+    // it, neither you nor a thing. It waits in the hall, or outside if even that is closed.
+    const reached = inside.reached(), hall = inside.byName.get('hall'), front = (side) => { const at = q.open ? inside.world(1.7, 28.6) : inside.world(side, inside.temple.porch.out + 2.2); return { ...at, room: q.open ? 'hall' : null, y: q.open ? hall.y0 : scene.island.floor(at.x, at.z) }; };
+    if (p.room) { const { u, v } = inside.local(p.x, p.z); if (!reached.has(p.room) || !inside.stand(u, v, inside.floorAt(p.room, p.x, p.z))) Object.assign(p, front(0)); }
+    for (const one of state.things.lying) if (one.room && (!reached.has(one.room) || inside.find(inside.local(one.x, one.z).u, inside.local(one.x, one.z).v, one.y)?.name !== one.room)) Object.assign(one, front(1.4));
 
     let objective = rules.objective(state, book()), wait = 0;
     const place = (u, v) => inside.world(u, v), text = (words, room = p.room) => core.emit('read', { text: words, room, x: p.x, z: p.z });
@@ -37,24 +44,59 @@ export default {
     const along = (at, half, v) => place(clamp(inside.local(p.x, p.z).u, at.u - half, at.u + half), v);
     const give = (what, target, go) => live.begin(what, tuning().give.long, { target, slow: 0.4, go(one) { if (one.step || one.t < tuning().give.gives) return; one.step = 1; go(); changed(); } });
 
+    // --- The door ---
+    const { door: words } = book(), { door } = spots, eyes = () => p.y + core.tuning.body.eyes;
+    // What is right on its carving, in the world, and the carving itself as seen by the knife: x right, y up, z out of the stone.
+    const onDoor = (x) => door.u - x * door.face, surface = (() => { const a = place(onDoor(1), door.v), b = place(onDoor(0), door.v), f = place(onDoor(0), door.v + door.face), at = place(door.u, door.v + door.face * 0.05); return new THREE.Matrix4().makeBasis(new THREE.Vector3(a.x - b.x, 0, a.z - b.z), new THREE.Vector3(0, 1, 0), new THREE.Vector3(f.x - b.x, 0, f.z - b.z)).setPosition(at.x, door.y, at.z); })();
+    // Turns your view towards something for a moment, softly.
+    const gaze = (yaw, pitch, dt) => { p.yaw += clamp(turnTo(p.yaw, yaw) * 7, -2.6, 2.6) * dt; p.pitch += clamp((pitch - p.pitch) * 7, -2, 2) * dt; };
+    let idea = 0; // when to say what you could do with the map
+    const look = () => {
+      text(`${words.wants}\n\n${words.where}`);
+      if (!rules.lookAtDoor(state)) return;
+      did('looked'); changed(); if (!rules.mapExists(state)) idea = 1.6;
+    };
+
     // There is only one map. Whoever tries to make another hears where it is.
     const already = () => { const one = state.things.lying.find(({ kind }) => kind === 'map'); say(`You already have a map. ${q.laid ? 'It lies on the altar.' : one ? whereIs(scene, one) : ''}`.trim()); };
+    // The knife copies the map from the door for as long as you hold the button.
     const score = () => {
-      if (rules.mapExists(state)) { already(); return; }
       if (!live.armed()) return;
       if (shared.foe) { say('Not now.'); return; }
       const { long, cuts, done } = tuning().score, input = core.get('input'), from = now.score;
       live.begin('score', long, {
-        busy: true, slow: 0.25, t: from, step: cuts.filter((t) => t < from).length, thing: { ...state.hands.left },
-        go(one) {
+        busy: true, slow: 0, t: from, step: cuts.filter((t) => t < from).length, thing: { ...state.hands.left },
+        go(one, dt) {
           one.share = now.share = cutAt(one.t, tuning().score);
-          if (!one.made && !input.holding('use')) { now.score = one.t; live.quit(); return; }
+          if (!one.made) now.score = one.t;
+          if (!one.made && !input.holding('touch')) { live.quit(); return; }
+          // You see both: the leather in your hand, and what you copy above it, or beside it on a wide screen.
+          if (one.t - from < 1.1) { const { u, v } = inside.local(p.x, p.z), at = place(door.u, door.v), far = Math.hypot(u - door.u, v - door.v), beside = clamp(((shared.camera?.aspect ?? 0.5) - 0.9) / 0.6); gaze(Math.atan2(p.x - at.x, p.z - at.z) - 0.62 * beside, Math.atan2(door.y + MAP.y - eyes(), far) - 0.36 * (1 - beside), dt); }
           while (one.step < cuts.length && one.t >= cuts[one.step]) { did('scratch', { n: one.step }); one.step++; }
           if (one.made || one.t < done) return;
           one.made = true; now.score = 0;
           if (rules.makeMap(state)) { shared.raised = true; did('made', { thing: state.hands.left }); changed(); }
         },
       });
+    };
+    // The knife cuts the letters you have found into the door, one after the other, in the order of the word.
+    const etch = () => {
+      if (state.hands.left?.kind !== 'map') { say(words.bare); did('bare'); return; }
+      if (!live.armed()) return;
+      if (shared.foe) { say('Not now.'); return; }
+      const [notch] = rules.missing(state), slot = now.plan.slots.find((one) => one.notch === notch), { long, cuts, done } = tuning().etch, spot = place(onDoor(slot.x), door.v + door.face * 1.08);
+      shared.raised = false;
+      live.begin('walk', 6, { slow: 0, spot, busy: true, then: () => live.begin('etch', long, {
+        busy: true, slow: 0, again: 'touch', notch, surface, lines: now.plan.letter(notch),
+        go(one, dt) {
+          one.share = cutAt(one.t, tuning().etch);
+          if (one.t < 1.1) { const at = place(onDoor(slot.x), door.v), far = Math.max(0.3, span(at.x - p.x, at.z - p.z)); gaze(Math.atan2(p.x - at.x, p.z - at.z), Math.atan2(door.y + slot.y - 0.1 - eyes(), far), dt); }
+          if (one.step === 0) { one.step = 1; did('wakes', { notch }); }
+          while (one.step - 1 < cuts.length && one.t >= cuts[one.step - 1]) { did('scrape', { n: one.step }); one.step++; }
+          if (!one.made && one.t >= done) { one.made = true; const how = rules.carve(state, book(), notch); if (how === 'cut' || how === 'opens') { did('letter', { notch }); changed(); } }
+          if (one.made && one.t >= long - 0.1 && rules.missing(state).length) etch();
+        },
+      }) });
     };
     const engrave = (totem) => {
       if (state.hands.left?.kind !== 'map') { say('Nothing to write on.'); did('bare'); return; }
@@ -74,8 +116,6 @@ export default {
       });
     };
     const altar = () => {
-      const takes = rules.altarTakes(state, book());
-      if (takes === 'unfinished') { say('The map isn’t finished.'); return; }
       const at = along(spots.altar, 0.8, spots.altar.v);
       give('give', { ...at, y: spots.altar.y + spots.altar.tall }, () => { const gave = rules.offer(state, book()); if (gave) { shared.raised = false; did('gave', gave); } });
     };
@@ -83,7 +123,6 @@ export default {
     const forget = live.add({
       useless: (kind) => kind === 'leather' && rules.mapExists(state),
       uses: {
-        leather: score,
         map() { if (shared.foe) { say('Not now.'); return; } shared.raised = !shared.raised; did(shared.raised ? 'raise' : 'lower'); },
       },
       targets(offer) {
@@ -92,12 +131,16 @@ export default {
             const far = span(p.x - totem.x, p.z - totem.z); if (far > 4 || q.letters.includes(totem.notch)) continue;
             offer('totem', totem.x + totem.face.x * 0.4, totem.z + totem.face.z * 0.4, 2.1, { y: totem.y + 1.6, label: state.hands.left?.kind === 'map' ? 'Cut the letter into the map' : 'Touch the stone', act: () => engrave(totem) });
           }
-          const { u, v } = inside.local(p.x, p.z), { entrance } = spots;
+          const { u, v } = inside.local(p.x, p.z), { entrance } = spots, ahead = v - door.v;
+          if (!q.open && Math.abs(u) < 3.4 && ahead > 0 && ahead < 5.6) {
+            const at = place(clamp(u, -1, 1), door.v), cuts = rules.missing(state).length, copies = q.looked && state.hands.left?.kind === 'leather' && !rules.mapExists(state);
+            offer('door', at.x, at.z, 5.8, { y: door.y, gain: (copies || cuts) && state.hands.left ? 1.6 : 0, ...(copies ? { label: 'Copy the map', holds: true, act: score } : cuts ? { label: `Cut the letter${cuts > 1 ? 's' : ''} into the door`, act: etch } : { label: 'Look', act: look }) });
+          }
           if (Math.abs(u) < 4 && v > entrance.v && v < entrance.v + 7) { const at = place(entrance.u, entrance.v); offer('stone', at.x, at.z, 7.2, { y: entrance.y, label: 'Read the stone', act: () => text(book().entrance) }); }
           return;
         }
         const { left } = state.hands, held = rules.heldPart(state, book()), takes = p.room === 'hall' ? rules.altarTakes(state, book()) : null;
-        if (takes) { const at = along(spots.altar, 0.9, spots.altar.v), high = spots.altar.y + spots.altar.tall; offer('altar', at.x, at.z, 2.3, { y: high, label: `Lay the ${nameOf(left.kind)} on the altar`, act: altar }); }
+        if (takes) { const at = along(spots.altar, 0.9, spots.altar.v), high = spots.altar.y + spots.altar.tall; offer('altar', at.x, at.z, 2.3, { y: high, gain: 1, label: `Lay the ${nameOf(left.kind)} on the altar`, act: altar }); }
         for (const wall of spots.walls) if (wall.room === p.room) { const at = along(wall, 2.6, wall.v + wall.face * 0.2); offer('wall', at.x, at.z, 4.2, { y: wall.y, label: 'Read the wall', act: () => { text(book().floors[wall.floor - 1].wall); if (rules.readWall(state, book(), wall.floor)) { did('readwall', { floor: wall.floor }); changed(); } } }); }
         for (const bait of spots.baits) if (bait.room === p.room && now.carved[bait.floor - 1] >= 1 && !q.seen.includes(bait.floor)) { const at = place(bait.u, bait.v + bait.face * 0.2); offer('bait', at.x, at.z, 2.6, { y: bait.y, label: 'Look at the carving', act: () => { if (rules.lookAtBait(state, book(), bait.floor)) { did('seen', { floor: bait.floor }); changed(); } } }); }
         parts.forEach((part, i) => {
@@ -125,7 +168,7 @@ export default {
         if (part) { live.lay({ kind: part, of: '' }, { x: me.at.x, y: scene.island.floor(me.at.x, me.at.z), z: me.at.z }, me.at.yaw + Math.PI, { mine: true }); did('clink', { part }); if (first) say(book().metal); }
         changed();
       }),
-      core.on('did', ({ what }) => { if (what === 'stopped' || what === 'done') now.lit = null; }),
+      core.on('did', ({ what }) => { if (what === 'stopped' || what === 'done') now.lit = null; if (what === 'letter' && q.open && now.door === 0) did('word'); }),
       core.on('fallen', () => { shared.raised = false; })];
 
     return {
@@ -134,6 +177,14 @@ export default {
         const { left } = state.hands;
         if (left?.kind !== 'leather') now.score = now.share = 0;
         if (left?.kind !== 'map' || shared.foe) shared.raised = false;
+        if (idea > 0 && (idea -= dt) <= 0 && !rules.mapExists(state)) say(words.idea);
+        // The door sinks into the ground. Before it moves, all of its lines shine for a moment.
+        if (q.open && now.door < 1) {
+          const before = now.door, moves = 0.18; now.door = Math.min(1, before + dt / tuning().door);
+          if (before <= moves && now.door > moves) did('grind', { gate: way });
+          if (now.door >= 1) did('settles', { gate: way });
+        }
+        wakes();
         gates.forEach((gate, k) => {
           if (!opens(k) || now.slabs[k] >= 1) return;
           if (now.slabs[k] === 0) did('grind', { gate });

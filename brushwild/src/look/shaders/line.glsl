@@ -1,6 +1,6 @@
 // Ink lines along the edges of painted stone, as if drawn by hand: a little uneven, never thinner than the outline of a hand.
 precision highp float;
-uniform mat4 viewMatrix, projectionMatrix;
+uniform mat4 viewMatrix, projectionMatrix, modelMatrix;
 uniform vec3 eye;
 uniform float pixel;              // the size of a pixel one metre away
 in vec3 position, other;          // this end and the other one
@@ -9,10 +9,10 @@ out float across, strong;
 out vec3 world;
 
 void main() {
-  vec3 to = eye - position, back = eye - other;
+  vec3 from = (modelMatrix * vec4(position, 1.0)).xyz, end = (modelMatrix * vec4(other, 1.0)).xyz, to = eye - from, back = eye - end;
   float wave = sin(dot(position, vec3(3.1, 4.7, 2.3))) * 0.5 + sin(dot(position, vec3(7.9, 3.3, 8.7))) * 0.5;
-  world = position;
-  vec4 a = projectionMatrix * viewMatrix * vec4(position + to * min(0.02, 0.03 / length(to)), 1.0), b = projectionMatrix * viewMatrix * vec4(other + back * min(0.02, 0.03 / length(back)), 1.0);
+  world = from;
+  vec4 a = projectionMatrix * viewMatrix * vec4(from + to * min(0.02, 0.03 / length(to)), 1.0), b = projectionMatrix * viewMatrix * vec4(end + back * min(0.02, 0.03 / length(back)), 1.0);
   const float NEAR = 0.06;
   if (a.w < NEAR && b.w > NEAR) a = mix(a, b, (NEAR - a.w) / (b.w - a.w));
   if (b.w < NEAR && a.w > NEAR) b = mix(b, a, (NEAR - b.w) / (a.w - b.w));

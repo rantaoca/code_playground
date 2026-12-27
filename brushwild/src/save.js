@@ -37,11 +37,11 @@ export function pack(state) {
 function questOf(was) {
   const quest = newQuest(), wants = isObject(was) ? was : {}, list = (name, good) => (Array.isArray(wants[name]) ? [...new Set(wants[name].filter(good))].slice(0, 20) : []);
   const whole = (x) => Number.isInteger(x) && x > 0 && x < 20;
-  for (const name of /** @type {const} */ (['letters', 'seen', 'read'])) quest[name] = list(name, whole);
+  for (const name of /** @type {const} */ (['letters', 'word', 'seen', 'read'])) quest[name] = list(name, whole);
   for (const name of /** @type {const} */ (['left', 'niche', 'sockets'])) quest[name] = list(name, text);
   for (const name of /** @type {const} */ (['misses', 'wrong'])) for (const [key, n] of Object.entries(isObject(wants[name]) ? wants[name] : {}).slice(0, 20)) if (text(key) && Number.isInteger(n) && n > 0) quest[name][key] = Math.min(n, 1000);
   if (Array.isArray(wants.given)) quest.given = wants.given.slice(0, 20).map((n) => (Number.isInteger(n) ? clamp(n, 0, 1000) : 0));
-  quest.laid = wants.laid === true; quest.ended = wants.ended === true;
+  for (const name of /** @type {const} */ (['looked', 'open', 'laid', 'ended'])) quest[name] = wants[name] === true;
   return quest;
 }
 

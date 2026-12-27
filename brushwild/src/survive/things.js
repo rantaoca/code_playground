@@ -68,7 +68,8 @@ export default {
         if (d > far) return;
         // Up and down count too: next to a palm, look down for what you dropped and up for the fruit.
         const tilt = Math.atan2((more.y ?? p.y) - p.y - core.tuning.body.eyes, Math.max(d, 0.3));
-        const score = d + (d > 0.4 ? Math.abs(turnTo(p.yaw, Math.atan2(-dx, -dz))) * 1.1 : 0) + Math.abs(tilt - p.pitch) * 1.3;
+        // gain: for something large that you came to with something in your hand, so what lies at your feet isn't in its way.
+        const score = d - (more.gain ?? 0) + (d > 0.4 ? Math.abs(turnTo(p.yaw, Math.atan2(-dx, -dz))) * 1.1 : 0) + Math.abs(tilt - p.pitch) * 1.3;
         if (score < least) { least = score; best = { what, x, z, ...more }; }
       };
       const { knife } = things;
@@ -187,10 +188,10 @@ export default {
 
     // Whether a kind of thing has no use any more, such as leather once there is a map.
     const useless = (kind) => [...learned].some((one) => one.useless?.(kind));
-    // Walks, then drinks. If something is in the way after all, you drink from where you got to.
+    // Walks, then drinks, or does what comes then. If something is in the way after all, you do it from where you got to.
     go.walk = (now, dt) => {
       const { spot } = now, far = span(spot.x - p.x, spot.z - p.z);
-      if (far < 0.08 || now.t > 2.6) { begin('drink', rules().drink.long); return; }
+      if (far < 0.08 || now.t > 2.6) { if (now.then) now.then(); else begin('drink', rules().drink.long); return; }
       approach(spot.x, spot.z, 0, dt, rules().drink.speed);
     };
     const undo = [

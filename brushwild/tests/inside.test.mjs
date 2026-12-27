@@ -10,7 +10,7 @@ import { island, read } from './life.mjs';
 
 const tuning = read('tuning.json'), quest = read('data/quest.json'), zones = [read('data/zones/shore.json')];
 const four = { ...quest, floors: [1, 2, 3, 4].map(() => quest.floors[0]) }; // the whole temple, as later steps will have it
-const open = (inside, yes = true) => { for (const gate of inside.gates) gate.open = yes; };
+const open = (inside, yes = true) => { inside.way.open = true; for (const gate of inside.gates) gate.open = yes; };
 
 // Walks a player from place to place, each in the temple's own directions.
 function walker(scene) {
@@ -32,6 +32,8 @@ function walker(scene) {
 test('you walk from the land into the temple, down every stair and out again, without a jump', () => {
   for (const [name, data] of /** @type {[string, any][]} */ ([['one floor', quest], ['four floors', four]])) for (const seed of [1, 2, 3]) {
     const scene = makeScene(seed, tuning.island, zones, data), { inside } = scene, { p, put, to, t } = walker(scene);
+    // Closed, the door holds you a body's width off, and on both sides of it you don't get into the stone either.
+    inside.way.open = false; for (const u of [0, 1.2, -1.2, 2.6, -3]) { put(u, 42); assert.equal(to(u * 0.8, 36, 3), false); const at = inside.local(p.x, p.z); assert.ok(p.room === null && at.v > inside.temple.porch.out + 0.45, `${name}: ${at.v.toFixed(2)} at the closed door`); }
     open(inside); put(0, 42);
     assert.ok(to(0, 36), `${name}: in through the door`); assert.equal(p.room, 'door');
     assert.ok(to(2.4, 29) && p.room === 'hall'); assert.ok(to(1.8, 20) && to(0, 19) && p.room === 'hall', 'round the altar');

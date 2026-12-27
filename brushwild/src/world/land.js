@@ -40,7 +40,8 @@ export function landSource(scene, tiers) {
         const dark = size < 6 ? shade(x, z) : 0;
         const light = (n.x * island.sun.x + n.y * island.sun.y + n.z * island.sun.z) - island.sun.y;
         const paved = 1 - smooth(-3, 3.5, wall - temple.foot + fine * 2);
-        const path = Math.max(d > 7 ? (1 - smooth(1.05, 1.9, gap + fine * 0.55)) : 0, paved);
+        const near = wall < temple.foot + 12 ? temple.local(x, z) : null, step = near ? (1 - smooth(2, 2.8, Math.abs(near.u) + fine * 0.6)) * (1 - smooth(temple.porch.out + 4, temple.porch.out + 7, near.v + fine)) * smooth(temple.porch.out - 2, temple.porch.out - 1, near.v) : 0; // bare ground before the door
+        const path = Math.max(d > 7 ? (1 - smooth(1.05, 1.9, gap + fine * 0.55)) : 0, paved, step);
         const grass = smooth(19, 30, d + fine * 6 + broad * 5) * (1 - path) * smooth(0.1, 1.1, p + fine * 0.5);
         const rocky = Math.max(smooth(0.22, 0.4, slope), cliff * (1 - smooth(9, 15, d + fine * 3)));
 

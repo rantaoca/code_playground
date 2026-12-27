@@ -1,6 +1,6 @@
 {
   "leather": {
-    "name": "leather", "use": "Leather can’t be eaten.", "button": "Make a map", "holds": true, "sheet": true,
+    "name": "leather", "use": "Leather can’t be eaten.", "sheet": true,
     "colours": { "hide": "#b7937a", "dark": "#7f6259", "suede": "#ecdcc6" },
     "lie": { "up": 0.02, "size": 1.5 }
   },

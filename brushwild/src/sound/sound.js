@@ -124,6 +124,7 @@ export default {
       raise: () => play('rustle', { loud: 0.9, side: -0.2, wobble: 2 }), lower: () => play('rustle', { loud: 0.7, pitch: -3, side: -0.2, wobble: 2 }),
       bare: () => play('thud', { loud: 0.6, pitch: 5 }), nested: () => play('clunk', { loud: 0.7, pitch: 5 }), seen: () => play('letter', { loud: 0.4, pitch: 7 }),
       grind: ({ gate }) => play('grind', { loud: state.player.room === gate.room ? 1 : 0.5 }), settles: ({ gate }) => play('settles', { loud: state.player.room === gate.room ? 1 : 0.4 }),
+      looked: () => {}, scrape: () => play('scratch', { loud: 1, pitch: -6, wobble: 2 }), word: () => play('wakes', { loud: 1, pitch: -5 }),
       munch: ({ at }) => play('munch', { loud: near(at, 26), side: where({ at }), wobble: 3 }),
     };
     let sighs = 1, pants = 1;

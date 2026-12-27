@@ -3,6 +3,7 @@
 // Everything is in the temple's own directions: u across, v out of the front. y is the height in the world.
 //   hall, then one room for each floor of the quest, then the machine. A stair leads from each room to the next one.
 import { clamp, mix } from '../lib/math.js';
+import { CARVED } from '../quest/door.js';
 
 const STEP = 0.25; // the hall lies this much higher than the ground outside, so no grass or sand gets in
 const DOWN = 7; // from one floor to the next
@@ -48,6 +49,9 @@ export function makeInside(temple, floors) {
   spots.walls = rooms.filter((room) => room.floor).map((room) => { const back = room.v0 === BACK.v0; return { room: room.name, floor: room.floor, u: 0, v: back ? room.v0 : room.v1, face: back ? 1 : -1, y: room.y0 + 2.05, wide: 7.4, tall: 2.9 }; });
   spots.baits = floors.map((_, i) => (i === 0 ? { room: 'hall', floor: 1, u: spots.stele.u, v: spots.stele.v1, face: 1, y: ground + 1.12, wide: 1.36, tall: 1.36 } : { ...spots.walls[i - 1], floor: i + 1, u: 5.9, y: rooms[i].y0 + 1.7, wide: 2.2, tall: 2.2 }));
 
+  // The stone door behind the front, with its carving. It sinks into the ground.
+  const way = { name: 'way', room: null, u0: -1.8, u1: 1.8, v0: porch.out - 0.95, v1: porch.out - 0.55, v: porch.out - 0.55, y: base, tall: porch.doorTall + 0.1, open: false, wakes: false };
+  spots.door = { u: 0, v: way.v1, face: 1, y: base + 1.52, ...CARVED };
   spots.entrance = { u: 0, v: porch.out + 0.3, face: 1, y: base + 6.42, wide: 5.2, tall: 1.5 }; // over the door, outside
 
   const byName = new Map(spaces.map((space) => [space.name, space]));
@@ -65,7 +69,7 @@ export function makeInside(temple, floors) {
     if (!here) return null;
     const floor = floorIn(here, v);
     for (const [a, b] of EDGE) if (!find(u + a * radius, v + b * radius, floor)) return null;
-    for (const list of [solids, gates]) for (const one of list) {
+    for (const list of [solids, gates, [way]]) for (const one of list) {
       if (one.open || Math.abs(one.y - floor) > 2.5) continue;
       const du = u - clamp(u, one.u0, one.u1), dv = v - clamp(v, one.v0, one.v1);
       if (du * du + dv * dv < radius * radius) return null;
@@ -76,11 +80,19 @@ export function makeInside(temple, floors) {
   const { local, world } = temple;
   return {
     temple, spaces, rooms, solids, gates, spots, byName, ground, names,
+    // The door outside. open: nothing is in the way any more. wakes: it may open soon, so the rooms are made ready.
+    way,
     find, stand, floorIn, local, world,
     // How high the floor of a room is at a place in the world.
     floorAt(name, x, z) { const space = byName.get(name); return space ? floorIn(space, local(x, z).v) : ground; },
-    // Has someone on the land outside reached the doorway?
-    enters(p) { const { u, v } = local(p.x, p.z); return Math.abs(u) < 1.62 - BODY && v < porch.out + 0.4 && v > porch.out - 1 && Math.abs(p.y - base) < 1; },
+    // Holds someone outside away from the front of the porch, whose stones stand out a little. The open doorway lets you through.
+    front(at) {
+      const { u, v } = local(at.x, at.z), gap = porch.out + 0.16 + BODY - v;
+      if (gap <= 0 || gap > 0.8 || Math.abs(u) > porch.half + 0.1 || (way.open && Math.abs(u) < 1.62 - BODY)) return;
+      at.x += temple.front.x * gap; at.z += temple.front.z * gap;
+    },
+    // Has someone on the land outside reached the doorway? Nobody has while the door is closed.
+    enters(p) { if (!way.open) return false; const { u, v } = local(p.x, p.z); return Math.abs(u) < 1.62 - BODY && v < porch.out + 0.4 && v > porch.out - 1 && Math.abs(p.y - base) < 1; },
     leaves(p) { return p.room === 'door' && local(p.x, p.z).v > porch.out + 0.45; },
     // Which other spaces can be seen from each. A closed slab hides what is behind it.
     sees(name) {
@@ -94,7 +106,7 @@ export function makeInside(temple, floors) {
       return list;
     },
     // The rooms you can walk to from outside, with the slabs as they are now.
-    reached() { const list = new Set(['door', 'hall']); for (const gate of gates) { if (!gate.open) break; list.add(gate.space); list.add(names[gate.k + 1]); } return list; },
+    reached() { const list = new Set(way.open ? ['door', 'hall'] : []); if (!way.open) return list; for (const gate of gates) { if (!gate.open) break; list.add(gate.space); list.add(names[gate.k + 1]); } return list; },
     // Is a name in a save still a place?
     has: (name) => byName.has(name),
   };

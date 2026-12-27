@@ -232,7 +232,7 @@ test('things are cheap to draw: a coconut once had more discs than ten boars', (
 // Making the map, holding it up and cutting a letter into it, with the real lines of a real map.
 const { cutAt, makeChart } = await import('../src/quest/chart.js'), { bend, insideHide } = await import('../src/quest/hide.js'), { island } = await import('./life.mjs');
 test('a sheet, blank or scored, low or raised, lies between thumb and fingers, the knife follows its lines, and nothing cuts into anything', () => {
-  const chart = makeChart(island('hands')), lines = [], lows = [], v = new THREE.Vector3(), w = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), unsheet = new THREE.Matrix4(), notch = chart.circles[0].notch;
+  const chart = makeChart(island('hands')), lines = [], lows = [], v = new THREE.Vector3(), w = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), unsheet = new THREE.Matrix4(), notch = chart.crosses[0].notch;
   for (const wide of [390 / 844, 844 / 390, 1.6]) {
     const { core, run, hand, knife, live } = hold(wide), { shared, state } = core, { score, engrave } = core.tuning.quest; shared.chart = chart;
     // Points on the skin of a hand, its fingers and its palm, each with its radius.
@@ -267,7 +267,7 @@ test('a sheet, blank or scored, low or raised, lies between thumb and fingers, t
     work('score', score, 'land', { kind: 'leather', of: 'boar' }); work('engrave', engrave, notch, { kind: 'map', of: '' });
     state.player.pace = 5; run(1.2, () => { state.player.stride += 5 / 60; state.player.yaw += 0.03; measure(false); }); assert.ok(shared.sheet);
     const cover = covered({ bones: hand.bones, discs: hand.discs.filter((d) => d.bone === 17) }, shared.camera, 150), sleeveLeft = cover.grid.reduce((n, cell) => n + cell, 0) / cover.grid.length;
-    // All of the map is in the picture while you read it: the coast, every circle and every letter.
+    // All of the map is in the picture while you read it: the coast, every X and every letter.
     { const { camera } = shared, view = camera.projectionMatrix.clone().multiply(camera.matrixWorld.clone().invert()); for (const { points } of chart.lines([notch], null)) for (const [x, y] of points) { v.set(x, y, 0).applyMatrix4(shared.sheet).applyMatrix4(view); shut = Math.max(shut, Math.abs(v.x), Math.abs(v.y)); } }
     // Carried low, and on its way up and down, as a map and as leather.
     const middle = new THREE.Vector3(); let jump = 0, last = null;
@@ -296,4 +296,30 @@ test('every line of every map lies on the leather, clear of its torn edge', () =
   // So do the four letters of the finished game.
   for (let k = 0; k < 4; k++) for (const x of [-0.015, 0.015]) for (const y of [-0.03, 0.019]) assert.ok(insideHide((k - 1.5) * 0.052 + x, 0.101 + y) > 0.002, `letter ${k + 1}`);
   console.log(`# from the lines of a map to the torn edge: at least ${(least * 1000).toFixed(1)} mm`);
+});
+
+// Cutting a letter into the door of the temple: the point of the knife stays right on the line you see being cut.
+const { tipOf } = await import('../src/quest/chart.js'), { doorPlan } = await import('../src/quest/door.js');
+test('the knife follows each letter in the door, with straight wrists and little sleeve', () => {
+  const lines = [], v = new THREE.Vector3(), w = {}, a = new THREE.Vector3(), b = new THREE.Vector3(), unseen = new THREE.Matrix4(), top = new THREE.Vector3(0, 0.236, 0);
+  for (const wide of [390 / 844, 844 / 390, 1.6]) for (const sign of 'WARD') {
+    const plan = doorPlan(makeChart(island('hands')), [{ notch: 1, letter: sign }]), { core, run, hand, knife } = hold(wide), { shared, state } = core, { etch } = core.tuning.quest; shared.chart = makeChart(island('hands')); shared.chartLines = shared.chart.lines([1], null);
+    state.hands.left = { kind: 'map', of: '' }; run(0.6);
+    const [slot] = plan.slots, surface = new THREE.Matrix4().multiplyMatrices(shared.camera.matrixWorld, new THREE.Matrix4().makeTranslation(-slot.x, 0.1 - slot.y, -1.03)), cuts = plan.letter(1);
+    shared.doing = { what: 'etch', t: 0, long: etch.long, step: 0, share: 0, surface, lines: cuts }; let off = 0, bend = 0, share = 0, jump = 0, when = 0, last = null;
+    run(etch.long, (t) => {
+      Object.assign(shared.doing, { t, share: cutAt(t, etch) }); if (t > etch.done) shared.doing.made = true;
+      v.copy(top).applyMatrix4(knife.bones[0]); if (last && last.distanceTo(v) * 1000 > jump) { jump = last.distanceTo(v) * 1000; when = t; } (last ??= new THREE.Vector3()).copy(v);
+      if (t < 0.6) return;
+      bend = Math.max(bend, a.setFromMatrixColumn(hand.bones[0], 2).angleTo(b.setFromMatrixColumn(hand.bones[1], 2)) * 180 / Math.PI);
+      const { grid } = covered({ bones: hand.bones, discs: hand.discs.filter((one) => one.bone === 0) }, shared.camera, 120); share = Math.max(share, grid.reduce((n, cell) => n + cell, 0) / grid.length);
+      const { share: k } = shared.doing; if (k < 0.04 || k >= 1) return;
+      // As you see it: both points moved to the stone along your line of sight.
+      unseen.copy(shared.camera.matrixWorld).invert(); v.applyMatrix4(unseen); tipOf(cuts, k, w); a.set(w.x, w.y, 0.004 + 0.05 * w.up).applyMatrix4(surface).applyMatrix4(unseen);
+      off = Math.max(off, Math.hypot(v.x / v.z - a.x / a.z, v.y / v.z - a.y / a.z) * -a.z * 1000);
+    });
+    lines.push(`${wide.toFixed(1)} ${sign}: ${off.toFixed(0)} mm, ${bend.toFixed(0)}°, ${(share * 100).toFixed(1)}%`);
+    assert.ok(off < 34, `${wide} ${sign}: the knife is ${off.toFixed(0)} mm from where the letter appears`); assert.ok(bend < 38, `${wide} ${sign}: the wrist bends ${bend.toFixed(0)}°`); assert.ok(share < 0.09, `${wide} ${sign}: the sleeve covers ${share.toFixed(3)}`); assert.ok(jump < 70, `${wide} ${sign}: the knife jumps ${jump.toFixed(0)} mm at ${when.toFixed(2)} s`);
+  }
+  console.log(`# cutting into the door: ${lines.join(', ')}`);
 });

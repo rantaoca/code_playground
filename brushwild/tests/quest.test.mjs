@@ -7,7 +7,7 @@ import * as rules from '../src/quest/rules.js';
 import { hold, letGo } from '../src/survive/rules.js';
 import { files } from './life.mjs';
 
-const { altarTakes, engrave, givenFor, hasMap, hintAt, isCarved, isCovered, isOpen, leavePart, lookAtBait, makeMap, mapExists, mended, newQuest, notches, objective, offer, partChance, pushIn, putInNiche, questBook, readWall, settle, takeFromNiche } = rules;
+const { altarTakes, carve, engrave, givenFor, hasMap, hintAt, isCarved, isCovered, isOpen, leavePart, lookAtBait, lookAtDoor, makeMap, mapExists, mended, missing, newQuest, notches, objective, offer, partChance, pushIn, putInNiche, questBook, readWall, settle, takeFromNiche } = rules;
 const small = questBook(files);
 // The whole game as the plan has it: four of everything. The rules must already count with that.
 const whole = {
@@ -23,16 +23,18 @@ const at = (state, book) => objective(state, book).text;
 test('the ? shows the right sentence in every state, word for word', () => {
   const state = begin(), say = (text) => assert.equal(at(state, small), text);
   say('Find something sharp.'); state.hands.right = 'knife';
-  say('Beat an animal and take its leather.'); hold(state, { kind: 'leather', of: 'boar' });
-  say('Make a map from the leather.');
-  state.things.lying.push(letGo(state)); say('Beat an animal and take its leather.'); hold(state, state.things.lying.pop());
+  say('Look at the temple door.'); hold(state, { kind: 'leather', of: 'boar' }); say('Look at the temple door.');
+  assert.equal(lookAtDoor(state), true); assert.equal(lookAtDoor(state), false); say('Take the leather to the temple door and copy the map.');
+  state.things.lying.push(letGo(state)); say('Get leather from a boar.'); hold(state, state.things.lying.pop());
   assert.equal(makeMap(state), true);
-  say('Carry the map and find the totem. Totems found: 0 of 1.');
-  state.things.lying.push(letGo(state)); say('Carry the map and find the totem. Totems found: 0 of 1.'); assert.equal(engrave(state, 1), 'bare');
-  state.things.lying.length = 0; say('Beat an animal and take its leather.'); hold(state, { kind: 'map', of: '' });
-  assert.equal(altarTakes(state, small), 'unfinished'); assert.equal(offer(state, small), null);
+  say('Find the totem at the X. Letters found: 0 of 1.');
+  state.things.lying.push(letGo(state)); say('Find the totem at the X. Letters found: 0 of 1.'); assert.equal(engrave(state, 1), 'bare');
+  state.things.lying.length = 0; say('Get leather from a boar.'); hold(state, { kind: 'map', of: '' });
+  assert.equal(altarTakes(state, small), null); assert.equal(offer(state, small), null); assert.equal(carve(state, small, 1), 'known');
   assert.equal(engrave(state, 1), 'cut'); assert.equal(engrave(state, 1), 'known');
-  say('Take the map to the temple.');
+  say('Carve the letter into the temple door.'); assert.equal(altarTakes(state, small), null, 'the door is still closed');
+  const map = letGo(state); assert.equal(carve(state, small, 1), 'bare'); hold(state, map); assert.equal(carve(state, small, 1), 'opens'); assert.equal(carve(state, small, 1), 'known');
+  say('Lay the map on the altar.');
   assert.equal(lookAtBait(state, small, 1), false); assert.deepEqual(offer(state, small), { took: 'map', floor: 1, opens: 0 });
   say('Bring boar meat to the altar: 0 of 3.');
   hold(state, { kind: 'meat', of: 'boar' }); offer(state, small); say('Bring boar meat to the altar: 1 of 3.');
@@ -49,8 +51,12 @@ test('the ? shows the right sentence in every state, word for word', () => {
 test('with four zones the same rules say what the plan says', () => {
   const state = begin(), say = (text) => assert.equal(at(state, whole), text);
   state.hands.right = 'knife'; hold(state, { kind: 'map', of: '' });
-  engrave(state, 3); engrave(state, 1); say('Carry the map and find the four totems. Totems found: 2 of 4.');
-  engrave(state, 2); engrave(state, 4); offer(state, whole);
+  engrave(state, 3); engrave(state, 1); say('Find the four totems at the X marks. Letters found: 2 of 4.');
+  // The door takes the letters you have, in the order of the word, and waits for the rest.
+  assert.deepEqual(missing(state), [1, 3]); assert.equal(carve(state, whole, 1), 'cut'); assert.equal(carve(state, whole, 2), 'known'); assert.deepEqual(missing(state), [3]); assert.equal(state.quest.open, false);
+  engrave(state, 2); engrave(state, 4); say('Carve the letters into the temple door.'); assert.equal(offer(state, whole), null);
+  for (const [notch, did] of [[3, 'cut'], [2, 'cut'], [4, 'opens']]) assert.equal(carve(state, whole, notch), did);
+  say('Lay the map on the altar.'); offer(state, whole);
   const names = ['boar', 'deer', 'toad', 'lizard'], baits = ['coconut', 'night fig', 'mooncap', 'ash truffle'];
   names.forEach((animal, i) => {
     assert.ok(isCarved(state, whole, i + 1)); assert.equal(isCarved(state, whole, i + 2), false);
@@ -133,8 +139,9 @@ function follow(me, book) {
     const { id } = objective(state, book), [what, n] = id.split(' '), floor = Number(n);
     if (what === 'end') return step;
     if (what === 'knife') state.hands.right = 'knife';
-    else if (what === 'leather') { empty(); if (!me.pick((one) => one.kind === 'leather')) me.beat('boar'); } else if (what === 'map') assert.ok(makeMap(state));
-    else if (what === 'totems') { if (state.hands.left?.kind !== 'map') { empty(); assert.ok(me.pick((one) => one.kind === 'map'), 'the map lies somewhere'); } const next = Array.from({ length: book.totems }, (_, i) => i + 1).find((i) => !q().letters.includes(i)); assert.equal(engrave(state, next), 'cut'); } else if (what === 'temple') { if (state.hands.left?.kind !== 'map') { empty(); assert.ok(me.pick((one) => one.kind === 'map')); } assert.equal(offer(state, book).took, 'map'); } else if (what === 'offer') {
+    else if (what === 'door') assert.ok(lookAtDoor(state)); else if (what === 'leather') { empty(); if (!me.pick((one) => one.kind === 'leather')) me.beat('boar'); } else if (what === 'copy') assert.ok(makeMap(state));
+    else if (what === 'carve') { if (state.hands.left?.kind !== 'map') { empty(); assert.ok(me.pick((one) => one.kind === 'map'), 'the map lies somewhere'); } assert.match(carve(state, book, missing(state)[0]), /cut|opens/); }
+    else if (what === 'totems') { if (state.hands.left?.kind !== 'map') { empty(); assert.ok(me.pick((one) => one.kind === 'map'), 'the map lies somewhere'); } const next = Array.from({ length: book.totems }, (_, i) => i + 1).find((i) => !q().letters.includes(i)); assert.equal(engrave(state, next), 'cut'); } else if (what === 'altar') { if (state.hands.left?.kind !== 'map') { empty(); assert.ok(me.pick((one) => one.kind === 'map')); } assert.equal(offer(state, book).took, 'map'); } else if (what === 'offer') {
       const { animal } = book.floors[floor - 1], good = (one) => one.kind === 'meat' && one.of === animal;
       if (!state.hands.left || !good(state.hands.left)) { empty(); if (!me.pick(good)) { me.beat(animal); continue; } }
       assert.equal(offer(state, book).took, 'meat');
@@ -150,18 +157,24 @@ function follow(me, book) {
 }
 
 test('no order of picking up, dropping, dying, reloading, losing the map or offering early gets the quest stuck', () => {
-  let most = 0, tried = 0, maps = 0;
+  let most = 0, tried = 0, maps = 0, opened = 0;
   for (const [name, book, times] of /** @type {[string, any, number][]} */ ([['one zone', small, 4000], ['four zones', whole, 2000]])) for (let n = 0; n < times; n++) {
     const me = world(n + 1, book), { state, random } = me, kinds = book.floors.map(({ animal }) => animal), names = Object.keys(book.parts);
     if (random() < 0.9) state.hands.right = 'knife';
+    // Two in three begin later, so what comes after the map and after the door is tried in every order too.
+    const all = Array.from({ length: book.totems }, (_, i) => i + 1);
+    if (n % 3 === 1) { state.quest.letters = all.filter(() => random() < 0.8); hold(state, { kind: 'map', of: '' }); } else if (n % 3 === 2) { Object.assign(state.quest, { letters: [...all], word: [...all], open: true, laid: random() < 0.6 }); if (!state.quest.laid) hold(state, { kind: 'map', of: '' }); }
+    settle(state, book);
     for (let k = 0, long = random() * 120; k < long; k++) {
       tried++;
-      const what = random.pick(['beat', 'beat', 'pick', 'pick', 'pick', 'drop', 'die', 'load', 'map', 'letter', 'altar', 'altar', 'altar', 'read', 'bait', 'niche', 'take', 'push', 'push', 'losemap', 'clear', 'drink', 'knife']);
+      const what = random.pick(['beat', 'beat', 'pick', 'pick', 'pick', 'drop', 'die', 'load', 'map', 'letter', 'look', 'carve', 'altar', 'altar', 'altar', 'read', 'bait', 'niche', 'take', 'push', 'push', 'losemap', 'clear', 'drink', 'knife']);
       if (what === 'beat') me.beat(random.pick(kinds));
       else if (what === 'pick') me.pick(() => random() < 0.3);
       else if (what === 'drop' || what === 'die') me.drop();
       else if (what === 'load') me.load();
       else if (what === 'map') { if (makeMap(state)) maps++; } else if (what === 'letter') { const before = state.hands.left?.kind, did = engrave(state, 1 + Math.floor(random() * book.totems)); assert.equal(did === 'bare', before !== 'map' || state.hands.right !== 'knife'); } else if (what === 'altar') offer(state, book);
+      else if (what === 'look') lookAtDoor(state);
+      else if (what === 'carve') { const notch = 1 + Math.floor(random() * book.totems), had = state.quest.letters.includes(notch), done = carve(state, book, notch); assert.ok(!['cut', 'opens'].includes(done) || had); if (state.quest.open) opened++; }
       else if (what === 'read') readWall(state, book, 1 + Math.floor(random() * kinds.length));
       else if (what === 'bait') lookAtBait(state, book, 1 + Math.floor(random() * kinds.length));
       else if (what === 'niche') putInNiche(state, book);
@@ -174,26 +187,27 @@ test('no order of picking up, dropping, dying, reloading, losing the map or offe
       parts(state, book).forEach((count, i) => assert.equal(count, state.quest.left.includes(names[i]) ? 1 : 0, `${names[i]} is there ${count} times after ${what}`));
       assert.ok(state.things.lying.filter((one) => one.kind === 'map').length + (state.hands.left?.kind === 'map' ? 1 : 0) + (state.quest.laid ? 1 : 0) <= 1, `more than one map after ${what}`);
       for (let floor = 1; floor <= kinds.length; floor++) assert.ok(givenFor(state, floor) <= book.need);
+      const { quest: q } = state; assert.equal(q.open, q.word.length === book.totems); assert.ok(q.word.every((n) => q.letters.includes(n))); if (!q.open) assert.ok(!q.laid && !q.given.length, `something lies on the altar behind the closed door after ${what}`);
     }
     const steps = follow(me, book);
     assert.ok(steps < 900, `${name} ${n} is stuck at: ${at(state, book)}`);
     most = Math.max(most, steps);
     assert.ok(!hasMap(state) || state.quest.laid);
   }
-  console.log(`# ${tried} random actions in 6000 games, ${maps} maps made, at most ${most} steps to the end after that`);
+  console.log(`# ${tried} random actions in 6000 games, ${maps} maps made, the door opened in ${opened} moments, at most ${most} steps to the end after that`);
 });
 
 test('a damaged save still has each part exactly once', () => {
   for (let n = 0; n < 500; n++) {
     const random = rng(n + 3), state = begin(n), some = (list) => list.filter(() => random() < 0.4), names = Object.keys(whole.parts);
-    state.quest = { ...newQuest(), left: some(names), niche: some([...names, 'old', 'valve']), sockets: some([...names, 'coil']), letters: [1, 1, 9], laid: random() < 0.3 };
+    state.quest = { ...newQuest(), left: some(names), niche: some([...names, 'old', 'valve']), sockets: some([...names, 'coil']), letters: [1, 1, 9], word: some([1, 1, 2, 9]), laid: random() < 0.3 };
     for (const name of some(names)) state.things.lying.push({ kind: name, of: '' });
     for (let i = 0; i < 3; i++) if (random() < 0.3) state.things.lying.push({ kind: 'map', of: '' });
     if (random() < 0.5) hold(state, { kind: random.pick([...names, 'map']), of: '' });
     const { left } = state.quest; settle(state, whole);
     parts(state, whole).forEach((count, i) => { assert.equal(count, state.quest.left.includes(names[i]) ? 1 : 0); assert.ok(!left.includes(names[i]) || count === 1); });
     const had = state.things.lying.filter((one) => one.kind === 'map').length + (state.hands.left?.kind === 'map' ? 1 : 0); assert.ok(had <= (state.quest.laid ? 0 : 1), `${had} maps`);
-    assert.deepEqual(state.quest.letters, state.quest.laid ? [1, 2, 3, 4] : [1]);
+    assert.deepEqual(state.quest.letters, state.quest.laid ? [1, 2, 3, 4] : [1]); assert.equal(state.quest.open, state.quest.laid); assert.ok(state.quest.word.every((n) => state.quest.letters.includes(n)));
     assert.ok(follow({ ...world(n, whole), state, drop() { const thing = letGo(state); if (thing) state.things.lying.push(thing); }, pick(find) { const i = state.things.lying.findIndex(find); if (i < 0 || state.hands.left) return false; hold(state, state.things.lying[i]); state.things.lying.splice(i, 1); return true; }, beat(kind) { state.things.lying.push({ kind: 'leather', of: kind }, { kind: 'meat', of: kind }); const part = leavePart(state, whole, kind); if (part) state.things.lying.push({ kind: part, of: '' }); } }, whole) < 900);
   }
 });

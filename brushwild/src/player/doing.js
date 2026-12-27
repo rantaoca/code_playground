@@ -45,10 +45,10 @@ export function makeDoing() {
 
   // now: shared.doing. thing: the middle of what the left hand holds, seen from your eyes, and up: which way it opens.
   // frame: { spread, low, back }, where hands rest on this screen. lefty: whether the left hand holds something.
-  // sheet: where the open map is, and tip: where on it the knife cuts now, { x, y, up }.
-  return function doing(now, { thing, frame, food, tuning, lefty, target, sheet, tip }) {
+  // sheet: where the open map is, and tip: where on it the knife cuts now, { x, y, up }. wall: where it cuts into the door.
+  return function doing(now, { thing, frame, food, tuning, lefty, target, sheet, tip, wall }) {
     const { spread, low, back } = frame, { t } = now, [right, left] = hands;
-    out.left = out.right = null; out.knife = true; out.open = false; out.lid = out.bite = out.water = out.ripple = 0; out.cups = false; out.gone = out.catches = false;
+    out.left = out.right = null; right.ahead = false; out.knife = true; out.open = false; out.lid = out.bite = out.water = out.ripple = 0; out.cups = false; out.gone = out.catches = false;
     right.tip = null; right.bent = left.bent = false; right.reach = 0; right.rate = 26;
     // In front of you, where both hands meet to work. Wide screens show less below, so there it is lower down.
     const wide = clamp((spread - 0.12) / 0.13);
@@ -119,6 +119,9 @@ export function makeDoing() {
       }
       // What you hold stays out of the way.
       if (!both) { out.left = left; left.bent = false; left.turn = null; left.at.set(-spread * 1.12, low * 1.06, back); }
+    } else if (now.what === 'etch' && wall) {
+      // Along the line of sight the hand goes only as far as the arm is long, as at a palm.
+      if (!now.made) { out.right = right; right.point.copy(wall).multiplyScalar(Math.min(1, 0.58 / Math.max(0.01, -wall.z))); right.reach = 0.225; right.ahead = true; right.tip = [-0.84, -0.32, -0.44]; right.rate = now.share > 0.01 ? 70 : 5 + 17 * smooth(0, 0.4, t); }
     } else if (now.what === 'score' || now.what === 'engrave') {
       if (now.made) { out.right = right; asideOf(frame, right.at); right.turn = [0.42, 0.42, -1.18]; } else if (sheet && tip) {
         // The point of the knife follows the line, its handle towards you and out of the way.

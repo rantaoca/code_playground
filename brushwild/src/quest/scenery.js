@@ -1,5 +1,5 @@
-// What you see of the quest: the rooms of the temple and what can be seen of them from where you stand, writing and carvings,
-// the slabs, what lies on the altar, in the niches and on the workbench, the machine's sockets, and the light in a totem.
+// What you see of the quest: the door of the temple, its rooms and what can be seen of them from where you stand, writing and
+// carvings, the slabs, what lies on the altar, in the niches and on the workbench, the machine's sockets, and the light in a totem.
 import * as THREE from 'three';
 import { clamp, hex, mix, mixColour, smooth } from '../lib/math.js';
 import { FigureShape } from '../look/figures.js';
@@ -7,7 +7,7 @@ import { marksOf, pictureOf, plateOf, stoneOf, within } from '../look/shell.js';
 import { addThing, Copies } from '../survive/shapes.js';
 import { WOOD, lightIn } from '../world/surfaces.js';
 import { frontAt, letterLines, notchLines } from '../world/totem.js';
-import { drawBait, drawNiche, drawSlab, drawText } from './carvings.js';
+import { drawBait, drawDoor, drawNiche, drawSlab, drawText } from './carvings.js';
 import { givenFor, hintAt, isCovered, nextFloor } from './rules.js';
 
 const SHADER = 'src/look/shaders/carved.glsl', GLOW = 'src/look/shaders/glow.glsl', CUT = 'src/look/shaders/cut.glsl', VERT = 'src/look/shaders/figure.vert.glsl', FRAG = 'src/look/shaders/figure.frag.glsl';
@@ -19,7 +19,7 @@ export default {
   order: 31.5, // after your hands, before what lies around
   after: ['quest', 'look', 'world'],
   start(core) {
-    const { state, shared, files } = core, { scene, world, painter, camera } = shared, { inside, totems, island } = scene, { spots, gates } = inside, quest = files['data/quest.json'], live = core.get('quest'), moving = shared.quest, p = state.player, q = state.quest;
+    const { state, shared, files } = core, { scene, world, painter, camera } = shared, { inside, totems, island } = scene, { spots, gates, way } = inside, quest = files['data/quest.json'], live = core.get('quest'), moving = shared.quest, p = state.player, q = state.quest;
     const { porch, base } = island.temple, door = inside.world(0, porch.out), parts = Object.keys(quest.parts), shader = files[SHADER], keep = [];
     const add = (mesh) => { world.add(mesh); keep.push(mesh); shared.prepare(mesh).catch(() => {}); return mesh; };
 
@@ -37,11 +37,13 @@ export default {
     const solid = (name) => Boolean(marks) && core.get('world').ask({ type: 'stones', name }, (shapes) => {
       asked--;
       if (stopped) return;
-      const outside = name === 'porch', { frame, through, eye: from } = within(painter, camera);
-      const group = stoneOf(shapes, marks, stone, outside ? { ...common, ramp: [mixColour(c.rockShade, c.shadow, 0.45), c.rockShade, c.rock, mixColour(c.rock, c.rockSun, 0.55), c.rockSun], moss: 0.3, mistReach, painted: grown, eye: from }
+      const outside = name === 'porch' || name === 'leaf', { frame, through, eye: from } = within(painter, camera);
+      const group = stoneOf(shapes, marks, stone, outside ? { ...common, ramp: [mixColour(c.rockShade, c.shadow, 0.45), c.rockShade, c.rock, mixColour(c.rock, c.rockSun, 0.55), c.rockSun], moss: name === 'leaf' ? 0.1 : 0.3, mistReach, painted: grown, eye: from, ...(name === 'leaf' ? { ramp: slate } : {}) }
         : { ...common, ...lightOf(name).ramps, mistReach: { value: 1e9 }, painted: { value: 1 }, frame, through, eye: from });
       group.visible = outside; shells.set(name, add(group));
     }) && Boolean(++asked);
+    // The door is of darker stone, so you see from the beach that it is closed.
+    const slate = [mixColour(c.shadow, [0.1, 0.09, 0.16], 0.4), mixColour(c.rockShade, c.shadow, 0.75), mixColour(c.rockShade, c.shadow, 0.4), mixColour(c.rock, c.rockShade, 0.6), c.rock];
     /** @type {any} */ const named = {};
     const todo = [
       () => { named.entrance = plate(null, spots.entrance, drawText(quest.entrance, spots.entrance, { pixels: 1024 }), { light: day, thick: 0.1 }); },
@@ -53,18 +55,19 @@ export default {
       ...parts.map((part, i) => () => { const niche = spots.niches[i], at = { ...niche, wide: 0.86, tall: 0.86, face: 1 }; if (niche) plate(niche.room, at, drawNiche(files['data/things.json'][part], NICHE, at), { light: inRoom(niche.room, 0.9), thick: 0.02 }); }),
     ];
 
-    // The porch belongs to the land, so it is there from the start.
-    const early = [() => core.get('world').ask({ type: 'strokes' }, (picture) => { marks = marksOf(picture); }), () => solid('porch')];
+    // The porch and its door belong to the land, so they are there from the start.
+    const shade = (at, n) => day(at, n).map((x, i) => x * [0.8, 0.79, 0.84][i]), early = [() => core.get('world').ask({ type: 'strokes' }, (picture) => { marks = marksOf(picture); }), () => solid('porch'), () => solid('leaf'),
+      () => { const art = drawDoor(moving.plan, quest.door); named.door = Object.assign(plate(null, spots.door, art.canvas, { light: shade, thick: 0.05, glow: [1.35, 1.05, 0.5] }), { art, drawn: '' }); }];
 
     // --- What stands there, as solid figures ---
     const shaders = { vertex: files[VERT], fragment: files[FRAG] }, figure = (name, most) => { const { shape, colours } = quest.scenery[name], one = new Copies(addThing(new FigureShape(), 0, shape, colours).repeat(most), most, shaders); one.sun.set(island.temple.front.x * 0.4 + 0.2, 0.85, island.temple.front.z * 0.4); one.count = 0; shared.figures.add(one.object); return one; };
     const bowls = figure('bowl', quest.floors.length ? files['tuning.json'].quest.offering : 1), stands = figure('stand', Math.max(1, parts.length)), yaw = Math.atan2(island.temple.front.x, island.temple.front.z), m = new THREE.Matrix4(), e = new THREE.Euler(0, 0, 0, 'YXZ'), turn = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3();
     /** @type {number[]} */ const locks = parts.map((part) => (q.sockets.includes(part) ? 1 : 0)); // how far each part has turned in its socket
-    const bowlAt = (i, n) => ({ ...inside.world(spots.altar.u + (i - (n - 1) / 2) * 0.43, spots.altar.v + 0.16), y: spots.altar.y + spots.altar.tall + 0.012 });
-    // Where the parts, the map and the meat lie. src/survive/show.js draws them.
+    const bowlAt = (i, n) => ({ ...inside.world(spots.altar.u + (i - (n - 1) / 2) * 0.43, spots.altar.v - 0.3), y: spots.altar.y + spots.altar.tall + 0.012 });
+    // Where the parts, the map and the meat lie. The map lies in front, as you put it down: drawn side up, its letters away from you. src/survive/show.js draws them.
     const place = () => {
       const list = [], book = live.book, floor = nextFloor(state, book) || book.floors.length, high = spots.altar.y + spots.altar.tall;
-      if (q.laid) list.push({ thing: { kind: 'map', of: '', id: 'altar' }, room: 'hall', ...inside.world(spots.altar.u, spots.altar.v - 0.36), y: high + 0.034, turn: [0, yaw + 0.06, Math.PI / 2], size: 1.35 });
+      if (q.laid) list.push({ thing: { kind: 'map', of: '', id: 'altar' }, room: 'hall', ...inside.world(spots.altar.u, spots.altar.v + 0.26), y: high + 0.014, turn: [-Math.PI / 2, yaw + 0.05, 0], size: 1.6 });
       // The bowls belong to the floor that waits. Right after the last gift they stay full for a while.
       const full = shown.floor !== floor && shown.until > state.clock ? shown.floor : floor, many = givenFor(state, full);
       for (let i = 0; i < Math.min(many, book.need); i++) { const at = bowlAt(i, book.need); list.push({ thing: { kind: 'meat', of: book.floors[full - 1].animal, id: `gift ${i}` }, room: 'hall', ...at, y: at.y + 0.075, turn: [1.45, yaw + 0.5 + i * 0.7, 0], size: 1.3 }); }
@@ -107,6 +110,15 @@ export default {
       lines.forEach((line) => { for (let i = 1; i < line.length; i++) { const [a0, y0] = line[i - 1], [a1, y1] = line[i], l = Math.hypot(a1 - a0, y1 - y0), dx = (a1 - a0) / l, dy = (y1 - y0) / l, nx = -dy * half, ny = dx * half, t0 = gone / all; gone += l; const t1 = gone / all; points.push(at(a0 - nx, y0 - ny, t0, -1), at(a1 - nx, y1 - ny, t1, -1), at(a1 + nx, y1 + ny, t1, 1), at(a0 + nx, y0 + ny, t0, 1)); } });
       return glow(points);
     });
+    // The same light in the letters that you cut into the door.
+    const { door: stone1 } = spots, etched = moving.plan.slots.map(({ notch }) => {
+      const points = [], half = 0.085, at = (x, y, t, k) => { const { x: a, z } = inside.world(stone1.u - x * stone1.face, stone1.v + stone1.face * 0.075); return [a, stone1.y + y, z, t, k]; };
+      for (const { points: line, from, to } of moving.plan.letter(notch)) for (let i = 1; i < line.length; i++) {
+        const [a0, y0] = line[i - 1], [a1, y1] = line[i], l = Math.hypot(a1 - a0, y1 - y0), dx = (a1 - a0) / l, dy = (y1 - y0) / l, nx = -dy * half, ny = dx * half, t0 = mix(from, to, (i - 1) / (line.length - 1)), t1 = mix(from, to, i / (line.length - 1));
+        points.push(at(a0 - nx, y0 - ny, t0, -1), at(a1 - nx, y1 - ny, t1, -1), at(a1 + nx, y1 + ny, t1, 1), at(a0 + nx, y0 + ny, t0, 1));
+      }
+      const mesh = glow(points); mesh.material.uniforms.wide.value = 0.4; return { notch, mesh, shine: 0 };
+    });
     const around = (u0, u1, v0, v1, y, high) => { // a skirt of light around a box
       const corners = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], points = [];
       corners.forEach(([a, b], i) => { const [c, d] = corners[(i + 1) % 4], from = inside.world(a, b), to = inside.world(c, d); points.push([from.x, y - high, from.z, 0, -1], [to.x, y - high, to.z, 0, -1], [to.x, y + high, to.z, 0, 1], [from.x, y + high, from.z, 0, 1]); });
@@ -136,7 +148,7 @@ export default {
         const land = rooms.has('door') && (near || facing > -0.25) && (p.room !== 'stairs 1' || eye.y > inside.ground - 0.6);
         painter.look(true, rooms, land, near ? null : frameOf(), near);
       } else {
-        const close = painted && ahead > 0 && ahead < 34 && Math.abs(u) < ahead * 1.9 + 2 && facing < 0.35, rooms = close ? inside.sees(ahead < 9 ? 'door' : 'hall') : [];
+        const close = painted && moving.door > 0 && ahead > 0 && ahead < 34 && Math.abs(u) < ahead * 1.9 + 2 && facing < 0.35, rooms = close ? inside.sees(ahead < 9 ? 'door' : 'hall') : [];
         painter.look(false, rooms, true, close && !near ? frameOf() : null, close && near);
       }
       painter.uniforms.hollow.value.w = painter.view.rooms.size ? base + porch.doorTall : 0;
@@ -146,14 +158,26 @@ export default {
     place();
     let empty = false;
     return {
-      get ready() { return !early.length && !asked && (!todo.length || (!p.room && Math.hypot(p.x - door.x, p.z - door.z) > NEAR)); }, plates, shells,
+      get ready() { return !early.length && !asked && (!todo.length || !way.wakes || (!p.room && Math.hypot(p.x - door.x, p.z - door.z) > NEAR)); }, plates, shells,
       file(path) { if ([SHADER, GLOW, CUT, 'src/look/shaders/stone.glsl', 'src/look/shaders/line.glsl', 'data/quest.json'].includes(path)) core.use(core.modules.get('scenery').module); },
       frame(dt) {
         see();
         const { view } = painter, far = Math.hypot(p.x - door.x, p.z - door.z);
-        if (early.length ? early[0]() !== false : todo.length && (far < NEAR || p.room) && todo[0]() !== false) (early.length ? early : todo).shift();
-        for (const [name, group] of shells) group.visible = name === 'porch' ? !p.room || view.open : view.rooms.has(name);
-        for (const one of plates) one.mesh.visible = one.room ? view.rooms.has(one.room) || (named.slabs?.includes(one) && view.rooms.has(gates[named.slabs.indexOf(one)].room)) : !p.room && far < 60;
+        if (early.length ? early[0]() !== false : todo.length && way.wakes && (far < NEAR || p.room) && todo[0]() !== false) (early.length ? early : todo).shift();
+        for (const [name, group] of shells) group.visible = name === 'porch' ? !p.room || view.open : name === 'leaf' ? moving.door < 1 : view.rooms.has(name);
+        for (const one of plates) one.mesh.visible = one === named.door ? moving.door < 1 && grown.value > 0.9 && far < 150 : one.room ? view.rooms.has(one.room) || (named.slabs?.includes(one) && view.rooms.has(gates[named.slabs.indexOf(one)].room)) : !p.room && far < 60;
+        // The door: it trembles, then sinks. The knife's letter grows in it, and light runs through all of it once the word is there.
+        if (named.door) {
+          const { door } = moving, { uniforms } = named.door.mesh.material, { doing } = shared, cuts = doing?.what === 'etch' && !doing.made ? doing.notch : null, key = `${q.word}/${cuts}`;
+          if (key !== named.door.drawn && door < 1) { named.door.drawn = key; named.door.art.draw(q.word, cuts); uniforms.picture.value.needsUpdate = true; }
+          uniforms.done.value = cuts === null ? 1 : doing.share ?? 0; uniforms.shine.value = q.open ? 0.75 * smooth(0, 0.14, door) * (1 - smooth(0.6, 0.95, door)) : 0;
+          const sunk = smooth(0.18, 1, door) ** 1.25 * (way.tall + 0.3), shakes = door > 0.12 && door < 1 && !shared.stillness ? Math.sin(state.clock * 64) * 0.007 : 0;
+          for (const mesh of [named.door.mesh, shells.get('leaf')]) if (mesh) mesh.position.set(island.temple.along.x * shakes, -sunk, island.temple.along.z * shakes);
+          for (const one of etched) {
+            const mine = cuts === one.notch, goal = mine ? 1 : q.word.includes(one.notch) ? (q.open ? 1 : 0.4) : 0; one.shine += clamp(goal - one.shine, -dt / 2.5, dt / 0.7);
+            one.mesh.visible = one.shine > 0.01 && door < 1 && !p.room && far < 40; one.mesh.position.y = -sunk; one.mesh.material.uniforms.shine.value = one.shine * 0.8 * (1 - smooth(0.25, 0.45, door)); one.mesh.material.uniforms.done.value = mine ? doing.share ?? 0 : 1;
+          }
+        }
         named.slabs?.forEach((one, k) => { const t = moving.slabs[k]; one.mesh.position.y = -smooth(0, 1, t) * (gates[k].tall + 0.25); if (t >= 1) one.mesh.visible = false; if (t > 0 && t < 1 && !shared.stillness) one.mesh.position.x = Math.sin(state.clock * 70) * 0.006; });
         named.baits?.forEach((one, i) => { const { uniforms } = one.mesh.material, t = moving.carved[i]; uniforms.done.value = t; uniforms.shine.value = q.seen.includes(i + 1) || t < 1 ? 0 : 0.35 + 0.3 * Math.sin(state.clock * 2.2); });
         named.lines?.forEach((one) => { const hint = hintAt(state, live.book, one.part); if (hint !== one.hint) { one.hint = hint; one.mesh.material.uniforms.picture.value.dispose(); one.mesh.material.uniforms.picture.value = pictureOf(drawText(quest.parts[one.part].socket, one.at, { pixels: 512, number: hint })); } if (isCovered(state, live.book, one.part)) one.mesh.visible = false; });

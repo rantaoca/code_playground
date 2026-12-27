@@ -1,10 +1,10 @@
 // Light along a line: in the letter of a totem, and around the machine when it runs. It fades to both sides.
 precision highp float;
-uniform mat4 viewMatrix, projectionMatrix;
+uniform mat4 viewMatrix, projectionMatrix, modelMatrix;
 in vec3 position;
 in vec2 way;               // how far along, 0 to 1, and across, -1 to 1
 out vec2 at;
-void main() { at = way; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }
+void main() { at = way; gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0); }
 //--
 precision highp float;
 uniform float done, shine, wide;   // how far the light has run, how strong it is, and how wide its core is

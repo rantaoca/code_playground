@@ -1,7 +1,7 @@
 // Painted stone: rows of cut blocks with brush marks, joints, chips and moss, in the light worked out for each corner.
-// It is solid, so its edges are sharp and nothing shows through it. src/look/stones.js makes the shapes.
+// It is solid, so its edges are sharp and nothing shows through it. src/world/stones.js makes the shapes.
 precision highp float;
-uniform mat4 viewMatrix, projectionMatrix;
+uniform mat4 viewMatrix, projectionMatrix, modelMatrix;
 in vec3 position, normal, lit;    // lit: how bright, how far along between two sets of colours, how near the damp floor
 in vec2 at;                       // metres along the surface
 in vec4 cell;                     // how long and high a block is, a number of its own, and 0 stone, 1 wood, 2 round stone
@@ -10,8 +10,8 @@ out vec2 place;
 flat out vec4 block;
 
 void main() {
-  world = position; face = normal; light = lit; place = at; block = cell;
-  gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
+  world = (modelMatrix * vec4(position, 1.0)).xyz; face = normal; light = lit; place = at; block = cell;
+  gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
 }
 //--
 precision highp float;

@@ -37,6 +37,7 @@ export function makeWalker(scene, tuning) {
       const r = wide + radius, dx = pushed.x - plant.x, dz = pushed.z - plant.z, d = span(dx, dz);
       if (d < r && d > 1e-4) { pushed.x = plant.x + dx / d * r; pushed.z = plant.z + dz / d * r; }
     });
+    if (inside) inside.front(pushed);
     return pushed;
   };
 

@@ -1,10 +1,12 @@
 {
   "says": {
     "knife": "Find something sharp.",
-    "leather": "Beat an animal and take its leather.",
-    "map": "Make a map from the leather.",
-    "totems": { "one": "Carry the map and find the totem.", "more": "Carry the map and find the {all} totems.", "found": "Totems found: {n} of {all}." },
-    "temple": "Take the map to the temple.",
+    "door": "Look at the temple door.",
+    "leather": "Get leather from a boar.",
+    "copy": "Take the leather to the temple door and copy the map.",
+    "totems": { "one": "Find the totem at the X.", "more": "Find the {all} totems at the X marks.", "found": "Letters found: {n} of {all}." },
+    "carve": { "one": "Carve the letter into the temple door.", "more": "Carve the letters into the temple door." },
+    "altar": "Lay the map on the altar.",
     "offer": "Bring {animal} meat to the altar: {n} of {all}.",
     "bait": "Bait: {food}.",
     "read": "Go down and read the wall on floor {floor}.",
@@ -13,6 +15,7 @@
   },
   "word": "WARD",
   "entrance": "You can read this. Good.\n\nWe cut it in stone, because stone cannot be changed from far away.\n\nBring us the map. Bring us three of each.",
+  "door": { "wants": "This door wants a word.", "where": "Its letters stand where the crosses are.", "idea": "I could copy this map onto some leather.", "bare": "The letters are on the map." },
   "floors": [
     {
       "animal": "boar", "look": "water",

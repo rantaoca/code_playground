@@ -190,7 +190,7 @@ export async function perf({ options }) {
       if (only.includes('temple')) {
         const { page, cdp, log, context } = await openGame(browser, server, 'seed=perf&quality=3&test=quest', PHONE);
         await fewPixels(page);
-        await page.evaluate(() => /** @type {any} */ (window).brushwild.get('jump').to('temple'));
+        await page.evaluate(() => /** @type {any} */ (window).brushwild.get('jump').to('altar'));
         for (const [name, view, circles] of /** @type {[string, any, boolean][]} */ ([['Walking in the temple', INDOORS.hall, true], ['Looking out of its door', INDOORS['out of the door'], false], ['Looking in from outside', INDOORS['in from outside'], false]])) {
           await placeIn(page, view); await settle(page, { draw: 2 }); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
           const cost = await page.evaluate(async (circles) => {

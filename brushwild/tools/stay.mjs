@@ -96,7 +96,11 @@ export async function player([place, hunts, quest = false]) {
     if (heard.at(-1) !== id) { heard.push(id); goal = null; }
     if (left && random() < steer.dt * 0.006) { press('drop'); return; } // clumsy
     if (what === 'leather') { if (left?.kind === 'meat' && book.animals[left.of]) { press('drop'); return; } if (!fetch('leather')) hunt(); return; }
-    if (what === 'map') { if (!shared.doing) press('use'); input.hold('use', true); return; }
+    // In front of the door: it looks, copies the map for as long as that takes, and later cuts the letters into it.
+    const toDoor = (far) => { const { door } = spots, q = inside.world(door.u, door.v + far); if (!travel(null, q.x, q.z, 0.7, 'before the door')) return false; p.yaw += turned(inside.world(door.u, door.v)) * Math.min(1, steer.dt * 8); return touch('door', door.y); };
+    if (what === 'door') { toDoor(2.8); return; }
+    if (what === 'copy') { if (toDoor(3)) input.hold('touch', true); return; }
+    if (what === 'carve') { const got = fetch('map'); if (got === 'have') toDoor(2.6); return; }
     if (what === 'totems') {
       const got = fetch('map'); if (got !== 'have') { if (!got) hunt(); return; }
       const totem = totems.find((one) => !state.quest.letters.includes(one.notch));
@@ -104,7 +108,7 @@ export async function player([place, hunts, quest = false]) {
       return;
     }
     const toAltar = () => { const q = inside.world(spots.altar.u, spots.altar.v1 + 0.9); if (travel('hall', q.x, q.z, 0.5, 'altar')) { p.yaw += turned(inside.world(spots.altar.u, spots.altar.v)) * Math.min(1, steer.dt * 8); touch('altar', spots.altar.y + spots.altar.tall); } };
-    if (what === 'temple') { const got = fetch('map'); if (got === 'have') toAltar(); return; }
+    if (what === 'altar') { const got = fetch('map'); if (got === 'have') toAltar(); return; }
     if (what === 'offer') {
       const floor = Number(n), carving = spots.baits.find((one) => one.floor === floor);
       if (p.room === carving.room && things.near?.what === 'bait') { press('touch'); return; }
@@ -142,7 +146,7 @@ export async function player([place, hunts, quest = false]) {
     const f = c.get('fight').now;
     if (p.health <= 0) { goal = null; return; }
     if (f) { goal = null; fight(f, shared.foe); return; }
-    if (quest && shared.doing?.what !== 'score') input.hold('use', false);
+    if (quest && shared.doing?.what !== 'score') input.hold('touch', false);
     if (shared.doing || shared.taking || busy > 0) return;
     if ((aside -= dt) > 0) { input.z = 1; return; }
     const { left } = state.hands, food = left?.kind === 'food';

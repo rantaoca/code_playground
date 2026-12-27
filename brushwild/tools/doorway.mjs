@@ -12,7 +12,7 @@ export async function doorway(page, size, say) {
     const core = /** @type {any} */ (window).brushwild, { state, shared } = core, { inside, island } = shared.scene, p = state.player, input = core.get('input'), dt = 1000 / 60, wait = () => new Promise((r) => { setTimeout(r, 2); });
     const main = /** @type {HTMLCanvasElement} */ (shared.renderer.domElement), wide = 150, high = Math.round(wide * main.height / main.width), W = 54, H = Math.round(W * main.height / main.width), many = 18;
     const make = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }, small = make(W, H), draw = small.getContext('2d', { willReadFrequently: true }), all = make(wide * many, high * 8), page = all.getContext('2d');
-    core.get('jump').to('temple'); state.hands.left = null; core.setMode('play'); core.halt(); core.drawing = false;
+    core.get('jump').to('altar'); state.hands.left = null; core.setMode('play'); core.halt(); core.drawing = false;
     for (const one of [...core.get('animals').list]) core.get('animals').remove(one);
     let now = core.lastTime, last = null, n = 0, ahead = 0; const steps = [];
     core.use({ name: 'steer', order: 15, start: () => ({ step() { input.x = 0; input.z = ahead; } }) });

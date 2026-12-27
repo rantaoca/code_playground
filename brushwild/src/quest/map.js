@@ -42,7 +42,7 @@ export default {
         for (let k = parts - 1; k >= 0; k--) stroke(parts > 1 ? points.slice(k, k + 2) : points, `rgb(0 0 ${Math.round((from + (to - from) * (k + 0.5) / parts) * 250)})`, wide / FULL.wide * WIDE + 5);
       }
       cutter.globalCompositeOperation = 'lighten';
-      for (const { points, wide } of lines) stroke(points, 'rgb(0 255 0)', wide / FULL.wide * WIDE);
+      for (const { points, wide, pale } of lines) stroke(points, `rgb(0 ${pale ? 62 : 255} 0)`, wide / FULL.wide * WIDE);
       pen.globalCompositeOperation = 'source-over'; pen.drawImage(grain, 0, 0); pen.globalCompositeOperation = 'lighten'; pen.drawImage(marks, 0, 0);
       texture.needsUpdate = true;
     };

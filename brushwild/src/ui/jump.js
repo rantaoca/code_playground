@@ -12,14 +12,17 @@ export default {
     const all = Array.from({ length: floors }, (_, i) => i + 1), { temple } = island, look = (x, z) => Math.atan2(-(x - p.x), -(z - p.z));
     const stand = (x, z, to, room = null, pitch = 0) => { Object.assign(p, { x, z, room, pitch, vx: 0, vz: 0, dodge: null }); p.y = room ? inside.floorAt(room, x, z) : island.floor(x, z); p.yaw = look(to.x, to.z); };
     const inRoom = (room, u, v, to, pitch) => { const at = inside.world(u, v), goal = inside.world(...to); stand(at.x, at.z, goal, room, pitch); };
+    const atDoor = (far, pitch = 0) => { const at = temple.world(0, spots.door.v + far); stand(at.x, at.z, temple.world(0, 0), null, pitch); };
     const hold = (kind, of = '') => { state.hands.left = kind ? { kind, of } : null; };
     // What was done before each step, one after the other. Each builds on those before it.
     /** @type {[string, () => void][]} */ const steps = [
       ['knife', () => { Object.assign(state.things.knife, { taken: false }); state.hands.right = null; const at = island.place(0, 0); stand(at.x, at.z, island.knife); }],
-      ['leather', () => { state.things.knife.taken = true; state.hands.right = 'knife'; const [me] = [...core.get('animals').list].filter((one) => one.at).sort((a, b) => Math.hypot(a.at.x - p.x, a.at.z - p.z) - Math.hypot(b.at.x - p.x, b.at.z - p.z)); if (me) { const n = Math.hypot(me.at.x, me.at.z) || 1; stand(me.at.x - me.at.x / n * 9, me.at.z - me.at.z / n * 9, me.at); } }],
-      ['map', () => hold('leather')],
+      ['door', () => { state.things.knife.taken = true; state.hands.right = 'knife'; atDoor(9); }],
+      ['leather', () => { state.quest.looked = true; const at = island.place(20, 0); stand(at.x, at.z, { x: 0, z: 0 }); const [me] = [...core.get('animals').list].filter((one) => one.at).sort((a, b) => Math.hypot(a.at.x - p.x, a.at.z - p.z) - Math.hypot(b.at.x - p.x, b.at.z - p.z)); if (me) { const n = Math.hypot(me.at.x, me.at.z) || 1; stand(me.at.x - me.at.x / n * 9, me.at.z - me.at.z / n * 9, me.at); } }],
+      ['copy', () => { hold('leather'); atDoor(3.4); }],
       ['totems', () => { hold('map'); const [totem] = totems; stand(totem.x + totem.face.x * 7, totem.z + totem.face.z * 7, totem, null, 0.12); }],
-      ['temple', () => { state.quest.letters = notches(0, book.totems).sort(); const at = temple.world(0, temple.porch.out + 13); stand(at.x, at.z, temple.world(0, 0), null, 0.06); }],
+      ['carve', () => { state.quest.letters = notches(0, book.totems).sort(); atDoor(4); }],
+      ['altar', () => { state.quest.word = [...state.quest.letters]; state.quest.open = true; atDoor(13, 0.06); }],
       ...all.flatMap((floor) => /** @type {[string, () => void][]} */ ([
         [`offer ${floor}`, () => { state.quest.laid = true; if (floor > 1) state.quest.read = all.slice(0, floor - 1); hold('meat', book.floors[floor - 1].animal); inRoom('hall', 0.3, spots.altar.v1 + 0.9, [0.3, spots.altar.v], -0.3); }],
         [`read ${floor}`, () => { state.quest.given = all.slice(0, floor).map(() => book.need); state.quest.seen = all.slice(0, floor); hold(null); const stairs = inside.spaces.find((one) => one.name === `stairs ${floor}`), down = stairs.y0 < stairs.y1; inRoom(inside.names[floor - 1], stairs.lane, down ? stairs.v1 + 2.4 : stairs.v0 - 2.4, [stairs.lane, down ? stairs.v0 : stairs.v1], -0.12); }],

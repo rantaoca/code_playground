@@ -7,7 +7,10 @@ import { hash, hashText, rng } from '../lib/random.js';
 import { hold, letGo } from '../survive/rules.js';
 
 export const newQuest = () => ({
+  looked: false, // you have looked at the door of the temple, so you know that there is a map to copy
   letters: [], // the totems whose letter is cut into the map, by their notches: 1 is the first
+  word: [], // the letters that are cut into the door, the same way
+  open: false, // the door is open, for good
   laid: false, // the map lies on the altar
   given: [], // meat on the altar for each floor, the first one first
   seen: [], // floors whose bait carving you have looked at
@@ -59,10 +62,10 @@ export function objective(state, book) {
   const { quest: q } = state, { says } = book;
   if (state.hands.right !== 'knife') return { id: 'knife', text: says.knife };
   if (!q.laid) {
-    if (!hasMap(state)) return holds(state, 'leather') ? { id: 'map', text: says.map } : { id: 'leather', text: says.leather };
-    const { totems: all } = book, n = q.letters.length;
-    if (n < all) return { id: 'totems', text: `${all === 1 ? says.totems.one : fill(says.totems.more, { all: COUNT[all] ?? all })} ${fill(says.totems.found, { n, all })}` };
-    return { id: 'temple', text: says.temple };
+    const { totems: all } = book, n = q.letters.length, many = (one) => (all === 1 ? one.one : fill(one.more, { all: COUNT[all] ?? all }));
+    if (!hasMap(state)) return !q.looked ? { id: 'door', text: says.door } : holds(state, 'leather') ? { id: 'copy', text: says.copy } : { id: 'leather', text: says.leather };
+    if (n < all) return { id: 'totems', text: `${many(says.totems)} ${fill(says.totems.found, { n, all })}` };
+    return q.open ? { id: 'altar', text: says.altar } : { id: 'carve', text: many(says.carve) };
   }
   for (let floor = 1; floor <= book.floors.length; floor++) {
     const { animal } = book.floors[floor - 1], n = givenFor(state, floor);
@@ -76,9 +79,17 @@ export function objective(state, book) {
   return { id: 'end', text: says.end };
 }
 
-// Scores the leather you hold into a map, unless there is one. What you have found before is on it.
+// You look at the door. True the first time.
+export function lookAtDoor(state) {
+  const first = !state.quest.looked;
+  state.quest.looked = true;
+  return first;
+}
+
+// Copies the map on the door onto the leather you hold, unless there is a map. What you have found before is on it.
 export function makeMap(state) {
   if (mapExists(state) || !holds(state, 'leather') || state.hands.right !== 'knife') return false;
+  state.quest.looked = true;
   letGo(state);
   return hold(state, { kind: 'map', of: '' });
 }
@@ -91,10 +102,27 @@ export function engrave(state, notch) {
   return 'cut';
 }
 
-// What the altar would take from your hand now: 'map', 'unfinished' for a map without all letters, 'meat' or null.
+// The letters you have found that aren't in the door yet, in the order of the word.
+export const missing = ({ quest: q }) => (q.open ? [] : q.letters.filter((n) => !q.word.includes(n)).sort((a, b) => a - b));
+
+// Cuts one of them into its slot in the door: 'bare' without the map in your hand, 'known' if there is nothing to cut,
+// 'cut', or 'opens' if it was the last one.
+export function carve(state, book, notch) {
+  const { quest: q } = state;
+  if (!holds(state, 'map') || state.hands.right !== 'knife') return 'bare';
+  if (!missing(state).includes(notch)) return 'known';
+  q.word.push(notch);
+  if (q.word.length < book.totems) return 'cut';
+  q.open = true;
+  return 'opens';
+}
+
+// What the altar would take from your hand now: 'map', 'meat' or null. The door opens only with all letters, so a map that
+// gets this far has them.
 export function altarTakes(state, book) {
   const { quest: q } = state;
-  if (holds(state, 'map') && !q.laid) return q.letters.length >= book.totems ? 'map' : 'unfinished';
+  if (!q.open) return null;
+  if (holds(state, 'map') && !q.laid) return 'map';
   const floor = nextFloor(state, book);
   return floor && holds(state, 'meat') && state.hands.left.of === book.floors[floor - 1].animal ? 'meat' : null;
 }
@@ -175,8 +203,9 @@ export function pushIn(state, book, socket) {
 // After two wrong tries with a part, its socket shows the floor whose wall has the answer. 0 before that.
 export const hintAt = (state, book, socket) => ((state.quest.wrong[socket] ?? 0) >= 2 && !state.quest.sockets.includes(socket) ? book.parts[socket].floor : 0);
 
-// Makes sure that every part exists exactly once, and at most one map. After loading a save that was damaged, or that a later version of the
-// game has read, a part could be missing or there twice. A missing one waits in its niche.
+// Makes sure that every part exists exactly once, and at most one map. After loading a save that was damaged, or that a
+// later version of the game has read, a part could be missing or there twice. A missing one waits in its niche.
+// Saves from before the door existed: a map means that you saw the door, and one on the altar means that it is open.
 export function settle(state, book) {
   const { quest: q } = state, lying = state.things.lying ?? [];
   for (const list of /** @type {const} */ (['left', 'niche', 'sockets'])) q[list] = [...new Set(q[list])].filter((name) => Object.hasOwn(book.parts, name));
@@ -192,6 +221,9 @@ export function settle(state, book) {
   let one = !q.laid; // the map in your hand counts first
   if (holds(state, 'map')) { if (one) one = false; else letGo(state); }
   state.things.lying = (state.things.lying ?? lying).filter(({ kind }) => { if (kind !== 'map') return true; const keep = one; one = false; return keep; });
-  q.letters = [...new Set(q.letters)].filter((n) => n >= 1 && n <= book.totems);
-  if (q.laid) q.letters = Array.from({ length: book.totems }, (_, i) => i + 1);
+  const all = Array.from({ length: book.totems }, (_, i) => i + 1);
+  q.open ||= q.laid; q.looked ||= q.open || hasMap(state);
+  q.letters = q.open ? [...all] : [...new Set(q.letters)].filter((n) => all.includes(n));
+  q.word = q.open ? [...all] : [...new Set(q.word)].filter((n) => q.letters.includes(n));
+  if (q.word.length >= all.length) q.open = true;
 }

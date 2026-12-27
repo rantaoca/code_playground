@@ -33,6 +33,7 @@ export function makeScene(seed, spec, zones, quest = { floors: [], word: '' }) {
     } else if (island.pondEdge(x, z) < (rule.solid ? 2.5 : 1)) return 0;
     if (!rule.path && island.pathGap(x, z) < (rule.pathGap ?? 1.4)) return 0;
     if (Math.max(Math.abs(temple.local(x, z).u), Math.abs(temple.local(x, z).v)) < temple.foot + (rule.templeGap ?? 2)) return 0;
+    { const { u, v } = temple.local(x, z), ahead = v - temple.porch.out; if (!rule.path && ahead > -1 && ahead < 8 && Math.abs(u) < 2.1 + ahead * 0.1) return 0; } // nothing hides what is carved in the door
     if (rule.tall && inView(x, z)) return 0;
     for (const totem of totems) if (totem.clear(x, z, rule)) return 0;
     if (rule.hides && island.toPond(x, z) < 0) return 0;

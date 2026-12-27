@@ -112,6 +112,15 @@ test('the last islands are kept apart, the newest first', () => {
   assert.equal(saves.restore(newState('isle 0'), files), false);
 });
 
+test('a save from before the temple had a door: with a map you have seen the door, and a map on the altar means that it is open', () => {
+  const good = JSON.stringify(pack(busy('save 1').state)), { hands } = JSON.parse(good);
+  const load = (quest, more) => { const old = JSON.parse(good); Object.assign(old, more); old.quest = { ...old.quest, ...quest }; delete old.quest.looked; delete old.quest.word; delete old.quest.open; const next = newState('save 1'); assert.ok(unpack(old, next, files)); return next.quest; };
+  const kept = ({ looked, word, open, laid }) => ({ looked, word, open, laid }), nothing = { looked: false, word: [], open: false, laid: false };
+  assert.deepEqual(kept(load({}, { hands: { ...hands, left: { kind: 'leather', of: 'boar' } } })), nothing);
+  assert.deepEqual(kept(load({ letters: [1] }, { hands: { ...hands, left: { kind: 'map', of: '' } } })), { ...nothing, looked: true });
+  assert.deepEqual(kept(load({ letters: [1], laid: true, given: [2] }, { hands: { ...hands, left: null } })), { looked: true, word: [1], open: true, laid: true });
+});
+
 test('a save from before the quest loads, with the quest at its start and everything else as it was', () => {
   const { state, p } = busy('save 1'), old = pack(state); delete old.quest; delete old.tally.drunk; delete old.tally.dropped;
   const store = memory(); store.set('saves', [old]); const next = newState('save 1'); assert.ok(makeSaves(store).restore(next, files));

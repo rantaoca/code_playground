@@ -87,27 +87,26 @@ export default {
     listen($('resume'), 'click', () => core.setMode('play'));
     listen(menu, 'click', () => core.setMode('pause'));
     // Acts when the finger lands, not when it lifts.
-    listen(prompt, 'pointerdown', (event) => { event.preventDefault(); core.get('input').press('touch', event.timeStamp); });
+    // Some things are made for as long as you hold it.
+    listen(prompt, 'pointerdown', (event) => { event.preventDefault(); if (core.get('things').near?.holds || shared.doing?.what === 'score') { pressing = true; core.get('input').hold('touch', true); } core.get('input').press('touch', event.timeStamp); });
     // What the left hand can do. With keys and a controller the buttons are always there. On touch they are a menu beside the
-    // hand, which a double tap opens. Some things are made for as long as you hold the button.
+    // hand, which a double tap opens.
     for (const [button, action] of /** @type {[HTMLElement, string][]} */ ([[use, 'use'], [bait, 'bait'], [drop, 'drop']])) listen(button, 'pointerdown', (event) => {
-      event.preventDefault();
-      const holding = action === 'use' && core.get('things').about?.holds;
-      if (holding) { pressing = true; core.get('input').hold('use', true); } else open = 0;
+      event.preventDefault(); open = 0;
       core.get('input').press(action, event.timeStamp);
     });
-    const lift = () => { if (pressing) { pressing = false; core.get('input').hold('use', false); open = performance.now() + MENU; } };
+    const lift = () => { if (pressing) { pressing = false; core.get('input').hold('touch', false); } };
     listen(window, 'pointerup', lift); listen(window, 'pointercancel', lift);
     undo.push(core.on('hand', () => {
       const area = handArea(core);
-      if (!area || state.mode !== 'play' || (shared.doing && shared.doing.what !== 'score') || lesson) return;
+      if (!area || state.mode !== 'play' || shared.doing || lesson) return;
       open = performance.now() + MENU; holds = null;
       // Right above the hand, where the finger that opened it doesn't cover it. On its side a phone has more room beside it.
       const flat = innerHeight < 480, x = Math.max(18, Math.min(innerWidth - 190, flat ? area.x + 44 : area.x - 62)), low = innerHeight - area.y + (flat ? -30 : 62);
       held.style.cssText = `left: ${x}px; bottom: ${Math.max(18, Math.min(innerHeight - 260, low))}px`;
     }));
     // Tapping elsewhere closes it, and does nothing else, unless you are fighting.
-    undo.push(core.on('finger', (finger) => { if (open && !pressing) { open = 0; finger.used = !shared.foe; } }));
+    undo.push(core.on('finger', (finger) => { if (open) { open = 0; finger.used = !shared.foe; } }));
     listen(view, 'input', () => { state.settings.view = Number(view.value); core.emit('settings'); });
     listen(bob, 'change', () => { state.settings.bob = bob.checked; core.emit('settings'); });
     view.value = String(state.settings.view); bob.checked = state.settings.bob;
@@ -125,35 +124,34 @@ export default {
       hush(text) { if (say.textContent === text) sayUntil = Math.min(sayUntil || 1, 1); },
       frame() {
         if (start.disabled && core.ready) { start.disabled = false; start.textContent = state.awake ? 'Keep going' : 'Start'; }
-        const things = core.get('things'), near = state.mode === 'play' && !shared.taking && !shared.doing ? things?.near : null;
-        const name = near ? near.label ?? TOUCH[near.what](near.thing && near.what !== 'knife' ? things.nameOf(near.thing) : '') : null;
+        // While you hold it to make something, it stays, and fills.
+        const works = state.mode === 'play' && shared.doing?.what === 'score' && !shared.doing.made, things = core.get('things'), near = state.mode === 'play' && !shared.taking && (!shared.doing || works) ? things?.near : null;
+        const name = works ? showing ?? 'Copy the map' : near ? near.label ?? TOUCH[near.what](near.thing && near.what !== 'knife' ? things.nameOf(near.thing) : '') : null;
         if (name !== showing) {
-          showing = name; prompt.hidden = !name;
+          showing = name; prompt.hidden = !name; prompt.classList.toggle('holds', Boolean(near?.holds || works));
           if (name) {
-            const food = near.thing?.kind === 'food' && state.known[near.thing.of] ? core.files['data/foods.json'][near.thing.of].says : near.more ?? '', [title, more] = prompt.lastElementChild.children;
-            title.textContent = name; more.textContent = food; prompt.firstElementChild.textContent = NAMES[shared.using].touch;
+            const food = near?.holds || works ? 'Hold' : near.thing?.kind === 'food' && state.known[near.thing.of] ? core.files['data/foods.json'][near.thing.of].says : near.more ?? '', [title, more] = prompt.lastElementChild.children;
+            title.textContent = name; more.textContent = food; prompt.querySelector('kbd').textContent = NAMES[shared.using].touch;
           }
         }
-        // While you hold a button to make something, it stays where it is.
-        const { left } = state.hands, touch = shared.using === 'touch', works = shared.doing?.what === 'score' && !shared.doing.made;
-        if (open && !pressing && performance.now() > open) open = 0;
-        const has = state.mode === 'play' && left && (!shared.doing || works) && !lesson && (!touch || open) ? `${left.kind}${shared.raised ? ' open' : ''}` : null;
+        const { left } = state.hands, touch = shared.using === 'touch';
+        if (open && performance.now() > open) open = 0;
+        const has = state.mode === 'play' && left && !shared.doing && !lesson && (!touch || open) ? `${left.kind}${shared.raised ? ' open' : ''}` : null;
         if (has !== holds) {
           holds = has; held.hidden = !has;
           if (!has) open = 0;
           const food = left?.kind === 'food', facts = has ? things.about : null, does = has ? things.does : null;
           use.hidden = !does; bait.hidden = !food; drop.lastElementChild.textContent = facts?.lay ?? 'Drop';
-          use.lastElementChild.innerHTML = `${does ?? ''}${does && facts?.holds ? '<small>Hold</small>' : ''}`;
+          use.lastElementChild.textContent = does ?? '';
         }
-        // The button fills while you hold it.
         const bar = works ? shared.doing.share ?? 0 : 0;
-        if (bar !== filled) { filled = bar; /** @type {HTMLElement} */ (use.firstElementChild).style.transform = `scaleX(${bar})`; }
+        if (bar !== filled) { filled = bar; /** @type {HTMLElement} */ (prompt.firstElementChild).style.transform = `scaleX(${bar})`; }
         const fights = state.mode === 'play' && Boolean(shared.foe) && shared.using === 'touch';
         if (parry.hidden === fights) parry.hidden = !fights;
         // No parry counts during a swing, except a press shortly before its end.
         const swings = Boolean(state.player.attack) && core.tuning.moves.swing.length - state.player.attack.t > core.tuning.input.memory / 1000;
         if (swings !== dim) { dim = swings; parry.classList.toggle('dim', dim); }
-        if (reads !== Boolean(shared.raised)) { reads = Boolean(shared.raised); document.body.classList.toggle('reads', reads); }
+        if (reads !== Boolean(shared.raised || works)) { reads = Boolean(shared.raised || works); document.body.classList.toggle('reads', reads); }
         if (wordUntil && performance.now() > wordUntil) { wordUntil = 0; word.classList.remove('on'); }
         if (sayUntil && performance.now() > sayUntil) { sayUntil = 0; say.classList.remove('on'); }
       },

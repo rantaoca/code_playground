@@ -9,7 +9,7 @@ import { FULL } from '../player/moves.js';
 
 const SHADER = 'src/look/shaders/marks.glsl', MOST = 96, FLOATS = 16;
 const RING = 0, BURST = 1, INKRING = 2, SLASH = 3, DROP = 4, BAR = 5, STAR = 6, WEDGE = 7, PUFF = 8;
-const ORANGE = hex('#ea580c'), INK = [0.11, 0.09, 0.14], WHITE = [1, 0.995, 0.97], MIST = [0.93, 0.95, 0.96], BALANCE = hex('#5f74ad'), WATER = hex('#2f8fb8'), DRY = hex('#9a6b52'), SEA = hex('#9cd0d8'), GRASS = ['#8fbf4a', '#5d9440', '#c7cf6a'].map(hex), BARK = ['#dcc6a8', '#b59a84', '#7d6f7d'].map(hex);
+const ORANGE = hex('#ea580c'), INK = [0.11, 0.09, 0.14], WHITE = [1, 0.995, 0.97], MIST = [0.93, 0.95, 0.96], DUST = [0.9, 0.85, 0.76], BALANCE = hex('#5f74ad'), WATER = hex('#2f8fb8'), DRY = hex('#9a6b52'), SEA = hex('#9cd0d8'), GRASS = ['#8fbf4a', '#5d9440', '#c7cf6a'].map(hex), BARK = ['#dcc6a8', '#b59a84', '#7d6f7d'].map(hex);
 
 export default {
   name: 'marks',
@@ -77,7 +77,7 @@ export default {
     };
     const paints = (me) => { const { colours } = me.entry.animal.traits.coat; return [colours[0], colours[3], colours[1], INK]; };
     const snout = (me) => { const { rig } = me, [x, y, z] = rig.point(rig.index.head, rig.skull); return project(x, y, z); };
-    let hurt = 0, flash = null, puffs = 0, puffSide = 1, lastSwing = null;
+    let hurt = 0, flash = null, puffs = 0, puffSide = 1, lastSwing = null, dusty = 0, dustWait = 0;
     const seen = {
       hit({ how }, me) {
         const at = snout(me), way = lastSwing ? { x: lastSwing.x, y: -lastSwing.y } : null;
@@ -108,8 +108,18 @@ export default {
     const did = {
       knock: (c) => chips(4, [c.husk, c.fibre], 190), split: (c) => { chips(8, [c.husk, c.fibre, c.dark], 300); chips(9, [c.milk, c.flesh], 260); }, scoop: (c) => chips(3, [c.flesh], 130), chop: (c) => chips(6, [c.flesh, c.flesh, c.husk], 240),
       whack: (_, { at }) => { const { x, y, inside } = project(at.x, at.y, at.z); if (inside) splash(x, y, 13, BARK, 330, { x: 0.4, y: -0.8 }, 0.75); },
+      // Dust along the foot of a heavy door that sinks into the ground.
+      grind: (_, { gate }) => { if (gate.name === 'way') dusty = core.tuning.quest.door * 0.85; }, scrape: () => { const tip = shared.knifeTip; if (tip) { const at = project(tip.x, tip.y, tip.z); if (at.inside) splash(at.x, at.y, 4, [MIST, WHITE], 90, { x: 0, y: 1 }, 0.4); } },
       cup: () => drops(7, 1), gulp: () => drops(3, 0.45),
       dropped: (_, { thing }) => { if (!thing.wet) return; const at = project(thing.x, thing.y, thing.z); if (at.inside) splash(at.x, at.y, 8, [WHITE, SEA], 170, { x: 0, y: -1 }, 0.8); },
+    };
+    // Clouds of dust that roll out along the foot of the door, and trickle from the stone above it.
+    const dust = () => {
+      dustWait = 0.03;
+      const { inside, island } = shared.scene, { porch } = island.temple, high = random() < 0.25, side = random() * 2 - 1, spot = inside.world(side * porch.doorHalf * (high ? 0.7 : 1), porch.out + (high ? 0 : 0.1 + 0.5 * random()));
+      const at = project(spot.x, island.temple.base + (high ? porch.doorTall : 0.1), spot.z), big = clamp((0.2 + 0.25 * random()) * scale(at.ahead), 10, 90);
+      if (!at.inside) return;
+      if (high) add(DROP, at.x, at.y, big * 0.16, big * 0.05, 0.7, { vy: 40, fall: 900, turn: 1.57, colour: DUST }); else add(PUFF, at.x, at.y, big * 1.4, big, 0.9 + 0.5 * random(), { vx: side * big * 0.9, vy: -big * (0.3 + 0.7 * random()), turn: random() * TAU, alpha: 0.8, colour: DUST });
     };
     const chips = (many, colours, force) => { const { leftHand: at } = shared; if (!at) return; const { x, y } = project(at.x, at.y, at.z); splash(x, y - 14, many, colours.filter(Boolean).map(hex), force, { x: 0.15, y: -1 }, 0.5); };
     // A few small round drops that jump off the rim of the water in your hands and fall back, to both sides in turn.
@@ -224,6 +234,7 @@ export default {
         const { health, water = 100 } = state.player, { dry } = core.tuning.survive.thirst;
         shared.torn = playing ? Math.max(hurt, health < 35 ? 0.55 * (1 - health / 35) + 0.12 : 0) : 0;
         shared.dry = playing ? clamp(1 - water / dry) : 0;
+        if (playing && (dusty -= flow) > 0 && (dustWait -= flow) < 0) dust();
         if (playing) {
           extras(flow, now);
           warn(now);

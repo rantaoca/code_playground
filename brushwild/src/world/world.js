@@ -58,7 +58,7 @@ export default {
     const loaded = new Map(); // key -> { group, far limit }
     let wanted = [], checked = { x: 1e9, z: 1e9, detail: 0 }, stopped = false;
     // The inside of the temple is loaded as a whole when you come near its door.
-    const all = new Set(inside.spaces.map((space) => space.name)), roomsAt = (x, z, room, far) => (room || Math.hypot(x - porch.x, z - porch.z) < far ? all : null);
+    const all = new Set(inside.spaces.map((space) => space.name)), roomsAt = (x, z, room, far) => (room || (inside.way.wakes && Math.hypot(x - porch.x, z - porch.z) < far) ? all : null);
 
     const addPatch = (result) => {
       if (!result.count) return null;

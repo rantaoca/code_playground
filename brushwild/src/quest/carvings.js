@@ -3,6 +3,7 @@
 // In the picture red says how light the stone is, green how deep a line is cut, and blue when it was cut, from 0 to 1.
 import { clamp, mix, TAU } from '../lib/math.js';
 import { rng } from '../lib/random.js';
+import { CARVED, WRITING } from './door.js';
 
 const STONE = 145; // the red of plain stone
 
@@ -48,6 +49,44 @@ export function drawText(words, place, { pixels = 1024, number = 0 } = {}) {
   if (number) { pen.font = FONT.replace('{}', String(Math.round(H * 0.24))); pen.textAlign = 'left'; pen.fillText(String(number), margin * 0.9, H * 0.24); }
   pen.globalCompositeOperation = 'source-over';
   return canvas;
+}
+
+// The carving in the door of the temple. plan: from door.js. says: its two lines. draw(word, fresh) puts in the letters with
+// these notches, and the one with the notch `fresh` so that the knife can cut it.
+export function drawDoor(plan, says, { pixels = 1024 } = {}) {
+  const { canvas: base, pen, W, H, unit } = stone(CARVED, pixels, 71), canvas = document.createElement('canvas'), X = (x) => W / 2 + x * unit, Y = (y) => H / 2 - y * unit;
+  const line = (pen, points, wide, colour) => { pen.strokeStyle = colour; pen.lineWidth = wide * unit; pen.beginPath(); points.forEach(([x, y], i) => (i ? pen.lineTo(X(x), Y(y)) : pen.moveTo(X(x), Y(y)))); pen.stroke(); };
+  pen.globalCompositeOperation = 'lighter'; pen.fillStyle = 'rgb(0 255 0)'; pen.textAlign = 'center'; pen.textBaseline = 'middle';
+  const write = (words, places) => {
+    // Broken into as many lines as there are places, as evenly as it goes.
+    const list = words.split(' '), lines = places.map((_, i) => list.slice(Math.round(i * list.length / places.length), Math.round((i + 1) * list.length / places.length)).join(' '));
+    let size = Math.floor(places[0][1] * unit); do { pen.font = FONT.replace('{}', String(size)); size--; } while (lines.some((one) => pen.measureText(one).width > W * 0.92));
+    lines.forEach((one, i) => pen.fillText(one, W / 2, Y(places[i][0])));
+  };
+  write(says.wants, WRITING.wants); write(says.where, WRITING.where);
+  for (const { x, y, wide, tall } of plan.slots) { // a sunk square, waiting for its letter
+    pen.globalCompositeOperation = 'multiply'; pen.fillStyle = 'rgb(150 255 255)'; pen.fillRect(X(x - wide / 2), Y(y + tall / 2), wide * unit, tall * unit); pen.globalCompositeOperation = 'lighter';
+    line(pen, [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1], [1, -1]].map(([a, b]) => [x + a * wide / 2, y + b * tall / 2]), 0.02, 'rgb(0 200 0)');
+  }
+  for (const points of plan.marks) line(pen, points, 0.022, 'rgb(0 255 0)');
+  for (const { points, wide, what } of plan.map) line(pen, points, wide, what === 'wave' ? 'rgb(0 150 0)' : 'rgb(0 255 0)');
+  canvas.width = W; canvas.height = H;
+  const top = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d')), LETTER = 0.046; top.lineCap = top.lineJoin = 'round';
+  const draw = (word, fresh) => {
+    top.globalCompositeOperation = 'source-over'; top.drawImage(base, 0, 0);
+    const cut = (notch) => { top.globalCompositeOperation = 'lighten'; for (const { points } of plan.letter(notch)) line(top, points, LETTER, 'rgb(0 255 0)'); };
+    word.forEach(cut);
+    if (fresh === null) return;
+    // As on the map, blue says when a point is cut: first never, then the times, a little wider than the letter so that its
+    // soft edges have the right one. Where two strokes cross, the earlier one counts.
+    const { x, y, wide, tall } = plan.slots.find((one) => one.notch === fresh);
+    top.globalCompositeOperation = 'lighten'; top.fillStyle = 'rgb(0 0 255)'; top.fillRect(X(x - wide * 0.45), Y(y + tall * 0.45), wide * 0.9 * unit, tall * 0.9 * unit);
+    top.globalCompositeOperation = 'darken';
+    for (const { points, from, to } of plan.letter(fresh)) for (let i = 0; i < points.length - 1; i++) line(top, points.slice(i, i + 2), LETTER + 0.012, `rgb(255 255 ${Math.round((from + (to - from) * (i + 0.5) / (points.length - 1)) * 250)})`);
+    cut(fresh);
+  };
+  draw([], null);
+  return { canvas, draw };
 }
 
 // A slab with n notches, one for each floor further down. 0 is plain.

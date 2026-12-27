@@ -80,7 +80,7 @@ const handOf = ({ along: a, front: f }) => { const [x, , z] = [a.x, 0, a.z], up 
 export function stonesOf(scene, quest, name) {
   const temple = { ...scene.island.temple, hand: 1 };
   temple.hand = handOf(temple);
-  return name === 'porch' ? porch(temple, scene.island.sun) : room(temple, scene.inside, quest, name);
+  return name === 'porch' ? porch(temple, scene.island.sun) : name === 'leaf' ? leaf(temple, scene.inside) : room(temple, scene.inside, quest, name);
 }
 
 function room(temple, inside, quest, name) {
@@ -205,8 +205,26 @@ function porch(temple, sun) {
     // Seen from inside: the back of the front wall beside the doorway.
     stones.sheet([0, out - 0.5, y0 + low], [side, 0, 0], [0, 0, 1], [0, -1, 0], half, doorTall - low, { ...front, edge: (b) => opening(b + low) });
   }
+  stones.sheet([-doorHalf, out - 0.6, y0 + 0.02], [1, 0, 0], [0, 1, 0], [0, 0, 1], doorHalf * 2, 0.6, { block: [6, 3] }); // the ground before the closed door
   const top = opening(doorTall);
   stones.box(-top - 1, top + 1, out - 0.5, out + 0.26, y0 + doorTall, y0 + doorTall + 0.62, { block: [6, 3], skip: 'b', more: 0.06, wide: 0.026 }); // one heavy flat stone
   stones.box(-half - 0.22, half + 0.22, out - 5, out + 0.34, y0 + tall - 0.5, y0 + tall + 0.08, { block: [1.7, 3], skip: 'b', more: 0.08, wide: 0.03, step: 0.8 });
+  return stones.finish();
+}
+
+// The door: one heavy slab behind the frame, in the shade of the porch, with raised bands around what is carved in it.
+function leaf(temple, { way, spots }) {
+  const y0 = temple.base, { u0, u1, v0, v1, tall } = way, { wide, tall: high, y } = spots.door;
+  const stones = new Stones(temple, (p, n) => {
+    const up = p[2] - y0, k = (n[1] > 0.5 ? 0.66 : n[2] > 0.5 ? 0.86 : 0.4) * mix(1, 0.72, smooth(2.9, tall, up)) * mix(1, 0.8, smooth(0.9, 1.7, Math.abs(p[0]))) * mix(0.8, 1, smooth(0, 0.5, up));
+    return [k, 0, 1 - clamp(up / 1.6)];
+  });
+  stones.box(u0, u1, v0, v1, y0 - 0.1, y0 + tall, { block: [4, 1.86], skip: 'bu', ink: 0 });
+  const band = (a, b, c, d) => stones.box(a, b, v1, v1 + 0.09, c, d, { block: [6, 3], skip: 'bu', more: 0.1, ink: 0.75, wide: 0.02 }), top = y + high / 2 + 0.06, half = wide / 2 + 0.07;
+  for (const side of [-1, 1]) { const a = side * half, b = side * (half + 0.24); band(Math.min(a, b), Math.max(a, b), y0, y0 + tall); }
+  band(-half, half, top, top + 0.26); band(-half, half, top + 1.02, top + 1.28);
+  // Steps cut into the field above, as on the terraces.
+  const steps = 4, w = (half * 2 - 0.3) / steps, h = 0.17;
+  for (let i = 0; i < steps; i++) { const a = -half + 0.15 + w * i, base = top + 0.4, line = [[0, 0], [0, h], [0.25, h], [0.25, h * 2], [0.75, h * 2], [0.75, h], [1, h], [1, 0]]; for (let j = 1; j < line.length; j++) stones.line([a + line[j - 1][0] * w, v1 + 0.004, base + line[j - 1][1]], [a + line[j][0] * w, v1 + 0.004, base + line[j][1]], 0.7, 0.03); }
   return stones.finish();
 }
