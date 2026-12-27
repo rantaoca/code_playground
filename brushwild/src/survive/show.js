@@ -18,6 +18,10 @@ export default {
   start(core) {
     const { state, shared, files } = core, { camera, world, figures } = shared, live = core.get('things'), { island } = shared.scene, { sun } = island;
     const book = { foods: files['data/foods.json'], things: files['data/things.json'] }, shaders = { vertex: files[VERT], fragment: files[FRAG] };
+    // A sheet of leather or a map lies flat, drawn by src/quest/map.js.
+    const flat = (kind) => Boolean(book.things[kind]?.sheet), slope = new THREE.Vector3(), flesh = new THREE.Vector3(0, 0, 1), leans = new Map();
+    // How the ground slopes where it lies.
+    const slopeAt = ({ id, x, z, room, wet }) => { if (!leans.has(id)) { const h = 0.16, level = room || wet; leans.set(id, new THREE.Quaternion().setFromUnitVectors(flesh, slope.set(level ? 0 : (island.floor(x - h, z) - island.floor(x + h, z)) / (2 * h), 1, level ? 0 : (island.floor(x, z - h) - island.floor(x, z + h)) / (2 * h)).normalize())); } return leans.get(id); };
     const make = (thing) => {
       const { shape: parts, colours } = about(thing, book), figure = new Copies(addThing(new FigureShape(), 0, parts, colours, 0.55).repeat(MOST), MOST, shaders);
       figure.sun.set(sun.x, sun.y + 0.25, sun.z).normalize(); figures.add(figure.object);
@@ -26,7 +30,7 @@ export default {
     // One figure for each kind of thing. Those of this island are made now, so nothing stutters later.
     const kinds = new Map(), figureOf = (thing) => { const key = about(thing, book) === book.things[thing.kind] ? thing.kind : `${thing.kind}/${thing.of}`; if (!kinds.has(key)) kinds.set(key, make(thing)); return kinds.get(key); };
     for (const of of new Set(live.plants.map((plant) => plant.of))) for (const kind of ['food', 'bait']) figureOf({ kind, of }).count = 0;
-    for (const kind of Object.keys(book.things)) if (kind !== 'bait') figureOf({ kind, of: '' }).count = 0;
+    for (const kind of Object.keys(book.things)) if (kind !== 'bait' && !flat(kind)) figureOf({ kind, of: '' }).count = 0;
 
     const high = new Map();
     for (const { of } of live.plants.filter((plant) => plant.high)) if (!high.has(of)) {
@@ -92,12 +96,13 @@ export default {
         lit = 0; shake(dt);
         for (const figure of kinds.values()) figure.next = 0;
         for (const figure of high.values()) figure.next = 0;
+        const sheets = core.get('map'); let laid = 0;
         const { clock } = state, still = shared.stillness;
         for (const one of shown) {
           const { thing, x, z, id, plant } = one, facts = about(thing, book);
           if (!facts) continue;
-          const figure = plant?.high ? high.get(thing.of) : figureOf(thing);
-          if (figure.next >= (plant?.high ? CROWNS : MOST)) continue; // the nearest come first
+          const sheet = !plant && flat(thing.kind), figure = sheet ? null : plant?.high ? high.get(thing.of) : figureOf(thing);
+          if (figure ? figure.next >= (plant?.high ? CROWNS : MOST) : laid >= MOST) continue; // the nearest come first
           const seed = seedOf(id ?? thing.id);
           let { y } = one, size;
           if (one.turn) { at.set(x, y, z); q.setFromEuler(e.set(one.turn[0], one.turn[1], one.turn[2])).multiply(own.setFromEuler(e.set(0, one.turn[3] ?? 0, 0))); ({ size } = one); } else if (plant?.high) {
@@ -117,7 +122,7 @@ export default {
             if (ripe >= 1 && one.d < SPARKLE) star(at.x + 0.05 - 0.1 * seed, at.y + 0.07, at.z, 1.1, 2.4, seed, 0);
           } else {
             const { lie } = facts; size = lie.size * (0.4 + 0.6 * (thing.left ?? 1)); // bait shrinks while it is eaten
-            q.setFromEuler(e.set(0, thing.yaw + seed * 0.6, 0)).multiply(own.setFromEuler(e.set(lie.turn[0], lie.turn[1], lie.turn[2])));
+            if (sheet) q.copy(slopeAt(thing)).multiply(own.setFromAxisAngle(flesh, thing.yaw + seed * 0.6)); else q.setFromEuler(e.set(0, thing.yaw + seed * 0.6, 0)).multiply(own.setFromEuler(e.set(lie.turn[0], lie.turn[1], lie.turn[2])));
             y += lie.up * size - (thing.wet ? 0.02 - (still ? 0 : 0.008 * Math.sin(clock * 1.7 + seed * TAU)) : 0.004);
             at.set(x, y, z);
             const fall = falls.get(thing.id);
@@ -126,8 +131,13 @@ export default {
               if (t >= 1) falls.delete(thing.id); else { at.lerpVectors(fall.from, at, t); at.y = fall.from.y + (y - fall.from.y) * t * t; size *= 0.75 + 0.25 * smooth(0, 1, t); }
             } else star(x, y + 0.13, z, 0.8, 2.9, seed, 0.12);
           }
-          figure.bones[figure.next++].copy(m.compose(at, q, s.setScalar(size)));
+          // A lying thing comes up to 1 m towards your eyes and shrinks to match. That looks the same, but the grass in front of
+          // it no longer hides it.
+          if (!plant && !one.turn && !thing.room) { const d = at.distanceTo(camera.position), k = 1 - Math.min(1, 0.45 * d) / Math.max(d, 0.01); at.lerp(camera.position, 1 - k); size *= k; }
+          m.compose(at, q, s.setScalar(size));
+          if (figure) figure.bones[figure.next++].copy(m); else sheets?.lay(laid++, thing.kind, m);
         }
+        sheets?.lay(laid);
         for (const figure of kinds.values()) if (figure.count !== figure.next) figure.count = figure.next;
         for (const figure of high.values()) if (figure.count !== figure.next) figure.count = figure.next;
         const { knife } = state.things;

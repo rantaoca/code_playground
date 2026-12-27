@@ -5,22 +5,30 @@ import * as THREE from 'three';
 import { clamp, mix, smooth } from '../lib/math.js';
 
 export const vec = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const one = vec(1, 1, 1);
 const LEFT = 1, RIGHT = 0;
 // Two hands as one bowl: how far each is from the middle, and how it is turned in and rolled over from lying flat. With the
 // pose `scoop` in hands.js, the little fingers then touch along their whole length, and nothing crosses the middle.
 export const CUPPED = { x: 0.0432, turn: 0.09, roll: 0.36 }, ONE_PALM = { x: 0.065, turn: 0.1, roll: 0.12 };
 
-// The open map in front of you, seen from your eyes: it leans back, so that your left hand holds it with a straight wrist.
+// The sheet of leather or map in your hand, seen from your eyes. Raised to be read it leans back, so that your left hand holds
+// it with a straight wrist. Otherwise your hand carries it low, almost lying flat, so that it doesn't hide the way.
 // PINCH is where the left hand is on it: the fingers behind the sheet, the thumb in front, at the lower left.
 const LEAN = 0.6, SLANT = 0.62;
-const sheetTurn = new THREE.Quaternion().setFromEuler(new THREE.Euler(-LEAN, 0.05, 0.035, 'YXZ'));
+const sheetTurn = new THREE.Quaternion().setFromEuler(new THREE.Euler(-LEAN, 0.05, 0.035, 'YXZ')), lowTurn = new THREE.Quaternion().setFromEuler(new THREE.Euler(-1.12, 0.3, 0.1, 'YXZ'));
 const slantS = Math.sin(SLANT), slantC = Math.cos(SLANT), PLANE = 0.0215, EDGE = 0.07;
 // The hand's own axes on the sheet: x along (-c, s, 0), its back away from you, its fingers up and to the right.
 const pinchTurn = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(vec(-slantC, slantS, 0), vec(0, 0, -1), vec(-slantS, -slantC, 0)));
 const pinchAt = vec(-0.064, -0.136, -PLANE).addScaledVector(vec(-slantC, slantS, 0), -0.02).addScaledVector(vec(-slantS, -slantC, 0), EDGE);
 export const PINCH = new THREE.Matrix4().compose(pinchAt, pinchTurn, vec(1, 1, 1));
-// Where the sheet is on a screen of this shape.
-export const sheetAt = ({ spread, low }, out) => { const wide = clamp((spread - 0.12) / 0.13); return out.compose(vec(mix(0.004, -0.05, wide), mix(-0.105, -0.092, wide) + low * 0, mix(-0.44, -0.4, wide)), sheetTurn, vec(1, 1, 1)); };
+const turned = new THREE.Quaternion(), place = vec(), carried = vec();
+// Where the sheet is on a screen of this shape. up is 0 when your hand carries it low, 1 when it is raised.
+export const sheetAt = ({ spread, low, back }, out, up = 1) => {
+  const wide = clamp((spread - 0.12) / 0.13);
+  place.set(mix(0.004, -0.05, wide), mix(-0.105, -0.092, wide), mix(-0.44, -0.4, wide));
+  carried.copy(pinchAt).applyQuaternion(lowTurn).negate(); carried.x -= spread * 0.96; carried.y += low - 0.012; carried.z += back - 0.04;
+  return out.compose(carried.lerp(place, up), turned.slerpQuaternions(lowTurn, sheetTurn, up), one);
+};
 
 // How high the blade is above what it knocks on, this long before (below 0) or after the knock.
 const blow = (t) => (t < -0.3 ? 0.055 : t < -0.09 ? mix(0.055, 0.105, smooth(-0.3, -0.09, t)) : t < 0 ? mix(0.105, 0, (t + 0.09) / 0.09) : mix(0, 0.055, smooth(0.03, 0.2, t)));

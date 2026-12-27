@@ -88,6 +88,8 @@ From step 3:
 - To start a fight: `core.get('fight').begin(animal)`. It can take `{ only: 'a pattern', gentle: true, practice: false }`. `core.shared.foe` is the animal you fight, and `core.on('fight', ({ name, detail, foe }) => …)` hears everything that happens.
 - To break a fight off: `core.get('fight').now.end('away')`. The animal keeps its health and balance in its `state`, and the next `begin()` goes on from there. That is what the bait design needs.
 - Checks that run the game on a made-up clock must also set `core.now = () => core.lastTime`, or presses are judged against the real clock. `stage()` and `playTo()` in `tools/fight.mjs` stop a fight at any moment for a picture.
+- The sheet of leather and map is made in `src/quest/hide.js`: its torn outline, how it bends when it hangs low (`bend`), and how far a point is inside the edge (`insideHide`), so tests can measure it. A thing in `data/things.json` with `"sheet": true` is drawn as this sheet and needs no shape.
+- Things that lie on the ground are drawn up to 1 m nearer to your eyes and smaller to match. That looks the same, but the grass in front of them doesn't hide them.
 - To hold something else: a hand pose has five numbers for the thumb, and three for each finger (`POSES` in `src/player/hands.js`). Copy `tests/hands.test.mjs` to check that thumb and thing don't cut into each other.
 - To add a sound: write it in `src/sound/instruments.js` and call `core.get('sound').play(name, { side, pitch, loud })`.
 - On touch, `src/input/touch.js` tells taps from drags when the finger lifts, and `src/input/aim.js` says what a finger touches: an animal, or your left hand. `tests/touch.test.mjs` tries thousands of made-up fingers without a browser.
@@ -240,6 +242,7 @@ Each zone has two kinds of animal that live nowhere else, and one totem. No kind
 
 - The left hand is the whole inventory. It holds exactly one thing: a piece of leather, the map, a piece of meat, one food, one bait, or one machine part. Nothing stacks, and nothing can be carried any other way.
 - There is no inventory screen, icon or picture. You see your hand physically holding the thing in 3D, drawn in the same solid anime style as the animals.
+- Leather is an open, flat piece of hide with a torn, jagged edge, pale on its flesh side and dark on its hair side, and blank. The map is the very same sheet with lines cut into it: nothing changes when the knife is done, neither shape nor size nor its place in your hand. You hold it by its edge, the thumb in front and the fingers behind. It hangs low while you walk, and comes up to be scored or read. On the ground it lies flat and follows the slope.
 - To pick up anything else, you must first drop what you hold. If the hand is full, say so: “Hand full. Drop the leather first.”
 - Food follows the same rule. To eat, drop what you hold, pick the food, eat it, then go back and pick up what you dropped.
 - A dropped thing stays where it lands until you return, is saved with the game, glints softly, and never sinks, rolls away or falls out of reach.
@@ -502,7 +505,7 @@ This should feel like a finished game, not a demo. When two goals clash, the hig
 | 2. Smooth | Never below 30 fps on a phone, 60 fps on a computer | The phone budgets below, then `?test=perf` on a real phone |
 | 3. Fair and quick to respond | Every press shows a response within 100 ms. A parry is judged by when the finger touched, not by when the next frame was drawn | The same touch times give the same result at 30, 60 and 120 fps |
 | 4. Never stuck | The quest can always be finished. Closing the page, a phone call or an empty battery costs at most 10 seconds of play | The bot reloads at random moments and still finishes |
-| 5. Clear | A new player knows what to do next and why they got hit, without a manual | Screenshots at 390 px wide, upright and sideways: no text under 14 px, no button under 48 px, nothing under the notch or a thumb |
+| 5. Clear | A new player knows what to do next and why they got hit, without a manual | Screenshots at 390 px wide, upright and sideways: no text under 14 px, no button under 44 px to press, nothing under the notch or a thumb |
 | 6. Quick to start | Walking on the beach within 10 seconds of opening the link on a phone | Download size, and load time on a slowed connection and processor |
 | 7. Polished | No shimmer, popping, holes, sliding feet or animals stuck in rocks. Every action has a movement and a sound | Frame-by-frame screenshots of walking, fighting, eating and zone borders |
 | 8. Comfortable for everyone | Fully playable with the sound off, with reduced motion, with relaxed timing, and without telling colours apart | The bot and screenshots with each setting on |

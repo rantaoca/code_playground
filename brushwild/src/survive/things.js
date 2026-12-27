@@ -83,8 +83,8 @@ export default {
         plant.fruits.forEach((fruit, i) => { const id = `${plant.id}/${i}`; if (grown(id) >= 1) offer('fruit', fruit.x, fruit.z, hand.reach, { thing: { kind: 'food', of: plant.of }, id, y: fruit.y }); });
       }
       for (const { targets } of learned) targets?.(offer);
-      // In the pond and around it you can always drink, unless you look at something else you could touch.
-      if (!p.room && !(best && looksAt(best)) && island.pondEdge(p.x, p.z) < drink.near) best = { what: 'water', ...island.pond };
+      // In the pond and around it you can always drink, unless you look at something else you could touch, or at the open map.
+      if (!p.room && !shared.raised && !(best && looksAt(best)) && island.pondEdge(p.x, p.z) < drink.near) best = { what: 'water', ...island.pond };
       return best;
     };
 

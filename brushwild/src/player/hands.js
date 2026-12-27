@@ -15,7 +15,7 @@ const VERT = 'src/look/shaders/figure.vert.glsl', FRAG = 'src/look/shaders/figur
 // the back of the hand faces +y, and the thumb of the right hand is on the -x side. out spreads a finger sideways.
 const PER_HAND = 17;
 const FINGERS = [
-  { at: [-0.034, -0.008, -0.022], long: [0.036, 0.03, 0.024], wide: 0.0118 },
+  { at: [-0.034, -0.008, -0.022], long: [0.034, 0.0235, 0.0185], wide: 0.0115 },
   { at: [-0.0295, 0.003, -0.086], long: [0.041, 0.025, 0.021], wide: 0.0098, out: 0.07 },
   { at: [-0.01, 0.005, -0.091], long: [0.045, 0.029, 0.022], wide: 0.0102, out: 0.01 },
   { at: [0.0098, 0.004, -0.087], long: [0.041, 0.027, 0.021], wide: 0.0096, out: -0.05 },
@@ -29,7 +29,7 @@ const POSES = {
   // A hand that scoops up water. The fourth number of a finger spreads it sideways instead of its usual `out`: here they lie
   // close together, and the outer side of the little finger is straight, so that it meets the other hand's (see CUPPED).
   scoop: { thumb: [0.62, 0.12, -0.7, 0.1, 0.15], fingers: [[0.206, 0.3475, 0.261, -0.049], [0.248, 0.334, 0.251, 0.016], [0.256, 0.249, 0.187, 0.074], [0.252, 0.079, 0.059, 0.154]] },
-  // Holds the open map at its edge: four fingers lie behind it, and the thumb presses it from the front.
+  // Holds a sheet at its edge, leather or map: four fingers lie behind it, and the thumb presses it from the front.
   pinch: { thumb: [0.598, -0.087, -3.001, 0.4, 0.385], fingers: [[0.13, 0.12, 0.04], [0.14, 0.1, 0.04], [0.15, 0.08, 0.08], [0.14, 0.12, 0.06]] },
   reach: { thumb: [0.05, 0.69, -1.1, 0.2, 0.1], fingers: [[0.15, 0.3, 0.2], [0.18, 0.32, 0.2], [0.22, 0.34, 0.2], [0.3, 0.36, 0.2]] },
 };
@@ -100,6 +100,7 @@ export default {
       const key = facts === book().things[thing.kind] ? thing.kind : `${thing.kind}/${thing.of}`; // leather is leather, whoever left it
       if (made.has(key)) return made.get(key);
       const shape = new FigureShape();
+      if (facts.sheet) { made.set(key, { sheet: true, way: 'sheet' }); return made.get(key); } // drawn by src/quest/map.js
       [facts.shape, facts.open, facts.lid, facts.bite].forEach((parts, bone) => { if (parts) addThing(shape, bone, parts, facts.colours); });
       const one = { figure: new Figure(shape, PARTS, shaders), held: placed(facts.hold), pose: facts.hold.thumb ? facts.hold : POSES.grip, way: facts.hold.way };
       one.figure.sun.copy(figure.sun); one.figure.object.visible = false; figures.add(one.figure.object); made.set(key, one);
@@ -180,7 +181,7 @@ export default {
       // What each hand is made of, for the tests.
       parts: { figure, knife, made, water },
       file(path) {
-        if (path === VERT || path === FRAG) for (const one of [figure, knife, water, ...[...made.values()].map((m) => m.figure)]) one.setShaders(files[VERT], files[FRAG]);
+        if (path === VERT || path === FRAG) for (const one of [figure, knife, water, ...[...made.values()].flatMap((m) => m.figure ?? [])]) one.setShaders(files[VERT], files[FRAG]);
         if (path === 'data/foods.json' || path === 'data/things.json') core.use(core.modules.get('hands').module);
       },
       frame(dt, blend) {
@@ -201,16 +202,16 @@ export default {
         // What the left hand holds, and what both hands are doing with it.
         const now = shared.doing ?? null, thing = now?.thing && now.what !== 'drop' && now.what !== 'pick' ? (now.made ? state.hands.left : now.thing) : state.hands.left;
         const facts = thing ? about(thing, book()) : null, has = facts ? figureOf(thing, facts) : null;
-        if (has !== holding) { if (holding) holding.figure.object.visible = false; holding = has; heldFor = 0; }
+        if (has !== holding) { if (holding?.figure) holding.figure.object.visible = false; if (!(has?.sheet && holding?.sheet)) heldFor = 0; holding = has; }
         heldFor += dt;
         rest.spread = spread; rest.low = low; rest.back = back;
-        if (has) { m.compose(arms[1].at, arms[1].now, one.setScalar(1)).multiply(has.held); middle.setFromMatrixPosition(m); }
+        if (has?.figure) { m.compose(arms[1].at, arms[1].now, one.setScalar(1)).multiply(has.held); middle.setFromMatrixPosition(m); }
         if (now?.target) target.set(now.target.x, now.target.y ?? 0, now.target.z).applyMatrix4(inverse.copy(camera.matrixWorld).invert());
-        // Opening the map takes your left hand down out of sight and up again with the sheet. Closing it is the same.
-        const reads = Boolean(shared.raised && state.hands.left) || now?.what === 'score' || now?.what === 'engrave';
-        open = clamp(open + (reads ? dt : -dt) / 0.42);
-        const flat = open > 0.5, sunk = Math.sin(open * Math.PI) * 0.36;
-        if (flat) { sheetAt(rest, sheet); fit.multiplyMatrices(sheet, PINCH); }
+        // Leather and maps are a sheet between thumb and fingers. It hangs low until you raise it to cut it or to read it.
+        const flat = Boolean(has?.sheet), reads = flat && (Boolean(shared.raised) || now?.what === 'score' || now?.what === 'engrave');
+        open = flat ? clamp(open + (reads ? dt : -dt) / 0.42) : 0;
+        const up = smooth(0, 1, open); shared.sheetLow = 1 - up;
+        if (flat) { sheetAt(rest, sheet, up); fit.multiplyMatrices(sheet, PINCH); }
         if (shared.chart && (now?.what === 'score' || now?.what === 'engrave')) shared.chart.tip(shared.chartLines ?? [], cutAt(now.t + 0.028, core.tuning.quest[now.what]), tip); // a little ahead, since the hand follows it
         const act = now ? doing({ ...now, t: now.t + (state.mode === 'play' ? blend * STEP : 0) }, { thing: middle, frame: rest, food: now.thing ? book().foods[now.thing.of] : null, tuning: core.tuning.survive, lefty: Boolean(state.hands.left), target, sheet: open > 0.6 ? sheet : null, tip }) : null;
         // The left hand moves first: the knife follows what it holds.
@@ -220,14 +221,13 @@ export default {
           if (hand === 0 && !holds && !taking) make(m, x, y, z, 0.42, 0.2, -0.95);
           else if (hand === 0) make(m, x, y, z, mix(0.42, -0.5, r) + step * 0.05, mix(0.42, 0.1, r), mix(-1.18, -0.9, r));
           else if (has?.way === 'cup') make(m, x + 0.012, y + 0.012, z, 0.36 - step * 0.05, -0.34, Math.PI - 0.3); // palm up
-          else if (has) make(m, x + 0.004, y, z, (has.way === 'grip' ? 0 : 0.42) - step * 0.05, -0.42, 1.18);
+          else if (has?.figure) make(m, x + 0.004, y, z, (has.way === 'grip' ? 0 : 0.42) - step * 0.05, -0.42, 1.18);
           else make(m, x, y, z, 0.42 - step * 0.05, -0.2, 0.95);
           const arm = arms[hand], fights = (hand === 0 && busy) || guarding, works = !fights && act ? act[hand ? 'left' : 'right'] : null;
           arm.calm = fights || works ? 0 : arm.calm + dt;
           m.decompose(arm.to, arm.turn, one);
           if (hand === 1 && flat && !fights) { fit.decompose(arm.to, arm.turn, one); arm.to.x += lag.x * 0.6 + step * 0.004; arm.to.y += breath * 0.6 + lag.y * 0.6 - Math.abs(step) * 0.008 - hide; }
-          if (hand === 1 && has) arm.to.y -= sunk;
-          if (hand === 0 && flat && !works) { arm.to.x += 0.05; arm.to.y -= 0.06; } // the knife leaves the map in view
+          if (hand === 0 && !works) { arm.to.x += 0.05 * up; arm.to.y -= 0.06 * up; } // the knife leaves the map in view
           if (hand === 0 && busy) {
             // The blade is drawn back, swings past you, and points ahead when it arrives. A hit at the wrong time throws it back.
             const { x: dx, y: dy, bounced } = p.attack, a = bounced && swinging > hit ? mix(-0.05, -0.95, smooth(0, 0.2, swinging - hit)) : mix(-1.2, 1.35, smooth(hit - 0.09, hit + 0.1, swinging)) + 0.2 * smooth(hit + 0.1, through, swinging), sin = Math.sin(a), cos = Math.cos(a), along = mix(-0.12, 0.15, (a + 1.15) / 2.5);
@@ -242,21 +242,21 @@ export default {
             else arm.to.copy(works.at);
           }
           else if (kick > 0.02 || ache > 0.02) { arm.to.y += kick * 0.05 - ache * 0.09; arm.to.z += kick * 0.1 + ache * 0.05; arm.to.x += mirror * ache * 0.05; }
-          const rate = hand === 1 && open > 0 && open < 1 ? 60 : fights ? (busy ? (swinging < hit - 0.09 ? 34 : 70) : 48) : works ? works.rate ?? 26 : arm.calm > 0.7 ? 1e3 : 10 + 30 * arm.calm, soon = 1 - Math.exp(-rate * dt);
+          const rate = hand === 1 && open > 0 && open < 1 && !fights ? 60 : fights ? (busy ? (swinging < hit - 0.09 ? 34 : 70) : 48) : works ? works.rate ?? 26 : arm.calm > 0.7 ? 1e3 : 10 + 30 * arm.calm, soon = 1 - Math.exp(-rate * dt);
           arm.at.lerp(arm.to, soon); arm.elbow.lerp(works?.tip ? TUCKED : ELBOW, soon); arm.now.slerp(arm.turn, soon); arm.free += ((fights || works?.tip || works?.bent || (hand === 1 && flat) ? 1 : 0) - arm.free) * soon;
           root.multiplyMatrices(camera.matrixWorld, m.compose(arm.at, arm.now, one.setScalar(1)));
           const cups = act?.cups && works && !(hand && has);
           pose(hand, cups ? 'scoop' : hand === 1 && flat ? 'pinch' : hand === 1 && has && !act?.gone ? has.pose : grips ? 'grip' : r > 0.05 || (guarding && hand === 1) || (hand === 1 && (now?.what === 'pick' || act?.catches)) ? 'reach' : 'rest', hand === 1 && heldFor < 0.3 ? 24 : 16, dt);
           if (hand === 0 && holds) knife.bones[0].multiplyMatrices(root, held);
           if (hand === 1) shared.palm = act?.catches ? (shared.palm ?? vec()).set(0, -0.06, -0.065).applyMatrix4(root) : null; // where something falls into it
-          if (hand === 1 && has) {
+          if (hand === 1 && has?.figure) {
             const { bones } = has.figure;
             for (let i = 0; i < 4; i++) bones[i].copy(none);
             m.multiplyMatrices(root, has.held);
             // A thing you pick comes to your hand, if your arm doesn't quite reach it.
             if (now?.what === 'pick' && heldFor < 0.14) { T.setFromMatrixPosition(m); E.set(now.target.x, now.target.y ?? T.y, now.target.z).lerp(T, smooth(0, 0.14, heldFor)); m.setPosition(E); }
             const cutOpen = act?.open && facts.open && !now.made;
-            if (!act?.gone && !flat) bones[cutOpen ? 1 : 0].copy(m);
+            if (!act?.gone) bones[cutOpen ? 1 : 0].copy(m);
             if (cutOpen && act.lid < 1 && facts.lid) { // the lid flies off to the left
               const t = act.lid; make(bones[2], -0.36 * t ** 1.35, 0.012 + 0.33 * t - 0.64 * t * t, 0.03 * t * t, 0.4 * t * t, 0, Math.PI + 2.2 * t ** 2.5); bones[2].premultiply(m);
             }
@@ -266,7 +266,12 @@ export default {
           if (hand === 0 && has && act?.bite) knife.bones[0].decompose(T, q, one), has.figure.bones[3].compose(T.add(E.set(0, 0.222, 0).applyQuaternion(q)), q, one.setScalar(1));
         }
         // The sheet stays in your fingers, wherever the hand is on its way.
-        if (flat && shown > 0.02) (shared.sheet ??= new THREE.Matrix4()).multiplyMatrices(camera.matrixWorld, m.compose(arms[1].at, arms[1].now, one.setScalar(1))).multiply(unpinch); else shared.sheet = null;
+        if (flat && shown > 0.02) {
+          (shared.sheet ??= new THREE.Matrix4()).multiplyMatrices(camera.matrixWorld, m.compose(arms[1].at, arms[1].now, one.setScalar(1))).multiply(unpinch);
+          T.setFromMatrixPosition(shared.sheet);
+          if (now?.what === 'pick' && heldFor < 0.14 && now.target) shared.sheet.setPosition(E.set(now.target.x, now.target.y ?? T.y, now.target.z).lerp(T, smooth(0, 0.14, heldFor)));
+          (shared.leftHand ??= vec()).copy(T);
+        } else shared.sheet = null;
         // The water lies in the hollow of your hands and tilts with them. It sinks as you drink.
         water.object.visible = Boolean(act?.water && act.cups);
         if (act?.cups) {
@@ -283,7 +288,7 @@ export default {
         if (!holds && lying) make(knife.bones[0], lying.x, lying.y + 0.34, lying.z, Math.PI - 0.42, spot.yaw, 0, 'YXZ', 1.5); // point down, its tip in the sand
         knife.object.visible = !holds || (shown > 0.02 && act?.knife !== false);
       },
-      stop() { for (const run of undo) run(); figure.dispose(); knife.dispose(); water.dispose(); for (const { figure: one } of made.values()) one.dispose(); },
+      stop() { for (const run of undo) run(); figure.dispose(); knife.dispose(); water.dispose(); for (const { figure: one } of made.values()) one?.dispose(); },
     };
   },
 };

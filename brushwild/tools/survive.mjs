@@ -3,7 +3,7 @@
 import path from 'node:path';
 import { openGame, OUT, settle } from './game.mjs';
 
-export const SCENES = ['coconuts', 'palm', 'holdcoconut', 'holdleather', 'holdmeat', 'holdbait', 'picking', 'tall', 'crown', 'whack', 'falling', 'crack', 'open', 'scoop', 'sip', 'cutting', 'dropped', 'cup', 'drinking', 'drinkfull', 'thirsty', 'loot', 'coming', 'eating', 'trail', 'spent'];
+export const SCENES = ['coconuts', 'palm', 'holdcoconut', 'holdleather', 'holdmeat', 'holdbait', 'menu', 'mapmenu', 'picking', 'tall', 'crown', 'whack', 'falling', 'crack', 'open', 'scoop', 'sip', 'cutting', 'dropped', 'cup', 'drinking', 'drinkfull', 'thirsty', 'loot', 'coming', 'eating', 'trail', 'spent'];
 
 const play = (page, scene) => page.evaluate(async (scene) => {
   const core = /** @type {any} */ (window).brushwild, { state } = core, { island } = core.shared.scene, p = state.player, things = core.get('things'), animals = core.get('animals'), input = core.get('input');
@@ -26,6 +26,7 @@ const play = (page, scene) => page.evaluate(async (scene) => {
   const begin = async (action, seconds) => { input.press(action, core.lastTime); await run(seconds); };
   if (scene === 'coconuts') palm(15, 0.02);
   else if (scene === 'palm') palm(3.2, 0.02);
+  else if (scene === 'menu' || scene === 'mapmenu') { stand(30, -9, 0.3); state.known.coconut = true; if (scene === 'menu') hold('food', 'coconut'); else hold('map', ''); await run(1); }
   else if (['tall', 'crown', 'whack', 'falling'].includes(scene)) {
     const start = island.place(14, 0), one = things.plants.filter((plant) => plant.high).sort((a, b) => Math.hypot(a.x - start.x, a.z - start.z) - Math.hypot(b.x - start.x, b.z - start.z))[0], way = Math.atan2(island.start.x - one.x, island.start.z - one.z), far = { tall: 26, crown: 6 }[scene] ?? 1.7;
     p.x = one.x + Math.sin(way) * far; p.z = one.z + Math.cos(way) * far; p.y = island.floor(p.x, p.z); p.yaw = way; p.pitch = { tall: 0.12, crown: 0.75 }[scene] ?? 0.02;
@@ -41,7 +42,7 @@ const play = (page, scene) => page.evaluate(async (scene) => {
     p.y = island.floor(p.x, p.z); p.yaw = way; p.pitch = -0.35; p.water = 30; if (scene === 'drinkfull') hold('leather', 'boar');
     await run(0.3); await begin('touch', scene === 'cup' ? 1.06 : 1.5);
   } else if (scene === 'thirsty') { p.water = 4; p.health = 60; }
-  else if (scene === 'loot') { const me = { at: { x: p.x - Math.sin(p.yaw) * 2.6, z: p.z - Math.cos(p.yaw) * 2.6, yaw: 0 }, state: { kind: 'boar' } }; p.pitch = -0.4; core.emit('leaves', me); }
+  else if (scene === 'loot') { stand(34, -13, 0.4); const me = { at: { x: p.x - Math.sin(p.yaw) * 2.6, z: p.z - Math.cos(p.yaw) * 2.6, yaw: 0 }, state: { kind: 'boar' } }; p.pitch = -0.4; core.emit('leaves', me); }
   else if (['coming', 'eating', 'trail', 'spent'].includes(scene)) {
     for (let i = 0; i < 400 && animals.list.some((me) => !me.rig); i++) { core.frame(now += 1); await wait(); }
     const me = animals.list[0], until = async (yes, most = 40) => { for (let t = 0; t < most && !yes(); t += 0.1) await run(0.1); };
@@ -59,7 +60,7 @@ const play = (page, scene) => page.evaluate(async (scene) => {
       await run(0.5);
     }
   }
-  if (!core.shared.doing) await run(scene === 'coming' ? 0 : 1.4);
+  if (!core.shared.doing) await run(scene === 'coming' || scene.endsWith('menu') ? 0 : 1.4);
   await /** @type {any} */ (window).brushwildStill();
   return { held: state.hands.left?.kind ?? 'nothing', doing: core.shared.doing?.what, health: Math.round(p.health), water: Math.round(p.water), animals: animals.list.length };
 }, scene);
@@ -85,6 +86,8 @@ export async function surviveShots(browser, server, { only, sizes, devices, quer
     await settle(page, { draw: 0 }); await still(page);
     for (const scene of wanted) {
       const what = await play(page, scene), file = path.join(OUT, `survive-${size}-${scene}.png`);
+      // The menu closes after 4 s, and the picture takes longer, so it opens at the very end.
+      if (scene.endsWith('menu')) await page.evaluate(() => { const core = /** @type {any} */ (window).brushwild; core.drawing = false; core.frame(core.lastTime + 1); core.emit('hand'); core.frame(core.lastTime + 1); core.drawing = true; });
       await page.screenshot({ path: file, timeout: 90000 });
       say(`${path.basename(file)}  holds ${what.held}, ${what.doing ?? 'does nothing'}, health ${what.health}, water ${what.water}`);
     }

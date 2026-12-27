@@ -1,27 +1,13 @@
-// The map in your hand when it is open. Rolled up it is a thing like any other (data/things.json).
-// src/player/hands.js says where the sheet is: shared.sheet, or null.
+// Leather and maps, in your hand and on the ground: the sheet of src/quest/hide.js, and the lines on it.
+// src/player/hands.js says where the one in your hand is (shared.sheet, or null) and how low it hangs (shared.sheetLow).
+// src/survive/show.js puts down those that lie around, with lay().
 import * as THREE from 'three';
-import { hex } from '../lib/math.js';
 import { rng } from '../lib/random.js';
 import { pictureOf } from '../look/shell.js';
-import { makeChart, SHEET } from './chart.js';
+import { makeChart } from './chart.js';
+import { FULL, makeHides } from './hide.js';
 
-const SHADER = 'src/look/shaders/sheet.glsl', WIDE = 640, TALL = Math.round(WIDE * SHEET.tall / SHEET.wide);
-
-// The sheet: a little uneven at the edges, and curled at the corners that nobody holds.
-function hideOf() {
-  const nx = 16, ny = 18, position = [], uv = [], index = [], random = rng(12), wave = Array.from({ length: 8 }, () => random() * 6.3);
-  for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
-    const s = i / nx, t = j / ny, x = (s - 0.5) * 2, y = (t - 0.5) * 2, rim = Math.max(Math.abs(x), Math.abs(y)) ** 10, wob = rim * 0.0035 * (Math.sin(x * 5 + wave[0]) + Math.sin(y * 6 + wave[1]) + 0.7 * Math.sin((x - y) * 9 + wave[2]));
-    const corner = Math.max(0, Math.abs(x) ** 3 * Math.abs(y) ** 3), held = Math.max(0, -x) * Math.max(0, -y);
-    const curl = 0.013 * corner * (1 - Math.min(1, held * 2)) + 0.006 * Math.max(0, x) ** 2 * (0.4 + 0.6 * t) + 0.003 * Math.sin(t * 5 + x * 2) * Math.max(0, t - 0.35);
-    position.push(x * (SHEET.wide / 2 - 0.004 * corner) + wob * Math.sign(x), y * (SHEET.tall / 2 - 0.004 * corner) + wob * Math.sign(y), curl); uv.push(s, t);
-  }
-  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1; index.push(a, b, d, a, d, c); }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(index); g.computeVertexNormals();
-  return g;
-}
+const SHADER = 'src/look/shaders/sheet.glsl', WIDE = 700, TALL = Math.round(WIDE * FULL.tall / FULL.wide), MOST = 9; // sheets that lie around at once
 
 export default {
   name: 'map',
@@ -30,12 +16,12 @@ export default {
   start(core) {
     const { state, shared, files } = core, { scene } = shared, chart = shared.chart = makeChart(scene), canvas = document.createElement('canvas'), { leather } = files['data/things.json'];
     canvas.width = WIDE; canvas.height = TALL;
-    const pen = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d', { willReadFrequently: true })), px = (x) => (x / SHEET.wide + 0.5) * WIDE, py = (y) => (0.5 - y / SHEET.tall) * TALL;
-    const [vertexShader, fragmentShader] = files[SHADER].split('//--'), texture = pictureOf(canvas), V = (name) => new THREE.Vector3(...hex(leather.colours[name]));
-    const material = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader, fragmentShader, side: THREE.DoubleSide, uniforms: { picture: { value: texture }, suede: { value: V('suede') }, hide: { value: V('hide') }, ink: { value: new THREE.Vector3(...hex('#5a3d44')) }, sun: { value: new THREE.Vector3() }, texel: { value: new THREE.Vector2(2 / WIDE, 2 / TALL) }, size: { value: new THREE.Vector2(SHEET.wide, SHEET.tall) }, you: { value: new THREE.Vector3() }, done: { value: 1 } } });
-    const mesh = new THREE.Mesh(hideOf(), material); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.visible = false; mesh.userData.fresh = true;
-    material.uniforms.sun.value.set(scene.island.sun.x, scene.island.sun.y + 0.4, scene.island.sun.z);
-    shared.figures.add(mesh);
+    const pen = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d', { willReadFrequently: true })), px = (x) => (x / FULL.wide + 0.5) * WIDE, py = (y) => (0.5 - y / FULL.tall) * TALL;
+    const texture = pictureOf(canvas), sun = new THREE.Vector3(scene.island.sun.x, scene.island.sun.y + 0.4, scene.island.sun.z);
+    const hides = makeHides({ shader: files[SHADER], colours: leather.colours, picture: texture, sun, texel: new THREE.Vector2(2 / WIDE, 2 / TALL) });
+    // The one in your hand, and those that lie around: the same sheet, blank or with everything on it.
+    const material = hides.material(), mesh = hides.mesh(material), blank = hides.material({ blank: { value: 1 } }), scored = hides.material(), lying = Array.from({ length: MOST }, () => hides.mesh(blank));
+    shared.figures.add(mesh, ...lying);
     // The grain of the leather is painted once and kept.
     const grain = document.createElement('canvas'); grain.width = WIDE; grain.height = TALL;
     { const g = /** @type {CanvasRenderingContext2D} */ (grain.getContext('2d')), random = rng(8);
@@ -47,7 +33,7 @@ export default {
       drawn = key; lines = shared.chartLines = chart.lines(letters, fresh);
       pen.globalAlpha = 1; pen.drawImage(grain, 0, 0); pen.lineCap = 'round'; pen.lineJoin = 'round';
       for (const { points, wide, from, to } of lines) { // green is depth, blue the time of the cut
-        pen.lineWidth = wide / SHEET.wide * WIDE;
+        pen.lineWidth = wide / FULL.wide * WIDE;
         const parts = to > from ? points.length - 1 : 1;
         for (let k = 0; k < parts; k++) {
           pen.strokeStyle = `rgb(110 255 ${Math.round((from + (to - from) * (k + 0.5) / parts) * 250)})`; pen.beginPath();
@@ -61,6 +47,12 @@ export default {
     const spot = { x: 0, y: 0, turn: 0 };
     return {
       get lines() { return lines; },
+      // Puts sheet number n where matrix says. Without a kind, all from n on are gone.
+      lay(n, kind, matrix) {
+        if (!kind) { for (; lying[n]?.visible; n++) lying[n].visible = false; return; }
+        const one = lying[n]; if (!one) return;
+        one.visible = true; one.material = kind === 'map' ? scored : blank; one.matrix.copy(matrix); one.matrixWorld.copy(matrix);
+      },
       file(path) { if (path === SHADER) core.use(core.modules.get('map').module); },
       frame() {
         const { doing, sheet } = shared, { letters } = state.quest, making = state.hands.left?.kind === 'leather';
@@ -70,10 +62,12 @@ export default {
         if (!sheet) return;
         mesh.matrix.copy(sheet); mesh.matrixWorld.copy(sheet);
         const { uniforms } = material;
+        uniforms.low.value = shared.sheetLow;
         uniforms.done.value = doing?.made ? 1 : doing?.what === 'engrave' ? doing.share ?? 0 : making ? doing?.share ?? shared.quest?.share ?? 0 : 1;
+        uniforms.blank.value = making && !uniforms.done.value ? 1 : 0;
         chart.you(state.player, spot); uniforms.you.value.set(spot.x, spot.y, spot.turn);
       },
-      stop() { mesh.removeFromParent(); mesh.geometry.dispose(); material.dispose(); texture.dispose(); shared.chart = shared.chartLines = null; },
+      stop() { for (const one of [mesh, ...lying]) one.removeFromParent(); hides.dispose(); texture.dispose(); shared.chart = shared.chartLines = null; },
     };
   },
 };

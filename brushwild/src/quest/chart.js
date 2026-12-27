@@ -51,7 +51,7 @@ export function makeChart(scene) {
     lines(letters, fresh = null) {
       const open = circles.filter((one) => !letters.includes(one.notch)).map(({ points }) => ({ what: 'circle', points, wide: 0.0015, share: 6 })), slots = marks.map((points) => ({ what: 'mark', points, wide: 0.0017, share: 1 }));
       const cut = letters.flatMap((notch) => letter(notch, totems.find((one) => one.notch === notch)?.letter).map((points) => ({ what: 'letter', points, wide: 0.0034, share: 1 })));
-      if (fresh === 'land') return [...timed([...land, ...open, ...slots]), ...still(cut)];
+      if (fresh === 'land') return timed([...land, ...open, ...slots, ...cut]);
       const base = still([...land, ...open, ...slots, ...cut]);
       return typeof fresh === 'number' && !letters.includes(fresh) ? [...base, ...timed(letter(fresh, totems.find((one) => one.notch === fresh)?.letter).map((points) => ({ what: 'letter', points, wide: 0.0034, share: 1 })))] : base;
     },
