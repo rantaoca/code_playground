@@ -4,7 +4,7 @@ import { PHONE } from './browser.mjs';
 import { openGame } from './game.mjs';
 
 export async function taps(browser, server) {
-  const { page, log, context } = await openGame(browser, server, 'seed=7&test=quest', PHONE), started = Date.now(), wait = (ms) => page.waitForTimeout(ms), wrong = [], seen = new Set();
+  const { page, log, context } = await openGame(browser, server, 'seed=7&test=quest', PHONE), started = Date.now(), wait = (ms) => page.waitForTimeout(ms), wrong = [], seen = new Set(); let slow = 0;
   const facts = () => page.evaluate(() => {
     const c = /** @type {any} */ (window).brushwild, shown = (id) => { const e = document.getElementById(id); return !e.hidden && e.offsetParent !== null; };
     return { using: c.shared.using, shows: document.body.dataset.using, mode: c.state.mode, left: c.state.hands.left?.kind ?? null, raised: Boolean(c.shared.raised), menu: shown('held'), keys: [...document.querySelectorAll('#held kbd, #prompt kbd, #stay kbd')].filter((e) => /** @type {HTMLElement} */ (e).offsetParent !== null && e.textContent).map((e) => e.textContent) };
@@ -26,7 +26,15 @@ export async function taps(browser, server) {
   };
   const hand = async () => { // twice on what the left hand holds
     const at = await page.evaluate(() => { const c = /** @type {any} */ (window).brushwild, v = c.shared.leftHand.clone().project(c.shared.camera); return { x: (v.x + 1) / 2 * innerWidth, y: Math.min(innerHeight - 30, (1 - v.y) / 2 * innerHeight) }; });
-    await page.touchscreen.tap(at.x, at.y); await wait(90); await page.touchscreen.tap(at.x, at.y); await check('double tap on the hand', { menu: true });
+    // Two taps too far apart are no double tap. On a busy computer that is the tester's fault, so then it taps again. The taps that count are measured in the page.
+    await page.evaluate(() => { const w = /** @type {any} */ (window); if (!w.lifted) { w.lifted = []; addEventListener('touchend', (e) => w.lifted.push(e.timeStamp), true); } });
+    for (let i = 0; ; i++) {
+      await page.evaluate(() => { /** @type {any} */ (window).lifted.length = 0; });
+      await page.touchscreen.tap(at.x, at.y); await wait(90); await page.touchscreen.tap(at.x, at.y);
+      const [gap, twice] = await page.evaluate(() => { const w = /** @type {any} */ (window), [one, two] = w.lifted; return [Math.round(two - one), w.brushwild.tuning.input.touch.twice]; });
+      if (gap >= twice && i < 5) { slow++; await wait(twice); continue; }
+      await check(`double tap on the hand, ${gap < twice ? 'fast enough' : `${gap} ms apart`}`, { menu: true }); return;
+    }
   };
   await page.evaluate(() => { const c = /** @type {any} */ (window).brushwild; c.state.settings.practised = true; const { quality } = c.shared; quality.levels = quality.levels.map((l) => ({ ...l, scale: 0.12 })); });
   await page.waitForFunction(() => !(/** @type {HTMLButtonElement} */ (document.querySelector('#start')).disabled));
@@ -63,5 +71,5 @@ export async function taps(browser, server) {
   await context.close();
   if (log.problems().length) wrong.push(...log.problems());
   if (wrong.length) throw new Error(`taps on a phone:\n${[...new Set(wrong)].join('\n')}`);
-  console.log(`taps     ${((Date.now() - started) / 1000).toFixed(0).padStart(3)} s  ${seen.size} kinds of taps on a phone, each stays on touch, and no button is left beside an empty hand`);
+  console.log(`taps     ${((Date.now() - started) / 1000).toFixed(0).padStart(3)} s  ${seen.size} kinds of taps on a phone, each stays on touch, and no button is left beside an empty hand${slow ? `. ${slow} double taps came too slowly from this busy computer and were repeated` : ''}`);
 }
