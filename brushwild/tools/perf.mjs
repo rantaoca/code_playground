@@ -1,6 +1,7 @@
 // Checks the phone budgets that a computer without a graphics card can check: work on the main thread with the processor
 // slowed 4 times, splats, memory, download and load time. It says nothing about real frame rates.
-// Options: --only load, walk, things, animals, fight, temple or memory, or speed for the first six. Each takes about a minute or less.
+// Options: --only load, walk, things, animals, fight, temple, across or memory, or speed for the first seven. Each takes about a minute or less, across three.
+import { across } from './across.mjs';
 import { COMPUTER, launch, PHONE, PHONE_SIDE } from './browser.mjs';
 import { stage } from './fight.mjs';
 import { INDOORS, openGame, place, placeIn, settle, startServer } from './game.mjs';
@@ -26,7 +27,7 @@ function pace() {
 }
 
 export async function perf({ options }) {
-  const SPEED = ['load', 'walk', 'things', 'animals', 'fight', 'temple'], only = (options.only ? String(options.only).split(',') : ['speed', 'memory']).flatMap((name) => (name === 'speed' ? SPEED : [name]));
+  const SPEED = ['load', 'walk', 'things', 'animals', 'fight', 'temple', 'across'], only = (options.only ? String(options.only).split(',') : ['speed', 'memory']).flatMap((name) => (name === 'speed' ? SPEED : [name]));
   for (const name of only) if (name !== 'memory' && !SPEED.includes(name)) throw new Error(`perf --only doesn't know ${name}. It takes speed, memory, ${SPEED.join(', ')}.`);
   const server = await startServer(), rows = [];
   let bad = 0;
@@ -227,6 +228,8 @@ export async function perf({ options }) {
         if (log.problems().length) { bad++; console.error(log.problems()); }
         await context.close();
       }
+
+      if (only.includes('across')) { const wrong = await across(browser, server, { row, few: fewPixels }); if (wrong.length) { bad++; console.error(wrong); } }
     } finally { await browser.close(); }
   }
 
@@ -243,7 +246,7 @@ export async function perf({ options }) {
             if (INDOORS[view]) await placeIn(page, INDOORS[view]); else { await page.evaluate(() => { /** @type {any} */ (window).brushwild.state.player.room = null; }); await place(page, VIEWS[view]); }
             const { active } = await settle(page); // jumping somewhere is sudden, so let the strokes settle to the limit first
             counts.push(`${view} ${Math.round(active / 1000)}`); most = Math.max(most, active);
-            held = await page.evaluate(() => { const { painter } = /** @type {any} */ (window).brushwild.shared; return Math.max(painter.splatsHeld / painter.pages / 1024, painter.full ? 2 : 0); });
+            held = await page.evaluate(() => { const { painter } = /** @type {any} */ (window).brushwild.shared; return Math.max(painter.splatsHeld / painter.pages / 1024, 1 - painter.freeCopies.length / painter.maxCopies, painter.full ? 2 : 0); });
             const now = await page.evaluate(() => { /** @type {any} */ (window).gc?.(); return /** @type {any} */ (window).brushwild.shared.memory(); });
             if (!memory || now.total > memory.total) memory = now;
           }

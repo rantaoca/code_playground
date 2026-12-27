@@ -113,7 +113,7 @@ void paint(int index, out Gsplat splat) {
   }
 
   float far = distance(world, eye), reach = turn.z * detail, inner = turn.w * detail;
-  if (kind == 1 && reach < 200.0) reach *= farPlants;
+  if (kind == 1 && turn.z < 200.0) reach *= farPlants;
   // Strokes join one by one as you come closer: first in the list, first to appear.
   float rank = float(local / each * each) / float(count);
   float grown = clamp((reach - far) / (0.32 * reach) * 1.3 - rank, 0.0, 0.3) / 0.3;

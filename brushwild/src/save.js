@@ -3,11 +3,12 @@
 // pack() and unpack() know no browser, so the tests can try broken and old saves. Nothing in a save is trusted: each value
 // is checked by itself, so one bad value costs only itself, and what is missing gets what a new game would have.
 //   To save something new: add it to pack() and to unpack(). Old saves then simply don't have it. Raise VERSION only if
-//   the meaning of something changes, and turn older saves into the new form at the top of unpack().
+//   the meaning of something changes, or the shape of the island, and turn older saves into the new form at the top of unpack().
+//   state.from is then the version it was, and world/rescue.js moves whatever no longer stands at a sensible place.
 import { clamp } from './lib/math.js';
 import { newQuest, questBook, settle } from './quest/rules.js';
 
-export const VERSION = 1, EVERY = 10, KEPT = 3; // islands to remember
+export const VERSION = 2, EVERY = 10, KEPT = 3; // islands to remember
 
 const round = (x, n = 100) => Math.round(x * n) / n;
 const isNumber = (x) => typeof x === 'number' && Number.isFinite(x), isObject = (x) => typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -53,6 +54,7 @@ export function unpack(data, state, files) {
   // Food and bait must be of a food that still exists. Other things only of a kind that does.
   const thing = (one) => (isObject(one) && typeof one.of === 'string' && (one.kind === 'food' || one.kind === 'bait' ? Object.hasOwn(foods, one.of) : typeof one.kind === 'string' && Object.hasOwn(things, one.kind)) ? { kind: one.kind, of: one.of } : null);
 
+  if (data.v < VERSION) state.from = data.v;
   state.clock = number(data.clock, 0, 1e8, 0);
   state.awake = true;
   const { wake } = files['tuning.json'].survive, health = number(p.health, 0, 100, 100), water = number(p.water, 0, 100, 100);

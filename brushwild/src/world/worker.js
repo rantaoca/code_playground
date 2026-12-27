@@ -18,7 +18,7 @@ onmessage = async ({ data }) => {
     if (data.type === 'strokes') { const result = studio.strokes(); postMessage({ id: data.id, result }, { transfer: [result.data.buffer] }); return; }
     if (data.type === 'stones') { const result = studio.stones(data.name); postMessage({ id: data.id, result }, { transfer: [...Object.values(result.faces), ...Object.values(result.lines)].map((list) => list.buffer) }); return; }
     const result = data.type === 'template' ? studio.template(data.kind, data.variant)
-      : data.type === 'plants' ? studio.plants(data.cells) : studio.patch(data.source, data.tier, data.key);
+      : data.type === 'plants' ? studio.plants(data.cells, data.size) : studio.patch(data.source, data.tier, data.key);
     const send = data.type === 'template' ? result.map((l) => l.patch.words.buffer) : result.words ? [result.words.buffer] : [];
     postMessage({ id: data.id, result }, { transfer: send });
   } catch (error) {

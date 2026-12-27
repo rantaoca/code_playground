@@ -8,7 +8,7 @@ import { makeScene } from '../src/world/scene.js';
 import { makeStudio } from '../src/world/studio.js';
 import { island, read } from './life.mjs';
 
-const tuning = read('tuning.json'), quest = read('data/quest.json'), zones = [read('data/zones/shore.json')];
+const tuning = read('tuning.json'), quest = read('data/quest.json'), zones = read('data/zones.json').map((id) => read(`data/zones/${id}.json`));
 const four = { ...quest, floors: [1, 2, 3, 4].map(() => quest.floors[0]) }; // the whole temple, as later steps will have it
 const open = (inside, yes = true) => { inside.way.open = true; for (const gate of inside.gates) gate.open = yes; };
 

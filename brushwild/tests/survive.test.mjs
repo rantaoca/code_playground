@@ -8,7 +8,7 @@ import { about } from '../src/survive/rules.js';
 import { makeScene } from '../src/world/scene.js';
 import { island, life, read, scenes } from './life.mjs';
 
-const tuning = read('tuning.json'), quest = read('data/quest.json'), zones = [read('data/zones/shore.json')], foods = read('data/foods.json'), kinds = read('data/things.json');
+const tuning = read('tuning.json'), quest = read('data/quest.json'), zones = read('data/zones.json').map((id) => read(`data/zones/${id}.json`)), foods = read('data/foods.json'), kinds = read('data/things.json');
 const holds = (state) => state.hands.left && `${state.hands.left.kind}/${state.hands.left.of}`;
 
 test('coconuts grow on every island, near where you wake, and the same ones for the same seed', () => {
@@ -16,7 +16,7 @@ test('coconuts grow on every island, near where you wake, and the same ones for 
   for (let n = 0; n < 8; n++) {
     const scene = makeScene(hashText(`food ${n}`), tuning.island, zones, quest), all = scene.foodPlants(foods), plants = all.filter((one) => !one.high), { start } = scene.island;
     counts.push(`${plants.length} low and ${all.length - plants.length} tall`);
-    assert.ok(plants.length >= 8 && plants.length < 90, `${plants.length} palms`);
+    assert.ok(plants.length >= 30 && plants.length < 260, `${plants.length} palms`);
     assert.ok(plants.some((one) => Math.hypot(one.x - start.x, one.z - start.z) < 20), 'one close to where you wake');
     assert.equal(new Set(all.map((one) => one.id)).size, all.length);
     const again = makeScene(hashText(`food ${n}`), tuning.island, zones, quest);
@@ -30,7 +30,7 @@ test('coconuts grow on every island, near where you wake, and the same ones for 
       for (const fruit of one.fruits) assert.ok(fruit.y - one.y > 0.9 && fruit.y - one.y < 1.8 && Math.hypot(fruit.x - one.x, fruit.z - one.z) < 0.6);
     }
     // Some of the tall palms carry a cluster under their crown, far out of reach. The rest are bare.
-    let palms = 0, bearing = 0; const { x0, x1, z0, z1 } = { x0: -200, x1: 200, z0: -200, z1: 200 };
+    let palms = 0, bearing = 0; const { x0, x1, z0, z1 } = { x0: -512, x1: 512, z0: -512, z1: 512 };
     for (let x = x0; x < x1; x += 16) for (let z = z0; z < z1; z += 16) for (const plant of scene.plantsIn(Math.floor(x / 16), Math.floor(z / 16))) if (plant.kind === 'palm') { palms++; if (all.some((one) => one.high && one.x === plant.x && one.z === plant.z)) bearing++; }
     assert.equal(bearing, all.length - plants.length); assert.ok(bearing / palms > 0.3 && bearing / palms < 0.6, `${bearing} of ${palms} tall palms`);
     for (const one of all.filter((plant) => plant.high)) for (const fruit of one.fruits) assert.ok(fruit.y - one.y > 4, `${one.id} hangs ${fruit.y - one.y} m high`);

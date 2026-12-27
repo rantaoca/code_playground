@@ -38,7 +38,7 @@ test('every island has a beach to wake on, a knife ahead, a pond in sight and th
     assert.ok(ahead > 4 && Math.hypot(knife.x - start.x, knife.z - start.z) < 6, `${seed}: the knife is straight ahead`);
     assert.ok(Math.hypot(pond.x - start.x, pond.z - start.z) < 40, `${seed}: the pond is near`);
     assert.ok(Math.abs(temple.roof + temple.shrineTall - temple.base - 60) < 1, 'the temple is 60 m tall');
-    for (let i = -10; i < 10; i++) for (let j = -10; j < 10; j++) for (const p of plantsIn(i, j)) if (p.rule.tall) assert.ok(p.size * 11 < 25, `${seed}: a tree is too tall`);
+    for (let i = -20; i < 20; i++) for (let j = -20; j < 20; j++) for (const p of plantsIn(i, j)) if (p.rule.tall) assert.ok(p.size * 11 < 25, `${seed}: a tree is too tall`);
   }
 });
 
@@ -56,6 +56,37 @@ test('the path can be walked from the beach to the temple on every island', () =
     assert.equal(next, island.path.length, `${seed}: stuck at point ${next} of ${island.path.length}`);
     assert.ok(p.depth < 0.3, `${seed}: the path stays dry`);
   }
+});
+
+// Runs along a path. Returns the point it got stuck at, or the length of the path, the deepest water on the way and the steepest climb.
+const follow = (s, path, seconds) => {
+  const { island } = s, walker = makeWalker(s, () => tuning), p = newPlayer(island); let next = 1, time = 0, deep = 0;
+  Object.assign(p, { ...path[0], y: island.floor(path[0].x, path[0].z) });
+  while (next < path.length && time < seconds) {
+    const goal = path[next];
+    if (Math.hypot(goal.x - p.x, goal.z - p.z) < 1.2) { next++; continue; }
+    p.yaw = Math.atan2(-(goal.x - p.x), -(goal.z - p.z));
+    walker.step(p, 1 / 120, { x: 0, z: 1 }, null);
+    time += 1 / 120; deep = Math.max(deep, p.depth);
+  }
+  return { next, time, deep };
+};
+
+test('trails lead to water and to the totem, you can run along all of them, and a pond is never far', () => {
+  for (const seed of SEEDS) {
+    const s = scene(seed), { island, totems } = s;
+    for (const trail of island.trails) {
+      const { next, deep } = follow(s, trail, 200), far = trail.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x - trail[i].x, p.z - trail[i].z), 0);
+      assert.equal(next, trail.length, `${seed}: stuck at point ${next} of ${trail.length}, ${JSON.stringify(trail[next])}`); assert.ok(deep < 0.3, `${seed}: a trail under water, ${deep}`); assert.ok(far < 400);
+    }
+    for (const pool of island.pools) assert.ok(island.trails.some((trail) => trail.some((p) => Math.hypot(p.x - pool.x, p.z - pool.z) < pool.radius + 8)), `${seed}: no trail leads to a pond`);
+    for (const totem of totems) assert.ok(island.trails.some((trail) => trail.some((p) => Math.hypot(p.x - totem.x, p.z - totem.z) < 12)), `${seed}: no trail leads to the totem`);
+    for (let x = -470; x < 470; x += 15) for (let z = -470; z < 470; z += 15) if (island.inland(x, z) > 0) { let near = 1e9; for (const pool of island.pools) near = Math.min(near, Math.hypot(pool.x - x, pool.z - z) - pool.radius); assert.ok(near < 150, `${seed}: ${near} m to the next pond`); }
+  }
+});
+
+test('only small plants, which show near you, leave solid things and shade alone', () => {
+  for (const zone of zones) for (const rule of zone.plants) assert.ok(!rule.near || (!rule.solid && !rule.shade), `${zone.name}: ${rule.kind}`);
 });
 
 test('walls stop you, and you can always walk away from them', () => {

@@ -1,6 +1,7 @@
 // Paints the ground, the sea and the pond. Each has several layers of strokes, like a watercolour:
 // broad washes everywhere, and finer strokes on top that only exist near you.
 import { clamp, mix, mixColour, smooth } from '../lib/math.js';
+import { PLANT_CELL } from './island.js';
 
 // Spreads n points evenly over a square cell. Any first part of the list is spread evenly too,
 // so leaving out the last strokes thins a layer without leaving holes.
@@ -103,23 +104,49 @@ export function landSource(scene, tiers) {
   };
 }
 
+// Woods far away: each tree is a few wide strokes, and a bush or rock is one. Nearer than `inner` the real plants take over.
+export function woodsSource(scene, tiers) {
+  const { island, paletteAt } = scene;
+  return {
+    name: 'woods',
+    tiers: tiers.map((tier) => ({ ...tier, keys: cellKeys(tier.cell, (x, z, r) => island.inland(x, z) > -r) })),
+    paint(brush, tier, { i, j, x: ox, z: oz }) {
+      const { cell, tall } = tiers[tier], n = cell / PLANT_CELL, plants = tall ? scene.tallIn : scene.lowIn, oy = island.height(ox, oz), { random } = brush, { sun } = island, along = [island.right.x, 0, island.right.z];
+      for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) for (const plant of plants(i * n + a, j * n + b)) {
+        const shape = FAR[plant.kind]; if (!shape) continue;
+        const c = paletteAt(plant.x, plant.z), k = plant.size, X = plant.x - ox, Y = plant.y - oy, Z = plant.z - oz, high = shape.high * k, wide = shape.wide * k;
+        if (!tall) { // one stroke
+          if (shape.stone) brush.colour(mixColour(c.rock, c.rockSun, random())); else brush.colour(mixColour(c.grassDeep, c.grass, random()));
+          brush.shift(random.bell() * 0.05).dab(X, Y + high * 0.6, Z, sun.x, sun.y, sun.z, wide, 1.6, 1.4); continue;
+        }
+        if (shape.stem) { brush.colour(c.straw).shift(-0.12); brush.stroke(X, Y + high * 0.45, Z, 0, 1, 0, ...along, high * 0.95, 0.5 * k, 1.5); }
+        // Dark below, bright where the sun meets it.
+        brush.colour(mixColour(c.grassDeep, c.grassCool, random())).shift(random.bell() * 0.05).dab(X, Y + high - wide * 0.25, Z, 0, 0.6, 0.8, wide * 1.25, 1.15, 1.7);
+        brush.colour(mixColour(c.grass, c.grassSun, random() * 0.7)).shift(random.bell() * 0.05).dab(X + sun.x * wide * 0.3, Y + high + wide * 0.2, Z + sun.z * wide * 0.3, sun.x, sun.y, sun.z, wide * 0.95, 1.2, 1.6);
+      }
+      return { x: ox, y: oy, z: oz };
+    },
+  };
+}
+const FAR = { tree: { high: 5.6, wide: 4.4 }, palm: { high: 8.2, wide: 3.6, stem: true }, lowpalm: { high: 1.4, wide: 1.5 }, bush: { high: 1, wide: 1.6 }, rock: { high: 0.9, wide: 1.4, stone: true } }; // metres at size 1
+
 // The sea: strokes along the coast that swell gently. Past the shallows it sinks into the mist.
-export function seaSource(scene, tiers, { mist }) {
+export function seaSource(scene, tiers) {
   const { island, palette: c } = scene;
   return {
     name: 'sea',
-    tiers: tiers.map((t) => ({ ...t, sea: true, keys: cellKeys(t.cell, (x, z, r) => island.inland(x, z) < r + 3 && Math.hypot(x, z) < mist + r) })),
+    tiers: tiers.map((t) => ({ ...t, sea: true, keys: cellKeys(t.cell, (x, z, r) => island.inland(x, z) < r + 3) })),
     paint(brush, tier, { i, j, x: ox, z: oz }) {
       const { cell, stroke: size, cover } = tiers[tier], width = size * 0.24, random = brush.random;
       spread(brush, cell, Math.round(cover * cell * cell / (size * width)), (px, pz) => {
         const x = i * cell + px, z = j * cell + pz, d = island.inland(x, z), r = Math.hypot(x, z);
-        if (d > 0.8 || r > mist) return;
+        if (d > 0.8) return;
         if (island.cliffAt(x, z) > 0.4 && island.height(x, z) > 0.1) return;
         const band = island.fine(x * 0.05, z * 0.05) * 7 + island.fine(x * 0.2, z * 0.2) * 2;
         const deep = -d + band;
         let tone = mixColour(c.seaShallow, c.sea, smooth(2, 20, deep));
         tone = mixColour(tone, c.seaDeep, smooth(17, 62, deep));
-        tone = mixColour(tone, c.seaFar, smooth(island.half + 60, mist, r) * 0.75);
+        tone = mixColour(tone, c.seaFar, smooth(70, 230, -d) * 0.75);
         const mood = random();
         if (mood < 0.09) tone = mixColour(tone, c.foam, size > 8 ? 0.4 : 0.65); // Bare paper between strokes: sparkle.
         else if (mood > 0.82) tone = mixColour(tone, c.seaDeep, 0.35);

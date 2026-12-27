@@ -28,14 +28,13 @@ export default {
       },
       piece(item, result) {
         if (item.cells) {
-          const group = painter.addGroup({ x: item.x, z: item.z, radius: item.half + 6, reach: item.small ? 60 : 1e4 });
+          const limit = item.size === 'small' ? 60 : files['tuning.json'].layers.plants[item.size], group = painter.addGroup({ x: item.x, z: item.z, radius: item.half + 6, reach: limit });
           loaded.set(item.id, group);
           for (const plant of result) {
-            if (Boolean(plant.near) !== Boolean(item.small)) continue;
             for (const layer of templates.get(plant.kind + plant.variant)) {
               if (!layer.held) continue;
               painter.addCopy(group, layer.held, {
-                ...plant, reach: Math.min(layer.reach, plant.near || 1e4), inner: layer.inner ?? 0, sway: layer.sway ?? 0, kind: layer.still ? 'solid' : 'plant',
+                ...plant, reach: Math.min(layer.reach, plant.near || limit), inner: layer.inner ?? 0, sway: layer.sway ?? 0, kind: layer.still ? 'solid' : 'plant',
               });
             }
           }
@@ -59,6 +58,7 @@ export default {
       // The layers of a template, to put copies of it somewhere, or undefined while it is still being painted.
       template: (key) => templates.get(key),
       file() { if (recipe(files) !== supply.recipe) core.use(core.modules.get('world').module); },
+      missing: (x, z, far) => supply.missing(x, z, far),
       get pending() { return supply.pending + painter.uploads.length; },
       frame() {
         supply.feed(state.player ?? island.start, Math.max(shared.detail ?? 1, 0.8));

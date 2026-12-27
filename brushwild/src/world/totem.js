@@ -57,7 +57,7 @@ export function totemsOf(island, zones, word = '') {
   const with_ = zones.filter((zone) => zone.totem), order = notches(island.seed, with_.length);
   return with_.map((zone, i) => {
     const { around, inland, gate } = zone.totem, { out, right, start, side } = island, c = Math.cos(around), s = -side * Math.sin(around), ux = out.x * c + right.x * s, uz = out.z * c + right.z * s;
-    const far = island.coast(ux, uz) - inland, x = ux * far, z = uz * far, l = Math.hypot(start.x - x, start.z - z), face = { x: (start.x - x) / l, z: (start.z - z) / l }, across = { x: face.z, z: -face.x };
+    const { x, z } = island.ashore(ux, uz, inland), l = Math.hypot(start.x - x, start.z - z), face = { x: (start.x - x) / l, z: (start.z - z) / l }, across = { x: face.z, z: -face.x };
     const y = Math.min(island.height(x, z), island.height(x + face.x * 0.5, z + face.z * 0.5)) - 0.05;
     const stands = gate === 'own' ? island.zones.list[zones.indexOf(zone)].code.gate : GATES[gate], legs = (stands?.feet ?? []).map((foot) => { const lx = x + across.x * foot.across + face.x * foot.ahead, lz = z + across.z * foot.across + face.z * foot.ahead; return { x: lx, z: lz, wide: foot.wide, y: island.height(lx, lz) }; });
     return {

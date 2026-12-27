@@ -1,10 +1,11 @@
 // The shape of an island, worked out from its seed: coast, hills, pond, path and temple.
 // Pure maths with no drawing, so the page (for walking), the workers (for painting) and the tests share it.
-import { clamp, mix, smooth } from '../lib/math.js';
+import { clamp, mix, smooth, TAU, turnTo } from '../lib/math.js';
 import { hash, noise, rng } from '../lib/random.js';
 import { makeZones } from './zones.js';
 
 export const PLANT_CELL = 16;
+const WAYS = 4096; // directions in which the coast is measured
 
 // zones: the files of its zones (see zones.js).
 export function makeIsland(seed, spec, specs = []) {
@@ -19,18 +20,27 @@ export function makeIsland(seed, spec, specs = []) {
   const right = { x: out.z, z: -out.x };
   const spot = (inland, across) => ({ x: -out.x * inland + right.x * across, z: -out.z * inland + right.z * across });
 
-  // How far the coast is from the middle in the direction (ux, uz). It curves in where you start, as a bay.
-  const coast = (ux, uz) => {
-    const front = ux * out.x + uz * out.z;
-    const wild = 1 - smooth(0.72, 0.97, front);
-    const wave = coastNoise(ux * 1.4 + 7, uz * 1.4) * 0.13 + coastNoise(ux * 4, uz * 4 + 3) * 0.045 * wild;
-    return half * (0.93 + wave - 0.06 * smooth(0.86, 1, front));
-  };
-  // Metres inland from the waterline. Negative out at sea.
-  const inland = (x, z) => {
-    const r = Math.sqrt(x * x + z * z) || 1e-6;
-    return coast(x / r, z / r) - r;
-  };
+  // How far the coast is from the middle, for every direction, worked out once: this is asked for every stroke. A long bay cuts in
+  // where you start, so the beach you wake on is near the temple although the island is large.
+  const { head, from: arms, to: mouth } = spec.bay, shore = new Float32Array(WAYS + 1), lean = new Float32Array(WAYS + 1), crag = new Float32Array(WAYS + 1), crest = new Float32Array(WAYS + 1);
+  // Sea cliffs: in which direction, how far to both sides and how tall. One is the headland on an arm of the bay, which you see from the start.
+  const cliffs = [{ at: -side * 0.92, wide: 0.17, tall: 15 }, { at: Math.PI + (random() - 0.5) * 1.1, wide: 0.42, tall: 17 }, { at: side * (1.75 + 0.3 * (random() - 0.5)), wide: 0.2, tall: 12 }];
+  for (let i = 0; i < WAYS; i++) {
+    const w = i / WAYS * TAU, off = Math.abs(turnTo(0, w)), ux = Math.cos(angle + w), uz = Math.sin(angle + w), bay = 1 - smooth(arms, mouth, off);
+    const open = 0.93 + coastNoise(ux * 1.4 + 7, uz * 1.4) * 0.12 + coastNoise(ux * 4, uz * 4 + 3) * 0.05 + coastNoise(ux * 13 + 20, uz * 13) * 0.012;
+    shore[i] = half * mix(open, head + coastNoise(ux * 9, uz * 9 + 40) * 0.02 * smooth(0.05, 0.3, off), bay);
+    for (const cliff of cliffs) { const share = 1 - smooth(cliff.wide * 0.6, cliff.wide, Math.abs(turnTo(cliff.at, w))); if (share > crag[i]) { crag[i] = share; crest[i] = cliff.tall; } }
+  }
+  shore[WAYS] = shore[0]; crag[WAYS] = crag[0]; crest[WAYS] = crest[0];
+  for (let i = 0; i <= WAYS; i++) lean[i] = Math.hypot(1, (shore[(i + 1) % WAYS] - shore[(i + WAYS - 1) % WAYS]) / (2 * TAU / WAYS) / shore[i]);
+  const wayOf = (x, z) => { const t = (Math.atan2(z, x) - angle) / TAU; return (t - Math.floor(t)) * WAYS; };
+  const read = (list, way) => { const i = Math.min(WAYS - 1, Math.floor(way)); return list[i] + (list[i + 1] - list[i]) * (way - i); };
+  const coast = (ux, uz) => read(shore, wayOf(ux, uz));
+  // Metres inland from the waterline. Negative out at sea. Where the coast runs slantwise, the way to it is shorter than the way
+  // straight out from the middle: lean says by how much.
+  const inland = (x, z) => { const way = wayOf(x, z); return (read(shore, way) - Math.sqrt(x * x + z * z)) / read(lean, way); };
+  // The place in the direction (ux, uz) from the middle that lies this many metres inland.
+  const ashore = (ux, uz, far) => { const way = wayOf(ux, uz), r = read(shore, way) - far * read(lean, way); return { x: ux * r, z: uz * r }; };
 
   const startShore = coast(out.x, out.z);
   const start = { x: out.x * (startShore - 13), z: out.z * (startShore - 13) };
@@ -43,26 +53,27 @@ export function makeIsland(seed, spec, specs = []) {
     return { x: x / l, y: y / l, z: z / l };
   })();
 
-  // Sea cliffs run along one stretch of the far coast.
-  const cliffAngle = angle + Math.PI + (random() - 0.5) * 1.4;
-  const cliff = { x: Math.cos(cliffAngle), z: Math.sin(cliffAngle) };
-  const cliffAt = (x, z) => { const r = Math.sqrt(x * x + z * z) || 1; return smooth(0.55, 0.8, (x * cliff.x + z * cliff.z) / r); };
+  // How much of a sea cliff is here, 0 to 1. Further inland its back is ordinary land.
+  const cliffAt = (x, z) => { const share = read(crag, wayOf(x, z)); return share > 0 ? share * (1 - smooth(55, 85, inland(x, z))) : 0; };
 
   // The knife stands in the sand, straight ahead of where you wake, with its broad side towards you.
   const knifeAt = place(5.2, side * 0.3);
   const pondAt = place(29, side * 9.5);
   const pond = { x: pondAt.x, z: pondAt.z, radius: 9.5, level: 0.95 };
-  // All fresh water you can drink from: the pond near the start, and the pools of the zones.
-  const pools = [pond];
+  // All fresh water you can drink from: the pond near the start, then those all over the island (see spreadPonds), then the pools of the zones.
+  const pools = [pond], nearPools = makeGrid(48), NONE_NEAR = 40;
+  const addPool = (pool) => { pools.push(pool); nearPools.add(pool, pool.x, pool.z, pool.radius + 31); };
+  nearPools.add(pond, pond.x, pond.z, pond.radius + 31);
   // Distance from a pool's edge: negative inside. The edge wobbles.
   const edgeOf = (pool, x, z) => {
     const dx = x - pool.x, dz = z - pool.z, d = Math.sqrt(dx * dx + dz * dz);
     if (d > pool.radius + 30.5) return d - pool.radius;
     return d - pool.radius * (1 + 0.2 * fine(x * 0.11 + 40, z * 0.11));
   };
-  // The nearest pool, and how far its edge is.
-  const poolAt = (x, z) => { let best = pond, least = edgeOf(pond, x, z); for (let i = 1; i < pools.length; i++) { const p = edgeOf(pools[i], x, z); if (p < least) { least = p; best = pools[i]; } } return best; };
-  const pondEdge = (x, z) => { let least = edgeOf(pond, x, z); for (let i = 1; i < pools.length; i++) least = Math.min(least, edgeOf(pools[i], x, z)); return least; };
+  // How far the edge of the nearest pool is. Where none is within 30 m it only says that it is far.
+  const pondEdge = (x, z) => { const list = nearPools.at(x, z); let least = NONE_NEAR; for (let i = 0; i < list.length; i++) least = Math.min(least, edgeOf(list[i], x, z)); return least; };
+  // The nearest pool, however far.
+  const poolAt = (x, z) => { let best = pond, least = 1e9; for (const pool of pools) { const far = edgeOf(pool, x, z); if (far < least) { least = far; best = pool; } } return best; };
 
   // The open strip between where you wake and the pond, so its water shows from there.
   const toPond = (x, z) => {
@@ -76,57 +87,125 @@ export function makeIsland(seed, spec, specs = []) {
   const temple = makeTemple(spec, turn);
 
   // The path: from the beach, around the open side of the pond, to the foot of the temple's front stairs.
-  const door = { x: temple.front.x * (temple.foot + 5), z: temple.front.z * (temple.foot + 5) };
-  const bends = [place(5, 0), place(15, -side * 2.5), place(30, -side * 5.5), place(50, side * 1 + random.range(-3, 3)), { x: mix(place(66, 0).x, door.x, 0.6), z: mix(place(66, 0).z, door.z, 0.6) }, door];
-  const path = curve(bends, 9);
-  const pathGap = (x, z) => {
-    let best = 1e9;
-    for (let i = 1; i < path.length; i++) {
-      const a = path[i - 1], b = path[i], ex = b.x - a.x, ez = b.z - a.z;
-      const t = clamp(((x - a.x) * ex + (z - a.z) * ez) / (ex * ex + ez * ez));
-      const dx = x - a.x - ex * t, dz = z - a.z - ez * t, d = dx * dx + dz * dz;
+  const door = { x: temple.front.x * (temple.foot + 5), z: temple.front.z * (temple.foot + 5) }, ahead = Math.hypot(start.x, start.z) - temple.foot;
+  const before = place(ahead - 21, 0), bends = [place(5, 0), place(15, -side * 2.5), place(30, -side * 5.5), place(50, side * 1 + random.range(-3, 3)), place(68, -side * 4 + random.range(-3, 3)), { x: mix(before.x, door.x, 0.6), z: mix(before.z, door.z, 0.6) }, door];
+  const path = curve(bends, 9), trails = [path], steps = makeGrid(32);
+  const addTrail = (points, thin) => { for (let i = 1; i < points.length; i++) { const a = points[i - 1], b = points[i], ex = b.x - a.x, ez = b.z - a.z; steps.add({ x: a.x, z: a.z, ex, ez, long: ex * ex + ez * ez, thin }, (a.x + b.x) / 2, (a.z + b.z) / 2, Math.sqrt(ex * ex + ez * ez) / 2 + 10); } };
+  addTrail(path, 0);
+  // How far the middle of the nearest path is. Trails are narrower, so their middle seems further away. Beyond 10 m it only says that it is far.
+  const pathGap = (x, z, thin = 0) => { // with thin above 0, only trails count
+    const list = steps.at(x, z); let best = 99;
+    for (let i = 0; i < list.length; i++) {
+      const one = list[i]; if (one.thin < thin) continue;
+      const ax = x - one.x, az = z - one.z, t = clamp((ax * one.ex + az * one.ez) / one.long), dx = ax - one.ex * t, dz = az - one.ez * t, d = Math.sqrt(dx * dx + dz * dz) + one.thin;
       if (d < best) best = d;
     }
-    return Math.sqrt(best);
+    return best;
   };
 
-  const zones = makeZones({ seed, half, start, out, right, side, place, yaw: Math.atan2(out.x, out.z), coast, inland, temple, pathGap, fine, patchNoise, hillNoise }, specs);
+  // Rocky shelves in the surf, with pools the tide has left. The first lies on the pond's side of where you wake.
+  const shelves = makeShelves({ random: rng(hash(seed, 6)), side, angle, ashore, crag: (x, z) => read(crag, wayOf(x, z)), avoid: specs.filter((zone) => zone.totem).map(({ totem }) => side * totem.around) });
+  // How much of a shelf is here, 0 to 1, given how far inland it is.
+  const shelfAt = (x, z, d) => { if (d < -8 || d > 12) return 0; for (const one of shelves) { const dx = x - one.x, dz = z - one.z, far = Math.sqrt(dx * dx + dz * dz); if (far < 24) return (1 - smooth(13, 21, far + 3 * fine(x * 0.2, z * 0.2))) * smooth(-7.5, -4, d) * (1 - smooth(6, 10, d)); } return 0; };
+  // How far the edge of the nearest tide pool is, below 0 inside, 99 where there is none near.
+  const tideEdge = (x, z) => { let least = 99; for (const one of shelves) if (Math.abs(x - one.x) < 28 && Math.abs(z - one.z) < 28) for (const pool of one.pools) { const dx = x - pool.x, dz = z - pool.z, d = Math.sqrt(dx * dx + dz * dz); least = Math.min(least, d - pool.radius * (1 + 0.3 * fine(x * 0.45 + 9, z * 0.45))); } return least; };
+
+  const zones = makeZones({ seed, half, start, out, right, side, place, yaw: Math.atan2(out.x, out.z), coast, ashore, inland, temple, pathGap, fine, patchNoise, hillNoise }, specs);
 
   // The land before any pool is dug into it.
   const rough = (x, z) => {
-    const d = inland(x, z);
+    const way = wayOf(x, z), r = Math.sqrt(x * x + z * z), d = (read(shore, way) - r) / read(lean, way);
     if (d < -60) return -5;
     // Beach: under water, then a wet slope, then a low dune.
     let y = d < 0 ? Math.max(-5, d * 0.075) : 2.3 * smooth(-3, 17, d) - 0.2 * (1 - smooth(0, 3, d));
     if (d > 8) {
       y += smooth(10, 24, d) * (0.45 * fine(x * 0.12, z * 0.12) + 0.25 * fine(x * 0.31, z * 0.31));
       y += smooth(24, 70, d) * (3.1 + 3.4 * hillNoise(x * 0.021, z * 0.021) + 1.1 * hillNoise(x * 0.06, z * 0.06 + 9));
+      // Away from the temple and the coast the land rolls in long, wide hills.
+      if (d > 55 && r > 90) y += smooth(55, 130, d) * smooth(90, 165, r) * (3.5 + 6.5 * hillNoise(x * 0.0085 + 5, z * 0.0085));
     }
-    const c = cliffAt(x, z);
+    const c = read(crag, way) * (1 - smooth(55, 85, d));
     if (c > 0) {
-      const top = 9 + 2.5 * hillNoise(x * 0.03, z * 0.03 + 30);
+      const top = read(crest, way) + 3 * hillNoise(x * 0.03, z * 0.03 + 30);
       const edge = d + 5 * fine(x * 0.09, z * 0.09) + 1.6 * fine(x * 0.3, z * 0.3);
-      const wall = edge < 2 ? Math.min(y, -0.6 + 0.5 * fine(x * 0.4, z * 0.4)) : mix(-0.4, top, smooth(4, 10, edge)) + 0.5 * fine(x * 0.25, z * 0.25);
-      y = mix(y, d < 46 ? mix(wall, top, smooth(12, 40, d)) : mix(top, y, smooth(46, 80, d)), c);
+      const wall = edge < 2 ? Math.min(y, -0.6 + 0.5 * fine(x * 0.4, z * 0.4)) : mix(-0.4, top, smooth(4, 11, edge)) + 0.5 * fine(x * 0.25, z * 0.25);
+      y = mix(y, d < 46 ? mix(wall, top, smooth(12, 40, d)) : mix(top, y, smooth(46, 84, d)), c);
     }
+    const flat = shelfAt(x, z, d);
+    if (flat > 0) y = mix(y, 0.5 + 0.16 * fine(x * 0.5, z * 0.5) + 0.1 * fine(x * 1.3, z * 1.3), flat);
     y = zones.height(x, z, y);
-    const r = Math.sqrt(x * x + z * z);
     return r < 90 ? mix(temple.base, y, smooth(temple.foot + 8, 88, r)) : y;
   };
-  for (const { data, place: spotOf } of zones.list) for (const { ahead, across, radius, level } of data.pools ?? []) { const at = spotOf(ahead, across); pools.push({ ...at, radius, level: level ?? rough(at.x, at.z) - 0.3 }); }
+  spreadPonds();
+  for (const { data, place: spotOf } of zones.list) for (const { ahead, across, radius, level } of data.pools ?? []) { const at = spotOf(ahead, across); addPool({ ...at, radius, level: level ?? rough(at.x, at.z) - 0.3 }); }
+  layTrails();
   const height = (x, z) => {
     let y = rough(x, z);
     // Every pool lies in a hollow. For the pond near the start that keeps the view from the beach open.
-    for (let i = 0; i < pools.length; i++) {
-      const { level } = pools[i], p = edgeOf(pools[i], x, z);
+    const list = nearPools.at(x, z);
+    for (let i = 0; i < list.length; i++) {
+      const { level } = list[i], p = edgeOf(list[i], x, z);
       if (p >= 26) continue;
       y = mix(level + 0.32 + 0.02 * Math.max(0, p), y, smooth(2, 26, p));
       if (p < 2) y = mix(level - 1.1, y, smooth(-5, 2, p));
     }
-    return y;
+    const tide = tideEdge(x, z);
+    return tide < 0.25 ? mix(y - 0.62, y, smooth(-1.1, 0.25, tide)) : y;
   };
   // How high the water stands here, -100 where there is none.
-  const waterAt = (x, z) => (inland(x, z) < 6 ? 0 : pondEdge(x, z) < 1 ? poolAt(x, z).level : zones.water(x, z));
+  const waterAt = (x, z) => { const d = inland(x, z); return d < 12 && d > -9 && tideEdge(x, z) < 0 ? TIDE : d < 6 ? 0 : pondEdge(x, z) < 1 ? poolAt(x, z).level : zones.water(x, z); };
+
+  // Ponds all over the island, so that one is never far. Each new one goes where it helps the most dry land that has none yet.
+  function spreadPonds() {
+    const { reach, radius: [small, large] } = spec.ponds, STEP = 26, dice = rng(hash(seed, 7)), dry = [], could = [];
+    const n = Math.ceil(half * 1.1 / STEP);
+    for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) {
+      const x = i * STEP + (dice() - 0.5) * 9, z = j * STEP + (dice() - 0.5) * 9, d = inland(x, z), r = Math.hypot(x, z);
+      if (d < 5 || r < temple.foot) continue;
+      dry.push({ x, z, far: true });
+      if (d > 36 && r > 100 && pathGap(x, z) > 9 && cliffAt(x, z) < 0.05 && Math.hypot(x - start.x, z - start.z) > 95) could.push({ x, z, helps: dice() * 5 });
+    }
+    const covers = (a, b) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2 < reach * reach;
+    for (const spot of could) for (const one of dry) if (covers(spot, one)) spot.helps++;
+    for (let at = /** @type {any} */ (pond), left = 40; at && left--;) {
+      for (const one of dry) if (one.far && covers(at, one)) { one.far = false; for (const spot of could) if (covers(spot, one)) spot.helps--; }
+      at = null; let most = 5.5;
+      for (const spot of could) if (spot.helps > most) { most = spot.helps; at = spot; }
+      if (!at) break;
+      const radius = mix(small, large, dice()); let level = rough(at.x, at.z);
+      for (let k = 0; k < 8; k++) level = Math.min(level, rough(at.x + Math.cos(k * TAU / 8) * radius, at.z + Math.sin(k * TAU / 8) * radius));
+      addPool({ x: at.x, z: at.z, radius, level: level - 0.35 });
+    }
+  }
+
+  // Trails: every pond and every totem hangs on the nearest place that has a path already. So a path always leads somewhere.
+  function layTrails() {
+    const dice = rng(hash(seed, 8)), known = path.filter((_, i) => i > 18 && i % 6 === 0).map((p) => ({ ...p, gap: 0 })), wanted = pools.slice(1).map((pool) => ({ x: pool.x, z: pool.z, gap: pool.radius * 1.2 + 2.6 }));
+    for (const { data } of zones.list) if (data.totem) { const { around, inland: far } = data.totem, w = angle + side * around, at = ashore(Math.cos(w), Math.sin(w), far), l = Math.hypot(start.x - at.x, start.z - at.z); wanted.push({ x: at.x + (start.x - at.x) / l * 6, z: at.z + (start.z - at.z) / l * 6, gap: 0 }); } // to its front, which faces where you woke
+    // Around the temple, and around water.
+    const around = (x, z) => {
+      const r = Math.hypot(x, z), out = temple.foot + 24; if (r < out) { x *= out / r; z *= out / r; }
+      for (const pool of nearPools.at(x, z)) { const gap = pool.radius * 1.2 + 2.6, far = Math.hypot(x - pool.x, z - pool.z); if (far < gap && far > 0.1) { x = pool.x + (x - pool.x) / far * gap; z = pool.z + (z - pool.z) / far * gap; } }
+      return { x, z };
+    };
+    while (wanted.length) {
+      let best = null, least = 1e9;
+      for (const to of wanted) for (const from of known) {
+        const dx = to.x - from.x, dz = to.z - from.z, long = Math.hypot(dx, dz), t = clamp(-(from.x * dx + from.z * dz) / (long * long)), close = Math.hypot(from.x + dx * t, from.z + dz * t);
+        const cost = long + Math.max(0, 74 - close) * 8 + [0.2, 0.4, 0.6, 0.8].reduce((sum, q) => sum + 30 * Math.max(0, 15 - inland(from.x + dx * q, from.z + dz * q)), 0);
+        if (cost < least) { least = cost; best = { from, to, long }; }
+      }
+      const { from, to, long } = best, ux = (to.x - from.x) / long, uz = (to.z - from.z) / long, a = from.gap, b = long - to.gap, points = [], bends = Math.max(2, Math.round((b - a) / 34)), sway = Math.min(9, long * 0.07);
+      wanted.splice(wanted.indexOf(to), 1); known.push(to);
+      if (b - a < 4) continue; // it lies at a path already
+      for (let i = 0; i <= bends; i++) {
+        const at = mix(a, b, i / bends), off = i && i < bends ? (dice() - 0.5) * 2 * sway : 0, x = from.x + ux * at - uz * off, z = from.z + uz * at + ux * off;
+        points.push(i && i < bends ? around(x, z) : { x, z });
+      }
+      const trail = curve(points, 6).map((p, i, all) => (i && i < all.length - 1 ? around(p.x, p.z) : p)); trails.push(trail); addTrail(trail, 0.4);
+      trail.forEach((p, i) => { if (i % 12 === 6) known.push({ ...p, gap: 0 }); });
+    }
+  }
 
   // Where feet stand: the ground, or the temple's steps.
   const floor = (x, z) => Math.max(height(x, z), temple.top(x, z));
@@ -139,11 +218,40 @@ export function makeIsland(seed, spec, specs = []) {
   };
 
   return {
-    seed, spec, half, start, out, right, side, sun, pond, pools, zones, temple, path, place, spot,
-    coast, inland, height, floor, normal, pondEdge, poolAt, waterAt, toPond, pathGap, cliffAt, patchNoise, fine,
+    seed, spec, half, start, out, right, side, sun, pond, pools, shelves, zones, temple, path, trails, place, spot,
+    coast, ashore, inland, height, floor, normal, pondEdge, poolAt, waterAt, tideEdge, shelfAt, toPond, pathGap, cliffAt, patchNoise, fine,
     yaw: Math.atan2(out.x, out.z), // looking inland from the start
     knife: { ...knifeAt, y: height(knifeAt.x, knifeAt.z), yaw: Math.atan2(-out.z, out.x) + 0.3 },
   };
+}
+
+// What lies near a place, in squares of this many metres, for what is asked for every stroke. at() gives a list, often an empty one.
+function makeGrid(cell) {
+  const squares = new Map(), none = [], keyOf = (i, j) => (i + 512) * 1024 + j + 512;
+  return {
+    at: (x, z) => squares.get(keyOf(Math.floor(x / cell), Math.floor(z / cell))) ?? none,
+    add(thing, x, z, reach) {
+      for (let i = Math.floor((x - reach) / cell); i <= (x + reach) / cell; i++) for (let j = Math.floor((z - reach) / cell); j <= (z + reach) / cell; j++) {
+        if (Math.hypot(x - Math.max(i * cell, Math.min((i + 1) * cell, x)), z - Math.max(j * cell, Math.min((j + 1) * cell, z))) > reach) continue;
+        const key = keyOf(i, j), list = squares.get(key); if (list) list.push(thing); else squares.set(key, [thing]);
+      }
+    },
+  };
+}
+
+// Where the rocky shelves lie: { x, z, pools: [{ x, z, radius }] }, a stone's throw long, with steps between them of about 170 m.
+export const TIDE = 0.36; // how high the water stands in their pools
+function makeShelves({ random, side, angle, ashore, crag, avoid }) {
+  const list = [], add = (w) => {
+    const ux = Math.cos(angle + w), uz = Math.sin(angle + w), at = ashore(ux, uz, 1.5), next = ashore(Math.cos(angle + w + 0.01), Math.sin(angle + w + 0.01), 1.5), l = Math.hypot(next.x - at.x, next.z - at.z), along = { x: (next.x - at.x) / l, z: (next.z - at.z) / l };
+    if (crag(at.x, at.z) > 0 || list.some((one) => Math.hypot(one.x - at.x, one.z - at.z) < 90)) return;
+    const inwards = { x: along.z, z: -along.x }, way = inwards.x * ux + inwards.z * uz > 0 ? -1 : 1, pools = [];
+    for (let k = -1.5; k < 2; k++) { const a = k * 7 + (random() - 0.5) * 3, b = (random() - 0.35) * 5; pools.push({ x: at.x + along.x * a + inwards.x * way * b, z: at.z + along.z * a + inwards.z * way * b, radius: 1.5 + 1.4 * random() }); }
+    list.push({ ...at, pools });
+  };
+  add(-side * 0.4);
+  for (let w = 0.62; w < TAU - 0.5; w += 0.4) { const at = side * (w + (random() - 0.5) * 0.12); if (avoid.every((other) => Math.abs(turnTo(other, at)) > 0.12)) add(at); }
+  return list;
 }
 
 // A stepped pyramid: square terraces with a stair up the middle of each side and a small shrine on top.

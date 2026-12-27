@@ -142,3 +142,21 @@ test('saved inside the temple, you stand there again, and so does what you put d
   const c = life('save 1', next, {}, { start: false }); c.run(0.5); assert.equal(c.p.room, null); assert.equal(c.state.things.lying[0].room, undefined);
   void at;
 });
+
+test('a save from the small island: you, your things and the animals stand at a sensible place on the large one', () => {
+  let moved = 0, all = 0;
+  for (const { what, save } of read('tests/made/saves-1.json').filter((one) => one.save.seed.startsWith('old'))) {
+    const store = memory(), next = newState(save.seed), name = `${save.seed}, ${what}`; store.set('saves', [save]); assert.ok(makeSaves(store).restore(next, files));
+    const b = life(save.seed, next, {}, { herd: true, start: false }), { island } = b.scene, { mover } = b.core.get('animals'); b.run(0.5);
+    const sane = (one) => island.pondEdge(one.x, one.z) < 0 || island.inland(one.x, one.z) < 6 ? island.inland(one.x, one.z) > -22 && island.cliffAt(one.x, one.z) < 0.4 : mover.free(one.x, one.z, 0.2);
+    assert.ok(sane(b.p), `${name}: you stand at ${b.p.x}, ${b.p.z}`); if (far(b.p, save.player) > 1) moved++;
+    assert.equal(b.p.health, save.player.health); assert.deepEqual(b.state.hands, save.hands); assert.equal(b.state.quest.looked, true);
+    assert.deepEqual(b.state.things.lying.map(({ id, kind, of }) => [id, kind, of]), save.things.lying.map(({ id, kind, of }) => [id, kind, of]));
+    for (const one of b.state.things.lying) { all++; assert.ok(sane(one), `${name}: ${one.kind} at ${one.x}, ${one.z}`); if (far(one, save.things.lying.find(({ id }) => id === one.id)) > 1) moved++; }
+    for (const me of b.list) { assert.ok(mover.free(me.state.home.x, me.state.home.z, 0.3), `${name}: ${me.state.id} lives in a bad place`); assert.ok(me.state.lies !== undefined || mover.free(me.at.x, me.at.z, 0.2), `${name}: ${me.state.id}`); const was = save.animals[me.state.id]; if (was) { assert.equal(me.state.seed, was.seed); assert.equal(me.state.lies === undefined, was.lies === undefined); } }
+    // You can walk away from there.
+    const from = { x: b.p.x, z: b.p.z }; b.input.z = 1; b.p.yaw = Math.atan2(b.p.x, b.p.z); b.run(4); assert.ok(far(from, b.p) > 3, `${name}: stuck at ${from.x}, ${from.z}`);
+    b.core.each('stop');
+  }
+  console.log(`# ${moved} of ${all} things and players were moved to a better place`);
+});

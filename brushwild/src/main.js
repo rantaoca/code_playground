@@ -5,6 +5,7 @@ import { Core, newState } from './core.js';
 import { countMemory } from './memory.js';
 import { Quality } from './quality.js';
 import { makeSaves } from './save.js';
+import { rescue } from './world/rescue.js';
 import { makeSupply, zonesOf } from './world/supply.js';
 import { loadCode } from './world/zones.js';
 
@@ -61,6 +62,7 @@ async function begin() {
   quality.detail = Math.min(1, Math.sqrt(quality.now.splats / 300000));
   shared.detail = quality.detail;
   shared.supply = makeSupply({ files, seed: state.seed, onError: showError });
+  rescue(state, shared.supply.scene);
   shared.supply.feed(state.player?.x === undefined ? shared.supply.scene.island.start : state.player, Math.max(quality.detail, 0.8));
   shared.memory = () => countMemory({ gl: shared.renderer.getContext(), workers: core.get('world')?.workers ?? 0, sounds: core.get('sound')?.bytes ?? 0 });
   core.on('beat', (ms) => {

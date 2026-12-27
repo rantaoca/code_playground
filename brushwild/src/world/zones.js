@@ -20,13 +20,13 @@ const GAP = 16; // metres around the temple that belong to the first zone, for t
 
 // land: what island.js knows about the shape of the island. specs: the files of the zones, in their order.
 export function makeZones(land, specs) {
-  const { out, right, side, place, yaw, coast, inland, patchNoise, temple } = land;
+  const { out, right, side, place, yaw, ashore, inland, patchNoise, temple } = land;
   const list = specs.map((data, k) => {
     // place(ahead, across): metres from where you wake for the first zone, and from its centre for the others, towards the temple.
     /** @type {any} */ const zone = { k, id: data.id ?? data.name.toLowerCase(), name: data.name, data, code: codeOf(data), yaw, centre: land.start, share: () => 1, place: (ahead, across) => place(ahead, across * side) };
     if (!k) return zone;
     const { around, wide, inland: from = 45, soft = 10 } = data.place, c = Math.cos(around), s = -side * Math.sin(around), mid = { x: out.x * c + right.x * s, z: out.z * c + right.z * s };
-    const least = temple.foot + GAP, far = (least + coast(mid.x, mid.z) - from) / 2;
+    const least = temple.foot + GAP, edge = ashore(mid.x, mid.z, from), far = (least + Math.hypot(edge.x, edge.z)) / 2;
     zone.centre = { x: mid.x * far, z: mid.z * far }; zone.yaw = Math.atan2(mid.x, mid.z);
     zone.place = (ahead, across) => ({ x: mid.x * (far - ahead) + mid.z * across * side, z: mid.z * (far - ahead) - mid.x * across * side });
     // How much of the ground here is this zone's, 0 to 1. Its border winds, and is 2 × soft metres wide.

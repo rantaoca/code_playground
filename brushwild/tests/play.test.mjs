@@ -6,13 +6,13 @@ import { rng } from '../src/lib/random.js';
 import * as rules from '../src/quest/rules.js';
 import { whereIs } from '../src/quest/where.js';
 import { makeSaves } from '../src/save.js';
-import { files, life } from './life.mjs';
+import { files, life, read } from './life.mjs';
 
 const SEED = 'quest', book = rules.questBook(files), store = () => { const kept = new Map(); return { get: (name) => (kept.has(name) ? JSON.parse(kept.get(name)) : null), set: (name, value) => kept.set(name, JSON.stringify(value)) }; };
 
 // Someone on the island who can go anywhere at once, but does everything else with the buttons.
 function tester(state = newState(SEED)) {
-  let a = life(SEED, state, {}, { story: true });
+  let a = life(SEED, state, {}, { story: true, start: !state.awake });
   const me = {
     get a() { return a; }, get s() { return a.state; }, get q() { return a.state.quest; }, get inside() { return a.scene.inside; }, get now() { return a.core.get('quest').now; }, get near() { a.run(0.12); return a.live.near; },
     reload() { const kept = store(); makeSaves(kept).write(a.state); const next = newState(SEED); assert.ok(makeSaves(kept).restore(next, files)); a = life(SEED, next, {}, { story: true, start: next.hands.right === 'knife' }); a.run(0.2); },
@@ -93,6 +93,18 @@ test('from waking up to the end with the buttons, one step after the other', () 
   assert.deepEqual(seen, ['knife', 'door', 'leather', 'copy', 'totems', 'carve', 'altar', 'offer 1', 'read 1', 'mend']); assert.equal(me.now.text, 'The end, for now.'); assert.ok(me.s.quest.ended);
 });
 
+// tests/made/saves-1.json was written by the game while its island was 300 m across: one save before each step of the quest, and
+// some with you and your things in places that have changed.
+test('saves from the small island: at every step of the quest you can go on to the end', () => {
+  for (const { what, save } of read('tests/made/saves-1.json').filter((one) => one.save.seed === SEED)) {
+    const kept = store(), next = newState(SEED); kept.set('saves', [save]); assert.ok(makeSaves(kept).restore(next, files)); assert.equal(next.from, 1);
+    const me = tester(next), { quest: was } = save; assert.equal(me.s.from, undefined); assert.equal(me.now.id, what); sound(me);
+    for (const name of ['open', 'laid', 'letters', 'word', 'given', 'sockets', 'niche', 'left', 'looked', 'read']) assert.deepEqual(me.q[name], was[name], `${what}: ${name}`);
+    for (let i = 0; i < 90 && me.now.id !== 'end'; i++) { follow(me); sound(me); }
+    assert.equal(me.now.id, 'end', `${what}: stuck at ${me.now.id}`);
+  }
+});
+
 test('a totem can only be cut into a map in your hand, and touching it without one changes nothing', () => {
   const me = tester(); me.totem();
   for (const kind of [null, 'leather', 'meat']) { me.s.hands.left = kind ? { kind, of: 'boar' } : null; assert.equal(me.near?.label, 'Touch the stone'); me.a.said.length = 0; me.touch(4); assert.deepEqual(me.a.said, ['Nothing to write on.']); assert.deepEqual(me.q.letters, []); }
@@ -155,7 +167,7 @@ test('there is one map: no second can be made, animals leave no more leather, an
   me.s.things.lying.push({ id: 900, kind: 'leather', of: 'boar', x: 5, y: a.scene.island.floor(5, 5), z: 5, yaw: 0, mine: true });
   me.s.hands.left = { kind: 'leather', of: 'boar' }; me.door(); me.make(6); assert.equal(me.s.hands.left.kind, 'map');
   const put = (x, z) => { me.s.things.lying = me.s.things.lying.filter((one) => one.kind !== 'map'); me.s.hands.left = { kind: 'map', of: '' }; me.out(x, z, { x: 0, z: 0 }); a.press('drop', 0.6); };
-  put(pond.x + pond.radius + 2, pond.z); assert.equal(say(), 'You already have a map. It lies near the pond.');
+  put(pond.x + pond.radius + 2, pond.z); assert.match(say(), /^You already have a map\. It lies near a pond, \d+ steps from where you woke up\.$/);
   const door = temple.world(6, temple.foot + 5); put(door.x, door.z); assert.equal(say(), 'You already have a map. It lies near the temple.');
   me.s.hands.left = null; me.hunt(); assert.deepEqual(me.s.things.lying.map((one) => one.kind).sort(), ['leather', 'map', 'meat']);
   me.s.things.lying = []; me.q.laid = me.q.open = true; assert.equal(say(), 'You already have a map. It lies on the altar.');

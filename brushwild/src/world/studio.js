@@ -3,7 +3,7 @@
 import { hash, hashText, rng } from '../lib/random.js';
 import { Brush } from './brush.js';
 import { chamberSource } from './chamber.js';
-import { foamSource, landSource, pondSource, seaSource } from './land.js';
+import { foamSource, landSource, pondSource, seaSource, woodsSource } from './land.js';
 import { PLANTS } from './plants.js';
 import { makeScene } from './scene.js';
 import { stonesOf } from './stones.js';
@@ -13,7 +13,7 @@ import { totemSource } from './totem.js';
 
 export function makeSources(scene, layers, quest) {
   const own = scene.island.zones.list.flatMap((zone) => zone.code.paint?.(scene, zone) ?? []);
-  const list = [landSource(scene, layers.land), seaSource(scene, layers.sea, layers), foamSource(scene, layers.foam), pondSource(scene, layers.pond), templeSource(scene, layers.temple), totemSource(scene, layers.totem), ...own, ...(quest ? [chamberSource(scene, layers.chamber, quest)] : [])];
+  const list = [landSource(scene, layers.land), woodsSource(scene, layers.woods), seaSource(scene, layers.sea), foamSource(scene, layers.foam), pondSource(scene, layers.pond), templeSource(scene, layers.temple), totemSource(scene, layers.totem), ...own, ...(quest ? [chamberSource(scene, layers.chamber, quest)] : [])];
   return Object.fromEntries(list.map((source) => [source.name, source]));
 }
 
@@ -41,7 +41,7 @@ export function makeStudio(seed, spec, zones, layers, quest) {
     // The solid, painted stone of a room or of the porch, and the brush marks for it.
     stones: (name) => stonesOf(scene, quest, name),
     strokes: strokesPicture,
-    // Plants of the given 16 m cells, as plain data without the rules they came from.
-    plants: (cells) => cells.flatMap(([i, j]) => scene.plantsIn(i, j).map(({ rule, ...plant }) => ({ ...plant, near: rule.near ?? 0 }))),
+    // Plants of the given 16 m cells, as plain data without the rules they came from. size: "tall", "low", "small", or "plants" for all.
+    plants: (cells, size = 'plants') => cells.flatMap(([i, j]) => scene[`${size}In`](i, j).map(({ rule, ...plant }) => ({ ...plant, near: rule.near ?? 0 }))),
   };
 }

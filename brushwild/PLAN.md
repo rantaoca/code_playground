@@ -55,6 +55,11 @@ Checked on December 26, 2026 in a cloud session in Auto mode. Run every command 
 
 Kept short: what a later step needs and can't see at once in the code. How to add a zone, an animal, an attack pattern or a food is in `AGENTS.md`, with a guide for each.
 
+**Step 8, while it is being built** (remove this list when it is finished)
+
+- Done: the 900 m island with bay, ponds, trails and a meadow, far land in wide strokes, saves from the small island, `perf --only across`.
+- Open: coast (cliffs, tide pools, mist), turtle, sea grapes and star kelp with effects, the boar's other patterns, zone borders for animals, the whole quest again, pictures, numbers.
+
 **Checking**
 
 - `film` makes sheets of small pictures of anything that moves: `film eat,fight --size phone,side --every 0.15`, or `film play --minutes 8 --every 6` for a whole game with all its hints. The top of `tools/film.mjs` has the scenes and options. Look at whole movements this way: most faults with hands, maps and doors never showed in a single picture.
@@ -153,6 +158,8 @@ Kept short: what a later step needs and can't see at once in the code. How to ad
 - Step 7: the replay goes back to the last pause at most. A pause is a cut, since nothing is recorded in it.
 - Step 7: the check is a command of its own, `run.mjs prompt`, and takes about half a minute.
 - Step 7: changed timing numbers now count at once, also in a fight that has already begun. Before, they needed a reload.
+- Step 8: you wake at the end of a deep bay, about 140 m from the middle, instead of on the outer coast 400 m away. The user liked the pace of the small island, and with a straight coast every way of the quest would have been three to four times as long. You run at the same speed.
+- Step 8: a dropped map is described by what there is only one of. With 20 ponds, "near a pond" alone would not help, so it adds how many steps it is from the temple, the totem or where you woke up.
 
 ## The quality bar after step 6
 

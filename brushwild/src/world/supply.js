@@ -7,7 +7,7 @@ import { EXTRA } from './plants.js';
 import { makeScene } from './scene.js';
 import { makeSources } from './studio.js';
 
-const PLANTS_FAR = 64; // Tall plants load in big cells, for the whole island. Small ones in cells of 16 m.
+const PLANTS = /** @type {[string, number, number][]} */ ([['small', 16, 0.5], ['low', 32, 0.4], ['tall', 64, 0.2]]); // how wide the squares are in which each size loads, and how soon
 const QUEUE = 2, FIRST = 12; // jobs a worker has at most, in play and while the first land is made
 
 // The part of the data files that the island is made from. When it changes, the island is made anew.
@@ -62,25 +62,23 @@ export function makeSupply({ files, seed: named, onError }) {
   const pieces = (x, z, detail, rooms) => {
     const list = [];
     for (const source of Object.values(sources)) source.tiers.forEach((tier, t) => {
-      const radius = tier.reach >= 1e4 ? island.half + layers.mist : tier.reach * detail + 5;
+      const radius = tier.reach >= 1e4 ? layers.sight : tier.reach * detail + 5;
       for (const key of tier.keys(x, z, radius, rooms)) {
         const far = source.inner ? 20 : Math.hypot(key.x - x, key.z - z);
         // Coarse layers first, near before far.
         list.push({ id: `${source.name}/${t}/${key.key}`, source: source.name, tier: t, key, spec: tier, order: far / Math.min(tier.reach, 600) + t * 0.35 });
       }
     });
-    const near = 46 * detail, c = PLANT_CELL;
-    for (let i = Math.floor((x - near) / c); i <= (x + near) / c; i++) for (let j = Math.floor((z - near) / c); j <= (z + near) / c; j++) {
-      const far = Math.hypot((i + 0.5) * c - x, (j + 0.5) * c - z);
-      if (far < near + c) list.push({ id: `small/${i},${j}`, small: true, cells: [[i, j]], x: (i + 0.5) * c, z: (j + 0.5) * c, half: c * 0.71, order: 0.5 + far / 50 });
-    }
-    const f = PLANTS_FAR, edge = Math.ceil(island.half * 1.12 / f);
-    for (let i = -edge; i < edge; i++) for (let j = -edge; j < edge; j++) {
-      const cx = (i + 0.5) * f, cz = (j + 0.5) * f, far = Math.hypot(cx - x, cz - z);
-      if (Math.hypot(cx, cz) > island.half * 1.12 + f * 0.71) continue;
-      const cells = [];
-      for (let a = 0; a < f / c; a++) for (let b = 0; b < f / c; b++) cells.push([i * f / c + a, j * f / c + b]);
-      list.push({ id: `tall/${i},${j}`, cells, x: cx, z: cz, half: f * 0.71, order: 0.2 + far / 300 });
+    // Plants: grass only near you, bushes further, trees furthest. Beyond, woods are painted as strokes (land.js).
+    for (const [size, f, first] of PLANTS) {
+      const reach = layers.plants[size] * detail, c = PLANT_CELL, n = f / c, r = f * 0.71;
+      for (let i = Math.floor((x - reach) / f); i <= (x + reach) / f; i++) for (let j = Math.floor((z - reach) / f); j <= (z + reach) / f; j++) {
+        const cx = (i + 0.5) * f, cz = (j + 0.5) * f, far = Math.hypot(cx - x, cz - z);
+        if (far > reach + r || island.inland(cx, cz) < -r - 12) continue;
+        const cells = [];
+        for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) cells.push([i * n + a, j * n + b]);
+        list.push({ id: `${size}/${i},${j}`, size, cells, x: cx, z: cz, half: r, order: first + far / 100 });
+      }
     }
     return list;
   };
@@ -109,7 +107,7 @@ export function makeSupply({ files, seed: named, onError }) {
     while (wanted.length) {
       let item = wanted[wanted.length - 1];
       if (item.cells && !templatesReady) { item = wanted.findLast((w) => !w.cells); if (!item) break; }
-      if (!ask(item.cells ? { type: 'plants', cells: item.cells } : { type: 'patch', source: item.source, tier: item.tier, key: item.key }, (result) => { if (asked.get(item.id) === item) deliver('piece', item, result); }, item)) break;
+      if (!ask(item.cells ? { type: 'plants', cells: item.cells, size: item.size } : { type: 'patch', source: item.source, tier: item.tier, key: item.key }, (result) => { if (asked.get(item.id) !== item) return; item.here = true; deliver('piece', item, result); }, item)) break;
       wanted.splice(wanted.indexOf(item), 1);
       asked.set(item.id, item);
     }
@@ -121,6 +119,8 @@ export function makeSupply({ files, seed: named, onError }) {
     ask: (message, done) => ask(message, done, true),
     // What is still missing.
     get pending() { return wanted.length + waiting.size + kinds.length; },
+    // How many pieces within so many metres, of layers that reach that far, are not there yet.
+    missing: (x, z, far) => pieces(x, z, 1, null).filter((item) => !asked.get(item.id)?.here && Math.hypot((item.key?.x ?? item.x) - x, (item.key?.z ?? item.z) - z) < far && (item.spec?.reach ?? 1e4) > far).length,
     // Enough is there to walk around: only far pieces are missing.
     get near() { return !kinds.length && wanted.length + waiting.size < 40; },
     // Call it whenever you may have moved.

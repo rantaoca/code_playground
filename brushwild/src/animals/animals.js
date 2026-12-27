@@ -15,6 +15,7 @@ import { makeMover } from './mover.js';
 
 const SKIN = ['src/look/shaders/skin.vert.glsl', 'src/look/shaders/skin.frag.glsl'];
 const NEAR = [9, 26], GONE = 150, SHADES = 8; // metres where an animal gets coarser, and where it isn't drawn
+const SLEEPS = [180, 230]; // metres where one far away wakes up as you come, and where it falls asleep: then it has no bones, skin or coat in memory
 
 export default {
   name: 'animals',
@@ -34,7 +35,7 @@ export default {
       const entry = { kind, animal: null };
       if (!core.get('world').ask({ type: 'animal', kind, seed }, (animal) => { entry.animal = animal; })) return null;
       models.delete(key); models.set(key, entry);
-      if (models.size > 40) models.delete(models.keys().next().value);
+      if (models.size > 24) models.delete(models.keys().next().value);
       return entry;
     };
 
@@ -45,7 +46,7 @@ export default {
         // up is how high it is above the ground, or below it. Its behaviour may change it, to fly, dive or burrow.
         this.at = { x: saved.x, z: saved.z, yaw: saved.yaw, speed: 0, turn: 0, up: 0, over };
         this.old = { x: saved.x, z: saved.z, yaw: saved.yaw, up: 0 };
-        this.want = null; this.facing = null; this.left = 0; this.waited = 0; this.level = 0; this.seen = false; this.far = 1e9;
+        this.want = null; this.facing = null; this.left = 0; this.waited = 0; this.level = 0; this.seen = this.asleep = false; this.far = 1e9;
         /** @type {import('./rig.js').Rig | null} */ this.rig = null;
         /** @type {AnimalFigure | null} */ this.figure = null;
         this.entry = null; this.dressed = null; this.ground = over === 'land' ? ground : (x, z) => Math.max(island.floor(x, z), island.waterAt(x, z) - 0.25 * this.size); // the others swim
@@ -70,7 +71,7 @@ export default {
       step(dt) {
         const { at, old, rig } = this;
         old.x = at.x; old.z = at.z; old.yaw = at.yaw; old.up = at.up;
-        if (!rig) return;
+        if (!rig) { if (this.asleep && this.state.lies !== undefined && (this.state.lies += dt) > core.tuning.animals.back) renew(this, this.state.born ?? this.state.home); return; }
         if (this.state.lies !== undefined) this.lie(dt); else if (!this.fighting && this.behave && !this.flees(dt) && !lure.step(this, dt)) this.behave(this, { you: state.player?.room ? null : state.player, mover, random, dt, provoke: () => core.emit('provoke', this) });
         if (!this.rig) return; // another one has just taken its place
         if (!this.led) { this.left = mover.step(at, dt, { want: this.want, face: this.facing }, this.paces, this.size); mover.push(at, this.size, list); }
@@ -124,7 +125,8 @@ export default {
 
       // dt since the last picture, blend between the last two steps, which picture this is, and how wide the view is.
       draw(dt, blend, turn, lens) {
-        this.waited += dt;
+        this.waited += dt; this.far = span(this.at.x - eye.x, this.at.z - eye.z);
+        if (this.asleep = !this.fighting && this.far > SLEEPS[this.rig ? 1 : 0]) { if (this.rig) { this.undress(); this.rig = null; this.entry = null; } return; }
         if (!this.wake()) return;
         const { figure, rig, at, old, size } = this, x = mix(old.x, at.x, blend), z = mix(old.z, at.z, blend), far = this.far = span(x - eye.x, z - eye.z);
         sphere.center.set(x, rig.y + rig.lifted + 0.6 * size, z); sphere.radius = 1.3 * size;
@@ -178,7 +180,7 @@ export default {
       // The zoo moves its animals itself, and can hold them still for a picture.
       hold: false, /** @type {number | null} */ blend: null,
       // How many are still being made.
-      get pending() { return list.filter((me) => !me.dressed || me.dressed === 'soon').length; },
+      get pending() { return list.filter((me) => !me.asleep && (!me.dressed || me.dressed === 'soon')).length; },
       step(dt) {
         if (state.animals) lure.tick(dt);
         for (const me of list) me.step(dt);
