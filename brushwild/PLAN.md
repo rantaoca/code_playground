@@ -168,17 +168,17 @@ Measured on December 27, 2026, in the headless browser. Before is the version wi
 
 | What | Limit | Before | Now |
 | --- | --- | --- | --- |
-| Ready to walk, slowed line and processor | 10 s, our goal 7.5 | 6.0 to 6.3 s | 6.4 s |
-| Main thread while walking, processor slowed 4x | 8 ms | 3.1 ms, with drawing 8.8 | 2.2 ms, with drawing 6.6 |
-| Six boars in tall grass, with drawing | 8 ms | 7.6 ms | 6.0 ms |
+| Ready to walk, slowed line and processor | 10 s, our goal 7.5 | 6.0 to 6.3 s | 6.3 to 6.4 s |
+| Main thread while walking, processor slowed 4x | 8 ms | 3.1 ms, with drawing 8.8 | 2.1 to 2.2 ms, with drawing 6.4 to 6.6 |
+| Six boars in tall grass, with drawing | 8 ms | 7.6 ms | 6.0 to 7.9 ms |
 | Splats, starting level | 300,000 | 263,000 | 259,000 |
 | Splats on a phone, upright and on its side | 500,000 | 297,000 and 429,000 | 278,000 and 423,000 |
 | Memory on a phone, upright and on its side | 400 MB, goal 300 | 193 and 206 MB | 197 and 214 MB |
 | Room for strokes, phone and computer | 100% | 68% and 46% | 88% and 93% |
-| Memory growth, minute 5 to 30 | 5% | 0.2% | GROWTH |
+| Memory growth, minute 5 to 30 | 5% | 0.2% | 0.4%, 160 MB throughout |
 | First download | 10 MB | 4.4 MB | 4.6 MB |
-| Straight across the island and back | no holes, no freeze | | 1.5 ms on average, worst picture 20 ms, no land missing within 45 m, 181 MB before and 186 after |
-| The whole game, five islands, played by the tester | about a quarter longer at most | 8 to 29 minutes | WHOLE |
+| Straight across the island and back | no holes, no freeze | | 1.5 to 1.7 ms on average, worst picture 20 to 40 ms, no land missing within 45 m, 181 MB before and 186 after |
+| The whole game, five islands, played by the tester | about a quarter longer at most | 8 to 29 minutes | 8 to 25 minutes, 0 deaths |
 
 `perf --only across` is that walk, and part of every `perf`.
 
