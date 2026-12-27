@@ -70,6 +70,7 @@ const herd = () => core.get('animals')?.list ?? [], kindOf = (me) => core.files[
 const shoot = () => {
   const { state, shared } = core, { scene } = shared, { copy, known } = copier(), took = performance.now();
   for (const file of Object.values(core.files)) deep(file);
+  for (const one of [core, shared, core.modules, ...[...core.modules.values()].map(({ live }) => live)]) never.add(one);
   flat(scene); for (const totem of scene.totems) flat(totem);
   for (const me of herd()) if (me.entry?.animal) flat(me.entry.animal);
   const shot = {
@@ -218,7 +219,7 @@ place.innerHTML = `<style>
   #dev .log p { margin: 0 0 6px; color: var(--ink); } #dev .log .note { color: var(--soft); font-size: 14px; }
   #dev .end { color: var(--ink); font-weight: 600; }
   #dev pre { margin: 12px 0; padding: 10px 12px; max-height: 140px; overflow: auto; border: 2px solid var(--ink); font: 14px/1.45 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
-  #dev .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; } #dev .main { grid-column: 1 / -1; }
+  #dev .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; } #dev :is(.main, .wide) { grid-column: 1 / -1; }
   #dev button { padding: 0 12px; } #dev button:disabled { color: var(--soft); border-color: var(--line); cursor: default; }
   #dev-line { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); max-width: min(720px, calc(100% - 36px)); padding: 10px 16px; background: #0a0a0a; color: #fff; font-size: 16px; pointer-events: none; }
   body:has(#dev:not([hidden])) :is(#oops, #dev-line, #debug) { display: none; }
@@ -234,7 +235,7 @@ place.innerHTML = `<style>
     <button class="main" data-do="send">Send</button>
     <button data-do="stop">Stop</button><button data-do="undo">Undo</button>
     <button data-do="back">Back 5 seconds</button><button data-do="new">New conversation</button>
-    <button data-do="close">Close</button>
+    <button class="wide" data-do="close">Close</button>
   </div>
 </div></section>
 <div id="dev-line" role="status" hidden></div>`;
@@ -252,9 +253,8 @@ function say(text, seconds) {
 
 const ask = async (what, body = {}) => {
   try {
-    const res = await fetch(`/dev-prompt/${what}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Brushwild-Key': dev.key }, body: JSON.stringify(body) }), got = await res.json();
-    if (got.status) dev.status = got.status;
-    return { ok: res.ok, ...got };
+    const res = await fetch(`/dev-prompt/${what}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Brushwild-Key': dev.key }, body: JSON.stringify(body) });
+    return { ok: res.ok, ...await res.json() }; // what has changed comes through /dev-events, always in the right order
   } catch { return { ok: false, text: 'dev.mjs doesn’t answer. Is it still running?' }; }
 };
 
@@ -289,14 +289,14 @@ setInterval(() => { if (dev.status?.running && !box.hidden) show(); }, 1000);
 
 function hide() { box.hidden = true; answer = ''; }
 const open = () => {
-  if (!core?.ready || !box.hidden) return;
-  from = core.state.mode; at = pointed();
-  try { picture = photo(); } catch (error) { console.warn(error); picture = ''; }
+  if (!box.hidden) return;
+  at = null; picture = ''; from = core?.ready ? core.state.mode : 'title';
+  if (core?.ready) try { at = pointed(); picture = photo(); } catch (error) { console.warn(error); }
   box.hidden = false; line.hidden = true; sure = answer = '';
-  core.setMode('prompt');
+  if (core?.ready) core.setMode('prompt');
   show(); words.focus();
 };
-const close = (to) => { hide(); words.blur(); core.setMode(from === 'title' ? 'title' : to); if (dev.status?.running) news(); };
+const close = (to) => { hide(); words.blur(); if (core?.ready) core.setMode(from === 'title' ? 'title' : to); if (dev.status?.running) news(); };
 
 const act = {
   async send() {
@@ -316,16 +316,21 @@ const act = {
 };
 box.addEventListener('click', (event) => { const what = event.target.closest?.('[data-do]')?.dataset.do; if (what) act[what](); });
 
+// A change can break the game so much that it doesn't even start. The keys and the box still work then.
+addEventListener('error', (event) => {
+  if (core?.ready || !oops.hidden) return;
+  oops.hidden = false; oops.textContent = `The game didn’t start. U undoes the last prompt.\n${event.message ?? `${/** @type {any} */ (event.target)?.src ?? 'A file'} could not be loaded.`}`;
+}, true);
+
 // Hears every key first. While the box is open, none of them reaches the game.
 addEventListener('keydown', (event) => {
   const { code, repeat, target } = event, bare = !(event.ctrlKey || event.metaKey || event.altKey || event.shiftKey), typing = /** @type {any} */ (target)?.matches?.('textarea, select, input:not([type=range], [type=checkbox])');
-  if (!core) return;
   if (!box.hidden) {
     event.stopPropagation();
     if (code === 'Escape') { event.preventDefault(); close('pause'); return; }
     if (target === words && code === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); if (!repeat) act.send(); return; }
   } else if (playing && GAME.has(code) && !repeat) takeOver();
-  if (typing || !bare || repeat || !['play', 'pause', 'title', 'prompt'].includes(core.state.mode)) return;
+  if (typing || !bare || repeat || (core && !['play', 'pause', 'title', 'prompt'].includes(core.state.mode))) return;
   const what = { KeyT: () => (box.hidden ? open() : words.focus()), KeyU: act.undo, KeyB: goBack }[code];
   if (what) { event.preventDefault(); event.stopPropagation(); what(); }
 }, true);
@@ -340,11 +345,22 @@ function pointed() {
   camera.updateMatrixWorld();
   ray.setFromCamera(new THREE.Vector2(0, 0), camera);
   const { origin: o, direction: d } = ray.ray, zoneAt = (x, z) => { const { list } = island.zones, id = list[island.zones.several ? island.zones.pick(x, z) : 0]?.id ?? list[0].id; return `data/zones/${id}.json`; };
-  let best = null, far = 80;
-  // Something about as large as a ball of this size, a little further away if it is only just missed.
-  const offer = (x, y, z, r, name, files) => {
+  // What stands behind everything else: the temple, water, the ground or the sky. Nothing further away counts.
+  const back = p.room ? { name: `${p.room}, inside the temple`, files: ['src/world/inside.js', 'src/world/chamber.js', 'data/quest.json'] } : { name: 'the sky', files: ['src/look/shaders/sky.glsl', 'tuning.json'] };
+  let far = p.room ? 30 : 80;
+  if (!p.room) for (let t = 0.5; t < far; t += 0.25) {
+    const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t, floor = island.floor(x, z), water = island.waterAt(x, z);
+    if (island.temple.top(x, z) > y) Object.assign(back, { name: 'the temple', files: ['src/world/temple.js', 'data/quest.json'] });
+    else if (water > y && water > floor) Object.assign(back, { name: island.inland(x, z) > 0 ? 'the pond' : 'the sea', files: [zoneAt(x, z), 'src/world/island.js'] });
+    else if (floor > y) Object.assign(back, { name: 'the ground', files: [zoneAt(x, z), 'src/world/land.js'] });
+    else continue;
+    far = t + 1; break;
+  }
+  // Something about as large as a ball of this size. You mostly look through grass and flowers (low), so they come last.
+  const best = { high: null, low: null }, reach = { high: far, low: far };
+  const offer = (x, y, z, r, name, files, rank = 'high') => {
     const along = (x - o.x) * d.x + (y - o.y) * d.y + (z - o.z) * d.z, off = Math.hypot(o.x + d.x * along - x, o.y + d.y * along - y, o.z + d.z * along - z);
-    if (along > 0.2 && off < r + along * 0.01 && along + off < far) { far = along + off; best = { name, files }; }
+    if (along > 0.2 && off < r + along * 0.01 && along + off < reach[rank]) { reach[rank] = along + off; best[rank] = { name, files }; }
   };
   for (const me of herd()) offer(me.at.x, (me.rig?.y ?? island.floor(me.at.x, me.at.z)) + 0.5 * me.size, me.at.z, 0.65 * me.size, `${me.state.kind} (${me.state.id})`, [`data/animals/${me.state.kind}.json`, `src/animals/behave/${kindOf(me)?.behaves}.js`, `src/animals/plans/${kindOf(me)?.plan}.js`]);
   for (const one of state.things.lying ?? []) offer(one.x, one.y + 0.1, one.z, 0.25, `${one.of ? `${one.of} ` : ''}${one.kind} on the ground`, ['data/things.json', 'data/foods.json']);
@@ -352,24 +368,19 @@ function pointed() {
   if (knife && !knife.taken && knife.x !== undefined) offer(knife.x, (knife.y ?? island.floor(knife.x, knife.z)) + 0.1, knife.z, 0.35, 'the knife', ['src/survive/things.js']);
   if (!p.room) {
     for (const plant of core.get('things')?.plants ?? []) for (const fruit of plant.fruits) offer(fruit.x, fruit.y, fruit.z, 0.2, plant.of, ['data/foods.json']);
-    scene.near(p.x, p.z, 45, (plant) => {
-      const { kind, size: k, x, y, z, rule } = plant, files = [zoneAt(x, z), kind.includes('palm') ? 'src/world/palm.js' : 'src/world/plants.js'];
-      if (rule.tall) for (let up = 0.5; up < 6; up += 0.8) offer(x, y + up * k, z, up > 4 ? 1.5 * k : 0.4 * k, kind, files); else offer(x, y + 0.35 * k, z, 0.45 * k, kind, files);
+    scene.near(p.x, p.z, 45, ({ kind, size: k, x, y, z, rule }) => {
+      const files = [zoneAt(x, z), kind.includes('palm') ? 'src/world/palm.js' : 'src/world/plants.js'];
+      if (rule.tall) for (let up = 0.5; up < 6; up += 0.8) offer(x, y + up * k, z, up > 4 ? 1.5 * k : 0.4 * k, kind, files);
+      else offer(x, y + 0.35 * k, z, 0.45 * k, kind, files, rule.solid ? 'high' : 'low');
     });
     for (const totem of scene.totems) for (let up = 0.5; up < 5; up += 0.9) offer(totem.x, totem.y + up, totem.z, 0.8, 'totem', ['data/quest.json', 'src/world/totem.js']);
   }
-  if (p.room) return best ?? { name: `${p.room}, inside the temple`, files: ['src/world/inside.js', 'src/world/chamber.js', 'data/quest.json'] };
-  for (let t = 0.5; t < far; t += 0.25) {
-    const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t;
-    if (island.temple.top(x, z) > y) return { name: 'the temple', files: ['src/world/temple.js', 'data/quest.json'] };
-    if (island.waterAt(x, z) > y && island.waterAt(x, z) > island.floor(x, z)) return { name: island.inland(x, z) > 0 ? 'the pond' : 'the sea', files: [zoneAt(x, z), 'src/world/island.js'] };
-    if (island.floor(x, z) > y) return { name: 'the ground', files: [zoneAt(x, z), 'src/world/land.js'] };
-  }
-  return best ?? { name: 'the sky', files: ['src/look/shaders/sky.glsl', 'tuning.json'] };
+  return best.high ?? (back.name === 'the ground' ? best.low : null) ?? back;
 }
 
 const answers = [];
 function facts() {
+  if (!core?.ready) return `- the game didn’t start: ${oops.textContent}`;
   const { state, shared } = core, p = state.player, n = (x) => Math.round(x * 100) / 100, fight = core.get('fight')?.now;
   if (!p) return '';
   return [
@@ -413,4 +424,4 @@ w.brushwildInside = (name, way) => {
   core.on('fight', ({ name, detail }) => { if (name === 'judged' && !answers.includes(detail)) { answers.push(detail); if (answers.length > 5) answers.shift(); } });
 };
 // For the checks.
-Object.assign(dev, { goBack, open, pointed, facts, get playing() { return Boolean(playing); }, get tape() { return tape; } });
+Object.defineProperties(dev, { goBack: { value: goBack }, pointed: { value: pointed }, playing: { get: () => Boolean(playing) }, tape: { get: () => tape } });

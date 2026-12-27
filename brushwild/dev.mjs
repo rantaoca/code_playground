@@ -140,7 +140,11 @@ function client() {
     const { list, status, stale } = JSON.parse(data), core = w.brushwild;
     if (status || stale) { w.brushwildDev.status = status ?? { stale: true }; told('brushwild-status'); }
     if (!list) return;
-    if (!core || list.some(({ reload }) => reload)) { if (core) sessionStorage.setItem(KEY, JSON.stringify({ ...core.state, mode: core.state.mode === 'prompt' ? 'pause' : core.state.mode })); location.reload(); return; }
+    if (!core?.ready || list.some(({ reload }) => reload)) {
+      const place = core?.ready ? { ...core.state, mode: core.state.mode === 'prompt' ? 'pause' : core.state.mode } : w.brushwildPlace;
+      if (place) sessionStorage.setItem(KEY, JSON.stringify(place));
+      location.reload(); return;
+    }
     oops().hidden = true;
     for (const { file, text, plugins, style } of list) try {
       if (style) document.querySelectorAll('link[rel=stylesheet]').forEach((link) => { link.href = `${link.getAttribute('href').split('?')[0]}?v=${Date.now()}`; });

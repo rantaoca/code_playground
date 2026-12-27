@@ -142,6 +142,14 @@ test('undo never throws away your own edits without asking', async () => {
   writeFileSync(path.join(root, 'data/things.json'), was['data/things.json']);
 });
 
+test('after a crash in the middle of a prompt, undo asks first', async () => {
+  const was = everything(root); await prompt('wider');
+  const last = readdirSync(path.join(root, '.undo')).filter((name) => /^\d+$/.test(name)).map(Number).sort((a, b) => a - b).at(-1), file = path.join(root, '.undo', String(last), 'point.json');
+  writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), after: null }));
+  const { sure } = await undo(); assert.ok(sure);
+  assert.match((await undo(sure)).text, /Undone/); assert.deepEqual(everything(root), was);
+});
+
 test('whatever it may not change is put back, and it says so', async () => {
   const was = everything(root), end = await prompt('forbidden');
   for (const file of ['dev.mjs', 'dev/prompt.mjs', 'package.json', '.gitignore', 'tools/server.mjs', '.settings/hook.json', 'src/.hidden/x.js', 'run-me.sh']) assert.ok(end.text.includes(file), file);

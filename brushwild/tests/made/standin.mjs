@@ -26,6 +26,7 @@ text('I will look at the numbers first.');
 if (word === 'wider') { edit('tuning.json', (s) => s.replace(/("parry": \{ "perfect": )\d+/, '$1290')); await wait(300); }
 if (word === 'boar') edit('data/animals/boar.json', (s) => s.replace(/"bpm": \d+/, '"bpm": 60'));
 if (word === 'broken') edit('src/player/walk.js', (s) => `${s}\n}`);
+if (word === 'starts') edit('src/main.js', (s) => `${s}\n}`);
 if (word === 'fails') edit('src/player/walk.js', (s) => s.replace('  return {\n    // wish', '  throw new Error("test failure");\n  return {\n    // wish'));
 if (word === 'rules') { edit('src/fight/fight.js', (s) => `${s}// touched\n`); edit('src/animals/rig.js', (s) => `${s}// touched\n`); edit('src/player/player.js', (s) => `${s}// touched\n`); }
 if (word === 'adds') { mkdirSync('src/new/deep', { recursive: true }); writeFileSync('src/new/deep/one.js', 'export default 1;\n'); unlinkSync('data/foods.json'); }

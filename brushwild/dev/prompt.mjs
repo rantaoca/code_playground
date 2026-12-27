@@ -194,7 +194,7 @@ export function makePrompt({ root, tool = null, tell = () => {}, hold = () => {}
     try { mine = child = spawn(command, [...given, ...options(talk)], { cwd: root, shell: false, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] }); } catch (error) { why = `“${command}” couldn’t be started: ${error.message}`; finish(null); return; }
     stopper = () => stop('Stopped.');
     finishNow = () => { stop('dev.mjs was stopped.', true); finish(null); };
-    mine.on('error', (error) => { why ??= /** @type {any} */ (error).code === 'ENOENT' ? `“${command}” wasn’t found. Install it, or start dev.mjs from a terminal in which it works.` : `“${command}” couldn’t be started: ${error.message}`; finish(null); });
+    mine.on('error', (error) => { why ??= /** @type {any} */ (error).code === 'ENOENT' ? `“${command}” wasn’t found. Install it, or say where it is: node brushwild/dev.mjs --tool /path/to/it` : `“${command}” couldn’t be started: ${error.message}`; finish(null); });
     mine.stdin.on('error', () => {}); // it ended before it had read everything
     mine.stdin.end(letter({ words, at, now, picture: shown, first }));
     mine.stdout.setEncoding('utf8').on('data', (text) => { listen(); half += text; const lines = half.split('\n'); half = lines.pop().slice(-LARGEST); for (const line of lines) if (line.trim()) hear(line); });

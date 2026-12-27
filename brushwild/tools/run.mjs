@@ -1,4 +1,4 @@
-// The one way to start every check: node brushwild/tools/run.mjs <serve|test|shots|film|bot|perf|live> [options]
+// The one way to start every check: node brushwild/tools/run.mjs <serve|test|shots|film|bot|perf|live|prompt> [options]
 // Output goes to brushwild/.out/, which git ignores.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
@@ -37,11 +37,12 @@ const commands = {
   film: () => import('./film.mjs').then((m) => m.film({ options })),
   bot: () => import('./bot.mjs').then((m) => m.bot({ options })),
   live: () => import('./live.mjs').then((m) => m.live()),
+  prompt: () => import('./prompt.mjs').then((m) => m.prompt({ options })),
   perf: () => import('./perf.mjs').then((m) => m.perf({ options })),
 };
 
 if (!commands[command]) {
-  console.error('Usage: node brushwild/tools/run.mjs <serve|test|shots|film|bot|perf|live> [options]');
+  console.error('Usage: node brushwild/tools/run.mjs <serve|test|shots|film|bot|perf|live|prompt> [options]');
   process.exit(2);
 }
 process.exit((await commands[command]()) ?? 0);
