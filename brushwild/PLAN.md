@@ -33,7 +33,7 @@ Checked on December 26, 2026 in a cloud session in Auto mode. Run every command 
 - [x] Step 1: Walk around
 - [x] Step 2: One animal
 - [x] Step 3: One fight
-- [ ] Step 4: One way to survive
+- [x] Step 4: One way to survive
 - [ ] Step 5: One quest, start to finish
 - [ ] Step 6: Make the small game good
 - [ ] Step 7: Prompt Claude inside the game
@@ -145,6 +145,8 @@ From step 4:
 - Step 4: dying while the page closes counts too. You wake on the beach, as you would have.
 
 ## Problems left open
+
+- Step 4: the water in the cupped hands looks a little like a flat plate. For step 6.
 
 ### Running without me
 
