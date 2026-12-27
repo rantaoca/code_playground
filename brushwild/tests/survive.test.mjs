@@ -1,34 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { Core, newState, STEP } from '../src/core.js';
+import { newState, STEP } from '../src/core.js';
 import { hashText, rng } from '../src/lib/random.js';
-import player from '../src/player/player.js';
 import { makeWalker, waterAt } from '../src/player/walk.js';
 import { lieAt, restingPlace } from '../src/survive/ground.js';
 import { about } from '../src/survive/rules.js';
-import things from '../src/survive/things.js';
 import { makeScene } from '../src/world/scene.js';
+import { island, life, read, scenes } from './life.mjs';
 
-const read = (path) => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'));
 const tuning = read('tuning.json'), zones = [read('data/zones/shore.json')], foods = read('data/foods.json'), kinds = read('data/things.json');
-const files = { 'tuning.json': tuning, 'data/foods.json': foods, 'data/things.json': kinds }, scenes = new Map();
-const island = (seed) => { if (!scenes.has(seed)) scenes.set(seed, makeScene(hashText(seed), tuning.island, zones)); return scenes.get(seed); };
-
-// You on a real island with a knife, without a screen.
-export function life(seed = 'life', state = newState(seed), more = {}) {
-  const core = new Core({ files: { ...files, ...more }, state, onError: (e) => { throw e; } }), said = [], did = [], input = { x: 0, z: 0, take: () => null };
-  Object.assign(core.shared, { scene: island(seed), using: 'keys', stillness: false });
-  core.use({ name: 'input', order: 10, start: () => input }); core.use(player); core.use(things);
-  state.things.knife.taken = true; state.hands.right = 'knife'; state.mode = 'play'; state.awake = true;
-  core.on('say', (text) => said.push(text)); core.on('did', (one) => did.push(one));
-  const p = state.player, live = core.get('things'), run = (seconds, each) => { for (let t = 0; t < seconds; t += STEP) { state.clock += STEP; core.each('step', STEP); each?.(); } };
-  const press = (action, seconds = 4) => { core.emit('press', action); run(seconds); };
-  const go = (x, z, yaw = p.yaw) => { Object.assign(p, { x, z, yaw, y: core.shared.scene.island.floor(x, z), vx: 0, vz: 0 }); run(0.1); };
-  // Stands in front of the nearest ripe coconut.
-  const toFood = (n = 0) => { const plant = live.plants.filter((one) => one.fruits.some((_, i) => live.grown(`${one.id}/${i}`) >= 1)).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[n]; go(plant.x + 1.2, plant.z, Math.PI / 2); return plant; };
-  return { core, state, p, live, said, did, run, press, go, toFood, input, scene: core.shared.scene };
-}
 const holds = (state) => state.hands.left && `${state.hands.left.kind}/${state.hands.left.of}`;
 
 test('coconuts grow on every island, near where you wake, and the same ones for the same seed', () => {

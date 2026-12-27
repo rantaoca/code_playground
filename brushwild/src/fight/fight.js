@@ -20,9 +20,9 @@ export class Fight {
   // time is the core: freeze(), thaw() and setPace(). windows() gives the timing for the device in use right now.
   // free(x, z, room) says whether the animal can stand there, push(at) keeps it away from others.
   /** @param {any} parts */
-  constructor({ foe, you, kind, tuning, windows, random, time, tell = () => {}, free = () => true, push = () => {}, practice = false, only = null, gentle = false }) {
+  constructor({ foe, you, kind, tuning, windows, random, time, tell = () => {}, free = () => true, push = () => {}, practice = false, only = null, gentle = false, flees = false }) {
     this.foe = foe; this.you = you; this.kind = kind; this.tuning = tuning; this.windows = windows; this.random = random; this.time = time; this.tell = tell; this.free = free; this.push = push;
-    this.practice = practice; this.only = only; this.gentle = gentle;
+    this.practice = practice; this.only = only; this.gentle = gentle; this.flees = flees;
     this.full = fullHealth(kind, foe.size);
     foe.state.health ??= this.full; foe.state.balance ??= 0;
     this.phase = 'rise'; this.since = 0; this.clock = null; this.score = null; this.grid = null; this.bpm = kind.fight.bpm;
@@ -43,6 +43,7 @@ export class Fight {
   start(clock) {
     const { foe, kind } = this;
     this.clock = clock;
+    if (this.phase !== 'rise') { this.since = clock; return; } // your first blow has already made it run or give up
     foe.mood('angry'); foe.play(kind.fight.rise.move, { seconds: kind.fight.rise.seconds });
     this.enter('rise');
   }
@@ -203,6 +204,11 @@ export class Fight {
     this.end('spared');
   }
 
+  // Badly hurt, it jumps out of whatever it was doing, turns around and runs. src/animals/flee.js leads it from there.
+  flee() { this.case = null; this.goal = null; this.flees = false; this.foe.state.balance = 0; this.foe.play('hurt'); this.foe.mood('hurt'); this.enter('flee'); }
+
+  _flee(dt, clock, t) { this.foe.watch(null); this.face(dt, 6, this.toYou + Math.PI); this.slide(dt, t < 0.25 ? -3.4 : 1.5, 12); if (t > 0.5) this.end('fled'); }
+
   _beaten(dt, clock, t) { this.slide(dt, 0, 9); this.foe.watch(null); if (t > 1.6) this.end('beaten'); }
 
   end(how) { if (this.over) return; this.over = how; this.time.thaw(); this.time.setPace(1); this.foe.led = false; this.foe.stop(); this.tell('over', how); }
@@ -280,7 +286,7 @@ export class Fight {
   // Fills the balance bar. When it is full, the animal is stunned.
   tip(more) {
     const { state, size } = this.foe;
-    if (['stun', 'yield', 'beaten'].includes(this.phase)) return;
+    if (['stun', 'yield', 'beaten', 'flee'].includes(this.phase)) return;
     state.balance = Math.min(100, state.balance + more / Math.max(1, Math.sqrt(size)));
     if (state.balance >= 100) this.stun();
   }
@@ -335,7 +341,7 @@ export class Fight {
   // Your knife arrives. Says what it did, or null if the animal is out of reach.
   strike(attack) {
     const { foe, you, phase } = this, { state, at, size } = foe, { knife } = this.tuning.fight, dx = at.x - you.x, dz = at.z - you.z;
-    if (this.over || phase === 'beaten') return null;
+    if (this.over || phase === 'beaten' || phase === 'flee') return null;
     if (span(dx, dz) > knife.reach + knife.body * size || Math.abs(turnTo(you.yaw, Math.atan2(-dx, -dz))) > knife.arc) return null;
     if (phase === 'yield') { state.health = 0; foe.play('beaten'); this.enter('beaten'); return this.said('beaten', this.full); }
     const how = phase === 'stun' ? 'stun' : phase === 'open' ? 'open' : phase === 'rise' && !this.grid && !this.struck ? 'first' : 'glance';
@@ -347,6 +353,8 @@ export class Fight {
     }
     if (how === 'open') { this.left--; this.tip(knife.tip); }
     if (how !== 'glance') this.done.hits++;
+    // Without bait it breaks off once, however hard the blow was.
+    if (this.flees && left < this.full * this.kind.fight.flees) { state.health = Math.max(left, yields + 1); this.said(how, harm); this.flee(); return how; }
     // The last blow is always a choice: first it gives up.
     state.health = Math.max(left, Math.min(state.health, yields * 0.5));
     if (left <= yields) { this.said('mercy', harm); this.yield(); return 'mercy'; }

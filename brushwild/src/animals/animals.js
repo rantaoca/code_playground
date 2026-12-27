@@ -4,10 +4,13 @@
 // Others can use core.get('animals'): add(), remove(), list, and each animal's go(), stop(), face(), watch(), play(), mood().
 import * as THREE from 'three';
 import { STEP } from '../core.js';
+import { fullHealth } from '../fight/fight.js';
 import { clamp, mix, span, turnTo } from '../lib/math.js';
 import { hash, hashText, rng } from '../lib/random.js';
 import boar from './behave/boar.js';
 import { AnimalFigure } from './figure.js';
+import { calmDown, flee, startFlee } from './flee.js';
+import { makeLure } from './lure.js';
 import { makeMover } from './mover.js';
 import { Rig } from './rig.js';
 
@@ -68,23 +71,33 @@ export default {
         const { at, old, rig } = this;
         old.x = at.x; old.z = at.z; old.yaw = at.yaw;
         if (!rig) return;
-        if (this.state.lies !== undefined) this.lie(dt); else if (!this.fighting) this.behave?.(this, { you: state.player, mover, random, dt, provoke: () => core.emit('provoke', this) });
+        if (this.state.lies !== undefined) this.lie(dt); else if (!this.fighting && this.behave && !this.flees(dt) && !lure.step(this, dt)) this.behave(this, { you: state.player, mover, random, dt, provoke: () => core.emit('provoke', this) });
+        if (!this.rig) return; // another one has just taken its place
         if (!this.led) { this.left = mover.step(at, dt, { want: this.want, face: this.facing }, this.paces, this.size); mover.push(at, this.size, list); }
         this.said = rig.step(dt); // 'hit' in the step an attack lands, 'done' in the one a move ends, otherwise null
         Object.assign(this.state, { x: at.x, z: at.z, yaw: at.yaw });
       }
 
-      // Beaten: it lies there as a drawing, then fades. Much later another one wanders in.
+      // How much of its health is left, from 0 to 1.
+      get health() { return (this.state.health ?? 1e9) / fullHealth(this.entry.kind, this.size); }
+      // Breaks off a fight and runs, see flee.js. baited: it won't run from a fight, for now.
+      flee() { startFlee(this); }
+      flees(dt) { return flee(this, { you: state.player, mover, random, dt, tuning: core.tuning, health: this.health, say: (name) => core.emit(name, this) }); }
+      get baited() { return (this.state.baited ?? 0) > state.clock; }
+      // A fight begins: it isn't hiding any more. A fight is over: the bait it came for is free again.
+      stand() { calmDown(this); }
+      done() { lure.release(this); }
+
+      // Beaten: it lies there as a drawing, then fades and leaves its leather and meat. Much later another one wanders in.
       lie(dt) {
         const { state: me, rig } = this, { lies, fades, back } = core.tuning.animals;
         me.lies += dt; this.want = null;
         rig.watch = null;
         if (!rig.act && me.lies < lies + fades) { rig.play('beaten', { fade: 0.001 }); rig.act.t = 10; } // found lying after a reload
         rig.gone = clamp((me.lies - lies) / fades);
+        if (!me.gave && me.lies > lies + fades * 0.4) { me.gave = true; core.emit('leaves', this); }
         if (me.lies < back || this.far < 40) return;
-        for (const key of ['lies', 'health', 'balance', 'spared', 'temper']) delete me[key];
-        me.seed = hash(me.seed, 7); me.doing = 'stand'; me.left = 2;
-        this.entry = null; this.place(me.home.x, me.home.z, random() * 6.28); this.rig = null; this.undress();
+        renew(this, me.born ?? me.home);
       }
 
       // Builds what is missing, a piece at a time. False while it isn't there yet.
@@ -129,6 +142,15 @@ export default {
       }
     }
 
+    // Another animal takes the place of a beaten one.
+    const renew = (me, home) => {
+      const { state: it } = me;
+      for (const key of ['lies', 'health', 'balance', 'spared', 'temper', 'gave', 'fled', 'baited', 'snubs', 'flee', 'trail', 'lure']) delete it[key];
+      Object.assign(it, { seed: hash(it.seed, 7), doing: 'stand', left: 2, home: { x: home.x, z: home.z } });
+      me.entry = null; me.place(home.x, home.z, random() * 6.28); me.rig = null; me.undress();
+    };
+    const lure = makeLure({ core, list, mover, random, renew });
+
     const add = ({ id = `guest-${list.length}`, kind = 'boar', seed = 1, x, z, yaw = 0, size, behave = false, ...more }) => {
       const me = new Animal({ id, kind, seed, x, z, yaw, size, ...more }, behave ? BEHAVE[kind] : null);
       list.push(me);
@@ -141,7 +163,7 @@ export default {
       state.animals ??= {};
       for (const name of files['data/zones.json']) (files[`data/zones/${name}.json`].animals ?? []).forEach(({ kind, ahead, across, roam }, n) => {
         const id = `${name}-${kind}-${n}`, at = island.place(ahead, across * island.side), home = mover.spot(at.x, at.z);
-        const saved = state.animals[id] ??= { id, kind, seed: hash(island.seed, hashText(id)), ...home, yaw: random() * 6.28, home, roam, doing: 'stand', left: 1 + random() * 4 };
+        const saved = state.animals[id] ??= { id, kind, seed: hash(island.seed, hashText(id)), ...home, yaw: random() * 6.28, home, born: { ...home }, roam, doing: 'stand', left: 1 + random() * 4 };
         list.push(new Animal(saved, BEHAVE[kind]));
       });
     }
@@ -153,6 +175,7 @@ export default {
       // How many are still being made.
       get pending() { return list.filter((me) => !me.dressed || me.dressed === 'soon').length; },
       step(dt) {
+        if (state.animals) lure.tick(dt);
         for (const me of list) me.step(dt);
         // You can't walk through them.
         const p = state.player;

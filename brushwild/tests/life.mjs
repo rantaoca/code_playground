@@ -1,0 +1,42 @@
+// You on a real island with a knife, without a screen, for the tests. With { herd: true } its animals live there too, and
+// they fight.
+import { readFileSync } from 'node:fs';
+import * as THREE from 'three';
+import animals from '../src/animals/animals.js';
+import { buildAnimal } from '../src/animals/build.js';
+import { Core, newState, STEP } from '../src/core.js';
+import fight from '../src/fight/fights.js';
+import { hashText } from '../src/lib/random.js';
+import player from '../src/player/player.js';
+import things from '../src/survive/things.js';
+import { makeScene } from '../src/world/scene.js';
+
+export const text = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'), read = (path) => JSON.parse(text(path));
+const JSONS = ['tuning.json', 'data/zones.json', 'data/zones/shore.json', 'data/foods.json', 'data/things.json', 'data/animals/boar.json'], SKIN = ['src/look/shaders/skin.vert.glsl', 'src/look/shaders/skin.frag.glsl'];
+const files = { ...Object.fromEntries(JSONS.map((path) => [path, read(path)])), ...Object.fromEntries(SKIN.map((path) => [path, text(path)])) };
+export const scenes = new Map();
+const made = new Map();
+export const island = (seed) => { if (!scenes.has(seed)) scenes.set(seed, makeScene(hashText(String(seed)), files['tuning.json'].island, [files['data/zones/shore.json']])); return scenes.get(seed); };
+
+export function life(seed = 'life', state = newState(seed), more = {}, { herd = false, start = true } = {}) {
+  const core = new Core({ files: { ...files, ...more }, state, onError: (e) => { throw e; } }), { shared } = core, said = [], did = [], told = [], input = { x: 0, z: 0, take: () => null };
+  Object.assign(shared, { scene: island(seed), using: 'keys', stillness: false });
+  if (herd) Object.assign(shared, { painter: { uniforms: { lane: { value: {} }, shadeCount: { value: 0 } } }, figures: new THREE.Scene(), prepare: async () => {} });
+  core.use({ name: 'world', order: 1, start: () => ({
+    ask({ kind, seed: one }, done) { const key = `${kind.name}/${one}`; if (!made.has(key)) made.set(key, buildAnimal(kind, one)); done(made.get(key)); return true; },
+  }) });
+  core.use({ name: 'input', order: 10, start: () => input }); core.use(player); core.use(things);
+  if (herd) { core.use(animals); core.use(fight); state.settings.practised = true; }
+  if (start) { state.things.knife.taken = true; state.hands.right = 'knife'; }
+  state.mode = 'play'; state.awake = true;
+  core.on('say', (line) => said.push(line)); core.on('did', (one) => did.push(one)); core.on('fight', (one) => told.push(one));
+  const p = state.player, live = core.get('things'), list = core.get('animals')?.list ?? [];
+  const wake = () => { for (const me of list) { me.far = Math.hypot(me.at.x - p.x, me.at.z - p.z); if (!me.rig) me.wake(); } };
+  let n = 0;
+  const run = (seconds, each) => { for (let t = 0; t < seconds; t += STEP) { if (n++ % 12 === 0) wake(); state.clock += STEP; core.each('step', STEP); if (each?.() === true) return true; } return false; };
+  const press = (action, seconds = 4) => { core.emit('press', action); run(seconds); };
+  const go = (x, z, yaw = p.yaw) => { Object.assign(p, { x, z, yaw, y: shared.scene.island.floor(x, z), vx: 0, vz: 0 }); run(0.1); };
+  // Stands in front of the nearest ripe coconut.
+  const toFood = (n = 0) => { const plant = live.plants.filter((one) => one.fruits.some((_, i) => live.grown(`${one.id}/${i}`) >= 1)).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[n]; go(plant.x + 1.2, plant.z, Math.PI / 2); return plant; };
+  return { core, state, p, live, said, did, told, run, press, go, toFood, input, list, scene: shared.scene };
+}

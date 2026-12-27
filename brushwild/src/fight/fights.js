@@ -29,11 +29,12 @@ export default {
     // more: only (one pattern), gentle (nothing costs health), practice
     const begin = (me, more = {}) => {
       if (fight || fallen || !me.rig || me.state.lies !== undefined) return null;
-      foe = shared.foe = me; me.fighting = true;
+      foe = shared.foe = me; me.fighting = true; me.stand();
       const kind = me.entry.kind, others = list;
       fight = new Fight({
         foe: me, you: p, kind, tuning: core.tuning, windows: timing, random, time: core, tell,
-        free: (x, z, room) => mover.free(x, z, room), push: (at) => mover.push(at, me.size, others), practice: !state.settings.practised && !shared.test, ...more,
+        free: (x, z, room) => mover.free(x, z, room), push: (at) => mover.push(at, me.size, others), practice: !state.settings.practised && !shared.test,
+        flees: Boolean(kind.fight.flees) && !me.state.fled && !me.baited && !shared.test, ...more,
       });
       tell('begin', fight);
       return fight;
@@ -42,11 +43,13 @@ export default {
     const finish = (how) => {
       const me = foe;
       tell('end', how);
-      me.fighting = me.led = false; me.watch(null);
+      me.fighting = me.led = false; me.watch(null); me.done();
       fight = foe = shared.foe = null;
       Object.assign(me.state, { doing: 'stand', left: 3, bored: 12, chased: 0 });
-      if (how === 'beaten') { state.tally.beaten++; me.state.lies = 0; return; }
-      me.rig.rest(); me.mood('calm');
+      if (how === 'beaten') { state.tally.beaten++; me.state.lies = 0; core.emit('changed'); return; }
+      me.rig.rest();
+      if (how === 'fled') { state.tally.fled = (state.tally.fled ?? 0) + 1; me.flee(); core.emit('changed'); return; }
+      me.mood('calm');
       if (how === 'spared' && !me.state.spared) { state.tally.spared++; me.state.spared = true; }
       if (how !== 'spared' && how !== 'lost') return;
       me.go(me.state.home?.x ?? me.at.x, me.state.home?.z ?? me.at.z, 'trot'); me.state.doing = 'away'; me.state.left = 14;

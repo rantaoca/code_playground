@@ -19,6 +19,8 @@
     "most": 60
   },
   "animals": { "lies": 5, "fades": 2.2, "back": 150 },
+  "bait": { "smells": 60, "arrives": 19, "wary": 5.5, "eats": 5, "stays": 60, "scorns": 14, "alone": 18, "from": [36, 50], "unseen": 30, "reach": 1.6 },
+  "flee": { "far": 40, "tired": 0.62, "print": 1.5, "found": 8, "fades": 3 },
   "timing": { "parry": { "perfect": 130, "normal": 300 }, "dodge": { "perfect": 150, "normal": 360 }, "perfectAfter": 0.3, "normalAfter": 0.2, "touch": 1.2, "relaxed": 1.6 },
   "moves": { "swing": { "hit": 0.11, "next": 0.42, "length": 0.5 }, "guard": { "rest": 0.22 } },
   "fight": {

@@ -30,7 +30,8 @@ export function makeMover(scene) {
     },
 
     // at: { x, z, yaw, speed, turn }, changed in place. want: { x, z, pace } or null to stand still, and face: a direction
-    // to turn to while standing. paces: { name: { speed, turn, push } } for an animal of normal size.
+    // to turn to while standing. With want.on it goes on from there, so it doesn't slow down, and want.speed sets another
+    // speed for its pace. paces: { name: { speed, turn, push } } for an animal of normal size.
     // Returns how far there is still to go.
     step(at, dt, { want, face }, paces, size) {
       const slow = Math.sqrt(size), pace = paces[want?.pace ?? 'walk'];
@@ -47,8 +48,8 @@ export function makeMover(scene) {
         }
         const off = turnTo(at.yaw, Math.atan2(-dx, -dz) + (at.around ?? 0));
         turn = clamp(off * 3.2, -pace.turn, pace.turn) / slow;
-        speed = left < 0.08 ? 0 : Math.min(pace.speed * slow * clamp(Math.cos(off) * 1.25, 0.05, 1), want.blind ? 1e9 : 0.25 + left * 1.7);
-        if (want.speed) speed = want.speed;
+        speed = left < 0.08 ? 0 : Math.min((want.speed || pace.speed * slow) * clamp(Math.cos(off) * 1.25, 0.05, 1), want.blind || want.on ? 1e9 : 0.25 + left * 1.7);
+        if (want.speed && want.blind) speed = want.speed;
       } else if (face !== null && face !== undefined) {
         const off = turnTo(at.yaw, face);
         turn = Math.abs(off) < 0.04 ? 0 : clamp(off * 4, -2, 2) / slow;
