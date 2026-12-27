@@ -15,11 +15,15 @@ export default {
   order: 10,
   start(core) {
     const presses = new Presses(core), sources = [], down = new Set();
-    let turnX = 0, turnY = 0;
+    let turnX = 0, turnY = 0, fingers = 0, touched = -1e9;
+    // Any touch, on any button or menu, brings back the controls for touch at once.
+    const feel = (event) => { fingers = event.touches?.length ?? 0; touched = performance.now(); if (event.type === 'touchstart') input.use('touch'); }, FEELS = ['touchstart', 'touchend', 'touchcancel'];
     const input = {
       x: 0, z: 0,
       get using() { return core.shared.using; },
-      // The device that was used last decides which controls the game shows.
+      // The device that was used last decides which controls the game shows. After a tap, browsers send an imitation of a
+      // mouse to whatever lies behind the finger, and a controller's stick may drift. Neither counts while you touch the screen.
+      get touching() { return fingers > 0 || performance.now() - touched < 1000; },
       use(name) { if (core.shared.using !== name) { core.shared.using = name; core.emit('using', name); } },
       turn(x, y) { if (core.state.mode === 'play') { turnX += x; turnY += y; } },
       takeTurn(out) { out.x = turnX; out.y = turnY; turnX = turnY = 0; return out; },
@@ -38,10 +42,11 @@ export default {
         for (const source of sources) if (Math.hypot(source.x, source.z) > Math.hypot(input.x, input.z)) { input.x = source.x; input.z = source.z; }
       },
       frame(dt) { for (const source of sources) source.poll?.(dt); },
-      stop() { off(); for (const source of sources) source.stop(); },
+      stop() { off(); for (const name of FEELS) window.removeEventListener(name, feel, true); for (const source of sources) source.stop(); },
     };
     const off = core.on('mode', () => { presses.clear(); down.clear(); });
     core.shared.using ??= core.shared.device.phone ? 'touch' : 'keys';
+    for (const name of FEELS) window.addEventListener(name, feel, { capture: true, passive: true });
     for (const make of [touch, desk, pad]) sources.push(make(core, input));
     return input;
   },

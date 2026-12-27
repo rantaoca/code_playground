@@ -1,6 +1,6 @@
 // What you do with your left hand, and what lies in the world: picking up, dropping, eating, cutting bait and drinking.
 // Here is only what happens. src/survive/show.js draws what lies and grows, and src/player/hands.js your hands.
-//   shared.doing   what your hands are busy with: { what, t, long, ... }, or null. what is pick, drop, eat, cut, drink or whack
+//   shared.doing   what your hands are busy with: { what, t, long, ... }, or null. what is pick, drop, eat, cut, walk (to the water), drink or whack
 //   core.on('did', ({ what, ... }) => ...)   each small moment of it, for sounds and splashes
 //   core.on('changed')                       something lasting changed: a good moment to save
 // Other modules add more to do with add({ targets(offer), uses: { kind() {} } }): a target has a label and act(), and may
@@ -8,6 +8,7 @@
 import { clamp, span, turnTo } from '../lib/math.js';
 import { lieAt, lieIn, restingPlace } from './ground.js';
 import { about, cut, eat, hold, letGo, ripe, thirst, WATER } from './rules.js';
+import { shoreFrom } from './shore.js';
 
 const BUSY = new Set(['eat', 'cut', 'drink']); // both hands are needed, so your guard is down
 
@@ -52,10 +53,10 @@ export default {
       return (d < 0.4 || Math.abs(turnTo(p.yaw, Math.atan2(p.x - x, p.z - z))) < 0.6) && Math.abs(tilt - p.pitch) < 1.1;
     };
     // Turns you to a place, and walks you closer until you are this far away. Your own steps don't count meanwhile.
-    const approach = (x, z, near, dt) => {
+    const approach = (x, z, near, dt, fast = 4.2) => {
       const off = turnTo(p.yaw, Math.atan2(p.x - x, p.z - z)), far = span(x - p.x, z - p.z), gap = far - near;
       if (Math.abs(off) > 0.12) p.yaw += clamp(off * 9, -4, 4) * dt;
-      if (gap > 0.02) { const v = Math.min(4.2, gap * 9); p.vx = (x - p.x) / far * v; p.vz = (z - p.z) / far * v; }
+      if (gap > 0.02) { const v = Math.min(fast, gap * 9); p.vx = (x - p.x) / far * v; p.vz = (z - p.z) / far * v; }
     };
 
     // What you could touch from where you stand. Things you look at come first.
@@ -94,12 +95,18 @@ export default {
     const busy = () => Boolean(shared.doing) && (BUSY.has(shared.doing.what) || shared.doing.busy === true);
     const armed = () => { if (hands.right === 'knife') return true; say('You need the knife for that.'); return false; };
 
+    // From further away you first walk to the water's edge. In the water you drink where you stand.
+    const toWater = () => {
+      const { long, edge } = rules().drink, spot = island.pondEdge(p.x, p.z) > edge + 0.12 ? shoreFrom(scene, core.tuning.body, p, edge) : null;
+      if (spot) begin('walk', 6, { slow: 0, spot }); else begin('drink', long);
+    };
+
     const press = {
       touch() {
         const target = near = reachable();
         if (!target || shared.taking) return;
         if (target.what === 'knife') { shared.taking = { t: 0, thing: 'knife' }; core.emit('take', 'knife'); return; }
-        if (target.what === 'water') { begin('drink', rules().drink.long); return; }
+        if (target.what === 'water') { toWater(); return; }
         if (target.act && !(target.takes && hands.left)) { target.act(); return; }
         if (hands.left) { say(`Hand full. Drop the ${nameOf(hands.left)} first.`); did('full'); return; }
         if (target.what === 'palm') { if (armed()) begin('whack', rules().whack.long, { busy: true, slow: 0, id: target.id, plant: target.plant, target: { x: target.x, y: p.y + 1.36, z: target.z } }); return; }
@@ -169,8 +176,8 @@ export default {
         did('picked', { thing: hands.left, from: 'palm' }); core.emit('changed');
       },
       drink(now, dt) {
-        const { cups, sips, water, edge } = rules().drink, { pond } = island, out = island.pondEdge(p.x, p.z);
-        if (now.t < 0.95 && out > 0) approach(pond.x, pond.z, span(p.x - pond.x, p.z - pond.z) - Math.max(0, out - edge), dt);
+        const { cups, sips, water, edge } = rules().drink, { pond } = island;
+        if (now.t < 0.95 && island.pondEdge(p.x, p.z) > edge - 0.5) approach(pond.x, pond.z, 99, dt); // looks at the water
         const n = now.step, next = n % 2 ? sips[n >> 1] : cups[n >> 1];
         if (next === undefined || now.t < next) return;
         now.step++;
@@ -178,6 +185,14 @@ export default {
       },
     };
 
+    // Whether a kind of thing has no use any more, such as leather once there is a map.
+    const useless = (kind) => [...learned].some((one) => one.useless?.(kind));
+    // Walks, then drinks. If something is in the way after all, you drink from where you got to.
+    go.walk = (now, dt) => {
+      const { spot } = now, far = span(spot.x - p.x, spot.z - p.z);
+      if (far < 0.08 || now.t > 2.6) { begin('drink', rules().drink.long); return; }
+      approach(spot.x, spot.z, 0, dt, rules().drink.speed);
+    };
     const undo = [
       core.on('press', (action) => {
         if (state.mode !== 'play' || !press[action] || p.health <= 0) return;
@@ -187,13 +202,13 @@ export default {
         if (action !== 'touch') press[action]();
       }),
       core.on('dodge', stop),
-      core.on('fight', ({ name }) => { if (name === 'wound' && busy()) stop(); }),
+      core.on('fight', ({ name }) => { if ((name === 'wound' && busy()) || (name === 'begin' && shared.doing?.what === 'walk')) stop(); }),
       // What you held lies where you fell.
       core.on('fallen', () => { stop(); if (hands.left) lay(letGo(state), p, p.yaw, { mine: true }); core.emit('changed'); }),
       // A beaten animal leaves its leather and meat.
       core.on('leaves', (me) => {
         const from = { x: me.at.x, y: island.floor(me.at.x, me.at.z), z: me.at.z };
-        for (const [kind, way] of /** @type {[string, number][]} */ ([['leather', 0.9], ['meat', -0.9]])) lay({ kind, of: me.state.kind }, from, me.at.yaw + way);
+        for (const [kind, way] of /** @type {[string, number][]} */ ([['leather', 0.9], ['meat', -0.9]])) if (!useless(kind)) lay({ kind, of: me.state.kind }, from, me.at.yaw + way);
         did('left');
       }),
     ];
@@ -203,6 +218,8 @@ export default {
       add(more) { learned.add(more); return () => { learned.delete(more); }; },
       get near() { return near; },
       get about() { return about(hands.left, book()); },
+      // What the use button does with what you hold, or null.
+      get does() { const facts = about(hands.left, book()); return !facts || useless(hands.left.kind) ? null : hands.left.kind === 'food' ? 'Eat' : (shared.raised && facts.closes) || facts.button || null; },
       get guardDown() { return busy(); },
       // How fast you can walk right now, as a share.
       get slow() { return shared.doing ? shared.doing.slow ?? rules().slow[shared.doing.what] : 1; },
@@ -211,6 +228,8 @@ export default {
         const now = shared.doing;
         if (now) {
           now.t += dt;
+          // Moving breaks off the way to the water, and drinking. A thumb that was still walking when you pressed gets a moment to lift.
+          if (now.what === 'walk' || now.what === 'drink') { const { x, z } = core.get('input') ?? now, push = Math.hypot(x || 0, z || 0); now.rested ||= push < 0.25; if (push > 0.5 && (now.rested || now.t > 0.7)) { stop(); return; } }
           (now.go ?? go[now.what])(now, dt);
           if (shared.doing === now && now.t >= now.long) { shared.doing = null; did('done', { was: now.what }); }
         }

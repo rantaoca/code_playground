@@ -1,7 +1,6 @@
 {
   "says": {
     "knife": "Find something sharp.",
-    "water": "Find fresh water.",
     "leather": "Beat an animal and take its leather.",
     "map": "Make a map from the leather.",
     "totems": { "one": "Carry the map and find the totem.", "more": "Carry the map and find the {all} totems.", "found": "Totems found: {n} of {all}." },

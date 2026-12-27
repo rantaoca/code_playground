@@ -8,7 +8,7 @@ import { about } from './rules.js';
 import { addThing, Copies } from './shapes.js';
 
 const VERT = 'src/look/shaders/figure.vert.glsl', FRAG = 'src/look/shaders/figure.frag.glsl', STAR = 'src/look/shaders/star.glsl';
-const MOST = 9, STARS = 20, FAR = 55, SPARKLE = 24; // of one kind at once, stars at once, metres to see a thing, metres at which ripe food glints
+const MOST = 9, STARS = 20, FAR = 55, SPARKLE = 24, BEACON = 160; // of one kind at once, stars at once, metres to see a thing, metres at which ripe food glints, metres at which you see the star of the map, which there is only one of
 const CROWNS = 60, SKY = 80; // fruit high up in the crowns: simpler, more of them at once, and seen from further away
 
 export default {
@@ -77,7 +77,7 @@ export default {
         if (d < far && (d < 3 || -dx * sin - dz * cos > d * 0.1)) near.push({ ...one, d });
       };
       const rooms = shared.painter?.view.rooms, seen = (room) => !room || !rooms || rooms.has(room);
-      for (const one of state.things.lying) if (seen(one.room)) see(one.x, one.z, FAR, { thing: one, x: one.x, y: one.y, z: one.z });
+      for (const one of state.things.lying) if (seen(one.room)) see(one.x, one.z, one.kind === 'map' ? BEACON : FAR, { thing: one, x: one.x, y: one.y, z: one.z });
       // What stands in its place, such as meat on the altar: src/quest/scenery.js says where.
       for (const one of shared.placed ?? []) if (seen(one.room)) see(one.x, one.z, FAR, one);
       for (const plant of live.plants) {
@@ -129,7 +129,7 @@ export default {
             if (fall) {
               fall.t += dt; const t = fall.t / core.tuning.survive.hand.falls;
               if (t >= 1) falls.delete(thing.id); else { at.lerpVectors(fall.from, at, t); at.y = fall.from.y + (y - fall.from.y) * t * t; size *= 0.75 + 0.25 * smooth(0, 1, t); }
-            } else star(x, y + 0.13, z, 0.8, 2.9, seed, 0.12);
+            } else if (thing.kind === 'map') star(x, y + 0.13 + clamp(one.d * 0.03, 0, 1.6), z, 1.7, 2.1, seed, 0.4); else star(x, y + 0.13, z, 0.8, 2.9, seed, 0.12); // from afar the map's star stands above the grass
           }
           // A lying thing comes up to 1 m towards your eyes and shrinks to match. That looks the same, but the grass in front of
           // it no longer hides it.

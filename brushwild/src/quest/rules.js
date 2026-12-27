@@ -1,6 +1,6 @@
 // The rules of the quest, as plain functions on the game's state, so the tests can try them in any order.
-// Nothing here can get stuck: what you should do next is never stored, it always follows from what is there. If the map
-// is gone, the next step is leather again.
+// Nothing here can get stuck: what you should do next is never stored, it always follows from what is there. There is one
+// map, and nothing in the game can destroy it. If a damaged save has lost it, animals leave leather again.
 //   state.quest   what lasts: letters found, what the altar has, walls read, parts (see newQuest)
 //   book          the data it is played by, from questBook(). Everything counts from there: totems, floors and parts
 import { hash, hashText, rng } from '../lib/random.js';
@@ -41,6 +41,8 @@ export function notches(seed, count) {
 
 const holds = (state, kind) => state.hands.left?.kind === kind;
 export const hasMap = (state) => holds(state, 'map') || (state.things.lying ?? []).some((one) => one.kind === 'map');
+// Whether there is a map, on the altar too. Then leather has no use, and animals leave none.
+export const mapExists = (state) => state.quest.laid || hasMap(state);
 export const givenFor = (state, floor) => state.quest.given[floor - 1] ?? 0;
 export const isOpen = (state, book, floor) => state.quest.laid && book.floors.slice(0, floor).every((_, i) => givenFor(state, i + 1) >= book.need);
 // The bait of a floor's animal is carved from the moment the altar asks for its meat: beside the altar for the first, and
@@ -56,7 +58,6 @@ const COUNT = ['no', 'one', 'two', 'three', 'four', 'five', 'six'];
 export function objective(state, book) {
   const { quest: q } = state, { says } = book;
   if (state.hands.right !== 'knife') return { id: 'knife', text: says.knife };
-  if (!state.tally.drunk) return { id: 'water', text: says.water };
   if (!q.laid) {
     if (!hasMap(state)) return holds(state, 'leather') ? { id: 'map', text: says.map } : { id: 'leather', text: says.leather };
     const { totems: all } = book, n = q.letters.length;
@@ -75,9 +76,9 @@ export function objective(state, book) {
   return { id: 'end', text: says.end };
 }
 
-// Scores the leather you hold into a map. What you have found before is on every map you make.
+// Scores the leather you hold into a map, unless there is one. What you have found before is on it.
 export function makeMap(state) {
-  if (!holds(state, 'leather') || state.hands.right !== 'knife') return false;
+  if (mapExists(state) || !holds(state, 'leather') || state.hands.right !== 'knife') return false;
   letGo(state);
   return hold(state, { kind: 'map', of: '' });
 }
@@ -174,7 +175,7 @@ export function pushIn(state, book, socket) {
 // After two wrong tries with a part, its socket shows the floor whose wall has the answer. 0 before that.
 export const hintAt = (state, book, socket) => ((state.quest.wrong[socket] ?? 0) >= 2 && !state.quest.sockets.includes(socket) ? book.parts[socket].floor : 0);
 
-// Makes sure that every part exists exactly once. After loading a save that was damaged, or that a later version of the
+// Makes sure that every part exists exactly once, and at most one map. After loading a save that was damaged, or that a later version of the
 // game has read, a part could be missing or there twice. A missing one waits in its niche.
 export function settle(state, book) {
   const { quest: q } = state, lying = state.things.lying ?? [];
@@ -188,6 +189,9 @@ export function settle(state, book) {
     if (found && !q.left.includes(part)) q.left.push(part);
     if (!found && q.left.includes(part)) q.niche.push(part);
   }
+  let one = !q.laid; // the map in your hand counts first
+  if (holds(state, 'map')) { if (one) one = false; else letGo(state); }
+  state.things.lying = (state.things.lying ?? lying).filter(({ kind }) => { if (kind !== 'map') return true; const keep = one; one = false; return keep; });
   q.letters = [...new Set(q.letters)].filter((n) => n >= 1 && n <= book.totems);
   if (q.laid) q.letters = Array.from({ length: book.totems }, (_, i) => i + 1);
 }

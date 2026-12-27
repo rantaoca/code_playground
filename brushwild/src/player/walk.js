@@ -1,5 +1,6 @@
 // How a body moves over the island: walking, wading, swimming, dodging, sliding along walls.
 // No drawing and no input devices, so tests can walk the island without a browser.
+import { STEP } from '../core.js';
 import { clamp, mix, smooth, span } from '../lib/math.js';
 import { newMoves } from './moves.js';
 
@@ -7,8 +8,14 @@ const ANGLES = [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.4, -1.4];
 
 export function newPlayer(island) {
   const { x, z } = island.start;
-  return { x, z, y: island.floor(x, z), room: null, yaw: island.yaw, pitch: 0, vx: 0, vz: 0, vy: 0, dodge: null, depth: 0, speed: 0, stride: 0, veil: 0, ...newMoves() };
+  return { x, z, y: island.floor(x, z), room: null, yaw: island.yaw, pitch: 0, vx: 0, vz: 0, vy: 0, dodge: null, depth: 0, speed: 0, pace: 0, stride: 0, veil: 0, ...newMoves() };
 }
+
+// Head and hands sway with your steps. pace is your speed without its jumps at obstacles and slopes, and stride the way walked
+// at that pace. blend is how far the picture is into the last step of the game, as everywhere. phase grows by half a turn per step.
+export const SWAY = 2.05;
+const walked = (p, dt) => { p.pace = (p.pace ?? 0) + (Math.min(6, p.speed) - (p.pace ?? 0)) * (1 - Math.exp(-7 * dt)); p.stride += p.pace * dt; };
+export const gait = (p, blend = 1) => { const pace = p.pace ?? 0; return { much: smooth(0, 4, pace), phase: (p.stride - pace * STEP * (1 - blend)) * SWAY }; };
 
 // How high the water stands here, -100 where there is none.
 export const waterAt = (island, x, z) => (island.inland(x, z) < 6 ? 0 : island.pondEdge(x, z) < 1 ? island.pond.level : -100);
@@ -42,7 +49,7 @@ export function makeWalker(scene, tuning) {
       p.x = x; p.z = z; p.room = space.name;
       break;
     }
-    p.speed = span(p.x - x0, p.z - z0) / dt; p.stride += p.speed * dt;
+    p.speed = span(p.x - x0, p.z - z0) / dt; walked(p, dt);
     p.depth = 0; p.vy = 0; p.veil = Math.max(0, p.veil - dt / 2.2);
     p.y += (floor() - p.y) * (1 - Math.exp(-16 * dt));
     if (inside.leaves(p)) p.room = null;
@@ -95,7 +102,7 @@ export function makeWalker(scene, tuning) {
       p.depth = Math.max(0, water - floor);
       const rest = p.depth > swimDepth ? water - swimDepth : floor;
       if (p.y > rest + 0.55) { p.vy -= 18 * dt; p.y = Math.max(rest, p.y + p.vy * dt); } else { p.vy = 0; p.y += (rest - p.y) * (1 - Math.exp(-16 * dt)); }
-      p.stride += p.speed * dt;
+      walked(p, dt);
 
       // Far out the mist closes in. When everything is white, you are facing the shore again.
       const { mistStart, mistEnd } = tuning().walk, out = -island.inland(p.x, p.z);

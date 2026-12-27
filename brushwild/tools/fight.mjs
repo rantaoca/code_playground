@@ -11,7 +11,7 @@ export const stage = (page, { size = 1, seed = 5, far = 3.4, knife = true }) => 
   for (const one of [...animals.list]) animals.remove(one);
   const at = island.place(46, -9 * island.side), yaw = island.yaw - 0.4 * island.side;
   Object.assign(p, { x: at.x, z: at.z, y: island.floor(at.x, at.z), yaw, pitch: -0.12, vx: 0, vz: 0, dodge: null });
-  core.state.awake = true; core.state.settings.practised = true; core.setMode('play');
+  core.state.awake = true; core.state.settings.practised = true; Object.assign(/** @type {any} */ (window).brushwild.state.settings.taught, { walk: true, knife: true, hand: true, thirst: true, hurt: true }); core.setMode('play');
   core.state.things.knife.taken = knife; core.state.hands.right = knife ? 'knife' : null;
   const x = at.x - Math.sin(yaw) * far, z = at.z - Math.cos(yaw) * far;
   const me = animals.add({ id: 'foe', kind: 'boar', seed, size, x, z, yaw: yaw + Math.PI, home: { x, z }, roam: 5, doing: 'stand', left: 9, behave: false });

@@ -9,6 +9,7 @@ import { clamp, span } from '../lib/math.js';
 import { about } from '../survive/rules.js';
 import { cutAt } from './chart.js';
 import * as rules from './rules.js';
+import { whereIs } from './where.js';
 
 export default {
   name: 'quest',
@@ -36,7 +37,10 @@ export default {
     const along = (at, half, v) => place(clamp(inside.local(p.x, p.z).u, at.u - half, at.u + half), v);
     const give = (what, target, go) => live.begin(what, tuning().give.long, { target, slow: 0.4, go(one) { if (one.step || one.t < tuning().give.gives) return; one.step = 1; go(); changed(); } });
 
+    // There is only one map. Whoever tries to make another hears where it is.
+    const already = () => { const one = state.things.lying.find(({ kind }) => kind === 'map'); say(`You already have a map. ${q.laid ? 'It lies on the altar.' : one ? whereIs(scene, one) : ''}`.trim()); };
     const score = () => {
+      if (rules.mapExists(state)) { already(); return; }
       if (!live.armed()) return;
       if (shared.foe) { say('Not now.'); return; }
       const { long, cuts, done } = tuning().score, input = core.get('input'), from = now.score;
@@ -77,6 +81,7 @@ export default {
     };
 
     const forget = live.add({
+      useless: (kind) => kind === 'leather' && rules.mapExists(state),
       uses: {
         leather: score,
         map() { if (shared.foe) { say('Not now.'); return; } shared.raised = !shared.raised; did(shared.raised ? 'raise' : 'lower'); },
@@ -113,6 +118,7 @@ export default {
       },
     });
     const undo = [forget,
+      core.on('hand', () => { if (state.hands.left?.kind === 'leather' && rules.mapExists(state)) already(); }), // its menu has nothing but Drop
       // What an animal had in its stomach lies among the leather and the meat.
       core.on('leaves', (me) => {
         const first = !q.left.length, part = rules.leavePart(state, book(), me.state.kind);

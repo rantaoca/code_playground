@@ -16,8 +16,7 @@ export default {
     // What was done before each step, one after the other. Each builds on those before it.
     /** @type {[string, () => void][]} */ const steps = [
       ['knife', () => { Object.assign(state.things.knife, { taken: false }); state.hands.right = null; const at = island.place(0, 0); stand(at.x, at.z, island.knife); }],
-      ['water', () => { state.things.knife.taken = true; state.hands.right = 'knife'; const { pond } = island; for (let r = 40; r > 1; r -= 0.3) if (island.pondEdge(pond.x + r, pond.z) < 2.5) { stand(pond.x + r + 0.3, pond.z, pond); break; } }],
-      ['leather', () => { state.tally.drunk = 1; const [me] = [...core.get('animals').list].filter((one) => one.at).sort((a, b) => Math.hypot(a.at.x - p.x, a.at.z - p.z) - Math.hypot(b.at.x - p.x, b.at.z - p.z)); if (me) { const n = Math.hypot(me.at.x, me.at.z) || 1; stand(me.at.x - me.at.x / n * 9, me.at.z - me.at.z / n * 9, me.at); } }],
+      ['leather', () => { state.things.knife.taken = true; state.hands.right = 'knife'; const [me] = [...core.get('animals').list].filter((one) => one.at).sort((a, b) => Math.hypot(a.at.x - p.x, a.at.z - p.z) - Math.hypot(b.at.x - p.x, b.at.z - p.z)); if (me) { const n = Math.hypot(me.at.x, me.at.z) || 1; stand(me.at.x - me.at.x / n * 9, me.at.z - me.at.z / n * 9, me.at); } }],
       ['map', () => hold('leather')],
       ['totems', () => { hold('map'); const [totem] = totems; stand(totem.x + totem.face.x * 7, totem.z + totem.face.z * 7, totem, null, 0.12); }],
       ['temple', () => { state.quest.letters = notches(0, book.totems).sort(); const at = temple.world(0, temple.porch.out + 13); stand(at.x, at.z, temple.world(0, 0), null, 0.06); }],

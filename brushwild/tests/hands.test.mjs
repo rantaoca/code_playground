@@ -15,7 +15,7 @@ function hold(wide) {
   const files = { ...Object.fromEntries(['tuning.json', 'data/foods.json', 'data/things.json'].map((path) => [path, JSON.parse(read(path))])), ...Object.fromEntries(['star', 'figure.vert', 'figure.frag'].map((name) => [`src/look/shaders/${name}.glsl`, read(`src/look/shaders/${name}.glsl`)])) };
   const core = new Core({ files, state: newState('x'), onError: (e) => { throw e; } }), { state, shared } = core;
   Object.assign(shared, { camera: new THREE.PerspectiveCamera(wide < 1 ? 70 : 60, wide, 0.05, 1200), world: new THREE.Scene(), figures: new THREE.Scene(), scene: { island: { sun: { x: 0.5, y: 0.7, z: 0.5 }, knife: { yaw: 0 } } }, stillness: false });
-  state.player = { x: 0, z: 0, yaw: 0, pitch: 0, speed: 0, stride: 0, dodge: null, ...newMoves() };
+  state.player = { x: 0, z: 0, yaw: 0, pitch: 0, speed: 0, pace: 0, stride: 0, dodge: null, ...newMoves() };
   state.things.knife = { x: 0, y: 0, z: 0, taken: true }; state.hands.right = 'knife'; state.mode = 'play';
   const live = hands.start(core), [hand, knife] = shared.figures.children.map((mesh) => {
     const { array } = mesh.geometry.getAttribute('place').data, discs = [];
@@ -49,7 +49,7 @@ test('the blade never touches the thumb, and the thumb stays on the handle, in e
   for (const wide of [390 / 844, 844 / 390, 1.6]) {
     const { core, p, run } = hold(wide), { length, hit } = core.tuning.moves.swing;
     note('at rest', run(1));
-    p.speed = 5; note('walking', run(1.5, () => { p.stride += 5 / 60; })); p.speed = 0;
+    p.pace = 5; note('walking', run(1.5, () => { p.stride += 5 / 60; })); p.pace = 0;
     note('turning', run(1.5, (t) => { p.yaw += 0.09 * Math.sin(t * 5); p.pitch = 0.5 * Math.sin(t * 7); })); p.pitch = 0;
     note('dodging', run(0.6, (t) => { p.dodge = t < 0.28 ? { t } : null; }));
     for (let i = 0; i < 12; i++) for (const bounced of [false, true]) {
@@ -265,14 +265,14 @@ test('a sheet, blank or scored, low or raised, lies between thumb and fingers, t
       shared.doing = null; run(0.8, () => measure(false));
     };
     work('score', score, 'land', { kind: 'leather', of: 'boar' }); work('engrave', engrave, notch, { kind: 'map', of: '' });
-    state.player.speed = 5; run(1.2, () => { state.player.stride += 5 / 60; state.player.yaw += 0.03; measure(false); }); assert.ok(shared.sheet);
+    state.player.pace = 5; run(1.2, () => { state.player.stride += 5 / 60; state.player.yaw += 0.03; measure(false); }); assert.ok(shared.sheet);
     const cover = covered({ bones: hand.bones, discs: hand.discs.filter((d) => d.bone === 17) }, shared.camera, 150), sleeveLeft = cover.grid.reduce((n, cell) => n + cell, 0) / cover.grid.length;
     // All of the map is in the picture while you read it: the coast, every circle and every letter.
     { const { camera } = shared, view = camera.projectionMatrix.clone().multiply(camera.matrixWorld.clone().invert()); for (const { points } of chart.lines([notch], null)) for (const [x, y] of points) { v.set(x, y, 0).applyMatrix4(shared.sheet).applyMatrix4(view); shut = Math.max(shut, Math.abs(v.x), Math.abs(v.y)); } }
     // Carried low, and on its way up and down, as a map and as leather.
     const middle = new THREE.Vector3(); let jump = 0, last = null;
     const watch = () => { measure(false); middle.setFromMatrixPosition(shared.sheet); if (last) jump = Math.max(jump, middle.distanceTo(last) * 1000); (last ??= new THREE.Vector3()).copy(middle); };
-    state.player.speed = 0; state.player.yaw = 0; run(0.5);
+    state.player.pace = 0; state.player.yaw = 0; run(0.5);
     for (const [kind, raised] of [['map', false], ['leather', false], ['map', true], ['map', false]]) { state.hands.left = { kind, of: '' }; shared.raised = raised; run(1, watch); assert.equal(shared.sheetLow, raised ? 0 : 1); }
     assert.ok(jump < 45, `the sheet jumps ${jump.toFixed(0)} mm`);
     // Low, it leaves the way in front of you free.

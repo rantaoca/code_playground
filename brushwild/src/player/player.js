@@ -2,7 +2,7 @@
 import { windows } from '../fight/timing.js';
 import { clamp, ease, mix, smooth, turnTo } from '../lib/math.js';
 import { newMoves, slowed, stepMoves } from './moves.js';
-import { makeWalker, newPlayer } from './walk.js';
+import { gait, makeWalker, newPlayer } from './walk.js';
 
 const CALM = windows({ parry: { perfect: 130, normal: 300 }, dodge: { perfect: 150, normal: 360 }, perfectAfter: 0.3, normalAfter: 0.2, touch: 1, relaxed: 1 });
 
@@ -76,8 +76,7 @@ export default {
         lastYaw = p.yaw;
         const x = mix(old.x, p.x, blend), y = mix(old.y, p.y, blend), z = mix(old.z, p.z, blend);
         // Gentle head movement: one small dip per step. Off with the setting, and under reduced motion.
-        const moving = settings.bob && !shared.stillness ? clamp(p.speed / 4) * (p.dodge ? 0 : 1) : 0;
-        const bob = Math.sin(p.stride * 4.1) * 0.02 * moving, sway = Math.sin(p.stride * 2.05) * 0.012 * moving;
+        const { much, phase } = gait(p, blend), moving = settings.bob && !shared.stillness ? much : 0, bob = Math.sin(phase * 2) * 0.02 * moving, sway = Math.sin(phase) * 0.012 * moving;
         const dip = p.dodge && !shared.stillness ? Math.sin(clamp(p.dodge.t / core.tuning.walk.dodgeTime) * Math.PI) * 0.1 : 0;
         // Waking up: from lying in the sand to standing.
         const up = smooth(0, 1, rise);
@@ -90,6 +89,7 @@ export default {
         shake *= Math.exp(-8 * dt); shook += dt;
         const jx = shake * Math.sin(shook * 71) * 0.028, jy = shake * Math.sin(shook * 57 + 1) * 0.022;
         camera.rotation.set(p.pitch - lockPitch * back + (1 - up) * 0.28 - kneel * (0.42 + p.pitch * 0.8) + jx, p.yaw - lockYaw * back + jy, (1 - up) * 0.12 + down * 0.5 + jy * 1.4 + floored * 0.12, 'YXZ');
+        camera.updateMatrixWorld(); // for all that follows your eyes. Without it, your hands are one picture behind.
         // The mist out at sea.
         const { mistReach } = core.tuning.sky, look = shared.painter?.uniforms;
         if (look) look.mistReach.value = mix(mistReach * (shared.quality?.now.far ? 1 : 0.8), 5, Math.sqrt(p.veil));

@@ -1,10 +1,12 @@
 // A tester that plays the whole game, from waking up on the beach to the end: on five islands at the same time, without
 // drawing and as fast as the computer can. It does what the ? says, with the presses a player has (tools/stay.mjs), is clumsy
 // now and then, and the page is reloaded at random moments. Nothing of the quest may be lost by that.
-// One more run stays in a real, drawn page and uses ?test=quest to go from one objective to the next.
+// One more run stays in a real, drawn page and uses ?test=quest to go from one objective to the next, and another presses
+// every button with real taps (tools/taps.mjs).
 import { launch, PHONE } from './browser.mjs';
 import { openGame, startServer } from './game.mjs';
 import { player } from './stay.mjs';
+import { taps } from './taps.mjs';
 
 const SEEDS = ['whole 1', 'whole 2', 'whole 3', 'whole 4', 'whole 5'], SLICE = 6, LONGEST = 90; // minutes of game time
 
@@ -67,7 +69,7 @@ async function jumps(browser, server) {
 }
 
 export async function wholeGame({ seeds = SEEDS, drawn = true } = {}) {
-  const server = await startServer(), browser = await launch(), results = await Promise.allSettled([...seeds.map((seed) => whole(browser, server, seed)), ...(drawn ? [jumps(browser, server)] : [])]);
+  const server = await startServer(), browser = await launch(), results = await Promise.allSettled([...seeds.map((seed) => whole(browser, server, seed)), ...(drawn ? [jumps(browser, server), taps(browser, server)] : [])]);
   await browser.close(); await server.close();
   for (const r of results) if (r.status === 'rejected') console.error('FAILED ', r.reason?.message ?? r.reason);
   return results.every((r) => r.status === 'fulfilled');

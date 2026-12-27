@@ -131,6 +131,10 @@ body[data-using=touch] #mute svg { width: 20px; height: 20px; }
 body[data-using=touch] #ask { left: calc(50% - 18px); font-size: 20px; }
 #say { position: absolute; left: 50%; top: calc(84px + var(--top)); transform: translateX(-50%); width: max-content; max-width: calc(100% - 36px); padding: 9px 16px; background: var(--paper); color: var(--ink); text-align: center; pointer-events: none; opacity: 0; transition: opacity 0.3s; }
 #say.on { opacity: 1; }
+/* Points at the bar that a line is about, from its right end. */
+#point { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
+#point::before { content: ''; position: absolute; left: 3px; top: -11px; width: 17px; height: 22px; background: var(--orange); clip-path: polygon(0 50%, 100% 0, 100% 100%); animation: point 0.7s ease-in-out infinite alternate; }
+@keyframes point { to { transform: translateX(5px); } }
 #oops { position: absolute; left: 0; right: 0; bottom: 0; max-height: 45%; overflow: auto; margin: 0; padding: 14px 18px calc(14px + var(--bottom)); background: #0a0a0a; color: #fff; border-top: 4px solid var(--orange); font: 14px/1.45 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; user-select: text; -webkit-user-select: text; }
 #debug { position: absolute; top: calc(76px + var(--top)); right: calc(18px + var(--right)); margin: 0; padding: 10px 14px; background: rgb(10 10 10 / 0.82); color: #fff; font: 14px/1.45 ui-monospace, Menlo, Consolas, monospace; white-space: pre; pointer-events: none; }
 #perf { position: absolute; inset: 0; display: grid; place-items: center; }
@@ -195,4 +199,4 @@ body:has(#zoo.rhythm) #say, body:has(#zoo.charge) #say { display: none; }
   body:has(#zoo.rhythm) #debug { display: none; }
 }
 @media (min-width: 900px) and (min-height: 600px) { #title .card { left: 48px; bottom: 48px; } .home { top: 30px; left: 48px; } #title h1 { font-size: 56px; } }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } #parry.ask, #gesture i, #ask.pulse { animation: none; } #ask.pulse { box-shadow: 0 0 0 4px #fff, 0 0 0 7px #0a0a0a; } #parry.ask { box-shadow: 0 0 0 7px #fff; } #gesture.dodge i { transform: translateX(-94px); } #gesture.attack::before, #gesture.attack i, body[data-using=touch] #held { animation: none; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } #parry.ask, #gesture i, #ask.pulse, #point::before { animation: none; } #ask.pulse { box-shadow: 0 0 0 4px #fff, 0 0 0 7px #0a0a0a; } #parry.ask { box-shadow: 0 0 0 7px #fff; } #gesture.dodge i { transform: translateX(-94px); } #gesture.attack::before, #gesture.attack i, body[data-using=touch] #held { animation: none; } }

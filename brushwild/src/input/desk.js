@@ -28,7 +28,7 @@ export default function desk(core, input) {
     try { /** @type {any} */ (layer.requestPointerLock())?.catch?.(() => {}); } catch { /* Not possible here: dragging still works. */ }
   };
   const press = (event) => {
-    if (core.state.mode !== 'play') return;
+    if (core.state.mode !== 'play' || input.touching) return;
     input.use('keys'); dragging = true; capture();
     if (event.button === 2) input.press('parry', event.timeStamp);
     if (event.button === 0 && core.state.hands.right === 'knife') input.press('attack', event.timeStamp);

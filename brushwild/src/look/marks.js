@@ -161,10 +161,11 @@ export default {
       const p = state.player, playing = state.mode === 'play', k = clamp(Math.min(width, height) / 390, 1, 1.35);
       follow(mine, p.health / FULL, dt);
       mine.shown = ease(mine.shown, playing ? 1 : 0, 9, dt);
-      const long = Math.min(78 * k, (width / 2 - 64 - safe.left) / 2), low = p.health < 30 && playing && !shared.stillness ? 0.5 + 0.5 * Math.sin(state.clock * 7) : 0;
+      const long = Math.min(78 * k, (width / 2 - 64 - safe.left) / 2), points = shared.points && !shared.stillness ? 0.5 + 0.5 * Math.sin(state.clock * 6) : 0, low = p.health < 30 && playing && !shared.stillness ? 0.5 + 0.5 * Math.sin(state.clock * 7) : shared.points === 'health' ? points * 1.6 : 0;
       put(BAR, 22 + safe.left + long, 34 + safe.top, long, 14 * k, 0, mine.shown, 0, mine.left, mine.lost, (15 + low * 2.5) * k, 0, INK, 0.13);
       // Water, right below it: thinner, blue, and brown when you are drying out.
-      const { dry } = core.tuning.survive.thirst, water = p.water ?? 100, parched = clamp(1 - water / dry), beat = parched && playing && !shared.stillness ? 0.5 + 0.5 * Math.sin(state.clock * 5) : 0;
+      const { dry } = core.tuning.survive.thirst, water = p.water ?? 100, parched = clamp(1 - water / dry), beat = parched && playing && !shared.stillness ? 0.5 + 0.5 * Math.sin(state.clock * 5) : shared.points === 'water' ? points * 1.6 : 0, ends = shared.bars ??= { health: { x: 0, y: 0 }, water: { x: 0, y: 0 } };
+      Object.assign(ends.health, { x: 22 + safe.left + long * 2, y: 34 + safe.top }); Object.assign(ends.water, { x: 22 + safe.left + long * 1.6, y: 34 + safe.top + 21 * k }); // where the hint of src/ui/teach.js points
       follow(drink, water / 100, dt);
       put(BAR, 22 + safe.left + long * 0.8, 34 + safe.top + 21 * k, long * 0.8, 11 * k, 0, mine.shown, 0, drink.left, drink.lost, (9.5 + beat * 2) * k, 0, parched > 0.45 ? DRY : WATER, 0.47);
       // The animal's: over its head, until a moment after the fight.

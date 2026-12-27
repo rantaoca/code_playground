@@ -7,7 +7,7 @@ import * as rules from '../src/quest/rules.js';
 import { hold, letGo } from '../src/survive/rules.js';
 import { files } from './life.mjs';
 
-const { altarTakes, engrave, givenFor, hasMap, hintAt, isCarved, isCovered, isOpen, leavePart, lookAtBait, makeMap, mended, newQuest, notches, objective, offer, partChance, pushIn, putInNiche, questBook, readWall, settle, takeFromNiche } = rules;
+const { altarTakes, engrave, givenFor, hasMap, hintAt, isCarved, isCovered, isOpen, leavePart, lookAtBait, makeMap, mapExists, mended, newQuest, notches, objective, offer, partChance, pushIn, putInNiche, questBook, readWall, settle, takeFromNiche } = rules;
 const small = questBook(files);
 // The whole game as the plan has it: four of everything. The rules must already count with that.
 const whole = {
@@ -23,7 +23,6 @@ const at = (state, book) => objective(state, book).text;
 test('the ? shows the right sentence in every state, word for word', () => {
   const state = begin(), say = (text) => assert.equal(at(state, small), text);
   say('Find something sharp.'); state.hands.right = 'knife';
-  say('Find fresh water.'); state.tally.drunk = 1;
   say('Beat an animal and take its leather.'); hold(state, { kind: 'leather', of: 'boar' });
   say('Make a map from the leather.');
   state.things.lying.push(letGo(state)); say('Beat an animal and take its leather.'); hold(state, state.things.lying.pop());
@@ -49,7 +48,7 @@ test('the ? shows the right sentence in every state, word for word', () => {
 
 test('with four zones the same rules say what the plan says', () => {
   const state = begin(), say = (text) => assert.equal(at(state, whole), text);
-  state.hands.right = 'knife'; state.tally.drunk = 1; hold(state, { kind: 'map', of: '' });
+  state.hands.right = 'knife'; hold(state, { kind: 'map', of: '' });
   engrave(state, 3); engrave(state, 1); say('Carry the map and find the four totems. Totems found: 2 of 4.');
   engrave(state, 2); engrave(state, 4); offer(state, whole);
   const names = ['boar', 'deer', 'toad', 'lizard'], baits = ['coconut', 'night fig', 'mooncap', 'ash truffle'];
@@ -112,7 +111,7 @@ function world(seed, book) {
   void quest;
   const me = {
     state, random,
-    beat(kind) { lying().push({ kind: 'leather', of: kind }, { kind: 'meat', of: kind }); const part = leavePart(state, book, kind); if (part) lying().push({ kind: part, of: '' }); },
+    beat(kind) { if (!mapExists(state)) lying().push({ kind: 'leather', of: kind }); lying().push({ kind: 'meat', of: kind }); const part = leavePart(state, book, kind); if (part) lying().push({ kind: part, of: '' }); },
     pick(find) { const i = lying().findIndex(find); if (i < 0 || state.hands.left) return false; hold(state, lying()[i]); lying().splice(i, 1); return true; },
     drop() { const thing = letGo(state); if (thing) lying().push(thing); },
     lose(kind) { state.things.lying = lying().filter((one) => one.kind !== kind); },
@@ -134,7 +133,6 @@ function follow(me, book) {
     const { id } = objective(state, book), [what, n] = id.split(' '), floor = Number(n);
     if (what === 'end') return step;
     if (what === 'knife') state.hands.right = 'knife';
-    else if (what === 'water') state.tally.drunk++;
     else if (what === 'leather') { empty(); if (!me.pick((one) => one.kind === 'leather')) me.beat('boar'); } else if (what === 'map') assert.ok(makeMap(state));
     else if (what === 'totems') { if (state.hands.left?.kind !== 'map') { empty(); assert.ok(me.pick((one) => one.kind === 'map'), 'the map lies somewhere'); } const next = Array.from({ length: book.totems }, (_, i) => i + 1).find((i) => !q().letters.includes(i)); assert.equal(engrave(state, next), 'cut'); } else if (what === 'temple') { if (state.hands.left?.kind !== 'map') { empty(); assert.ok(me.pick((one) => one.kind === 'map')); } assert.equal(offer(state, book).took, 'map'); } else if (what === 'offer') {
       const { animal } = book.floors[floor - 1], good = (one) => one.kind === 'meat' && one.of === animal;
@@ -174,6 +172,7 @@ test('no order of picking up, dropping, dying, reloading, losing the map or offe
       else if (what === 'drink') state.tally.drunk++;
       else state.hands.right = 'knife';
       parts(state, book).forEach((count, i) => assert.equal(count, state.quest.left.includes(names[i]) ? 1 : 0, `${names[i]} is there ${count} times after ${what}`));
+      assert.ok(state.things.lying.filter((one) => one.kind === 'map').length + (state.hands.left?.kind === 'map' ? 1 : 0) + (state.quest.laid ? 1 : 0) <= 1, `more than one map after ${what}`);
       for (let floor = 1; floor <= kinds.length; floor++) assert.ok(givenFor(state, floor) <= book.need);
     }
     const steps = follow(me, book);
@@ -189,9 +188,11 @@ test('a damaged save still has each part exactly once', () => {
     const random = rng(n + 3), state = begin(n), some = (list) => list.filter(() => random() < 0.4), names = Object.keys(whole.parts);
     state.quest = { ...newQuest(), left: some(names), niche: some([...names, 'old', 'valve']), sockets: some([...names, 'coil']), letters: [1, 1, 9], laid: random() < 0.3 };
     for (const name of some(names)) state.things.lying.push({ kind: name, of: '' });
-    if (random() < 0.5) hold(state, { kind: random.pick(names), of: '' });
+    for (let i = 0; i < 3; i++) if (random() < 0.3) state.things.lying.push({ kind: 'map', of: '' });
+    if (random() < 0.5) hold(state, { kind: random.pick([...names, 'map']), of: '' });
     const { left } = state.quest; settle(state, whole);
     parts(state, whole).forEach((count, i) => { assert.equal(count, state.quest.left.includes(names[i]) ? 1 : 0); assert.ok(!left.includes(names[i]) || count === 1); });
+    const had = state.things.lying.filter((one) => one.kind === 'map').length + (state.hands.left?.kind === 'map' ? 1 : 0); assert.ok(had <= (state.quest.laid ? 0 : 1), `${had} maps`);
     assert.deepEqual(state.quest.letters, state.quest.laid ? [1, 2, 3, 4] : [1]);
     assert.ok(follow({ ...world(n, whole), state, drop() { const thing = letGo(state); if (thing) state.things.lying.push(thing); }, pick(find) { const i = state.things.lying.findIndex(find); if (i < 0 || state.hands.left) return false; hold(state, state.things.lying[i]); state.things.lying.splice(i, 1); return true; }, beat(kind) { state.things.lying.push({ kind: 'leather', of: kind }, { kind: 'meat', of: kind }); const part = leavePart(state, whole, kind); if (part) state.things.lying.push({ kind: part, of: '' }); } }, whole) < 900);
   }

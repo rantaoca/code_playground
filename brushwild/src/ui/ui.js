@@ -5,20 +5,13 @@ const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
 
 // What to press for each action, by device. Touch has its own buttons.
 const NAMES = { keys: { touch: 'E', skip: 'Enter', use: 'F', drop: 'Q', bait: 'R' }, pad: { touch: 'A', skip: 'Y', use: '↑', drop: '↓', bait: '←' }, touch: { touch: '', skip: '', use: '', drop: '', bait: '' } };
-const HOW = {
-  touch: 'Left thumb walks, right thumb looks. Flick left to dodge.',
-  keys: 'WASD to walk, mouse to look, Space to dodge.',
-  pad: 'Left stick walks, right stick looks, B to dodge.',
-};
 // The pause menu lists the controls, for anyone who skipped the practice.
 const KEYS = {
   touch: { Attack: 'Tap', Look: 'Drag, right side', Parry: 'Parry button', Dodge: 'Flick, left side', 'Eat, make, drop': 'Double tap the left hand', '?': 'Tap it' },
   keys: { Attack: 'Click', Parry: 'Right click', Dodge: 'Space', 'Pick up, drink': 'E', 'Eat, make, open': 'F', 'Make bait': 'R', Drop: 'Q', '?': 'H', Mute: 'M' },
   pad: { Attack: 'X', Parry: 'LB', Dodge: 'B', 'Pick up, drink': 'A', 'Eat, make, open': 'D-pad up', 'Make bait': 'D-pad left', Drop: 'D-pad down', '?': 'View button', Mute: 'Y when paused' },
 };
-const ARMED = { touch: 'Tap to use the knife.', keys: 'Click to use the knife.', pad: 'X to use the knife.' };
-// Said whenever something comes into the left hand, until its menu was opened once.
-const HOLDS = 'Double tap your left hand to use what it holds.', MENU = 4000; // how long the menu stays, in ms
+const MENU = 4000; // how long the menu of the left hand stays, in ms
 // The practice, one sentence at a time.
 const LESSON = {
   parry: { touch: 'The ring has closed. Press <b>Parry</b> now.', keys: 'The ring has closed. <b>Right click</b> now to parry.', pad: 'The ring has closed. Press <b>LB</b> now to parry.' },
@@ -39,8 +32,8 @@ export default {
     const view = /** @type {HTMLInputElement} */ ($('view')), bob = /** @type {HTMLInputElement} */ ($('bob')), undo = [];
     const listen = (on, name, run) => { on.addEventListener(name, run); undo.push(() => on.removeEventListener(name, run)); };
     const parry = $('parry'), word = $('word'), held = $('held'), use = $('use'), bait = $('bait'), drop = $('drop');
-    let holds = null, open = 0, pressing = false, had = null, filled = -1; // open: until when the menu of the left hand shows on touch
-    let sayUntil = 0, showing = null, told = null, wordUntil = 0, lesson = null, dim = false, reads = false;
+    let holds = null, open = 0, pressing = false, filled = -1; // open: until when the menu of the left hand shows on touch
+    let sayUntil = 0, showing = null, wordUntil = 0, lesson = null, dim = false, reads = false;
 
     const tell = (text, seconds = 5) => { say.textContent = text; say.classList.add('on'); sayUntil = performance.now() + seconds * 1000; };
     const card = $('lesson'), gesture = $('gesture'), skip = $('skip'), mute = $('mute'), sound = /** @type {HTMLInputElement} */ ($('sound')), relaxed = /** @type {HTMLInputElement} */ ($('relaxed'));
@@ -64,12 +57,11 @@ export default {
       if (mode === 'pause') { $('keys').innerHTML = Object.entries(KEYS[shared.using]).map(([what, how]) => `<dt>${what}</dt><dd>${how}</dd>`).join(''); $('resume').focus({ preventScroll: true }); }
       if (mode === 'play') {
         /** @type {HTMLElement} */ (document.activeElement)?.blur?.();
-        if (!told) { told = shared.using; tell(HOW[told], 9); }
       }
     };
     const using = (name) => {
       document.body.dataset.using = name;
-      if (told && told !== name && state.mode === 'play') { told = name; tell(HOW[name], 6); }
+      prompt.hidden = held.hidden = true;
       showing = holds = null; open = 0; held.style.cssText = ''; teach(lesson);
       for (const [button, action] of /** @type {[HTMLElement, string][]} */ ([[use, 'use'], [bait, 'bait'], [drop, 'drop']])) button.querySelector('kbd').textContent = NAMES[name][action];
     };
@@ -84,7 +76,7 @@ export default {
       if (name !== 'judged' || practice || !WHY[detail.how]) return;
       word.textContent = WHY[detail.how]; word.classList.add('on'); wordUntil = performance.now() + 900;
     }));
-    undo.push(core.on('settings', settings), core.on('taken', () => tell(ARMED[shared.using], 6)));
+    undo.push(core.on('settings', settings));
     listen(mute, 'click', () => { core.emit('mute'); mute.blur(); });
     listen(sound, 'change', () => core.emit('mute'));
     listen(relaxed, 'change', () => { state.settings.relaxed = relaxed.checked; core.emit('settings'); });
@@ -110,7 +102,6 @@ export default {
       const area = handArea(core);
       if (!area || state.mode !== 'play' || (shared.doing && shared.doing.what !== 'score') || lesson) return;
       open = performance.now() + MENU; holds = null;
-      if (!state.settings.handy) { state.settings.handy = true; core.emit('settings'); sayUntil = Math.min(sayUntil, performance.now()); }
       // Right above the hand, where the finger that opened it doesn't cover it. On its side a phone has more room beside it.
       const flat = innerHeight < 480, x = Math.max(18, Math.min(innerWidth - 190, flat ? area.x + 44 : area.x - 62)), low = innerHeight - area.y + (flat ? -30 : 62);
       held.style.cssText = `left: ${x}px; bottom: ${Math.max(18, Math.min(innerHeight - 260, low))}px`;
@@ -130,6 +121,8 @@ export default {
 
     return {
       tell,
+      // Takes a line away, if it is still there.
+      hush(text) { if (say.textContent === text) sayUntil = Math.min(sayUntil || 1, 1); },
       frame() {
         if (start.disabled && core.ready) { start.disabled = false; start.textContent = state.awake ? 'Keep going' : 'Start'; }
         const things = core.get('things'), near = state.mode === 'play' && !shared.taking && !shared.doing ? things?.near : null;
@@ -148,11 +141,10 @@ export default {
         if (has !== holds) {
           holds = has; held.hidden = !has;
           if (!has) open = 0;
-          const food = left?.kind === 'food', facts = has ? things.about : null, does = food ? 'Eat' : shared.raised ? facts?.closes : facts?.button;
+          const food = left?.kind === 'food', facts = has ? things.about : null, does = has ? things.does : null;
           use.hidden = !does; bait.hidden = !food; drop.lastElementChild.textContent = facts?.lay ?? 'Drop';
-          use.lastElementChild.innerHTML = `${does ?? ''}${facts?.holds ? '<small>Hold</small>' : ''}`;
+          use.lastElementChild.innerHTML = `${does ?? ''}${does && facts?.holds ? '<small>Hold</small>' : ''}`;
         }
-        if (state.mode === 'play' && !shared.doing && left?.kind !== had) { had = left?.kind; if (had && touch && !state.settings.handy) tell(HOLDS, 7); }
         // The button fills while you hold it.
         const bar = works ? shared.doing.share ?? 0 : 0;
         if (bar !== filled) { filled = bar; /** @type {HTMLElement} */ (use.firstElementChild).style.transform = `scaleX(${bar})`; }

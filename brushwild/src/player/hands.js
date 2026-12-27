@@ -7,6 +7,7 @@ import { cutAt } from '../quest/chart.js';
 import { about } from '../survive/rules.js';
 import { addThing, placed } from '../survive/shapes.js';
 import { asideOf, CUPPED, makeDoing, ONE_PALM, PINCH, sheetAt, vec } from './doing.js';
+import { gait } from './walk.js';
 
 const SKIN = hex('#dba884'), NAIL = mixColour(SKIN, [1, 0.93, 0.9], 0.6), LINEN = hex('#f1e7d3'), SEAM = hex('#c7b59c'), STEEL = hex('#e3ebee'), CORD = hex('#7d4450'), CORD_LIGHT = hex('#b98a86'), BRASS = hex('#cdb27a');
 const VERT = 'src/look/shaders/figure.vert.glsl', FRAG = 'src/look/shaders/figure.frag.glsl';
@@ -122,7 +123,7 @@ export default {
     const root = new THREE.Matrix4(), m = new THREE.Matrix4(), e = new THREE.Euler(), q = new THREE.Quaternion(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
     const make = (out, x, y, z, rx, ry, rz, order = 'YXZ', size = 1) => out.compose(v.set(x, y, z), q.setFromEuler(e.set(rx, ry, rz, /** @type {any} */ (order))), one.setScalar(size));
     const bend = [0, 1].map(() => ({ thumb: [0.15, 0.5, -1.1, 0.3, 0.2], fingers: FINGERS.slice(1).map(({ out }) => [0.4, 0.5, 0.3, out]) }));
-    const lag = { x: 0, y: 0 };
+    const lag = { x: 0, y: 0 }, push = { x: 0, y: 0 };
     // In a fight a hand moves freely: what it aims for, where it is shown, and how far the forearm bends away from the
     // hand (0 in line with it, 1 towards the elbow).
     const arms = [0, 1].map(() => ({ to: new THREE.Vector3(), turn: new THREE.Quaternion(), at: new THREE.Vector3(), now: new THREE.Quaternion(), free: 0, calm: 9, elbow: ELBOW.clone() }));
@@ -190,9 +191,9 @@ export default {
         figure.object.visible = shown > 0.02;
         const turnX = clamp((p.yaw - lastYaw) / Math.max(dt, 1e-3) * 0.012, -0.05, 0.05), turnY = clamp((p.pitch - lastPitch) / Math.max(dt, 1e-3) * 0.012, -0.04, 0.04);
         lastYaw = p.yaw; lastPitch = p.pitch;
-        const soft = 1 - Math.exp(-9 * dt);
-        lag.x += ((still ? 0 : turnX) - lag.x) * soft; lag.y += ((still ? 0 : turnY) - lag.y) * soft;
-        const swing = still || !state.settings.bob ? 0 : clamp(p.speed / 5), beat = p.stride * 2.05, breath = still ? 0 : Math.sin(state.clock * 1.4) * 0.003;
+        const soft = 1 - Math.exp(-16 * dt);
+        push.x += ((still ? 0 : turnX) - push.x) * soft; push.y += ((still ? 0 : turnY) - push.y) * soft; lag.x += (push.x - lag.x) * soft; lag.y += (push.y - lag.y) * soft; // twice, so it neither starts nor ends at once
+        const { much, phase } = gait(p, blend), swing = still || !state.settings.bob ? 0 : much, dips = Math.sin(phase) ** 2 * swing, breath = still ? 0 : Math.sin((state.clock - (1 - blend) * STEP) * 1.4) * 0.003;
         // Hands sit near the lower corners on any screen shape.
         const wide = Math.tan(camera.fov * Math.PI / 360) * camera.aspect, spread = clamp(wide * 0.3, 0.118, 0.25), low = mix(-0.285, -0.178, smooth(0.45, 1.1, wide)), back = mix(-0.47, -0.41, smooth(0.45, 1.1, wide));
         const reach = taking ? Math.sin(clamp(taking.t / 0.95) * Math.PI) ** 1.2 : 0, hide = (1 - shown) * 0.32, dodge = p.dodge ? Math.sin(clamp(p.dodge.t / 0.4) * Math.PI) : 0;
@@ -216,8 +217,8 @@ export default {
         const act = now ? doing({ ...now, t: now.t + (state.mode === 'play' ? blend * STEP : 0) }, { thing: middle, frame: rest, food: now.thing ? book().foods[now.thing.of] : null, tuning: core.tuning.survive, lefty: Boolean(state.hands.left), target, sheet: open > 0.6 ? sheet : null, tip }) : null;
         // The left hand moves first: the knife follows what it holds.
         for (let hand = 1; hand >= 0; hand--) {
-          const mirror = hand ? -1 : 1, step = Math.sin(beat + (hand ? Math.PI : 0)) * swing, grips = hand === 0 && (holds || (taking?.t ?? 0) > 0.36), r = hand === 0 ? reach : 0;
-          const x = spread * mirror + lag.x + step * 0.008 * mirror - r * spread * 0.7, y = low + breath + lag.y - Math.abs(step) * 0.012 - hide - r * 0.12 - dodge * 0.02, z = back - step * 0.035 - r * 0.2 + dodge * 0.04;
+          const mirror = hand ? -1 : 1, step = Math.sin(phase + (hand ? Math.PI : 0)) * swing, grips = hand === 0 && (holds || (taking?.t ?? 0) > 0.36), r = hand === 0 ? reach : 0;
+          const x = spread * mirror + lag.x + step * 0.008 * mirror - r * spread * 0.7, y = low + breath + lag.y - dips * 0.012 - hide - r * 0.12 - dodge * 0.02, z = back - step * 0.035 - r * 0.2 + dodge * 0.04;
           if (hand === 0 && !holds && !taking) make(m, x, y, z, 0.42, 0.2, -0.95);
           else if (hand === 0) make(m, x, y, z, mix(0.42, -0.5, r) + step * 0.05, mix(0.42, 0.1, r), mix(-1.18, -0.9, r));
           else if (has?.way === 'cup') make(m, x + 0.012, y + 0.012, z, 0.36 - step * 0.05, -0.34, Math.PI - 0.3); // palm up
@@ -226,7 +227,7 @@ export default {
           const arm = arms[hand], fights = (hand === 0 && busy) || guarding, works = !fights && act ? act[hand ? 'left' : 'right'] : null;
           arm.calm = fights || works ? 0 : arm.calm + dt;
           m.decompose(arm.to, arm.turn, one);
-          if (hand === 1 && flat && !fights) { fit.decompose(arm.to, arm.turn, one); arm.to.x += lag.x * 0.6 + step * 0.004; arm.to.y += breath * 0.6 + lag.y * 0.6 - Math.abs(step) * 0.008 - hide; }
+          if (hand === 1 && flat && !fights) { fit.decompose(arm.to, arm.turn, one); const calm = mix(0.6, 0.2, up); arm.to.x += lag.x * calm + step * 0.006 * calm; arm.to.y += (breath + lag.y - dips * 0.013) * calm - hide; } // almost still while you read it
           if (hand === 0 && !works && up) { asideOf(rest, E); arm.to.lerp(E, up); } // the knife leaves the map in view
           if (hand === 0 && busy) {
             // The blade is drawn back, swings past you, and points ahead when it arrives. A hit at the wrong time throws it back.

@@ -14,7 +14,7 @@ const play = (page, scene) => page.evaluate(async (scene) => {
   const press = async (action, seconds) => { input.press(action, core.lastTime); await run(seconds); };
   // u, v: where you stand in the temple's own directions. to: what you look at, with its height above the floor.
   const stand = (room, u, v, to, high = 1.6) => { const at = inside.world(u, v), goal = inside.world(to[0], to[1]); Object.assign(p, { ...at, room, y: room ? inside.floorAt(room, at.x, at.z) : island.floor(at.x, at.z), vx: 0, vz: 0 }); p.yaw = Math.atan2(at.x - goal.x, at.z - goal.z); p.pitch = Math.atan2(high - 1.6, Math.hypot(at.x - goal.x, at.z - goal.z)); };
-  state.settings.practised = true; for (const one of [...core.get('animals').list]) if (scene !== 'x') core.get('animals').remove(one);
+  state.settings.practised = true; Object.assign(/** @type {any} */ (window).brushwild.state.settings.taught, { walk: true, knife: true, hand: true, thirst: true, hurt: true }); for (const one of [...core.get('animals').list]) if (scene !== 'x') core.get('animals').remove(one);
   document.getElementById('ending').hidden = true; core.setMode('play'); input.hold('use', false);
   const floor = inside.byName.get('floor 1'), last = inside.byName.get(spots.machine.room), wall = spots.walls[0], from = (id) => jump.to(id), totem = totems[0], away = (d, side = 0) => { p.x = totem.x + totem.face.x * d + totem.across.x * side; p.z = totem.z + totem.face.z * d + totem.across.z * side; p.y = island.floor(p.x, p.z); p.yaw = Math.atan2(p.x - totem.x, p.z - totem.z); p.room = null; };
   if (scene === 'scoring') { from('map'); await run(1); input.hold('use', true); await press('use', 2.1); }

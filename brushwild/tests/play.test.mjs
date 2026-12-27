@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { newState } from '../src/core.js';
 import { rng } from '../src/lib/random.js';
 import * as rules from '../src/quest/rules.js';
+import { whereIs } from '../src/quest/where.js';
 import { makeSaves } from '../src/save.js';
 import { files, life } from './life.mjs';
 
@@ -54,7 +55,6 @@ function follow(me) {
   me.a.p.water = 90;
   const { id } = me.now, [what, floor] = id.split(' '), { s, q } = me;
   if (what === 'knife') { const { knife } = me.a.scene.island; me.out(knife.x + 0.6, knife.z, knife, -0.6); me.touch(2); }
-  else if (what === 'water') { const { pond } = me.a.scene.island; for (let r = 40; r > 0; r -= 0.2) if (me.a.scene.island.pondEdge(pond.x + r, pond.z) < 0.4) { me.out(pond.x + r, pond.z, pond); break; } me.touch(6); }
   else if (what === 'leather') { if (!s.things.lying.some((one) => one.kind === 'leather')) { me.free(); me.hunt(); } assert.ok(me.fetch('leather'), 'no leather'); }
   else if (what === 'map') me.make();
   else if (what === 'totems') { assert.ok(me.fetch('map'), 'no map'); for (const totem of me.a.scene.totems) if (!q.letters.includes(totem.notch)) { me.totem(totem.i); assert.equal(me.near?.label, 'Cut the letter into the map'); me.touch(4.5); } }
@@ -84,11 +84,11 @@ function sound(me) {
 test('from waking up to the end with the buttons, one step after the other', () => {
   const me = tester((() => { const s = newState(SEED); return s; })()), seen = []; me.s.things.knife.taken = false; me.s.hands.right = null; me.a.run(0.2);
   for (let i = 0; i < 90 && me.now.id !== 'end'; i++) { if (seen.at(-1) !== me.now.id) seen.push(me.now.id); follow(me); sound(me); }
-  assert.deepEqual(seen, ['knife', 'water', 'leather', 'map', 'totems', 'temple', 'offer 1', 'read 1', 'mend']); assert.equal(me.now.text, 'The end, for now.'); assert.ok(me.s.quest.ended);
+  assert.deepEqual(seen, ['knife', 'leather', 'map', 'totems', 'temple', 'offer 1', 'read 1', 'mend']); assert.equal(me.now.text, 'The end, for now.'); assert.ok(me.s.quest.ended);
 });
 
 test('a totem can only be cut into a map in your hand, and touching it without one changes nothing', () => {
-  const me = tester(); me.s.tally.drunk = 1; me.totem();
+  const me = tester(); me.totem();
   for (const kind of [null, 'leather', 'meat']) { me.s.hands.left = kind ? { kind, of: 'boar' } : null; assert.equal(me.near?.label, 'Touch the stone'); me.a.said.length = 0; me.touch(4); assert.deepEqual(me.a.said, ['Nothing to write on.']); assert.deepEqual(me.q.letters, []); }
   me.s.hands.left = { kind: 'map', of: '' }; me.totem(); me.touch(1.5); me.a.core.emit('dodge'); me.a.press('dodge', 0.1); // breaking it off cuts nothing
   if (!me.q.letters.length) { me.a.run(2); me.totem(); me.touch(4.5); }
@@ -103,8 +103,33 @@ test('letting go of the button keeps what is cut, and the map is only there when
   assert.equal(me.a.core.shared.raised, false); me.a.press('use', 0.5); assert.equal(me.a.core.shared.raised, true);
 });
 
+test('there is one map: no second can be made, animals leave no more leather, and trying says where it is', () => {
+  const me = tester(), { a } = me, { pond, temple } = a.scene.island, say = (at) => { me.s.hands.left = { kind: 'leather', of: 'boar' }; a.said.length = 0; if (at) me.out(...at); me.make(6); assert.equal(me.s.hands.left.kind, 'leather'); assert.equal(a.live.does, null); return a.said.at(-1); };
+  me.s.things.lying.push({ id: 900, kind: 'leather', of: 'boar', x: 5, y: a.scene.island.floor(5, 5), z: 5, yaw: 0, mine: true });
+  me.s.hands.left = { kind: 'leather', of: 'boar' }; assert.equal(a.live.does, 'Make a map'); me.make(6); assert.equal(me.s.hands.left.kind, 'map');
+  const put = (x, z) => { me.s.things.lying = me.s.things.lying.filter((one) => one.kind !== 'map'); me.s.hands.left = { kind: 'map', of: '' }; me.out(x, z, { x: 0, z: 0 }); a.press('drop', 0.6); };
+  put(pond.x + pond.radius + 2, pond.z); assert.equal(say(), 'You already have a map. It lies near the pond.');
+  const door = temple.world(0, temple.foot + 5); put(door.x, door.z); assert.equal(say(), 'You already have a map. It lies near the temple.');
+  me.s.hands.left = null; me.hunt(); assert.deepEqual(me.s.things.lying.map((one) => one.kind).sort(), ['leather', 'map', 'meat']);
+  me.s.things.lying = []; me.q.laid = true; assert.equal(say(), 'You already have a map. It lies on the altar.');
+});
+
+test('a map dropped anywhere, or lost by dying anywhere, can be found, reached and picked up again', () => {
+  const me = tester(), { a } = me, random = rng(31), { island } = a.scene, lines = new Set(); let sea = 0;
+  for (let i = 0; i < 260; i++) {
+    const w = random() * 6.283, r = i % 6 === 0 ? island.coast(Math.cos(w), Math.sin(w)) + 30 * random() : Math.sqrt(random()) * island.coast(Math.cos(w), Math.sin(w));
+    me.s.things.lying = []; me.s.hands.left = { kind: 'map', of: '' }; me.out(Math.cos(w) * r, Math.sin(w) * r, { x: 0, z: 0 });
+    if (Math.abs(island.temple.local(a.p.x, a.p.z).u) < island.temple.foot && Math.abs(island.temple.local(a.p.x, a.p.z).v) < island.temple.foot) continue;
+    a.run(0.6); if (i % 3) a.press('drop', 0.6); else { a.p.health = 0; a.core.emit('fallen'); a.p.health = 100; a.run(0.1); }
+    assert.equal(me.s.hands.left, null); const [one] = me.s.things.lying; assert.equal(one.kind, 'map'); assert.ok(one.mine, 'it is never cleared away'); if (one.wet) sea++;
+    lines.add(whereIs(a.scene, one).replace(/\d+/, 'some')); assert.ok(Math.hypot(one.x - a.p.x, one.z - a.p.z) < (island.inland(a.p.x, a.p.z) < -38 ? 60 : 1.1), 'right where you stood');
+    assert.ok(me.fetch('map'), `it can't be picked up at ${one.x.toFixed(0)}, ${one.z.toFixed(0)}`);
+  }
+  assert.ok(sea > 10); console.log(`# 260 maps dropped, ${sea} of them on water, and all picked up again. What the game says: ${[...lines].join(' ')}`);
+});
+
 test('the altar takes meat before the map, one piece at a time, and no map without all letters', () => {
-  const me = tester(); me.s.tally.drunk = 1; me.s.hands.left = { kind: 'map', of: '' }; me.altar(); me.touch(); assert.equal(me.a.said.at(-1), 'The map isn’t finished.'); assert.ok(!me.q.laid && me.s.hands.left.kind === 'map');
+  const me = tester(); me.s.hands.left = { kind: 'map', of: '' }; me.altar(); me.touch(); assert.equal(me.a.said.at(-1), 'The map isn’t finished.'); assert.ok(!me.q.laid && me.s.hands.left.kind === 'map');
   for (let i = 1; i <= book.need; i++) { me.s.hands.left = { kind: 'meat', of: 'boar' }; me.altar(); me.touch(); assert.equal(rules.givenFor(me.s, 1), i); assert.equal(me.s.hands.left, null); }
   me.s.hands.left = { kind: 'meat', of: 'boar' }; assert.notEqual(me.near?.what, 'altar'); assert.ok(!me.inside.reached().has('floor 1'));
   me.s.hands.left = { kind: 'map', of: '' }; me.q.letters = [1]; me.altar(); me.touch(); assert.ok(me.q.laid); me.a.run(4); assert.ok(me.inside.reached().has('floor 1'));
@@ -116,7 +141,7 @@ test('no order of doing things gets the quest stuck, with reloads and deaths at 
     // Some begin later in the quest, so that every part of it is played in every order.
     const from = newState(SEED), all = book.floors.map((_, i) => i + 1); from.hands.right = 'knife'; from.things.knife = { taken: true };
     if (run % 4 > 0) from.quest.letters = [1]; if (run % 4 > 1) Object.assign(from.quest, { laid: true, given: all.map(() => (run % 8 > 5 ? 1 : book.need)) }); if (run % 4 === 3) { from.quest.read = run % 8 === 3 ? all : []; from.quest.left = Object.keys(book.parts); from.quest.niche = Object.keys(book.parts); }
-    const random = rng(run + 700), me = tester(from), pick = (list) => list[Math.floor(random() * list.length)]; me.s.tally.drunk = 1; me.a.core.onError = (error) => { throw error; };
+    const random = rng(run + 700), me = tester(from), pick = (list) => list[Math.floor(random() * list.length)]; me.a.core.onError = (error) => { throw error; };
     const wild = [
       () => me.hunt(), () => me.hunt(), () => { const one = pick(me.s.things.lying); if (one && !one.room) { me.out(one.x + 0.2, one.z, one, -1); me.touch(0.2 + random()); } }, () => me.a.press('drop', 0.3 + random()), () => me.make(random() * 6), () => me.make(6), () => me.a.press('use', random()), () => { me.totem(); me.touch(random() * 5); }, () => { me.totem(); me.touch(5); },
       () => { me.altar(); me.touch(random() * 2); }, () => { me.altar(); me.touch(2); }, () => me.wall(1) && me.touch(), () => { me.carving(1); me.touch(); }, () => { me.niche(0); me.touch(random() * 2); }, () => me.bench() && me.touch(random() * 2), () => me.socket(0) && me.touch(random() * 3), () => { me.reload(); loads++; }, () => { me.a.p.health = 0; me.a.run(random() * 4); deaths++; }, () => me.a.press('bait', 0.5), () => { const at = me.a.scene.island.place(10 + random() * 20, random() * 10 - 5); me.out(at.x, at.z, { x: 0, z: 0 }); }, () => me.a.run(random() * 5),

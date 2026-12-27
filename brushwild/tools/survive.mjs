@@ -12,7 +12,7 @@ const play = (page, scene) => page.evaluate(async (scene) => {
   core.drawing = false; core.halt(); core.now = () => core.lastTime;
   const run = async (seconds) => { for (let i = 0; i < seconds * 60; i++) { core.frame(now += dt); if (i % 30 === 0) await wait(); } };
   Object.assign(state.things, { lying: [], picked: {} }); state.hands.left = null; state.known = {}; core.shared.doing = null;
-  state.awake = true; state.settings.practised = true; state.things.knife.taken = true; state.hands.right = 'knife';
+  state.awake = true; state.settings.practised = true; Object.assign(/** @type {any} */ (window).brushwild.state.settings.taught, { walk: true, knife: true, hand: true, thirst: true, hurt: true }); state.things.knife.taken = true; state.hands.right = 'knife';
   Object.assign(p, { health: 80, water: 70, vx: 0, vz: 0, dodge: null });
   const stand = (ahead, across, turn = 0, pitch = -0.1) => { const at = island.place(ahead, across * island.side); Object.assign(p, { x: at.x, z: at.z, y: island.floor(at.x, at.z), yaw: island.yaw - turn * island.side, pitch }); };
   // So far in front of the nearest palm with coconuts, looking at them.

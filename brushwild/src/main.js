@@ -18,6 +18,7 @@ import sound from './sound/sound.js';
 import show from './survive/show.js';
 import things from './survive/things.js';
 import ask from './ui/ask.js';
+import teach from './ui/teach.js';
 import ui from './ui/ui.js';
 import world from './world/world.js';
 
@@ -87,7 +88,7 @@ async function begin() {
   motion.addEventListener('change', () => { shared.stillness = motion.matches; });
   core.on('settings', () => store.set('settings', state.settings));
 
-  for (const module of [look, input, world, player, things, quest, hands, map, scenery, show, animals, trail, fight, marks, sound, ui, ask, save]) core.use(module);
+  for (const module of [look, input, world, player, things, quest, hands, map, scenery, show, animals, trail, fight, marks, sound, ui, ask, teach, save]) core.use(module);
   if (query.has('debug')) core.use((await import('./ui/debug.js')).default);
   if (shared.test === 'perf') core.use((await import('./ui/perf.js')).default);
   if (shared.test === 'zoo') core.use((await import('./ui/zoo.js')).default);

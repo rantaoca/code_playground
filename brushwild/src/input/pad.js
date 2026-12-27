@@ -18,7 +18,7 @@ export default function pad(core, input) {
     if (!pad) { source.x = source.z = 0; clearInterval(often); often = 0; return; }
     often ||= Number(setInterval(buttons, 4));
     const moved = curve(pad.axes[0], pad.axes[1], left) + curve(pad.axes[2], pad.axes[3], right);
-    if (moved > 0) input.use('pad');
+    if (moved > 0 && !input.touching) input.use('pad');
     source.x = left.x; source.z = -left.y;
     const { lookX, lookY } = core.tuning.input.pad, soft = Math.hypot(right.x, right.y);
     input.turn(right.x * soft * lookX * dt, right.y * soft * lookY * dt);

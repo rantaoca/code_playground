@@ -140,13 +140,14 @@ test('thirst runs out in about 8 minutes of walking, then health drains slowly, 
   go(pond.x + pond.radius + 1, pond.z, Math.PI / 2);
   for (let i = 0; i < 40 && live.near?.what !== 'water'; i++) go(p.x - 0.1, p.z, Math.PI / 2);
   assert.equal(live.near?.what, 'water');
-  const { health } = p; core.emit('press', 'touch'); run(1); assert.equal(live.guardDown, true); input.z = 1; const at = p.x; run(1); assert.ok(Math.abs(p.x - at) < 0.3, 'you kneel'); input.z = 0; run(2.5);
+  const { health } = p; core.emit('press', 'touch'); assert.equal(core.shared.doing.what, 'walk'); run(2, () => core.shared.doing.what === 'drink'); run(0.5); assert.equal(live.guardDown, true); run(4);
   assert.ok(p.water > 95); assert.ok(p.health <= health); assert.equal(holds(state), 'leather/boar');
   press('touch', 1); assert.equal(core.shared.doing?.what, 'drink', 'also when you are not thirsty');
+  input.z = 1; run(0.2); assert.equal(core.shared.doing, null, 'moving breaks it off'); input.z = 0;
 });
 
 test('anywhere in the pond and up to 2.5 m around it you can drink, whichever way you look, thirsty or not', () => {
-  let spots = 0;
+  let spots = 0, edge = -9, dries = 0, wets = 0;
   for (let n = 0; n < 4; n++) {
     const { p, run, go, scene, live, press, core, state } = life(`drink ${n}`), { pond, pondEdge, floor } = scene.island;
     // Nothing else lies or hangs there.
@@ -157,7 +158,12 @@ test('anywhere in the pond and up to 2.5 m around it you can drink, whichever wa
       go(x, z, k * 1.7 + r); Object.assign(p, { water: k % 2 ? 100 : 20, pitch: (k % 5 - 2) * 0.5 }); run(0.1);
       assert.equal(live.near?.what, 'water', `${pondEdge(x, z).toFixed(1)} m from the edge, looking ${p.yaw.toFixed(1)}`); spots++;
       if (spots % 9) continue;
-      press('touch', 0.1); assert.equal(core.shared.doing?.what, 'drink'); run(4); assert.ok(p.water > 60 || k % 2, `${p.water} water after drinking at ${floor(x, z).toFixed(1)}`);
+      // From further away you first walk to the water's edge, at walking speed, and then you look at the water ahead of you.
+      const dry = pondEdge(x, z) > 0.1, before = p.water; let fast = 0, took = 0; press('touch', 0.02); assert.equal(core.shared.doing?.what, dry ? 'walk' : 'drink');
+      run(4, () => { if (core.shared.doing?.what !== 'walk') return true; took += 1 / 120; fast = Math.max(fast, p.speed); });
+      assert.equal(core.shared.doing?.what, 'drink'); assert.ok(fast < 3.6 && took < 2.2, `walked ${took.toFixed(1)} s at ${fast.toFixed(1)} m/s`); run(1);
+      const ahead = { x: p.x - Math.sin(p.yaw) * 0.6, z: p.z - Math.cos(p.yaw) * 0.6 }; edge = Math.max(edge, pondEdge(p.x, p.z)); if (dry) { dries++; if (waterAt(scene.island, ahead.x, ahead.z) - floor(ahead.x, ahead.z) > 0.03) wets++; }
+      assert.ok(p.water >= before - 1, 'breaks nothing'); run(3.4); assert.ok(p.water > 60 || k % 2, `${p.water} water after drinking at ${floor(x, z).toFixed(1)}`);
     }
     // A thing that lies there is offered while you look at it, and water otherwise.
     const lies = { id: 9001, kind: 'meat', of: 'boar', x: pond.x + pond.radius * 0.4, y: floor(pond.x + pond.radius * 0.4, pond.z), z: pond.z, yaw: 0 };
@@ -165,7 +171,8 @@ test('anywhere in the pond and up to 2.5 m around it you can drink, whichever wa
     const seen = live.near?.what; p.yaw = -Math.PI / 2; run(0.1); assert.equal(live.near?.what, 'water');
     assert.equal(seen, 'lying');
   }
-  assert.ok(spots > 200, `${spots} spots`);
+  assert.ok(spots > 200, `${spots} spots`); assert.ok(dries > 12 && wets === dries && edge < 0.25, `${wets} of ${dries} times there was water in front of you, at most ${edge.toFixed(2)} m from the edge`);
+  console.log(`# drinking: walked to the water ${dries} times, to at most ${edge.toFixed(2)} m from the pond's edge`);
 });
 
 test('the knife knocks a coconut down from a tall palm into your hand, and nothing is lost if that is broken off', () => {
