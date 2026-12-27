@@ -112,7 +112,17 @@ From step 4:
 - Part of that last difference is the check itself. It holds the quality level, and then the detail jumps at once and land is planned again. The rest is two more drawing calls, for coconuts and their stars.
 - Seen from 15 m on an upright phone, a coconut is only a few pixels wide. Its star of light is what you notice.
 
-**Step 5 so far (remove when it is finished).** Done: the rules (`src/quest/rules.js`), the rooms, the map and totem, the altar, walls, bait carving, niches, machine, `?`, placeholder ending, `?test=quest`, pictures with `shots --only quest`. Open: sounds, the tester that plays the quest, rows for the temple in `perf`, tests of the modules under random orders, looking through all pictures, notes here and in `AGENTS.md`.
+From step 5:
+
+- To add a zone to the quest: give its file a `totem`, and add its floor, its part and a look for its room to `data/quest.json`. The door's slots, the map's X marks, the altar, the niches, the sockets and the `?` follow. `tests/quest.test.mjs` already plays a made-up quest with four of everything, and `tests/inside.test.mjs` walks through a temple with four floors.
+- `src/world/inside.js` says where everything in the temple is, in the temple's own directions: `u` to the side, `v` towards the entrance. `spots` holds the places to stand at or to carve on, `gates` the slabs before the stairs, and `way` the door outside. `inside.enters()` and `inside.stand()` keep bodies in the rooms.
+- A new room is only numbers there: `stones.js` builds its walls, floor and steps from them, and `chamber.js` paints what lies in it. Never let two surfaces lie in the same place, or they flicker.
+- Stone drawn by `stone.glsl` is a mesh with its light in its corners. The door is one that also moves, so the shaders use the model's own matrix.
+- To let people do something at a place: `core.get('things').add({ targets(offer) { … } })`. `offer(what, x, z, reach, { label, act, holds, gain })` puts a button on the screen. `holds: true` makes it one you hold, and `gain` lets something large win against a thing that lies at your feet.
+- Speed at the end of step 5, all measured in one run on the slowed processor, main thread without and with drawing calls: walking on the island 2.8 and 7.1 ms, six boars 6.0 ms with them in their first second, a fight 0.8 and 4.1 ms, walking in the temple 0.6 and 4.4 ms, looking out of its door 0.4 and 4.9 ms. Ready to walk after 9.7 s of 10, so little room is left there. 270,000 of 300,000 splats at the starting level, 195 MB on a phone and 247 MB on a computer. In a slow hour earlier in this step the same code was over with three rows (10.1 s, 8.1 ms, 8.4 ms).
+- `?test=quest` starts the quest and its scenery anew at each jump, and workers build that in real time. A tool with a made-up clock has to wait for `core.get('scenery').ready`.
+- `tests/play.test.mjs` plays the quest with real buttons but without a browser, in under a second. `tools/whole.mjs` does it in the browser on five islands. A whole game took the tester 7 to 25 minutes of game time. Most of that is hunting for the part.
+- All three sheets (leather, map in the hand, map on the altar) share one shape. Never change its `drawRange`: once, that made the map vanish from the hand.
 
 ## Decisions
 
@@ -165,6 +175,8 @@ From step 4:
 ## Problems left open
 
 - Step 4: the water in the cupped hands looks a little like a flat plate. For step 6.
+- Step 5: the cloth over the machine is painted with splats, so its edges are soft while all stone around it is sharp.
+- Step 5: on an upright phone, wall texts are wider than the picture when you stand close. The button shows them whole.
 
 ### Running without me
 
