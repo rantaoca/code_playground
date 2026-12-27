@@ -119,8 +119,11 @@ export default {
     const handled = {
       picked: ({ from }) => play(from === 'fruit' ? 'pick' : 'thud', { loud: from === 'fruit' ? 1 : 0.6, pitch: from === 'fruit' ? 0 : 7, side: -0.2, wobble: 2 }),
       dropped: ({ thing }) => play(thing.wet ? 'splash' : 'thud', { loud: 0.9, side: -0.2, wobble: 2 }),
-      ate: () => play('gulp', { loud: 0.9, wobble: 2 }), made: () => play('thud', { loud: 0.5, pitch: 9 }),
+      ate: () => play('gulp', { loud: 0.9, wobble: 2 }), made: ({ thing }) => (thing?.kind === 'map' ? play('letter', { loud: 0.7, pitch: -5 }) : play('thud', { loud: 0.5, pitch: 9 })),
       cup: () => play('splash', { loud: 0.9, pitch: 4, wobble: 2 }), full: () => play('thud', { loud: 0.5, pitch: 4 }), left: () => play('thud', { loud: 0.7 }),
+      raise: () => play('rustle', { loud: 0.9, side: -0.2, wobble: 2 }), lower: () => play('rustle', { loud: 0.7, pitch: -3, side: -0.2, wobble: 2 }),
+      bare: () => play('thud', { loud: 0.6, pitch: 5 }), nested: () => play('clunk', { loud: 0.7, pitch: 5 }), seen: () => play('letter', { loud: 0.4, pitch: 7 }),
+      grind: ({ gate }) => play('grind', { loud: state.player.room === gate.room ? 1 : 0.5 }), settles: ({ gate }) => play('settles', { loud: state.player.room === gate.room ? 1 : 0.4 }),
       munch: ({ at }) => play('munch', { loud: near(at, 26), side: where({ at }), wobble: 3 }),
     };
     let sighs = 1, pants = 1;
@@ -155,13 +158,14 @@ export default {
         const { island } = shared.scene, p = state.player, fight = core.get('fight')?.now;
         if (!loops.length && LOOPS.every((name) => buffers.has(name))) loops = LOOPS.map((name) => { const one = play(name, { loud: 0 }); if (one) one.source.loop = true; return one; }).filter(Boolean);
         if (loops.length) {
-          const inland = island.inland(p.x, p.z), hush = fight ? 0.35 : 1;
+          const inland = island.inland(p.x, p.z), hush = (fight ? 0.35 : 1) * (p.room ? (p.room === 'door' ? 0.5 : 0.12) : 1);
           loops[0].gain.gain.setTargetAtTime(hush * (0.05 + 0.5 * Math.exp(-Math.max(0, inland) / 32)), ctx.currentTime, 0.5);
           loops[1].gain.gain.setTargetAtTime(hush * 0.34 * clamp((inland - 8) / 40), ctx.currentTime, 0.5);
+          loops[2].gain.gain.setTargetAtTime(p.room ? 0.4 : 0, ctx.currentTime, 0.6);
         }
         // Steps fall with the stride. In the water they splash.
         const step = Math.floor(p.stride * 2.05 / (TAU / 2));
-        if (step !== stride) { stride = step; if (p.speed > 0.5 && !p.dodge) play(p.depth > 0.1 ? 'splash' : 'step', { loud: clamp(p.speed / 5) * 0.8, wobble: 4, side: step % 2 ? 0.15 : -0.15 }); }
+        if (step !== stride) { stride = step; if (p.speed > 0.5 && !p.dodge) play(p.room ? 'tap' : p.depth > 0.1 ? 'splash' : 'step', { loud: clamp(p.speed / 5) * 0.8, wobble: 4, side: step % 2 ? 0.15 : -0.15 }); }
         if ((p.depth > 0.4) !== wet) { wet = p.depth > 0.4; if (wet) play('splash', { loud: 1 }); }
         // The drier you get, the heavier you breathe. An animal that ran from you is out of breath too, so you can hear it.
         const parched = clamp(1 - (p.water ?? 100) / core.tuning.survive.thirst.dry);
@@ -171,7 +175,7 @@ export default {
           const tired = core.get('animals')?.list.filter((me) => me.state.flee?.stage === 'spent' && me.far < 30).sort((a, b) => a.far - b.far)[0];
           if (tired) play('breath', { loud: 0.9 * near(tired.at, 30), side: where(tired), pitch: voiceOf(tired) - 5, wobble: 1 });
         }
-        if ((birds -= dt) < 0) { birds = 7 + Math.random() * 14; if (!fight && island.inland(p.x, p.z) > 14) play('bird', { loud: 0.5 + 0.5 * Math.random(), side: Math.random() * 2 - 1, wobble: 6 }); }
+        if ((birds -= dt) < 0) { birds = 7 + Math.random() * 14; if (!fight && !p.room && island.inland(p.x, p.z) > 14) play('bird', { loud: 0.5 + 0.5 * Math.random(), side: Math.random() * 2 - 1, wobble: 6 }); }
 
         if (fight?.grid && !fight.over && Number.isFinite(core.frozen) && !['yield', 'beaten', 'flee'].includes(fight.phase)) plan(fight);
       },

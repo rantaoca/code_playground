@@ -89,6 +89,20 @@ export const INSTRUMENTS = {
   pick: () => { const random = rng(37), high = filter(1); return finish(make(0.3, (t) => high(random() * 2 - 1, 2600 + 900 * Math.sin(t * 40), 0.9) * (0.4 * Math.sin(Math.PI * Math.min(1, t / 0.13)) + 1.3 * fall(Math.abs(t - 0.14), 0.007) + 0.35 * (t > 0.14 ? fall(t - 0.14, 0.04) : 0))), 0.4, 0.006); },
   thud: () => { const random = rng(38), low = filter(), tone = slide(130, 66, 0.02); return finish(make(0.24, (t) => tone(t) * fall(t, 0.04) + low(random() * 2 - 1, 900) * fall(t, 0.02) * 1.3), 0.45); },
   breath: () => { const random = rng(39), band = filter(1), low = filter(); return finish(make(1.1, (t) => { const u = t / 1.1; return low(band(random() * 2 - 1, 620 + 380 * Math.sin(Math.PI * u), 0.9), 2200) * Math.sin(Math.PI * Math.min(1, u * 1.4)) ** 1.6 * (u < 0.72 ? 1 : (1 - u) / 0.28); }), 0.35, 0.01, 0.08); },
+  // The quest: the knife on leather, stone that moves, and light in a letter.
+  scratch: () => { const random = rng(41), band = filter(1); return finish(make(0.42, (t) => { const u = t / 0.42; return band(random() * 2 - 1, 2100 + 1500 * Math.sin(Math.PI * u) + 500 * Math.sin(TAU * 27 * t), 1.5) * Math.sin(Math.PI * u) ** 0.8 * (0.7 + 0.3 * Math.sin(TAU * 41 * t)); }), 0.34, 0.01, 0.06); },
+  rustle: () => { const random = rng(42), band = filter(1); return finish(make(0.4, (t) => band(random() * 2 - 1, 900 + 700 * Math.sin(t * 31), 0.8) * (fall(Math.abs(t - 0.07), 0.03) + 0.8 * fall(Math.abs(t - 0.22), 0.04))), 0.34, 0.01, 0.08); },
+  wakes: () => { const random = rng(43), band = filter(1); return finish(make(2.2, (t) => { const u = t / 2.2; return (Math.sin(TAU * 146.8 * t) + 0.6 * Math.sin(TAU * 220.3 * t) + 0.35 * Math.sin(TAU * 293.9 * t) * u) * 0.5 * Math.min(1, t / 0.7) * (1 - u) ** 1.2 + band(random() * 2 - 1, 500 + 1800 * u, 2) * 0.35 * Math.sin(Math.PI * u) ** 2; }), 0.5, 0.05, 0.3); },
+  letter: () => finish(make(2.6, (t) => [293.7, 440, 587.3, 880].reduce((x, hertz, i) => { const s = t - i * 0.11; return s < 0 ? x : x + (Math.sin(TAU * hertz * s) + 0.3 * Math.sin(TAU * hertz * 2.76 * s) * fall(s, 0.08)) * fall(s, 0.42) / (1 + i * 0.35) * Math.min(1, s / 0.004); }, 0) + Math.sin(TAU * 73.4 * t) * 0.8 * fall(t, 0.25)), 0.62, 0.002, 0.3),
+  grind: () => { const random = rng(44), low = filter(), band = filter(1); let shake = 0; return finish(make(3.2, (t) => { const u = t / 3.2; shake = shake * 0.996 + (random() - 0.5) * 0.09; return (low(random() * 2 - 1, 170 + 120 * Math.abs(shake) * 4) * 2 + band(random() * 2 - 1, 640 + 400 * shake, 1.4) * 0.5 * (0.5 + 0.5 * Math.sin(TAU * 17 * t + shake * 9)) + 0.3 * Math.sin(TAU * 43 * t)) * Math.min(1, t / 0.25) * Math.min(1, (1 - u) / 0.12); }), 0.75, 0.02, 0.1); },
+  settles: drum({ from: 82, to: 38, bend: 0.04, half: 0.2, skin: 0.8, seconds: 0.9, loud: 0.85 }),
+  carves: () => { const random = rng(45), band = filter(1), taps = Array.from({ length: 13 }, (_, i) => 0.1 + i * 0.24 + 0.05 * random()); return finish(make(3.3, (t) => { let e = 0; for (const at of taps) { const s = t - at; if (s > 0 && s < 0.2) e += fall(s, 0.012); } return band(random() * 2 - 1, 2700, 2.4) * e + 0.12 * band(random() * 2 - 1, 1500, 0.7) * Math.sin(Math.PI * t / 3.3); }), 0.42, 0.01, 0.2); },
+  gave: () => { const bowl = [392, 1043, 1790], random = rng(46), low = filter(); return finish(make(1.9, (t) => bowl.reduce((x, hertz, i) => x + Math.sin(TAU * hertz * t) * fall(t, 0.34 / (1 + i)) / (1 + i), 0) + low(random() * 2 - 1, 700) * fall(t, 0.02) * 1.6), 0.5, 0.002, 0.2); },
+  clink: metal([[2637, 1, 1], [4186, 0.7, 0.7], [5588, 0.5, 0.5], [1318, 0.3, 1.2]], 0.09, 0.4, 0.7, 0.42),
+  clunk: metal([[196, 1, 1], [311, 0.7, 0.7], [523, 0.4, 0.4]], 0.05, 0.6, 0.4, 0.6),
+  locks: () => { const random = rng(47), high = filter(1), clicks = [0.32, 0.5, 0.68, 0.86]; return finish(make(1.6, (t) => { let e = 0; for (const at of clicks) { const s = t - at; if (s > 0) e += fall(s, 0.008); } const end = t - 1.02; return high(random() * 2 - 1, 3100, 2) * e * 0.8 + high(random() * 2 - 1, 1500, 1) * 0.22 * (t < 1 ? Math.sin(Math.PI * t) : 0) + (end > 0 ? (Math.sin(TAU * 98 * end) + 0.7 * Math.sin(TAU * 247 * end) + 0.4 * Math.sin(TAU * 466 * end)) * fall(end, 0.09) * 1.4 : 0); }), 0.7, 0.004, 0.1); },
+  hums: () => { const random = rng(48), low = filter(); return finish(make(5.5, (t) => { const u = t / 5.5, up = Math.min(1, t / 3.4); return ([55, 110, 164.8, 220, 329.6].reduce((x, hertz, i) => x + Math.sin(TAU * hertz * (0.86 + 0.14 * Math.min(1, up * 1.15)) * t) * Math.min(1, Math.max(0, up * 5 - i * 0.8)) / (1 + i * 0.6), 0) + low(random() * 2 - 1, 300) * 0.5) * Math.min(1, t / 0.3) * Math.min(1, (1 - u) / 0.3); }), 0.6, 0.02, 0.4); },
+  tap: () => { const random = rng(49), band = filter(1), tone = slide(190, 120, 0.01); return finish(make(0.32, (t) => tone(t) * fall(t, 0.018) + band(random() * 2 - 1, 1900, 1.2) * fall(t, 0.009) + 0.2 * band(random() * 2 - 1, 900, 1) * fall(Math.abs(t - 0.13), 0.035)), 0.3, 0.001); },
   // The boar.
   growl: voice({ seconds: 0.95, pitch: (u) => 74 + 16 * Math.sin(u * 3), hollow: (u) => [420 + 160 * u, 1150], rough: 0.8, breath: 0.35, shape: swell(0.16, 0.45), loud: 0.7 }),
   roar: voice({ seconds: 1.15, pitch: (u) => 118 + 90 * Math.sin(Math.PI * Math.min(1, u * 1.5)) ** 2, hollow: (u) => [520 + 420 * Math.sin(Math.PI * u), 1700], rough: 1, breath: 0.6, shape: swell(0.07, 0.5), loud: 0.9 }),
@@ -98,6 +112,7 @@ export const INSTRUMENTS = {
   // Around you: loops without a seam.
   sea: () => loop(9, 24, (random, low) => { const deep = filter(); return (t, u) => { const wave = 0.32 + 0.68 * (0.5 - 0.5 * Math.cos(TAU * u * 2)) ** 1.7; return low(random() * 2 - 1, 380 + 1500 * wave) * wave + deep(random() * 2 - 1, 160) * 0.8; }; }, 0.5),
   leaves: () => loop(7, 25, (random) => { const band = filter(1); return (t, u) => band(random() * 2 - 1, 1500 + 900 * Math.sin(TAU * u) + 400 * Math.sin(TAU * u * 3), 0.7) * (0.55 + 0.3 * Math.sin(TAU * u * 2 + 1) + 0.15 * Math.sin(TAU * u * 5)); }, 0.32),
+  hollow: () => loop(7, 26, (random, low) => { const band = filter(1); return (t, u) => low(random() * 2 - 1, 190 + 90 * Math.sin(TAU * u)) + band(random() * 2 - 1, 420 + 160 * Math.sin(TAU * u * 2), 3) * 0.35 * (0.6 + 0.4 * Math.sin(TAU * u * 3)); }, 0.5),
   bird: () => { let phase = 0; return finish(make(0.62, (t) => { const k = Math.floor(t / 0.16), u = (t % 0.16) / 0.16; phase += (2500 + 420 * [0, 2, 1, 3][Math.min(3, k)] * 0.5 + 700 * Math.sin(Math.PI * u)) / RATE; return Math.sin(phase * TAU) * Math.sin(Math.PI * Math.min(1, u * 1.35)) ** 2 * clamp(1 - t / 0.7); }), 0.22, 0.01); },
 };
 
@@ -110,4 +125,4 @@ function loop(seconds, seed, build, loud) {
   for (let i = 0; i < n; i++) out[i] *= loud / top;
   return out;
 }
-export const LOOPS = ['sea', 'leaves'];
+export const LOOPS = ['sea', 'leaves', 'hollow']; // hollow is the air inside the temple
