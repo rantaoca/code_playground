@@ -23,14 +23,18 @@ export async function openPage(browser, url, options = COMPUTER, { pad = false, 
   const context = await browser.newContext(options), page = await context.newPage();
   context.on('close', () => { const next = turns.waiting.shift(); if (next) next(); else turns.open--; });
   const log = { errors: [], requests: [], outside: [], bytes: 0 };
-  const own = new URL(url).origin;
+  // What a page was still loading when it was left or reloaded isn't a mistake. Everything else that fails is.
+  const own = new URL(url).origin, asked = new WeakMap(); let visit = 0, leaving = false;
   page.on('pageerror', (e) => log.errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error') log.errors.push(m.text()); });
   page.on('request', (r) => {
+    if (r.isNavigationRequest() && r.frame() === page.mainFrame()) { visit++; leaving = true; }
+    asked.set(r, leaving ? -1 : visit); // while a page goes, its workers still ask for files
     log.requests.push(r.url());
     if (/^https?:/.test(r.url()) && new URL(r.url()).origin !== own) log.outside.push(r.url());
   });
-  page.on('requestfailed', (r) => log.errors.push(`failed: ${r.url()} ${r.failure()?.errorText}`));
+  page.on('framenavigated', (frame) => { if (frame === page.mainFrame()) leaving = false; });
+  page.on('requestfailed', (r) => { if (r.failure()?.errorText !== 'net::ERR_ABORTED' || asked.get(r) === visit) log.errors.push(`failed: ${r.url()} ${r.failure()?.errorText}`); });
   const cdp = await context.newCDPSession(page);
   await cdp.send('Network.enable');
   cdp.on('Network.loadingFinished', (e) => { log.bytes += e.encodedDataLength; });

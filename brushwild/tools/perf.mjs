@@ -12,6 +12,19 @@ const LIMITS = { work: 8, things: 0.5, splats: 500000, memory: 400e6, download: 
 // The software renderer is slow per pixel. Our own work and the number of splats don't depend on the pixels.
 const fewPixels = (page) => page.evaluate(() => { const { quality } = /** @type {any} */ (window).brushwild.shared; quality.levels = quality.levels.map((l) => ({ ...l, scale: 0.12 })); });
 
+// The same sum every time, in milliseconds: the middle one of 25. The computer that runs this changes its speed from hour to
+// hour, and then every row does. Compare this number before you compare rows of two runs. No limit depends on it.
+function pace() {
+  const times = [];
+  for (let i = 0; i < 25; i++) {
+    const begun = performance.now(), kept = new Map(); let sum = 0;
+    for (let k = 1; k < 120000; k++) { sum += Math.sin(k) * Math.sqrt(k); if (k % 4 === 0) kept.set(k, { sum, k }); }
+    for (const one of kept.values()) sum += one.k;
+    times.push(performance.now() - begun);
+  }
+  return times.sort((a, b) => a - b)[12];
+}
+
 export async function perf({ options }) {
   const SPEED = ['load', 'walk', 'things', 'animals', 'fight', 'temple'], only = (options.only ? String(options.only).split(',') : ['speed', 'memory']).flatMap((name) => (name === 'speed' ? SPEED : [name]));
   for (const name of only) if (name !== 'memory' && !SPEED.includes(name)) throw new Error(`perf --only doesn't know ${name}. It takes speed, memory, ${SPEED.join(', ')}.`);
@@ -19,6 +32,8 @@ export async function perf({ options }) {
   let bad = 0;
   const row = (name, value, limit, text) => { const ok = limit === null || value <= limit; if (!ok) bad++; rows.push(`${ok ? 'ok  ' : 'OVER'}  ${name.padEnd(44)} ${text}`); console.log(rows.at(-1)); };
 
+  const speed = () => console.log(`      This computer now: ${pace().toFixed(1)} ms for a fixed sum`);
+  speed();
   // First, one after the other, so that nothing else takes processor time.
   if (only.some((name) => name !== 'memory')) {
     const browser = await launch();
@@ -241,7 +256,7 @@ export async function perf({ options }) {
       ]);
     } finally { await browser.close(); }
   }
-  await server.close();
+  await server.close(); speed();
   console.log('Real speed on a phone is untested here: open ?test=perf on one.');
   return bad ? 1 : 0;
 }

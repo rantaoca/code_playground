@@ -6,6 +6,8 @@ import { openGame, startServer } from './game.mjs';
 import { player } from './stay.mjs';
 
 const SCREENS = { phone: [PHONE, { top: 47, bottom: 34, left: 0, right: 0 }], side: [PHONE_SIDE, { top: 0, bottom: 21, left: 47, right: 47 }], computer: [COMPUTER, { top: 0, bottom: 0, left: 0, right: 0 }] };
+// Each of the three plays with another comfort setting on, so the whole game is known to work with all of them.
+const EASE = { phone: 'sound off', side: 'relaxed timing', computer: 'reduced motion' };
 const LONGEST = 45; // minutes of game time
 
 // Runs in the page. Returns what is wrong, and everything it has measured.
@@ -37,11 +39,12 @@ const look = ([safe, touch]) => {
 };
 
 async function screen(browser, server, kind, options) {
-  const [device, safe] = SCREENS[kind], { page, context, log } = await openGame(browser, server, 'seed=whole%201', device), started = Date.now(), wrong = new Map(), shown = new Set(), least = { text: 1e9, button: 1e9 };
+  const [device, safe] = SCREENS[kind], { page, context, log } = await openGame(browser, server, 'seed=whole%201', { ...device, reducedMotion: EASE[kind] === 'reduced motion' ? 'reduce' : 'no-preference' }), started = Date.now(), wrong = new Map(), shown = new Set(), least = { text: 1e9, button: 1e9 };
   const touch = kind !== 'computer', session = await context.newCDPSession(page); if (touch) await session.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: safe.top, topMax: safe.top, bottom: safe.bottom, bottomMax: safe.bottom, left: safe.left, leftMax: safe.left, right: safe.right, rightMax: safe.right } });
   let step = 'title';
   const check = async () => { const now = await page.evaluate(look, [safe, touch]); for (const one of now.wrong) if (!wrong.has(one)) wrong.set(one, step); for (const one of now.shows) shown.add(one); least.text = Math.min(least.text, now.small.text); least.button = Math.min(least.button, now.small.button); };
   await page.waitForFunction(() => /** @type {any} */ (window).brushwild?.ready, null, { timeout: 60000 }); await check();
+  await page.evaluate((ease) => { const c = /** @type {any} */ (window).brushwild; if (ease === 'sound off') c.state.settings.sound = false; if (ease === 'relaxed timing') c.state.settings.relaxed = true; c.emit('settings'); }, EASE[kind]);
   await page.evaluate((mode) => { const c = /** @type {any} */ (window).brushwild; c.get('input').use(mode); }, touch ? 'touch' : 'keys');
   await page.evaluate(player, [`${server.url}/`, true, true]); step = 'pause';
   await page.evaluate(() => /** @type {any} */ (window).brushwild.setMode('pause')); await check(); await page.evaluate(() => /** @type {any} */ (window).brushwild.setMode('play'));
@@ -52,7 +55,7 @@ async function screen(browser, server, kind, options) {
   }
   if (step !== 'end') throw new Error(`${kind}: the game didn't end within ${LONGEST} minutes`);
   if (log.problems().length || log.outside.length) throw new Error([...log.problems(), ...log.outside].join('\n'));
-  console.log(`${kind.padEnd(9)}${((Date.now() - started) / 1000).toFixed(0).padStart(4)} s  ${shown.size} texts and buttons, the smallest text ${least.text} px${touch ? `, the smallest button ${least.button.toFixed(0)} px` : ''}, ${wrong.size} problems`);
+  console.log(`${`${kind}, ${EASE[kind]}`.padEnd(26)}${((Date.now() - started) / 1000).toFixed(0).padStart(4)} s  ${shown.size} texts and buttons, the smallest text ${least.text} px${touch ? `, the smallest button ${least.button.toFixed(0)} px` : ''}, ${wrong.size} problems`);
   if (options.list) console.log([...shown].join('\n'));
   for (const [text, at] of wrong) console.log(`  at "${at}": ${text}`);
   await context.close(); return wrong.size;

@@ -49,7 +49,7 @@ export async function player([place, hunts, quest = false]) {
   };
 
   // --- The quest: what to do next follows from what the ? says, as it does for a player who reads it. ---
-  const Q = quest ? c.get('quest') : null, { inside, totems } = shared.scene, chain = ['out', 'door', ...inside.names.flatMap((name, i) => (i ? [`stairs ${i}`, name] : [name]))], heard = [];
+  const Q = quest ? c.get('quest') : null, rules = await import(`${place}src/quest/rules.js`), { inside, totems } = shared.scene, chain = ['out', 'door', ...inside.names.flatMap((name, i) => (i ? [`stairs ${i}`, name] : [name]))], heard = [];
   let needy = false, tries = 0;
   const straight = (x, z) => { const turn = turned({ x, z }); p.yaw += Math.max(-6 * steer.dt, Math.min(6 * steer.dt, turn * 9 * steer.dt)); input.x = 0; input.z = Math.abs(turn) < 0.7 ? 1 : 0; if ((stuck += steer.dt) > 9) { stuck = 0; walks++; aside = 0.6; p.yaw += (random() - 0.5) * 4; } };
   const freeIn = (name) => { const { y0 } = inside.byName.get(name); return (x, z, room) => { const { u, v } = inside.local(x, z); return inside.stand(u, v, y0, Math.min(room, 0.37))?.name === name; }; };
@@ -200,7 +200,8 @@ export async function player([place, hunts, quest = false]) {
   c.use(steer);
   c.halt(); c.drawing = false; c.shared.quality.held = true; c.speed = 4;
   let now = Math.max(c.lastTime, performance.now()); c.now = () => now;
-  const facts = () => ({ clock: state.clock, x: p.x, z: p.z, health: p.health, water: p.water, hand: state.hands.left && `${state.hands.left.kind}/${state.hands.left.of}`, knife: state.hands.right, quest: Q && { id: Q.now.id, text: Q.now.text, heard: [...heard], state: JSON.stringify(state.quest) }, room: p.room, lying: state.things.lying.length, known: Object.keys(state.known).length, ran: animals.list.filter((me) => me.state.flee).length, flights: animals.list.filter((me) => me.state.fled).map((me) => `${me.state.flee?.stage ?? "-"} ${me.far.toFixed(0)} ${me.state.lies ?? ""}`).join(), lies: animals.list.filter((me) => me.state.lies !== undefined).length, woken: state.tally.woken, mode: state.mode });
+  // What to do now is worked out afresh: the quest itself only looks ten times a second.
+  const facts = () => ({ clock: state.clock, x: p.x, z: p.z, health: p.health, water: p.water, hand: state.hands.left && `${state.hands.left.kind}/${state.hands.left.of}`, knife: state.hands.right, quest: Q && { ...rules.objective(state, Q.book), heard: [...heard], state: JSON.stringify(state.quest) }, room: p.room, lying: state.things.lying.length, known: Object.keys(state.known).length, ran: animals.list.filter((me) => me.state.flee).length, flights: animals.list.filter((me) => me.state.fled).map((me) => `${me.state.flee?.stage ?? "-"} ${me.far.toFixed(0)} ${me.state.lies ?? ""}`).join(), lies: animals.list.filter((me) => me.state.lies !== undefined).length, woken: state.tally.woken, mode: state.mode });
   w.brushwildBot = {
     facts,
     async run(seconds) {

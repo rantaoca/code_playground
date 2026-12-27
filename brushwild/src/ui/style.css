@@ -77,7 +77,8 @@ body:has(#goal:not([hidden])) #say, body:has(#read:not([hidden])) #say { display
 #parry svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
 #parry svg path:first-child { fill: currentColor; stroke-width: 2.4; }
 #parry.down { background: #0a0a0a; color: #fff; }
-#word { position: absolute; left: 50%; top: 64%; transform: translate(-50%, 6px); padding: 5px 14px; background: #fff; color: #0a0a0a; border: 2px solid #0a0a0a; font-size: 17px; font-weight: 700; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.25s, transform 0.25s; }
+/* Above the button for what is near you: both can show in a fight beside a palm. */
+#word { position: absolute; left: 50%; top: 57%; transform: translate(-50%, 6px); padding: 5px 14px; background: #fff; color: #0a0a0a; border: 2px solid #0a0a0a; font-size: 17px; font-weight: 700; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.25s, transform 0.25s; }
 #word.on { opacity: 1; transform: translate(-50%, 0); transition-duration: 0.05s; }
 #mute { position: absolute; top: calc(18px + var(--top)); right: calc(74px + var(--right)); width: 48px; padding: 0; border: 0; }
 #mute svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -201,7 +202,7 @@ body:has(#zoo.rhythm) #say, body:has(#zoo.charge) #say { display: none; }
   #lesson { top: calc(74px + var(--top)); width: min(430px, calc(100% - 420px)); padding: 10px 14px; gap: 8px; }
   #lesson p { font-size: 17px; }
   #gesture { bottom: calc(30% + var(--bottom)); }
-  #word { top: 74%; }
+  #word { top: 60%; }
   #zoo .bar { grid-template-columns: 1fr 1.6fr; align-items: end; }
   #zoo .row { grid-template-columns: repeat(4, 1fr); width: 100%; }
   body:has(#zoo.rhythm) #debug { display: none; }

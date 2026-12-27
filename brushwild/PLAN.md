@@ -59,12 +59,12 @@ Kept short: what a later step needs and can't see at once in the code. How to ad
 
 - `film` makes sheets of small pictures of anything that moves: `film eat,fight --size phone,side --every 0.15`, or `film play --minutes 8 --every 6` for a whole game with all its hints. The top of `tools/film.mjs` has the scenes and options. Look at whole movements this way: most faults with hands, maps and doors never showed in a single picture.
 - `bot --only sizes` plays the whole game at three sizes in 20 seconds and measures every text and button: too small, cut off, under the notch, or lying over another one.
-- `shots` takes 13 minutes and no part of it more than 7. Take a part while you work, `--only card` after a change to the first screen, and `--only holes` after a change to how skin is made. Reduce `screenshot.png` to 256 colours with Pillow.
+- `shots` takes 11 minutes and no part of it more than 6. Take a part while you work, `--only card` after a change to the first screen, and `--only holes` after a change to how skin is made. Reduce `screenshot.png` to 256 colours with Pillow.
 - `live` checks live editing, falling and rising quality and a lost graphics context, in about 20 seconds.
 - Drawn pictures are the only slow part, 0.3 to 1.5 seconds each. Checks open the game with `openGame()`, move with `place()` and `settle()`, which loads and moves without drawing. Take pictures of animals on a plain background where you can. `core.get('zoo').pose([…])` holds any pose.
 - A tool with its own clock must also set `core.now = () => core.lastTime`, and wait for `core.get('scenery').ready` after a jump, because workers build in real time.
 - `tests/life.mjs` gives you a real island with animals and without a browser, about 200 times faster than real time. `tools/stay.mjs` holds the tester that plays, with a person's limits. Chrome's touch simulation can't lift one finger while another stays down.
-- The computer that runs the checks changes its speed from hour to hour, by more than twice. Run `perf` with nothing else going on. If a row is over, measure old and new in turns (`git archive` puts an old version in another folder) before you change anything.
+- The computer that runs the checks changes its speed from hour to hour, by more than twice. Run `perf` with nothing else going on, and compare its first line, the time for a fixed sum, before you compare two runs: 3.9 to 4.4 ms on an ordinary hour. If a row is over, measure old and new in turns (`git archive` puts an old version in another folder) before you change anything.
 
 **Drawing**
 
@@ -141,14 +141,41 @@ Kept short: what a later step needs and can't see at once in the code. How to ad
 - Step 5: the walls, floors, steps, frames and the altar are solid shapes with painted stone on them, not splats. Splats have no edge and only one depth each, so wide strokes faded out at corners, flickered against carvings and reached out of the door. The brush marks, joints, chips and moss are painted in the shader, and ink runs along the edges. Splats still paint what is loose: moss, roots, rubble, dust, and light. The plan's rule about modelled meshes is about drawing things by hand elsewhere: code makes all of these shapes.
 - Step 6: a beaten boar is replaced after 60 s instead of 150 s, once you are more than 18 m from its home and can't see it appear. On one of four test islands nearly half of the hunt was waiting for a boar. The odds for the part haven't changed.
 - Step 6: on a phone, the button on the right goes while the left hand's menu is open. On its side, the two lay over each other. Tapping elsewhere closes the menu, as before.
+- Step 6: the word after a missed parry stands a little higher, since the button for something near you can show in a fight too.
 - Step 6: the pause menu lists walking and looking too, since the hint for them shows only once.
 - Step 6: the game starts to paint the first land before its libraries have arrived.
 - Step 6: palms, trees, rocks and bushes got sharper strokes close up. Only the nearest ones show them, so they cost hardly any drawing.
 - Step 6: the made-up zone and bird that prove the guides stay in `tests/made/`, as examples to copy from. The game never loads them.
 - Step 6: a later zone is a soft-edged sector between beach and temple, laid over the first one. The beach runs all round. A zone may also reach the water, with `"inland": 0`.
 
+## The quality bar after step 6
+
+Measured on December 27, 2026, in a headless browser without a graphics card. Before means before step 6. Nothing here says how fast or how warm a real phone gets: that takes `?test=perf` on one.
+
+| Goal | Measured | Still open |
+| --- | --- | --- |
+| 1. Never crashes | 30 minutes of game time: 166 MB, 0.2% more than after minute 5. The island is painted again after losing the graphics card | Safari on a real phone |
+| 2. Smooth | See the budgets below, all kept | The real frame rate |
+| 3. Fair and quick to respond | Every press answered within 32 ms. The same touches give the same result at 30, 60 and 120 pictures a second (`tests/fight.test.mjs`) | How the timing feels |
+| 4. Never stuck | Five islands played through twice in a row, with random reloads all the way, all finished in 8 to 24 minutes. The two earlier rounds each stopped once because of a mistake in the tester, not in the game. Four testers alive for 20 minutes each with 42 reloads and 0 deaths | |
+| 5. Clear | Three whole games at three sizes, everything measured: smallest text 14 px, smallest button 46 px, nothing cut off, covered or under the notch, and that is a check now. Before: 12.5 px, and the hand's menu lay over other buttons on a phone on its side | Someone who has never seen the game |
+| 6. Quick to start | Walking after 6.0 to 6.5 s, before 9.7 to 10.0, on a slowed line and processor. 4.4 MB | |
+| 7. Polished | Standing still changes 0.00% of the picture, a 2 cm step 0.17%. At most 7 holes in 1,500,000 pixels of a boar. Movements looked at as films, on three screens | Plants fade over to finer strokes as you walk up to them. All animals share one voice |
+| 8. Comfortable for everyone | A whole game each with sound off, relaxed timing and reduced motion. In grey, the ring and the jagged burst stay easy to tell apart | |
+
+| Budget | Limit | Now |
+| --- | --- | --- |
+| Main thread without drawing, processor slowed 4x | 8 ms on average | 2.3 to 3.2 ms while walking, before 2.7 to 3.5 |
+| Splats drawn, starting level | 300,000 | 262,000 |
+| Splats drawn, at most on a phone | 500,000 | 297,000 upright, 429,000 on its side |
+| Animals fully animated | 6 | Six cost 1.1 ms together |
+| Memory | 300 MB as the goal | 193 to 206 MB on a phone |
+| Memory growth, minute 5 to 30 | 5% | 0.2% |
+| First download | 10 MB | 4.4 MB |
+
 ## Problems left open
 
+- Two rows of `perf` sit right at our own limit of 8 ms: turning, and the first second with six boars near you, both with drawing calls. In a good hour they take 7.3 and 7.4 ms, in a slow one up to 9.5 and 11.6. Measured in turns, step 5 took as long (8.3 to 11.6 and 8.0 to 12.4). Nearly half of it is Spark reading distances back from the graphics card, which goes through another process here. The plan's budget is without drawing, and there it is 3.2 ms at most.
 - Step 6 was only checked in a headless browser. Speed, warmth and Safari's memory on a real phone still have to be measured, with `?test=perf`.
 
 ### Running without me
