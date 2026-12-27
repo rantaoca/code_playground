@@ -16,8 +16,8 @@ export default {
     const { files, state } = core, { layers } = core.tuning;
     const zones = files['data/zones.json'].map((name) => files[`data/zones/${name}.json`]);
     const seed = typeof state.seed === 'number' ? state.seed : hashText(String(state.seed));
-    const scene = makeScene(seed, core.tuning.island, zones), sources = makeSources(scene, layers);
-    const { island } = scene;
+    const quest = files['data/quest.json'], scene = makeScene(seed, core.tuning.island, zones, quest), sources = makeSources(scene, layers, quest);
+    const { island, inside } = scene, porch = inside.world(0, island.temple.porch.out);
     core.shared.scene = scene;
     const painter = core.shared.painter;
 
@@ -34,7 +34,7 @@ export default {
         else job?.done(data.result);
       };
       worker.onerror = (event) => core.onError(new Error(event.message), 'world worker');
-      worker.postMessage({ type: 'island', seed, spec: core.tuning.island, zones, layers });
+      worker.postMessage({ type: 'island', seed, spec: core.tuning.island, zones, layers, quest });
       return entry;
     });
     const waiting = new Map();
@@ -57,6 +57,8 @@ export default {
 
     const loaded = new Map(); // key -> { group, far limit }
     let wanted = [], checked = { x: 1e9, z: 1e9, detail: 0 }, stopped = false;
+    // The inside of the temple is loaded as a whole when you come near its door.
+    const all = new Set(inside.spaces.map((space) => space.name)), roomsAt = (x, z, room, far) => (room || Math.hypot(x - porch.x, z - porch.z) < far ? all : null);
 
     const addPatch = (result) => {
       if (!result.count) return null;
@@ -65,12 +67,12 @@ export default {
       return patch;
     };
 
-    const layerKeys = (x, z, detail) => {
+    const layerKeys = (x, z, detail, rooms) => {
       const list = [];
       for (const source of Object.values(sources)) source.tiers.forEach((tier, t) => {
         const radius = tier.reach >= 1e4 ? island.half + layers.mist : tier.reach * detail + 5;
-        for (const key of tier.keys(x, z, radius)) {
-          const far = Math.hypot(key.x - x, key.z - z);
+        for (const key of tier.keys(x, z, radius, rooms)) {
+          const far = source.inner ? 20 : Math.hypot(key.x - x, key.z - z);
           // Coarse layers first, near before far.
           list.push({ id: `${source.name}/${t}/${key.key}`, source: source.name, tier: t, key, spec: tier, order: far / Math.min(tier.reach, 600) + t * 0.35 });
         }
@@ -108,26 +110,26 @@ export default {
       } else {
         const patch = addPatch(result);
         if (!patch) { if (result.count) loaded.delete(item.id); return; } // asked for again once you have moved on
-        const { spec } = item, group = entry.group = painter.addGroup({ x: result.at.x, z: result.at.z, radius: patch.radius, reach: spec.reach, margin: spec.reach >= 1e4 && !item.source.startsWith('t') ? 0.5 : 0 });
+        const { spec } = item, group = entry.group = painter.addGroup({ x: result.at.x, z: result.at.z, radius: patch.radius, reach: spec.reach, room: item.key.space ?? null, margin: spec.reach >= 1e4 && !item.source.startsWith('t') ? 0.5 : 0 });
         group.patches.push(patch);
         painter.addCopy(group, patch, {
-          ...result.at, reach: spec.reach, inner: spec.inner ?? 0, bias: spec.bias ?? 0, tint: result.at.motion ?? [1, 1, 1],
-          kind: spec.foam ? 'foam' : spec.sea ? 'water' : 'still',
+          ...result.at, reach: spec.reach, inner: result.at.inner ?? spec.inner ?? 0, bias: spec.bias ?? 0, tint: result.at.motion ?? [1, 1, 1],
+          kind: item.key.space ? 'inner' : spec.foam ? 'foam' : spec.sea ? 'water' : 'still',
         });
       }
       entry.ready = true;
     };
 
-    const plan = (x, z, detail) => {
-      const list = layerKeys(x, z, detail), ids = new Set(list.map((item) => item.id));
+    const plan = (x, z, detail, room) => {
+      const list = layerKeys(x, z, detail, roomsAt(x, z, room, 34)), ids = new Set(list.map((item) => item.id));
       // Keep a margin before dropping land, so walking back and forth over a border loads nothing.
-      const keep = new Set(layerKeys(x, z, detail * 1.25).map((item) => item.id));
+      const keep = new Set(layerKeys(x, z, detail * 1.25, roomsAt(x, z, room, 46)).map((item) => item.id));
       for (const [id, entry] of loaded) if (!ids.has(id) && !keep.has(id)) { if (entry.group) painter.removeGroup(entry.group); loaded.delete(id); }
       wanted = list.filter((item) => !loaded.has(item.id)).sort((a, b) => b.order - a.order);
     };
 
     // The part of the data files this module was built from.
-    const recipe = () => JSON.stringify([core.tuning.island, core.tuning.layers, files['data/zones.json'].map((name) => files[`data/zones/${name}.json`])]), built = recipe();
+    const recipe = () => JSON.stringify([core.tuning.island, core.tuning.layers, files['data/zones.json'].map((name) => files[`data/zones/${name}.json`]), files['data/quest.json']]), built = recipe();
 
     return {
       scene, workers: count,
@@ -155,7 +157,7 @@ export default {
         const at = state.player ?? island.start, detail = Math.max(core.shared.detail ?? 1, 0.8);
         if (Math.hypot(at.x - checked.x, at.z - checked.z) > 2.5 || Math.abs(detail - checked.detail) > 0.06) {
           checked = { x: at.x, z: at.z, detail };
-          plan(at.x, at.z, detail);
+          plan(at.x, at.z, detail, state.player?.room);
         }
         const templatesReady = !kinds.length && templates.size && [...waiting.values()].every((job) => job.item);
         for (let tries = 0; wanted.length && tries < 4; tries++) {

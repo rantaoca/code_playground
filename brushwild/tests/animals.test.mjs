@@ -11,7 +11,7 @@ import { hashText, rng } from '../src/lib/random.js';
 import { makeScene } from '../src/world/scene.js';
 
 const read = (path) => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'));
-const tuning = read('tuning.json'), zones = read('data/zones.json').map((name) => read(`data/zones/${name}.json`));
+const tuning = read('tuning.json'), quest = read('data/quest.json'), zones = read('data/zones.json').map((name) => read(`data/zones/${name}.json`));
 // Every kind of animal has to pass, so new ones are checked too.
 const kinds = readdirSync(new URL('../data/animals/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => read(`data/animals/${f}`));
 const made = new Map(), animal = (kind, seed) => { const key = kind.name + seed; if (!made.has(key)) made.set(key, buildAnimal(kind, seed)); return made.get(key); };
@@ -153,7 +153,7 @@ for (const kind of kinds) {
 test('boars live on dry open land, wander, notice you and move away when you come close', () => {
   const kind = kinds.find((k) => k.name === 'Boar');
   for (let n = 0; n < 6; n++) {
-    const scene = makeScene(hashText(`island ${n}`), tuning.island, zones), { island } = scene, mover = makeMover(scene), random = rng(n);
+    const scene = makeScene(hashText(`island ${n}`), tuning.island, zones, quest), { island } = scene, mover = makeMover(scene), random = rng(n);
     for (const { ahead, across, roam } of zones[0].animals) {
       const spot = island.place(ahead, across * island.side), home = mover.spot(spot.x, spot.z), at = { ...home, yaw: 0, speed: 0, turn: 0 }, played = new Set(), dt = 1 / 120;
       assert.ok(Math.hypot(home.x - spot.x, home.z - spot.z) < 12, 'there is room where it lives');

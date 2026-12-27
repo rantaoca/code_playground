@@ -4,7 +4,7 @@
 //   core.on('did', ({ what, ... }) => ...)   each small moment of it, for sounds and splashes
 //   core.on('changed')                       something lasting changed: a good moment to save
 import { span, turnTo } from '../lib/math.js';
-import { lieAt, restingPlace } from './ground.js';
+import { lieAt, lieIn, restingPlace } from './ground.js';
 import { about, cut, eat, hold, letGo, ripe, thirst, WATER } from './rules.js';
 
 const BUSY = new Set(['eat', 'cut', 'drink']); // both hands are needed, so your guard is down
@@ -14,12 +14,15 @@ export default {
   order: 21,
   after: ['player'],
   start(core) {
-    const { state, shared, files } = core, { scene } = shared, { island } = scene, p = state.player, { things, hands } = state;
+    const { state, shared, files } = core, { scene } = shared, { island, inside } = scene, p = state.player, { things, hands } = state;
     const book = () => ({ foods: files['data/foods.json'], things: files['data/things.json'] }), rules = () => core.tuning.survive;
     p.water ??= WATER;
     things.lying ??= []; things.picked ??= {}; things.next ??= 1; state.known ??= {};
     // After a reload: the land may have changed a little since, so everything lies on it again. Old picks are forgotten.
-    for (const one of things.lying) if (one.y === undefined) Object.assign(one, lieAt(island, one.x, one.z));
+    for (const one of things.lying) if (one.y === undefined) {
+      if (one.room && !inside.has(one.room)) delete one.room;
+      Object.assign(one, one.room ? lieIn(inside, one.room, one.x, one.z) : lieAt(island, one.x, one.z));
+    }
     for (const id in things.picked) if (state.clock - things.picked[id] > rules().grows.after) delete things.picked[id];
     const plants = scene.foodPlants(book().foods);
     let near = null, look = 0;
@@ -61,7 +64,7 @@ export default {
         if (Math.abs(plant.x - p.x) > 4 || Math.abs(plant.z - p.z) > 4) continue;
         plant.fruits.forEach((fruit, i) => { const id = `${plant.id}/${i}`; if (grown(id) >= 1) offer('fruit', fruit.x, fruit.z, hand.reach, { thing: { kind: 'food', of: plant.of }, id, y: fruit.y }); });
       }
-      if (!best && p.water < drink.enough && island.inland(p.x, p.z) > 6 && (island.pondEdge(p.x - sin * 1.1, p.z - cos * 1.1) < 0.7 || island.pondEdge(p.x, p.z) < 0.4)) best = { what: 'water', x: p.x - sin, z: p.z - cos };
+      if (!best && p.water < drink.enough && !p.room && island.inland(p.x, p.z) > 6 && (island.pondEdge(p.x - sin * 1.1, p.z - cos * 1.1) < 0.7 || island.pondEdge(p.x, p.z) < 0.4)) best = { what: 'water', x: p.x - sin, z: p.z - cos };
       return best;
     };
 

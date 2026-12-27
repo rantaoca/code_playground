@@ -12,6 +12,8 @@
 // Anything else it returns is its public side, reached with core.get(name).
 // Lasting facts belong in core.state, so a replaced module carries on where the old one was.
 
+import { newQuest } from './quest/rules.js';
+
 export const STEP = 1 / 120;
 const PAST = 128;
 
@@ -24,7 +26,8 @@ export function newState(seed) {
     hands: { right: null, left: null },
     things: {}, // things lying in the world, by name
     settings: { view: 1, bob: true, relaxed: false, sound: true, practised: false },
-    tally: { beaten: 0, spared: 0, fled: 0, woken: 0 }, // kept quietly
+    quest: newQuest(), // letters, offerings, walls and parts: see src/quest/rules.js
+    tally: { beaten: 0, spared: 0, fled: 0, woken: 0, drunk: 0, dropped: 0 }, // kept quietly
   };
 }
 

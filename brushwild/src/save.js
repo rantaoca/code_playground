@@ -5,6 +5,7 @@
 //   To save something new: add it to pack() and to unpack(). Old saves then simply don't have it. Raise VERSION only if
 //   the meaning of something changes, and turn older saves into the new form at the top of unpack().
 import { clamp } from './lib/math.js';
+import { newQuest, questBook, settle } from './quest/rules.js';
 
 export const VERSION = 1, EVERY = 10, KEPT = 3; // islands to remember
 
@@ -14,21 +15,34 @@ const number = (x, low, high, otherwise) => (isNumber(x) ? clamp(x, low, high) :
 const FAR = 2000, place = (one) => isObject(one) && isNumber(one.x) && isNumber(one.z) && Math.abs(one.x) < FAR && Math.abs(one.z) < FAR;
 
 const ANIMAL = ['id', 'kind', 'seed', 'x', 'z', 'yaw', 'home', 'born', 'roam', 'health', 'balance', 'temper', 'spared', 'lies', 'gave', 'fled', 'flee', 'trail', 'baited', 'snubs'];
-const LYING = ['id', 'kind', 'of', 'yaw', 'x', 'z', 'mine', 'left', 'out'];
+const LYING = ['id', 'kind', 'of', 'yaw', 'x', 'z', 'room', 'mine', 'left', 'out'];
 const some = (one, names) => Object.fromEntries(names.filter((name) => one[name] !== undefined).map((name) => [name, isNumber(one[name]) ? round(one[name]) : one[name]]));
 
+const text = (x) => typeof x === 'string' && x.length < 40, roomOf = (one) => (text(one.room) ? { room: one.room } : {}); // the temple says whether there is such a room
 const seedOf = (data) => (typeof data.seed === 'string' || typeof data.seed === 'number' ? String(data.seed) : null);
 
 export function pack(state) {
   const { player: p, things, hands, tally, known, animals } = state;
   return {
     v: VERSION, seed: state.seed, clock: round(state.clock),
-    player: { x: round(p.x), z: round(p.z), yaw: round(p.yaw), pitch: round(p.pitch), health: round(p.health), water: round(p.water) },
+    player: { x: round(p.x), z: round(p.z), ...(p.room ? { room: p.room } : {}), yaw: round(p.yaw), pitch: round(p.pitch), health: round(p.health), water: round(p.water) },
     hands: { right: hands.right, left: hands.left && { kind: hands.left.kind, of: hands.left.of } },
     things: { knife: Boolean(things.knife?.taken), lying: (things.lying ?? []).map((one) => some(one, LYING)), picked: { ...things.picked } },
     animals: Object.fromEntries(Object.entries(animals ?? {}).map(([id, me]) => [id, some(me, ANIMAL)])),
-    tally: { ...tally }, known: { ...known },
+    tally: { ...tally }, known: { ...known }, quest: structuredClone(state.quest),
   };
+}
+
+// The quest from a save. Saves from before there was one start it anew. What doesn't fit the data files goes in settle().
+function questOf(was) {
+  const quest = newQuest(), wants = isObject(was) ? was : {}, list = (name, good) => (Array.isArray(wants[name]) ? [...new Set(wants[name].filter(good))].slice(0, 20) : []);
+  const whole = (x) => Number.isInteger(x) && x > 0 && x < 20;
+  for (const name of /** @type {const} */ (['letters', 'seen', 'read'])) quest[name] = list(name, whole);
+  for (const name of /** @type {const} */ (['left', 'niche', 'sockets'])) quest[name] = list(name, text);
+  for (const name of /** @type {const} */ (['misses', 'wrong'])) for (const [key, n] of Object.entries(isObject(wants[name]) ? wants[name] : {}).slice(0, 20)) if (text(key) && Number.isInteger(n) && n > 0) quest[name][key] = Math.min(n, 1000);
+  if (Array.isArray(wants.given)) quest.given = wants.given.slice(0, 20).map((n) => (Number.isInteger(n) ? clamp(n, 0, 1000) : 0));
+  quest.laid = wants.laid === true; quest.ended = wants.ended === true;
+  return quest;
 }
 
 // Fills a new state with what was saved. files are the game's data files. False if this is no save for this island: then
@@ -44,7 +58,7 @@ export function unpack(data, state, files) {
   const { wake } = files['tuning.json'].survive, health = number(p.health, 0, 100, 100), water = number(p.water, 0, 100, 100);
   // Saved in the moment you fell: you wake on the beach, as you would have. The player module knows where that is.
   // Without a good place you start on the beach too, but as well as you were.
-  state.player = health > 0 ? { ...(place(p) ? { x: p.x, z: p.z, yaw: number(p.yaw, -1e4, 1e4, 0), pitch: number(p.pitch, -1.35, 1.35, 0) } : {}), health, water } : { health: wake.health, water: Math.max(water, wake.water) };
+  state.player = health > 0 ? { ...(place(p) ? { x: p.x, z: p.z, ...roomOf(p), yaw: number(p.yaw, -1e4, 1e4, 0), pitch: number(p.pitch, -1.35, 1.35, 0) } : {}), health, water } : { health: wake.health, water: Math.max(water, wake.water) };
   const armed = isObject(was) && (was.knife === true || (isObject(hands) && hands.right === 'knife'));
   if (armed) state.hands.right = 'knife';
   state.hands.left = isObject(hands) ? thing(hands.left) : null;
@@ -54,7 +68,7 @@ export function unpack(data, state, files) {
     const what = thing(one);
     if (!what || !place(one) || !isNumber(one.id) || ids.has(one.id)) continue;
     ids.add(one.id);
-    lying.push({ id: one.id, ...what, x: one.x, z: one.z, yaw: number(one.yaw, -1e4, 1e4, 0), ...(one.mine === true ? { mine: true } : {}), ...(one.out === true ? { out: true } : {}), ...(isNumber(one.left) ? { left: clamp(one.left, 0.05, 1) } : {}) });
+    lying.push({ id: one.id, ...what, x: one.x, z: one.z, ...roomOf(one), yaw: number(one.yaw, -1e4, 1e4, 0), ...(one.mine === true ? { mine: true } : {}), ...(one.out === true ? { out: true } : {}), ...(isNumber(one.left) ? { left: clamp(one.left, 0.05, 1) } : {}) });
   }
   const picked = Object.fromEntries(Object.entries(isObject(was) && isObject(was.picked) ? was.picked : {}).filter(([, when]) => isNumber(when) && when <= state.clock));
   state.things = { lying, picked, next: Math.max(0, ...ids) + 1 };
@@ -75,6 +89,8 @@ export function unpack(data, state, files) {
   }
   if (isObject(tally)) for (const name in state.tally) state.tally[name] = number(tally[name], 0, 1e6, 0);
   if (health <= 0) state.tally.woken++;
+  state.quest = questOf(data.quest);
+  settle(state, questBook(files));
   state.known = Object.fromEntries(Object.keys(foods).filter((name) => isObject(known) && known[name] === true).map((name) => [name, true]));
   return true;
 }

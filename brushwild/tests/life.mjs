@@ -12,11 +12,11 @@ import things from '../src/survive/things.js';
 import { makeScene } from '../src/world/scene.js';
 
 export const text = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'), read = (path) => JSON.parse(text(path));
-const JSONS = ['tuning.json', 'data/zones.json', 'data/zones/shore.json', 'data/foods.json', 'data/things.json', 'data/animals/boar.json'], SKIN = ['src/look/shaders/skin.vert.glsl', 'src/look/shaders/skin.frag.glsl'];
-const files = { ...Object.fromEntries(JSONS.map((path) => [path, read(path)])), ...Object.fromEntries(SKIN.map((path) => [path, text(path)])) };
+const JSONS = ['tuning.json', 'data/zones.json', 'data/zones/shore.json', 'data/foods.json', 'data/things.json', 'data/quest.json', 'data/animals/boar.json'], SKIN = ['src/look/shaders/skin.vert.glsl', 'src/look/shaders/skin.frag.glsl'];
+export const files = { ...Object.fromEntries(JSONS.map((path) => [path, read(path)])), ...Object.fromEntries(SKIN.map((path) => [path, text(path)])) };
 export const scenes = new Map();
 const made = new Map();
-export const island = (seed) => { if (!scenes.has(seed)) scenes.set(seed, makeScene(hashText(String(seed)), files['tuning.json'].island, [files['data/zones/shore.json']])); return scenes.get(seed); };
+export const island = (seed) => { if (!scenes.has(seed)) scenes.set(seed, makeScene(hashText(String(seed)), files['tuning.json'].island, [files['data/zones/shore.json']], files['data/quest.json'])); return scenes.get(seed); };
 
 export function life(seed = 'life', state = newState(seed), more = {}, { herd = false, start = true } = {}) {
   const core = new Core({ files: { ...files, ...more }, state, onError: (e) => { throw e; } }), { shared } = core, said = [], did = [], told = [], input = { x: 0, z: 0, take: () => null };

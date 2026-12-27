@@ -7,7 +7,7 @@ let studio;
 
 onmessage = ({ data }) => {
   try {
-    if (data.type === 'island') { studio = makeStudio(data.seed, data.spec, data.zones, data.layers); return; }
+    if (data.type === 'island') { studio = makeStudio(data.seed, data.spec, data.zones, data.layers, data.quest); return; }
     if (data.type === 'sound') { const result = data.names.map((name) => INSTRUMENTS[name]()); postMessage({ id: data.id, result }, { transfer: result.map((samples) => samples.buffer) }); return; }
     if (data.type === 'animal') {
       const animal = buildAnimal(data.kind, data.seed);

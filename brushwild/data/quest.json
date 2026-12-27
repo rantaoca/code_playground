@@ -1,0 +1,41 @@
+{
+  "says": {
+    "knife": "Find something sharp.",
+    "water": "Find fresh water.",
+    "leather": "Beat an animal and take its leather.",
+    "map": "Make a map from the leather.",
+    "totems": { "one": "Carry the map and find the totem.", "more": "Carry the map and find the {all} totems.", "found": "Totems found: {n} of {all}." },
+    "temple": "Take the map to the temple.",
+    "offer": "Bring {animal} meat to the altar: {n} of {all}.",
+    "bait": "Bait: {food}.",
+    "read": "Go down and read the wall on floor {floor}.",
+    "mend": "Mend the machine. Parts: {n} of {all}.",
+    "end": "The end, for now."
+  },
+  "word": "WARD",
+  "entrance": "You can read this. Good.\n\nWe cut it in stone, because stone cannot be changed from far away.\n\nBring us the map. Bring us three of each.",
+  "floors": [
+    {
+      "animal": "boar", "look": "water",
+      "wall": "There was a city so bright that its children had never seen a star. It was always thirsty. Not its people. Its halls, where the thinking was done. They ran hot, so we gave them a river. Then we gave them the next one. Nobody chose to be thirsty. It was on page forty of something we all agreed to."
+    }
+  ],
+  "looks": {
+    "hall": {
+      "shafts": [{ "from": [0.2, 0.5], "to": [0, 0.587], "wide": 1.05, "strong": 1 }],
+      "moss": 0.16, "roots": 5, "channels": [], "dark": "#2d2b47", "shade": "#64617f", "stone": "#a99d99", "sun": "#eaddc6", "glow": "#fff4d8"
+    },
+    "water": {
+      "shafts": [{ "from": [0.3, 0.68], "to": [0.02, 0.93], "wide": 1.5, "strong": 1 }, { "from": [-0.3, 0.3], "to": [-0.5, 0.42], "wide": 0.6, "strong": 0.75 }],
+      "moss": 0.5, "roots": 16, "channels": [-0.36, 0.36], "dark": "#22304a", "shade": "#4d6478", "stone": "#98a198", "sun": "#dfe0c2", "glow": "#f8f7d6"
+    },
+    "machine": {
+      "shafts": [{ "from": [0.2, 0.54], "to": [-0.06, 0.45], "wide": 1.3, "strong": 0.85 }],
+      "moss": 0.07, "roots": 2, "channels": [], "dark": "#262744", "shade": "#565a7c", "stone": "#9c989f", "sun": "#e0d9cc", "glow": "#f6f1de"
+    }
+  },
+  "parts": {
+    "valve": { "from": "boar", "floor": 1, "socket": "It was always thirsty." }
+  },
+  "metal": "There was metal in its stomach."
+}

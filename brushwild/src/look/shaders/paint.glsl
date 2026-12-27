@@ -10,6 +10,9 @@ uniform vec4 shades[8];              // animals: where they stand, and the way t
 uniform int shadeCount;
 uniform vec4 lane;                   // a fight: where the animal stands, how much room it needs, and 0 to 1 how much this applies
 
+uniform vec3 frame[4];               // the doorway of the temple as you see it: four planes through your eyes
+uniform int through;                 // 0: no doorway in sight, 1: you look in from outside, 2: you look out from inside
+
 // Splats are drawn from far to near. This moves one splat back in that order: washes go under the strokes on top of them.
 float sortBias = 0.0;
 vec4 biasedDepth(float metric) { return floatToVec4(metric + sortBias); }
@@ -85,6 +88,12 @@ void paint(int index, out Gsplat splat) {
     } else thin = 1.0 - open * 0.8 * smoothstep(0.45, 0.8, tall);
   }
 
+  // Through the doorway you see only what lies within its frame, so nothing shows through the walls beside it.
+  if (through > 0 && (kind == 5) == (through == 1)) {
+    float wide = max(splat.scales.x, max(splat.scales.y, splat.scales.z)) * (kind == 5 ? 0.6 : 2.5) + 0.05;
+    for (int i = 0; i < 4; i++) if (dot(world - eye, frame[i]) < -wide) return;
+  }
+
   float far = distance(world, eye), reach = turn.z * detail, inner = turn.w * detail;
   if (kind == 1 && reach < 200.0) reach *= farPlants;
   // Strokes join one by one as you come closer: first in the list, first to appear.
@@ -107,7 +116,7 @@ void paint(int index, out Gsplat splat) {
   alpha *= grown;
   if (alpha < 0.012) return;
 
-  float mist = 1.0 - exp(-far * far / (mistReach * mistReach));
+  float mist = kind == 5 ? 0.0 : 1.0 - exp(-far * far / (mistReach * mistReach));
   vec3 colour = clamp(splat.rgba.rgb * tint.rgb, 0.0, 1.0);
   colour *= mix(vec3(1.0), vec3(0.56, 0.58, 0.76), shade);
   splat.rgba = vec4(mix(colour, mistColour, mist), alpha);

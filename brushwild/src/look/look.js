@@ -145,7 +145,7 @@ export default {
         if (spark.activeSplats !== count.splats) { count.splats = spark.activeSplats; count.detail = count.asked || shared.detail || 1; count.crowd = count.askedCrowd; count.asked = 0; }
         const crowd = painter.crowd(camera, shared.detail || 1), level = Math.abs(camera.matrixWorld.elements[9]) < 0.3;
         if (spark.sorting && !count.asked) { count.asked = shared.detail; count.askedCrowd = crowd; }
-        shared.detail = quality.fit(count.splats * count.crowd, quality.held ? 10 : dt, count.detail, level);
+        shared.detail = quality.fit(count.splats * count.crowd, quality.held ? 10 : dt, count.detail, level && !painter.view.inside);
         painter.upload(device.phone ? 24 : 64);
         const { turning = 0 } = shared;
         const chose = painter.choose(camera, shared.detail, turning);

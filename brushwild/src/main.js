@@ -40,7 +40,7 @@ async function load(path) {
 }
 
 async function begin() {
-  const files = Object.fromEntries(await Promise.all(['tuning.json', 'data/zones.json', 'data/foods.json', 'data/things.json', ...SHADERS].map(async (path) => [path, await load(path)])));
+  const files = Object.fromEntries(await Promise.all(['tuning.json', 'data/zones.json', 'data/foods.json', 'data/things.json', 'data/quest.json', ...SHADERS].map(async (path) => [path, await load(path)])));
   await Promise.all(files['data/zones.json'].map(async (name) => {
     const zone = files[`data/zones/${name}.json`] = await load(`data/zones/${name}.json`);
     await Promise.all((zone.animals ?? []).map(async ({ kind }) => { files[`data/animals/${kind}.json`] ??= await load(`data/animals/${kind}.json`); }));

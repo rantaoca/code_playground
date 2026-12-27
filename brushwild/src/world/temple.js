@@ -24,6 +24,7 @@ export function templeSource(scene, tiers) {
       }
     });
     list.push({ kind: 'porch', f: 0, x: t.front.x * t.porch.out, z: t.front.z * t.porch.out, y: t.base });
+    if (tier.reach > 30) list.push({ kind: 'dark', f: 0, x: t.front.x * t.porch.out, z: t.front.z * t.porch.out, y: t.base });
     list.push({ kind: 'shrine', f: 0, x: 0, z: 0, y: t.roof });
     return list.map((piece, i) => ({ ...piece, i, j: 0, key: String(i) }));
   });
@@ -157,12 +158,21 @@ export function templeSource(scene, tiers) {
         return { x: ox, y: oy, z: oz, faces: n }; // out of sight from behind the temple
       }
 
-      if (piece.kind === 'porch') {
+      if (piece.kind === 'porch' || piece.kind === 'dark') {
         const { half, out, tall, doorHalf, doorTall } = t.porch, y0 = t.base;
         const place = (u, y, v) => [t.along.x * u + t.front.x * v - ox, y - oy, t.along.z * u + t.front.z * v - oz];
         // The doorway leans in a little towards the top, under one heavy flat stone.
         const opening = (y) => (y > doorTall ? 0 : doorHalf * mix(1, 0.76, y / doorTall));
         const rows = Math.round(tall / Math.min(H, 0.8)), high = tall / rows;
+        if (piece.kind === 'dark') { // the dark inside, deepest in the middle. It gives way to the real hall as you come closer
+          for (let y = high * 0.5; y < doorTall; y += high) {
+            const w = opening(y);
+            if (w < 0.45) continue;
+            brush.colour(mixColour([0.17, 0.18, 0.28], [0.3, 0.32, 0.42], 1 - y / doorTall)).shift(random.bell() * 0.015);
+            brush.block(...place(0, y0 + y, out - 0.35), t.along.x, 0, t.along.z, t.front.x, 0, t.front.z, w * 2.16, high * 1.1, 1.9);
+          }
+          return { x: ox, y: oy, z: oz, inner: 30 };
+        }
         for (let row = 0; row < rows; row++) for (const edge of [-1, 1]) {
           const y = high * (row + 0.5), door = opening(y), jamb = door && !detail ? 0.45 : 0, gap = door + jamb, count = Math.max(1, Math.round((half - gap) / Math.min(L, 1.7))), long = (half - gap) / count;
           // Narrow stones beside the doorway have short soft ends, so they never reach into the dark.
@@ -184,13 +194,6 @@ export function templeSource(scene, tiers) {
           brush.block(...place(edge * half, y0 + y, v), t.front.x, 0, t.front.z, t.along.x * edge, 0, t.along.z * edge, L * 0.85, H * 1.02, 1.6);
         }
         if (detail) return { x: ox, y: oy, z: oz };
-        // The dark inside, deepest in the middle.
-        for (let y = high * 0.5; y < doorTall; y += high) {
-          const w = opening(y);
-          if (w < 0.45) continue;
-          brush.colour(mixColour([0.17, 0.18, 0.28], [0.3, 0.32, 0.42], 1 - y / doorTall)).shift(random.bell() * 0.015);
-          brush.block(...place(0, y0 + y, out - 0.35), t.along.x, 0, t.along.z, t.front.x, 0, t.front.z, w * 2.16, high * 1.1, 1.9);
-        }
         // A heavy lintel and a cornice, which catch the light.
         for (let u = -half; u <= half; u += 1.3) {
           stone(brush, light, u, y0 + tall, 0, 0.36);

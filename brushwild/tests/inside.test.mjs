@@ -1,0 +1,115 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { rng } from '../src/lib/random.js';
+import { makeWalker, newPlayer } from '../src/player/walk.js';
+import { restingPlace } from '../src/survive/ground.js';
+import { BODY } from '../src/world/inside.js';
+import { makeScene } from '../src/world/scene.js';
+import { makeStudio } from '../src/world/studio.js';
+import { island, read } from './life.mjs';
+
+const tuning = read('tuning.json'), quest = read('data/quest.json'), zones = [read('data/zones/shore.json')];
+const four = { ...quest, floors: [1, 2, 3, 4].map(() => quest.floors[0]) }; // the whole temple, as later steps will have it
+const open = (inside, yes = true) => { for (const gate of inside.gates) gate.open = yes; };
+
+// Walks a player from place to place, each in the temple's own directions.
+function walker(scene) {
+  const { inside } = scene, walk = makeWalker(scene, () => tuning), p = newPlayer(scene.island), t = { most: 0 };
+  const put = (u, v, room = null) => { const { x, z } = inside.world(u, v); Object.assign(p, { x, z, room, y: room ? inside.floorAt(room, x, z) : scene.island.floor(x, z), vx: 0, vz: 0 }); };
+  const to = (u, v, most = 20) => {
+    for (let time = 0; time < most; time += 1 / 120) {
+      const goal = inside.world(u, v), d = Math.hypot(goal.x - p.x, goal.z - p.z), before = p.y;
+      if (d < 0.25) return true;
+      p.yaw = Math.atan2(p.x - goal.x, p.z - goal.z);
+      walk.step(p, 1 / 120, { x: 0, z: Math.min(1, d) }, null);
+      t.most = Math.max(t.most, Math.abs(p.y - before) * 120);
+    }
+    return false;
+  };
+  return { p, walk, put, to, t };
+}
+
+test('you walk from the land into the temple, down every stair and out again, without a jump', () => {
+  for (const [name, data] of /** @type {[string, any][]} */ ([['one floor', quest], ['four floors', four]])) for (const seed of [1, 2, 3]) {
+    const scene = makeScene(seed, tuning.island, zones, data), { inside } = scene, { p, put, to, t } = walker(scene);
+    open(inside); put(0, 42);
+    assert.ok(to(0, 36), `${name}: in through the door`); assert.equal(p.room, 'door');
+    assert.ok(to(2.4, 29) && p.room === 'hall'); assert.ok(to(1.8, 20) && to(0, 19) && p.room === 'hall', 'round the altar');
+    const { spaces } = inside, way = [];
+    for (const one of spaces.filter((s) => s.kind === 'stairs')) {
+      const down = one.y0 < one.y1, from = down ? one.v1 : one.v0, end = down ? one.v0 : one.v1, dir = down ? -1 : 1;
+      assert.ok(to(one.lane * 0.8, from - dir * 2.4) && to(one.lane, from - dir * 1.2), `${name}: to ${one.name}`);
+      assert.ok(to(one.lane, (from + end) / 2) && p.room === one.name, `${name}: on ${one.name}`);
+      assert.ok(to(one.lane, end + dir * 1.2) && p.room === inside.names[one.k + 1], `${name}: down ${one.name}, in ${p.room}`);
+      const room = inside.byName.get(p.room); assert.ok(Math.abs(p.y - room.y0) < 0.05);
+      way.push([one.lane, end + dir * 1.2], [one.lane, (from + end) / 2], [one.lane, from - dir * 1.2], [one.lane * 0.8, from - dir * 2.4]);
+      const wall = inside.spots.walls.find((w) => w.room === p.room);
+      if (wall) assert.ok(to(0, wall.v + wall.face * 3) && Math.abs(inside.local(p.x, p.z).v - wall.v) < 3.4, 'up to the writing');
+    }
+    assert.equal(p.room, 'machine'); assert.ok(t.most < 6, `up and down at most ${t.most.toFixed(1)} m/s`);
+    for (let i = way.length - 4; i >= 0; i -= 4) for (const [u, v] of way.slice(i, i + 4)) assert.ok(to(u, v), `${name}: back up`);
+    assert.equal(p.room, 'hall'); assert.ok(to(-2.2, 20) && to(-2, 29) && to(0, 34) && to(0, 41)); assert.equal(p.room, null);
+    assert.ok(Math.abs(p.y - scene.island.floor(p.x, p.z)) < 0.05);
+  }
+});
+
+test('closed slabs hold, and nobody ever ends up in a wall or gets stuck', () => {
+  const scene = island('inside'), { inside } = scene, random = rng(4), { p, walk, put, to } = walker(scene);
+  open(inside, false); put(0, 19, 'hall'); assert.equal(to(0, 12, 4), false); assert.equal(p.room, 'hall');
+  for (const all of [false, true]) {
+    open(inside, all);
+    for (let n = 0; n < 60; n++) {
+      const room = all ? random.pick(inside.names) : 'hall', one = inside.byName.get(room);
+      let u, v; do { u = random.range(one.u0, one.u1); v = random.range(one.v0, one.v1); } while (!inside.stand(u, v, one.y0));
+      put(u, v, room);
+      for (let k = 0; k < 6; k++) {
+        p.yaw = random() * 7; const { x, z } = p; let far = 0;
+        for (let i = 0; i < 200; i++) {
+          walk.step(p, 1 / 120, { x: random.bell() * 0.4, z: 1 }, random() < 0.01 ? { x: 1, z: 0 } : null);
+          if (p.room) { const at = inside.local(p.x, p.z); assert.ok(inside.stand(at.u, at.v, inside.floorAt(p.room, p.x, p.z), BODY - 0.01), `in a wall of ${p.room}`); }
+          far = Math.max(far, Math.hypot(p.x - x, p.z - z));
+        }
+        if (far < 0.2) { p.yaw += Math.PI; for (let i = 0; i < 120; i++) walk.step(p, 1 / 120, { x: 0, z: 1 }, null); assert.ok(Math.hypot(p.x - x, p.z - z) > 0.8, `stuck in ${p.room}`); }
+      }
+    }
+  }
+});
+
+test('what you drop inside lies on the floor of that room, where you can reach it', () => {
+  const scene = island('inside'), { inside } = scene, random = rng(8); open(inside);
+  for (let n = 0; n < 400; n++) {
+    const space = random.pick(inside.spaces); let u, v, y;
+    do { u = random.range(space.u0, space.u1); v = random.range(space.v0, space.v1); y = inside.floorIn(space, v); } while (inside.stand(u, v, y)?.name !== space.name || (space.name === 'door' && v > 38));
+    const { x, z } = inside.world(u, v), at = restingPlace(scene, { x, y, z, room: space.name }, random() * 7);
+    assert.ok(at.room && inside.has(at.room)); assert.ok(Math.hypot(at.x - x, at.z - z) < 0.9 && Math.abs(at.y - y) < 0.8, `${space.name}: ${at.y - y}`);
+    assert.ok(Math.abs(inside.floorAt(at.room, at.x, at.z) - at.y) < 1e-6);
+  }
+  open(inside, false);
+});
+
+test('the rooms are painted the same every time, within a budget, and only what you can see is asked for', () => {
+  const studio = makeStudio(5, tuning.island, zones, tuning.layers, quest), { chamber } = studio.sources, { inside } = studio.scene; let all = 0;
+  assert.equal(chamber.tiers[0].keys(0, 0, 1e4, null).length, 0, 'nothing for the beach');
+  for (const room of inside.spaces) {
+    let splats = 0;
+    chamber.tiers.forEach((tier, t) => { for (const key of tier.keys(0, 0, 1e4, new Set([room.name]))) { structuredClone(key); const { count, words, at } = studio.patch('chamber', t, key); splats += count; assert.ok(Number.isFinite(at.x + at.y + at.z)); assert.ok(words.every((w) => Number.isInteger(w))); } });
+    all += splats; assert.ok(splats < 130000, `${room.name}: ${splats}`);
+  }
+  console.log(`# splats for all rooms: ${all}`);
+  const key = chamber.tiers[0].keys(0, 0, 1e4, new Set(['hall']))[3], again = makeStudio(5, tuning.island, zones, tuning.layers, quest);
+  assert.deepEqual(studio.patch('chamber', 0, key).words, again.patch('chamber', 0, key).words);
+  assert.ok(!inside.sees('hall').has('floor 1')); open(inside); assert.ok(inside.sees('hall').has('floor 1') && !inside.sees('hall').has('machine')); open(inside, false);
+});
+
+test('every island has its totem on the shore, on dry even ground, away from cliffs and free of plants', () => {
+  for (let n = 0; n < 24; n++) {
+    const scene = makeScene(n * 77 + 1, tuning.island, zones, quest), { totems: [totem], island: land } = scene, d = land.inland(totem.x, totem.z), far = Math.hypot(totem.x - land.start.x, totem.z - land.start.z);
+    assert.ok(d > 8 && d < 14 && totem.y > 0.8, `${d} from the water, ${totem.y} high`); assert.equal(totem.letter, 'W'); assert.equal(totem.notch, 1);
+    assert.ok(far > 50 && far < 110, `${far} m from the start`); assert.ok(land.cliffAt(totem.x, totem.z) < 0.1);
+    scene.near(totem.x, totem.z, 6, (plant) => { if (plant.rule.solid) assert.ok(Math.hypot(plant.x - totem.x, plant.z - totem.z) > 4, `${plant.kind} in the way`); });
+    // You can stand before it and touch it.
+    const walk = makeWalker(scene, () => tuning), p = newPlayer(land); p.x = totem.x + totem.face.x * 9; p.z = totem.z + totem.face.z * 9; p.y = land.floor(p.x, p.z); p.yaw = Math.atan2(p.x - totem.x, p.z - totem.z);
+    for (let i = 0; i < 600; i++) walk.step(p, 1 / 120, { x: 0, z: 1 }, null);
+    assert.ok(Math.hypot(p.x - totem.x, p.z - totem.z) < 1.3, `island ${n}: ${Math.hypot(p.x - totem.x, p.z - totem.z)} away`);
+  }
+});

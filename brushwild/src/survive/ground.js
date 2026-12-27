@@ -12,9 +12,20 @@ export function lieAt(island, x, z) {
   return { y: Math.max(floor, water), wet: water > floor + 0.02 };
 }
 
-// from is where the one who drops it stands: { x, y, z }. yaw is the way to put it first. others lie there already.
+// The same inside the temple, on the floor of one room.
+export const lieIn = (inside, room, x, z) => ({ y: inside.floorAt(room, x, z), wet: false, room });
+
+// from is where the one who drops it stands: { x, y, z, room }. yaw is the way to put it first. others lie there already.
 export function restingPlace(scene, from, yaw, others = []) {
-  const { island } = scene;
+  const { island, inside } = scene;
+  if (from.room) {
+    const free = (x, z, gap) => { const { u, v } = inside.local(x, z), space = inside.stand(u, v, inside.floorAt(from.room, from.x, from.z), 0.2); return space && space.name !== 'door' && !others.some((one) => one.room && Math.abs(one.y - from.y) < 2 && span(one.x - x, one.z - z) < gap) ? space.name : null; };
+    for (const gap of [GAP, 0]) for (const far of FAR) for (const way of WAYS) {
+      const x = from.x - Math.sin(yaw + way) * far, z = from.z - Math.cos(yaw + way) * far, room = free(x, z, gap);
+      if (room) return { x, z, ...lieIn(inside, room, x, z) };
+    }
+    return { x: from.x, z: from.z, ...lieIn(inside, from.room, from.x, from.z) };
+  }
   // Far out at sea it drifts back to where you can swim without the mist closing in.
   const out = -island.inland(from.x, from.z);
   if (out > SWIM) { const r = span(from.x, from.z), back = (r - out + SWIM) / r; return { x: from.x * back, z: from.z * back, ...lieAt(island, from.x * back, from.z * back) }; }

@@ -2,18 +2,20 @@
 // Workers use it to fill the world, and the tests use it to check that a seed always gives the same island.
 import { hash, hashText, rng } from '../lib/random.js';
 import { Brush } from './brush.js';
+import { chamberSource } from './chamber.js';
 import { foamSource, landSource, pondSource, seaSource } from './land.js';
 import { PLANTS } from './plants.js';
 import { makeScene } from './scene.js';
 import { templeSource } from './temple.js';
+import { totemSource } from './totem.js';
 
-export function makeSources(scene, layers) {
-  const list = [landSource(scene, layers.land), seaSource(scene, layers.sea, layers), foamSource(scene, layers.foam), pondSource(scene, layers.pond), templeSource(scene, layers.temple)];
+export function makeSources(scene, layers, quest) {
+  const list = [landSource(scene, layers.land), seaSource(scene, layers.sea, layers), foamSource(scene, layers.foam), pondSource(scene, layers.pond), templeSource(scene, layers.temple), totemSource(scene, layers.totem), ...(quest ? [chamberSource(scene, layers.chamber, quest)] : [])];
   return Object.fromEntries(list.map((source) => [source.name, source]));
 }
 
-export function makeStudio(seed, spec, zones, layers) {
-  const scene = makeScene(seed, spec, zones), sources = makeSources(scene, layers);
+export function makeStudio(seed, spec, zones, layers, quest) {
+  const scene = makeScene(seed, spec, zones, quest), sources = makeSources(scene, layers, quest);
   return {
     scene, sources,
     patch(name, tier, key) {

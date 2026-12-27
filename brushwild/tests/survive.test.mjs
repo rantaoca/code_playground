@@ -8,18 +8,18 @@ import { about } from '../src/survive/rules.js';
 import { makeScene } from '../src/world/scene.js';
 import { island, life, read, scenes } from './life.mjs';
 
-const tuning = read('tuning.json'), zones = [read('data/zones/shore.json')], foods = read('data/foods.json'), kinds = read('data/things.json');
+const tuning = read('tuning.json'), quest = read('data/quest.json'), zones = [read('data/zones/shore.json')], foods = read('data/foods.json'), kinds = read('data/things.json');
 const holds = (state) => state.hands.left && `${state.hands.left.kind}/${state.hands.left.of}`;
 
 test('coconuts grow on every island, near where you wake, and the same ones for the same seed', () => {
   const counts = [];
   for (let n = 0; n < 8; n++) {
-    const scene = makeScene(hashText(`food ${n}`), tuning.island, zones), plants = scene.foodPlants(foods), { start } = scene.island;
+    const scene = makeScene(hashText(`food ${n}`), tuning.island, zones, quest), plants = scene.foodPlants(foods), { start } = scene.island;
     counts.push(plants.length);
     assert.ok(plants.length >= 8 && plants.length < 90, `${plants.length} palms`);
     assert.ok(plants.some((one) => Math.hypot(one.x - start.x, one.z - start.z) < 20), 'one close to where you wake');
     assert.equal(new Set(plants.map((one) => one.id)).size, plants.length);
-    const again = makeScene(hashText(`food ${n}`), tuning.island, zones);
+    const again = makeScene(hashText(`food ${n}`), tuning.island, zones, quest);
     again.plantsIn(0, 0); // the order in which land is looked at doesn't matter
     assert.deepEqual(again.foodPlants(foods), plants);
     // Each one is a plant that is really drawn there, and its fruit hangs within reach.
@@ -143,7 +143,7 @@ test('thirst runs out in about 8 minutes of walking, then health drains slowly, 
 test('a dropped thing lies within reach on dry ground or on the water, wherever you drop it, and never moves', () => {
   let wet = 0, steep = 0, many = 0, furthest = 0;
   for (let n = 0; n < 5; n++) {
-    const scene = makeScene(hashText(`drop ${n}`), tuning.island, zones), { island } = scene, { temple, pond } = island, walker = makeWalker(scene, () => tuning), random = rng(n);
+    const scene = makeScene(hashText(`drop ${n}`), tuning.island, zones, quest), { island } = scene, { temple, pond } = island, walker = makeWalker(scene, () => tuning), random = rng(n);
     const spots = [];
     for (let i = 0; i < 260; i++) spots.push([random.range(-190, 190), random.range(-190, 190)]);
     for (let i = 0; i < 60; i++) { const w = i / 60 * Math.PI * 2; spots.push([Math.cos(w) * (temple.foot + 1 + i % 5), Math.sin(w) * (temple.foot + 1 + i % 5)], [pond.x + Math.cos(w) * (pond.radius - 2 + i % 6), pond.z + Math.sin(w) * (pond.radius - 2 + i % 6)]); }
@@ -177,7 +177,7 @@ test('when you die, what you held lies where you fell', () => {
 test('another food needs nothing but data', () => {
   const plum = { ...structuredClone(foods.coconut), name: 'plum', heals: 7, water: -10, says: 'Sour.', eat: { long: 1.2, moves: [['bite', 0.5]] } };
   const zone = structuredClone(zones[0]); zone.plants.find((rule) => rule.food).food = 'plum';
-  const scene = makeScene(5, tuning.island, [zone]);
+  const scene = makeScene(5, tuning.island, [zone], quest);
   scenes.set('plum', scene);
   const { state, p, press, toFood, said, did } = life('plum', newState('plum'), { 'data/foods.json': { plum } });
   p.health = 50; p.water = 60; toFood(); press('touch', 1); assert.equal(holds(state), 'food/plum');

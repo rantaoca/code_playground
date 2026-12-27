@@ -8,7 +8,7 @@ import { dyno, SplatGenerator } from '@sparkjsdev/spark';
 
 const PAGE = 1024, WIDTH = 2048, BLOCK = 64, COPY_FLOATS = 16;
 const AGAIN = Math.cos(4 * Math.PI / 180); // choose again after turning this far, about half of what is chosen beyond the edges
-const KIND = { still: 0, plant: 1, water: 2, foam: 3, solid: 4 };
+const KIND = { still: 0, plant: 1, water: 2, foam: 3, solid: 4, inner: 5 };
 
 export class Painter {
   constructor(renderer, { capacity, drawn, copies }) {
@@ -31,6 +31,9 @@ export class Painter {
     this.around = { x: 1e9, z: 0, detail: 0, groups: 0, wait: 0, most: 1, ways: new Float64Array(24).fill(1) };
     this.planes = new Float32Array(12);
     this.spares = new Float32Array(4);
+    // The temple has an inside. rooms: those you can see from here. open: whether the land shows too. cut: whether you look
+    // through the doorway, from outside or from inside: then only what lies within its frame is drawn.
+    this.view = { inside: false, rooms: new Set(), open: true, cut: false, frame: new Float32Array(12), key: '' };
     this.blockCount = 0;
     this.splatsHeld = 0;
     this.full = 0; // how often something didn't fit
@@ -53,6 +56,7 @@ export class Painter {
       eye: { value: new THREE.Vector3() }, mistColour: { value: new THREE.Color() }, detail: { value: 1 }, clock: { value: 0 },
       wind: { value: 1 }, mistReach: { value: 260 }, painted: { value: 0 }, farPlants: { value: 1 },
       shades: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, shadeCount: { value: 0 }, lane: { value: new THREE.Vector4() },
+      frame: { value: Array.from({ length: 4 }, () => new THREE.Vector3()) }, through: { value: 0 },
     };
     this.object = new SplatGenerator({ numSplats: 0 });
     this.object.frustumCulled = false;
@@ -86,8 +90,9 @@ export class Painter {
     patch.pages = [];
   }
 
-  addGroup({ x, z, radius, reach = 1e4, margin = 0 }) {
-    const group = { x, z, radius, reach, margin, copies: [], patches: [], y: 0, wide: 0 }; // wide: from (x, y, z) to the end of its furthest copy
+  // room: the name of the room inside the temple that it belongs to.
+  addGroup({ x, z, radius, reach = 1e4, margin = 0, room = null }) {
+    const group = { x, z, radius, reach, margin, room, copies: [], patches: [], y: 0, wide: 0 }; // wide: from (x, y, z) to the end of its furthest copy
     this.groups.add(group);
     return group;
   }
@@ -153,6 +158,18 @@ export class Painter {
     }
   }
 
+  // Says where you look from. frame: four planes through your eyes and the edges of the doorway, or null.
+  look(inside, rooms, open, frame) {
+    const { view, uniforms } = this, key = `${inside}/${open}/${Boolean(frame)}/${[...rooms].join()}`;
+    if (key !== view.key) { Object.assign(view, { key, inside, rooms: new Set(rooms), open }); this.changed = true; }
+    view.cut = Boolean(frame);
+    uniforms.through.value = frame ? (inside ? 2 : 1) : 0;
+    if (frame) { view.frame.set(frame); for (let i = 0; i < 4; i++) uniforms.frame.value[i].fromArray(frame, i * 3); }
+  }
+
+  // Can this group be seen at all from where you are?
+  shows(group) { return group.room ? this.view.rooms.has(group.room) : this.view.open; }
+
   // A wall is out of sight from anywhere behind the middle of the temple.
   hidden(id, x, z) {
     const f = this.copyFaces[id];
@@ -169,7 +186,7 @@ export class Painter {
       const half = Math.atan(camera.aspect / camera.projectionMatrix.elements[5]) * WAYS / (Math.PI * 2);
       let every = 0;
       for (const group of this.groups) {
-        if (Math.hypot(group.x - x, group.z - z) - group.radius > group.reach * detail) continue;
+        if (group.room || this.view.inside || Math.hypot(group.x - x, group.z - z) - group.radius > group.reach * detail) continue;
         for (const id of group.copies) {
           if (this.hidden(id, x, z)) continue;
           const o = id * COPY_FLOATS, cx = data[o] - x, cz = data[o + 2] - z, r = this.copyRadius[id], reach = data[o + 6] * detail;
@@ -210,9 +227,11 @@ export class Painter {
     // would come late. Most of it on the side you turn towards, and some on the others, in case you turn back.
     const REST = 0.13, more = Math.min(0.26, turning * 0.1), S = this.spares, side = Math.abs(way) < 0.01 ? 0 : way;
     S[0] = REST + (side > 0 ? 0.45 : 1) * more; S[1] = REST + (side < 0 ? 0.45 : 1) * more; S[2] = S[3] = REST + 0.45 * more;
-    const data = this.copyData, radii = this.copyRadius, chosen = this.blockData;
+    const data = this.copyData, radii = this.copyRadius, chosen = this.blockData, { view } = this, F = view.frame;
     let n = 0;
     for (const group of this.groups) {
+      if (!this.shows(group)) continue;
+      const cut = view.cut && Boolean(group.room) !== view.inside; // seen through the doorway
       const gx = group.x - x, gz = group.z - z, flat = Math.sqrt(gx * gx + gz * gz);
       if (flat - group.radius > group.reach * detail) continue;
       // A whole group beyond the edges of the view: none of its copies could pass the test below.
@@ -222,10 +241,11 @@ export class Painter {
       if (out) continue;
       for (const id of group.copies) {
         const patch = this.copyPatch[id];
-        if (patch.waiting > 0 || this.hidden(id, x, z)) continue;
+        if (patch.waiting > 0 || (!view.inside && this.hidden(id, x, z))) continue;
         const o = id * COPY_FLOATS, cx = data[o] - x, cy = data[o + 1] - y, cz = data[o + 2] - z, r = radii[id];
         const far = Math.sqrt(cx * cx + cy * cy + cz * cz), reach = data[o + 6] * detail;
         if (far - r > reach) continue;
+        if (cut) { const w = -r - 0.6 - far * 0.06; if (cx * F[0] + cy * F[1] + cz * F[2] < w || cx * F[3] + cy * F[4] + cz * F[5] < w || cx * F[6] + cy * F[7] + cz * F[8] < w || cx * F[9] + cy * F[10] + cz * F[11] < w) continue; }
         if (cx * P[0] + cy * P[1] + cz * P[2] < -r - far * (S[0] + group.margin) || cx * P[3] + cy * P[4] + cz * P[5] < -r - far * (S[1] + group.margin)
           || cx * P[6] + cy * P[7] + cz * P[8] < -r - far * (S[2] + group.margin) || cx * P[9] + cy * P[10] + cz * P[11] < -r - far * (S[3] + group.margin)) continue;
         // The strokes of this copy that could show at its nearest point. The shader does the exact fade.

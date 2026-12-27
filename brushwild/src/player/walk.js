@@ -7,14 +7,14 @@ const ANGLES = [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.4, -1.4];
 
 export function newPlayer(island) {
   const { x, z } = island.start;
-  return { x, z, y: island.floor(x, z), yaw: island.yaw, pitch: 0, vx: 0, vz: 0, vy: 0, dodge: null, depth: 0, speed: 0, stride: 0, veil: 0, ...newMoves() };
+  return { x, z, y: island.floor(x, z), room: null, yaw: island.yaw, pitch: 0, vx: 0, vz: 0, vy: 0, dodge: null, depth: 0, speed: 0, stride: 0, veil: 0, ...newMoves() };
 }
 
 // How high the water stands here, -100 where there is none.
 export const waterAt = (island, x, z) => (island.inland(x, z) < 6 ? 0 : island.pondEdge(x, z) < 1 ? island.pond.level : -100);
 
 export function makeWalker(scene, tuning) {
-  const { island } = scene;
+  const { island, inside } = scene;
 
   // Can the body stand at (x, z), coming from height y? (fx, fz) is the way it is heading.
   const open = (x, z, y, fx, fz) => {
@@ -31,6 +31,21 @@ export function makeWalker(scene, tuning) {
       if (d < r && d > 1e-4) { pushed.x = plant.x + dx / d * r; pushed.z = plant.z + dz / d * r; }
     });
     return pushed;
+  };
+
+  // The same inside the temple: its walls run along its own directions, and there are floors above each other.
+  const indoors = (p, dt, dx, dz, long) => {
+    const x0 = p.x, z0 = p.z, floor = () => inside.floorAt(p.room, p.x, p.z);
+    if (long > 1e-6) for (const angle of ANGLES) {
+      const c = Math.cos(angle), s = Math.sin(angle), x = p.x + (dx * c - dz * s) * c, z = p.z + (dx * s + dz * c) * c, { u, v } = inside.local(x, z), space = inside.stand(u, v, floor());
+      if (!space) continue;
+      p.x = x; p.z = z; p.room = space.name;
+      break;
+    }
+    p.speed = span(p.x - x0, p.z - z0) / dt; p.stride += p.speed * dt;
+    p.depth = 0; p.vy = 0; p.veil = Math.max(0, p.veil - dt / 2.2);
+    p.y += (floor() - p.y) * (1 - Math.exp(-16 * dt));
+    if (inside.leaves(p)) p.room = null;
   };
 
   return {
@@ -61,6 +76,8 @@ export function makeWalker(scene, tuning) {
       }
 
       const long = Math.hypot(dx, dz), x0 = p.x, z0 = p.z;
+      if (!p.room && inside?.enters(p)) p.room = 'door';
+      if (p.room) { indoors(p, dt, dx, dz, long); return used; }
       if (long > 1e-6) {
         const fx = dx / long, fz = dz / long;
         // If the way is blocked, slide along it: try turning a little to either side.

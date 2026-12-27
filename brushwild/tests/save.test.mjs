@@ -3,9 +3,8 @@ import assert from 'node:assert/strict';
 import { newState } from '../src/core.js';
 import { rng } from '../src/lib/random.js';
 import { KEPT, makeSaves, pack, unpack, VERSION } from '../src/save.js';
-import { island, life, read } from './life.mjs';
+import { files, island, life, read } from './life.mjs';
 
-const files = Object.fromEntries(['tuning.json', 'data/foods.json', 'data/things.json', 'data/animals/boar.json'].map((path) => [path, read(path)]));
 // A browser's store: only text survives.
 const memory = () => { const kept = new Map(); return { kept, get: (name) => { try { return JSON.parse(kept.get(name) ?? 'null'); } catch { return null; } }, set: (name, value) => { kept.set(name, JSON.stringify(value)); } }; };
 const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -111,4 +110,26 @@ test('the last islands are kept apart, the newest first', () => {
   assert.equal(store.get('saves').length, KEPT); assert.equal(saves.seed, `isle ${KEPT + 1}`);
   const next = newState(`isle ${KEPT}`); assert.ok(saves.restore(next, files)); assert.equal(next.player.health, 10 + KEPT);
   assert.equal(saves.restore(newState('isle 0'), files), false);
+});
+
+test('a save from before the quest loads, with the quest at its start and everything else as it was', () => {
+  const { state, p } = busy('save 1'), old = pack(state); delete old.quest; delete old.tally.drunk; delete old.tally.dropped;
+  const store = memory(); store.set('saves', [old]); const next = newState('save 1'); assert.ok(makeSaves(store).restore(next, files));
+  assert.deepEqual(next.quest, newState('x').quest); assert.equal(next.tally.beaten, 1); assert.equal(next.tally.drunk, 0);
+  const b = life('save 1', next, {}, { herd: true, start: false }); assert.ok(far(b.p, p) < 0.02 && b.p.room === null); assert.equal(b.state.things.lying.length, state.things.lying.length); b.run(1); b.core.each('stop');
+});
+
+test('saved inside the temple, you stand there again, and so does what you put down', () => {
+  const a = life('save 1'), { inside } = a.scene, { p } = a, at = inside.world(1.6, 28); inside.gates.forEach((gate) => { gate.open = true; });
+  for (const room of ['hall', 'stairs 1', 'floor 1', 'machine']) {
+    const space = inside.byName.get(room), u = room === 'stairs 1' ? 0.4 : 2.6, v = (space.v0 + space.v1) / 2 - 1.2, { x, z } = inside.world(u, v); Object.assign(p, { x, z, room, y: inside.floorAt(room, x, z) });
+    a.state.hands.left = { kind: 'leather', of: 'boar' }; a.press('drop', 1); assert.equal(a.state.hands.left, null);
+    const { next } = again(a.state), b = life('save 1', next, {}, { start: false }), last = b.state.things.lying.at(-1), was = a.state.things.lying.at(-1);
+    assert.equal(b.p.room, room); assert.ok(Math.abs(b.p.y - p.y) < 0.03); assert.equal(last.room, was.room); assert.ok(Math.abs(last.y - was.y) < 0.03 && !last.wet);
+    b.run(0.5); assert.equal(b.p.room, room);
+  }
+  // A room that doesn't exist: you are outside, never in a wall.
+  const data = pack(a.state); data.player.room = 'cellar'; data.things.lying[0].room = 'attic'; const store = memory(); store.set('saves', [data]); const next = newState('save 1'); makeSaves(store).restore(next, files);
+  const c = life('save 1', next, {}, { start: false }); c.run(0.5); assert.equal(c.p.room, null); assert.equal(c.state.things.lying[0].room, undefined);
+  void at;
 });

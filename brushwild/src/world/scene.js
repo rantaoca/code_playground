@@ -2,10 +2,13 @@
 // Each place is decided on its own from the seed, so the order in which land is visited never matters.
 import { clamp, hex, mix, smooth } from '../lib/math.js';
 import { hash, hashText } from '../lib/random.js';
+import { makeInside } from './inside.js';
 import { makeIsland, PLANT_CELL } from './island.js';
+import { totemsOf } from './totem.js';
 
-export function makeScene(seed, spec, zones) {
-  const island = makeIsland(seed, spec);
+// quest is data/quest.json: how many floors the temple has, and the word on the totems.
+export function makeScene(seed, spec, zones, quest = { floors: [], word: '' }) {
+  const island = makeIsland(seed, spec), inside = makeInside(island.temple, quest.floors), totems = totemsOf(island, zones, quest.word);
   const zone = zones[0]; // One zone for now. With more, pick by position here.
   const palette = Object.fromEntries(Object.entries(zone.palette).map(([name, text]) => [name, hex(text)]));
   const rules = zone.plants.map((rule) => ({ ...rule, id: hashText(rule.kind + (rule.name ?? '')) }));
@@ -30,6 +33,7 @@ export function makeScene(seed, spec, zones) {
     if (!rule.path && island.pathGap(x, z) < (rule.pathGap ?? 1.4)) return 0;
     if (Math.max(Math.abs(temple.local(x, z).u), Math.abs(temple.local(x, z).v)) < temple.foot + (rule.templeGap ?? 2)) return 0;
     if (rule.tall && inView(x, z)) return 0;
+    for (const totem of totems) if (totem.clear(x, z, rule)) return 0;
     if (rule.hides && island.toPond(x, z) < 0) return 0;
     if (rule.cliff !== undefined) chance *= rule.cliff ? smooth(0.3, 0.7, island.cliffAt(x, z)) : 1 - smooth(0.2, 0.5, island.cliffAt(x, z));
     return chance;
@@ -114,6 +118,7 @@ export function makeScene(seed, spec, zones) {
       const { solid } = plantsIn(i, j);
       for (let k = 0; k < solid.length; k++) visit(solid[k], solid[k].rule.solid * solid[k].size);
     }
+    for (const totem of totems) if (Math.abs(totem.x - x) < radius + 6 && Math.abs(totem.z - z) < radius + 6) for (const one of totem.solids) visit(one, one.wide);
   };
 
   // How much shade falls on the ground here, from 0 to 1: from crowns, and from the temple.
@@ -127,6 +132,7 @@ export function makeScene(seed, spec, zones) {
       const foot = Math.hypot(x - p.x, z - p.z) / (radius * 0.35 * p.size);
       if (foot < 1) dark = Math.max(dark, 0.7 * (1 - foot));
     });
+    for (const totem of totems) dark = Math.max(dark, totem.shade(x, z));
     // March towards the sun and see whether the temple is in the way.
     const r = Math.sqrt(x * x + z * z);
     if (r < 130) {
@@ -138,5 +144,5 @@ export function makeScene(seed, spec, zones) {
     return clamp(dark);
   };
 
-  return { island, zone, palette, plantsIn, foodPlants, near, solids, shade };
+  return { island, inside, totems, zone, palette, plantsIn, foodPlants, near, solids, shade };
 }
