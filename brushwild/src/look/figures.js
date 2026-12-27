@@ -149,6 +149,7 @@ export class Ink {
   // Call before drawing the world. w and h are the part of the buffer in use.
   draw(renderer, camera, w, h) {
     this.mesh.visible = this.scene.children.some((figure) => figure.visible);
+    this.mesh.material.uniforms.pixel.value = 2 / camera.projectionMatrix.elements[5] / h;
     // The first time a figure is drawn, its discs and shader are sent to the graphics card, and the picture is late. So
     // that happens early, with none of its discs drawn: all of them in the very first picture, which nobody plays yet,
     // and later one new figure in each picture.
@@ -158,7 +159,7 @@ export class Ink {
       const { userData, geometry } = figure;
       if (!userData.fresh || (early.length >= most && !figure.visible)) continue;
       userData.fresh = false;
-      if (!figure.visible) { early.push([figure, geometry.instanceCount]); geometry.instanceCount = 0; figure.visible = true; }
+      if (!figure.visible) { early.push([figure, geometry.instanceCount, geometry.drawRange.count]); geometry.instanceCount = 0; geometry.drawRange.count = 0; figure.visible = true; } // a sheet of leather has no discs, but corners
     }
     if (!this.mesh.visible && !early.length) return;
     const { target } = this, u = this.mesh.material.uniforms;
@@ -167,11 +168,10 @@ export class Ink {
     renderer.setRenderTarget(target);
     renderer.clear(true, true, false);
     renderer.render(this.scene, camera);
-    for (const [figure, count] of early) { figure.visible = false; figure.geometry.instanceCount = count; }
+    for (const [figure, count, corners] of early) { figure.visible = false; figure.geometry.instanceCount = count; figure.geometry.drawRange.count = corners; }
     u.part.value.set(w / target.width, h / target.height);
     u.texel.value.set(1 / target.width, 1 / target.height);
     u.planes.value.set(camera.near, camera.far);
-    u.pixel.value = 2 / camera.projectionMatrix.elements[5] / h;
     u.wide.value = Math.max(1.3, Math.max(w, h) * 0.0016);
   }
 

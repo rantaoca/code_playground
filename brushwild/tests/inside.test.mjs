@@ -87,6 +87,27 @@ test('what you drop inside lies on the floor of that room, where you can reach i
   open(inside, false);
 });
 
+test('walls, floors, frames and the altar are solid, end at their edges, and never lie on top of each other', () => {
+  const studio = makeStudio(5, tuning.island, zones, tuning.layers, quest), { inside } = studio.scene; let corners = 0;
+  for (const name of ['porch', ...inside.spaces.map((space) => space.name)]) {
+    const { faces: f, lines: l } = studio.stones(name); assert.deepEqual(f.lit, studio.stones(name).faces.lit); corners += f.position.length / 3;
+    assert.ok([f.position, f.normal, f.lit, f.at, f.cell, l.position, l.side].every((list) => list.every(Number.isFinite)), name);
+    const at = (i) => { const { u, v } = inside.local(f.position[i * 3], f.position[i * 3 + 2]); return [u, v, f.position[i * 3 + 1]]; }, lanes = new Map();
+    const less = (a, b) => a.map((x, k) => x - b[k]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    for (let i = 0; i < f.index.length; i += 3) {
+      const [a, b, c] = [0, 1, 2].map((k) => at(f.index[i + k])), full = cross(less(b, a), less(c, a)), area = Math.hypot(...full), way = full.map((x) => x / area), d = dot(a, way); assert.ok(area > 1e-6, name);
+      const key = way.map((x) => (Math.abs(x) < 0.005 ? 0 : x).toFixed(2)).join(); if (!lanes.has(key)) lanes.set(key, []); lanes.get(key).push({ a, b, c, way, d, mid: a.map((x, k) => (x + b[k] + c[k]) / 3) });
+    }
+    // Two surfaces that face the same way in the same place, less than 4 mm apart, would flicker.
+    const inIt = (p, { a, b, c, way }) => [[a, b], [b, c], [c, a]].map(([q, r]) => dot(cross(less(r, q), less(p, q)), way)).every((x, _, all) => x * Math.sign(all[0]) > 1e-4); let twice = null;
+    for (const list of lanes.values()) { list.sort((a, b) => a.d - b.d); list.forEach((one, i) => { for (let k = i + 1; k < list.length && list[k].d - one.d < 0.004; k++) if (inIt(list[k].mid, one) || inIt(one.mid, list[k])) twice ??= one; }); }
+    assert.equal(twice, null, `${name}: two surfaces in one place, at ${twice?.mid.map((x) => x.toFixed(2))}, facing ${twice?.way.map((x) => x.toFixed(1))}`);
+    // The way in ends at the threshold.
+    if (name === 'door') for (let i = 0; i < f.position.length / 3; i++) assert.ok(at(i)[1] < inside.temple.porch.out + 0.001, 'the floor stops at the threshold');
+  }
+  console.log(`# corners of all painted stone: ${corners}`);
+});
+
 test('the rooms are painted the same every time, within a budget, and only what you can see is asked for', () => {
   const studio = makeStudio(5, tuning.island, zones, tuning.layers, quest), { chamber } = studio.sources, { inside } = studio.scene; let all = 0;
   assert.equal(chamber.tiers[0].keys(0, 0, 1e4, null).length, 0, 'nothing for the beach');
@@ -96,7 +117,7 @@ test('the rooms are painted the same every time, within a budget, and only what 
     all += splats; assert.ok(splats < 130000, `${room.name}: ${splats}`);
   }
   console.log(`# splats for all rooms: ${all}`);
-  const key = chamber.tiers[0].keys(0, 0, 1e4, new Set(['hall']))[3], again = makeStudio(5, tuning.island, zones, tuning.layers, quest);
+  const key = chamber.tiers[0].keys(0, 0, 1e4, new Set(['hall']))[0], again = makeStudio(5, tuning.island, zones, tuning.layers, quest);
   assert.deepEqual(studio.patch('chamber', 0, key).words, again.patch('chamber', 0, key).words);
   assert.ok(!inside.sees('hall').has('floor 1')); open(inside); assert.ok(inside.sees('hall').has('floor 1') && !inside.sees('hall').has('machine')); open(inside, false);
 });

@@ -61,6 +61,7 @@ export default {
     sky.renderOrder = -10;
     scene.add(sky);
     const ink = new Ink(pass, new THREE.Color(0.13, 0.11, 0.17), painter.uniforms);
+    shared.dot = ink.mesh.material.uniforms.pixel; // the size of a pixel one metre away, as a uniform
     shared.figures = ink.scene; // hands, animals and other solid things go here, not in the world
     scene.add(ink.mesh);
     // Gets the shaders of something new ready before it is shown, without holding up the game. The library's own way of

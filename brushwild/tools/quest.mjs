@@ -1,10 +1,11 @@
 // Pictures of the quest: the map, the totem, the temple from the door to the machine, and the ? at the top. Each moment is
 // set up with ?test=quest and played with the real rules on a made-up clock. Only the last picture is drawn.
+import { doorway } from './doorway.mjs';
 import path from 'node:path';
 import { openGame, OUT, settle } from './game.mjs';
 import { still } from './survive.mjs';
 
-export const QUEST = ['scoring', 'map', 'mapwalk', 'totemfar', 'totem', 'engraving', 'lettered', 'entrance', 'look', 'step', 'hall', 'back', 'altar', 'carving', 'meats', 'niches', 'stairs', 'upstairs', 'floor', 'floorback', 'wall', 'reading', 'machine', 'socket', 'running', 'ending', 'ask', 'asklong'];
+export const QUEST = ['scoring', 'map', 'mapwalk', 'totemfar', 'totem', 'engraving', 'lettered', 'entrance', 'look', 'step', 'hall', 'back', 'altar', 'carving', 'meats', 'niches', 'stairs', 'upstairs', 'floor', 'floorback', 'wall', 'reading', 'machine', 'socket', 'running', 'ending', 'ask', 'asklong', 'doorway'];
 
 const play = (page, scene) => page.evaluate(async (scene) => {
   const core = /** @type {any} */ (window).brushwild, { state, shared } = core, { inside, totems, island } = shared.scene, { spots } = inside, p = state.player, q = state.quest, input = core.get('input'), jump = core.get('jump'), dt = 1000 / 60;
@@ -38,17 +39,26 @@ const play = (page, scene) => page.evaluate(async (scene) => {
 
 export async function questShots(browser, server, { only, sizes, devices, query, say }) {
   const wanted = QUEST.filter((name) => !only || only.includes('quest') || only.includes(name));
+  // Many small pictures, so in a page of its own without the fine pixels of a phone.
+  const walkThrough = async (size) => {
+    const { page, log, context } = await openGame(browser, server, `${query}&test=quest`, { ...devices[size], deviceScaleFactor: 1 });
+    await page.evaluate(() => /** @type {any} */ (window).brushwild.get('input').use('touch')); await settle(page, { draw: 0 });
+    const leaps = await doorway(page, size, say); await context.close();
+    return [...log.problems(), ...leaps];
+  };
   return Promise.all(sizes.map(async (size) => {
     const { page, log, context } = await openGame(browser, server, `${query}&test=quest`, devices[size]);
     await page.evaluate((using) => /** @type {any} */ (window).brushwild.get('input').use(using), size === 'computer' ? 'keys' : 'touch');
     await page.addStyleTag({ content: '#jump { display: none !important; }' });
     await settle(page, { draw: 0 }); await still(page);
+    let leaps = [];
     for (const scene of wanted) {
+      if (scene === 'doorway') { leaps = await walkThrough(size); continue; }
       const what = await play(page, scene), file = path.join(OUT, `quest-${size}-${scene}.png`);
       await page.screenshot({ path: file, timeout: 90000 });
       say(`${path.basename(file)}  ${Math.round(what.splats / 1000)}k splats, ${what.room}, holds ${what.holds}, does ${what.does}, "${what.near}", "${what.says}"`);
     }
-    const wrong = log.problems();
+    const wrong = [...log.problems(), ...leaps];
     if (wrong.length) console.error(size, wrong);
     await context.close();
     return wrong.length > 0;

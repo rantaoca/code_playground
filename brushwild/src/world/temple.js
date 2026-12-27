@@ -1,4 +1,4 @@
-// Paints the outside of the temple: nine stepped terraces, four stairs, an entrance and a shrine on top.
+// Paints the outside of the temple: nine stepped terraces, four stairs and a shrine on top. The porch with the entrance is solid (stones.js).
 import { clamp, mix, mixColour } from '../lib/math.js';
 
 export function templeSource(scene, tiers) {
@@ -23,7 +23,6 @@ export function templeSource(scene, tiers) {
         list.push({ kind: 'stair', f, from, to, x: face.n.x * far, z: face.n.z * far, y: t.base + t.step * from });
       }
     });
-    list.push({ kind: 'porch', f: 0, x: t.front.x * t.porch.out, z: t.front.z * t.porch.out, y: t.base });
     if (tier.reach > 30) list.push({ kind: 'dark', f: 0, x: t.front.x * t.porch.out, z: t.front.z * t.porch.out, y: t.base });
     list.push({ kind: 'shrine', f: 0, x: 0, z: 0, y: t.roof });
     return list.map((piece, i) => ({ ...piece, i, j: 0, key: String(i) }));
@@ -158,52 +157,14 @@ export function templeSource(scene, tiers) {
         return { x: ox, y: oy, z: oz, faces: n }; // out of sight from behind the temple
       }
 
-      if (piece.kind === 'porch' || piece.kind === 'dark') {
-        const { half, out, tall, doorHalf, doorTall } = t.porch, y0 = t.base;
-        const place = (u, y, v) => [t.along.x * u + t.front.x * v - ox, y - oy, t.along.z * u + t.front.z * v - oz];
-        // The doorway leans in a little towards the top, under one heavy flat stone.
-        const opening = (y) => (y > doorTall ? 0 : doorHalf * mix(1, 0.76, y / doorTall));
-        const rows = Math.round(tall / Math.min(H, 0.8)), high = tall / rows;
-        if (piece.kind === 'dark') { // the dark inside, deepest in the middle. It gives way to the real hall as you come closer
-          for (let y = high * 0.5; y < doorTall; y += high) {
-            const w = opening(y);
-            if (w < 0.45) continue;
-            brush.colour(mixColour([0.17, 0.18, 0.28], [0.3, 0.32, 0.42], 1 - y / doorTall)).shift(random.bell() * 0.015);
-            brush.block(...place(0, y0 + y, out - 0.35), t.along.x, 0, t.along.z, t.front.x, 0, t.front.z, w * 2.16, high * 1.1, 1.9);
-          }
-          return { x: ox, y: oy, z: oz, inner: 30 };
+      if (piece.kind === 'dark') { // the dark inside, deepest in the middle. It gives way to the real hall as you come closer
+        const { out, doorHalf, doorTall } = t.porch, high = 0.8;
+        for (let y = high * 0.5; y < doorTall; y += high) {
+          const w = doorHalf * mix(1, 0.76, y / doorTall), x = t.front.x * (out - 0.8), z = t.front.z * (out - 0.8);
+          brush.colour(mixColour([0.17, 0.18, 0.28], [0.3, 0.32, 0.42], 1 - y / doorTall)).shift(random.bell() * 0.015);
+          brush.block(x - ox, t.base + y - oy, z - oz, t.along.x, 0, t.along.z, t.front.x, 0, t.front.z, w * 2.16, high * 1.1, 1.9);
         }
-        for (let row = 0; row < rows; row++) for (const edge of [-1, 1]) {
-          const y = high * (row + 0.5), door = opening(y), jamb = door && !detail ? 0.45 : 0, gap = door + jamb, count = Math.max(1, Math.round((half - gap) / Math.min(L, 1.7))), long = (half - gap) / count;
-          // Narrow stones beside the doorway have short soft ends, so they never reach into the dark.
-          if (jamb) { stone(brush, light, door * edge * 3, y0 + y, door, 0.2 + random.bell() * 0.05); brush.block(...place(edge * (door + jamb * 0.6), y0 + y, out + 0.04), t.along.x, 0, t.along.z, t.front.x, 0, t.front.z, jamb, high * 1.02, 1.75); }
-          for (let k = 0; k < count; k++) {
-            if (detail && random() > tier.cover) continue;
-            const at = edge * (gap + long * (k + 0.5));
-            stone(brush, light, at * 3, y0 + y, at, 0.12 + random.bell() * 0.06);
-            if (detail) {
-              brush.shift(-0.12 + random.bell() * 0.04);
-              if (random() < 0.5) brush.stroke(...place(at, y0 + y - high * 0.5, out + 0.03), t.along.x, 0, t.along.z, t.front.x, 0, t.front.z, long * 1.05, 0.05, 1.1);
-              else brush.stroke(...place(at - long * 0.5, y0 + y, out + 0.03), 0.04, 1, 0, t.front.x, 0, t.front.z, high * 1.05, 0.05, 1.1);
-            }
-            else brush.block(...place(at, y0 + y, out), t.along.x, 0, t.along.z, t.front.x, 0, t.front.z, long * 1.02, high * 1.02, 1.75);
-          }
-        }
-        for (const edge of [-1, 1]) for (let y = H * 0.5; y < tall; y += H) for (let v = out - 0.6; v > out - 5; v -= L * 0.8) {
-          stone(brush, (t.along.x * sun.x + t.along.z * sun.z) * edge, v, y0 + y, v * 5, 0);
-          brush.block(...place(edge * half, y0 + y, v), t.front.x, 0, t.front.z, t.along.x * edge, 0, t.along.z * edge, L * 0.85, H * 1.02, 1.6);
-        }
-        if (detail) return { x: ox, y: oy, z: oz };
-        // A heavy lintel and a cornice, which catch the light.
-        for (let u = -half; u <= half; u += 1.3) {
-          stone(brush, light, u, y0 + tall, 0, 0.36);
-          brush.block(...place(u, y0 + tall - 0.2, out + 0.22), t.along.x, 0, t.along.z, t.front.x, 0, t.front.z, 1.36, 0.6, 1.75);
-          stone(brush, 0.6, u, y0 + tall, 0, 0.2);
-          brush.block(...place(u, y0 + tall + 0.05, out - 1.4), t.along.x, 0, t.along.z, 0, 1, 0, 1.36, 3, 1.5);
-          brush.colour(mixColour(c.rockShade, c.shadow, 0.3));
-          brush.block(...place(u, y0 + tall - 0.72, out + 0.1), t.along.x, 0, t.along.z, t.front.x, 0, t.front.z, 1.36, 0.3, 1.4);
-        }
-        return { x: ox, y: oy, z: oz };
+        return { x: ox, y: oy, z: oz, inner: 30 };
       }
 
       // The shrine and its tall crest.

@@ -71,7 +71,7 @@ export const still = (page) => page.evaluate(() => {
   /** @type {any} */ (window).brushwildStill = async () => {
     const core = /** @type {any} */ (window).brushwild, wait = (ms) => new Promise((r) => { setTimeout(r, ms); }), { frozen } = core; let now = core.lastTime;
     core.frozen = Infinity;
-    for (let i = 0; i < 4000 && (i < 40 || core.get('world').pending || !core.get('scenery').ready && i < 120); i++) { core.frame(now += 1); if (i % 4 === 0) await wait(0); }
+    for (let i = 0; i < 4000 && (i < 40 || core.get('world').pending || !core.get('scenery').ready); i++) { core.frame(now += 1); if (i % 4 === 0) await wait(0); }
     core.drawing = true;
     for (let i = 0; i < 3; i++) { core.frame(now += 1); while (core.shared.sorting()) await wait(2); }
     core.frame(now += 1); core.frozen = frozen;

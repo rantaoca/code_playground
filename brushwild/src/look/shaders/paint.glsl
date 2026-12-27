@@ -13,7 +13,7 @@ uniform vec4 lane;                   // a fight: where the animal stands, how mu
 
 uniform vec3 frame[4];               // the doorway of the temple as you see it: four planes through your eyes
 uniform vec4 hollow;                 // the passage behind the doorway: its way out (x, z), how far out it ends, and its top. 0 in w: it isn't open
-uniform int through;                 // 0: no doorway in sight, 1: you look in from outside, 2: you look out from inside
+uniform int through;                 // 0: no doorway in sight, 1: you look in from outside, 2: you look out from inside, 3: you stand in it
 
 // Splats are drawn from far to near. This moves one splat back in that order: washes go under the strokes on top of them.
 float sortBias = 0.0;
@@ -95,13 +95,14 @@ void paint(int index, out Gsplat splat) {
   if (hollow.w > 0.0 && kind != 5) {
     float ahead = dot(world.xz, hollow.xy), across = abs(world.x * hollow.y - world.z * hollow.x);
     if (ahead < hollow.z - 0.12) {
-      if (through == 2 || (across < 1.95 && world.y < hollow.w && ahead > 0.0)) return;
-      if (through == 1 && ahead > 0.0) { bool seen = true; for (int i = 0; i < 4; i++) seen = seen && dot(world - eye, frame[i]) > 0.0; if (seen) return; }
+      if (through >= 2 || (across < 1.95 && world.y < hollow.w && ahead > 0.0)) return;
+      // Nor may a wide stroke further back reach into the doorway. The porch is solid and hides what is beside it.
+      if (through == 1 && ahead > 0.0) { float wide = max(splat.scales.x, max(splat.scales.y, splat.scales.z)) * 2.0; bool seen = true; for (int i = 0; i < 4; i++) seen = seen && dot(world - eye, frame[i]) > -wide; if (seen) return; }
     }
   }
 
   // Through the doorway you see only what lies within its frame, so nothing shows through the walls beside it.
-  if (through > 0 && (kind == 5) == (through == 1)) {
+  if ((through == 1 && kind == 5) || (through == 2 && kind != 5)) {
     float wide = max(splat.scales.x, max(splat.scales.y, splat.scales.z)) * (kind == 5 ? 0.6 : 2.5) + 0.05;
     for (int i = 0; i < 4; i++) if (dot(world - eye, frame[i]) < -wide) return;
   }
@@ -140,6 +141,13 @@ void paint(int index, out Gsplat splat) {
     world = eye + (world - eye) * grow;
     splat.scales *= grow;
     sortBias -= back;
+  }
+  // What is loose inside the temple lies on solid stone. It comes forward by its own size and shrinks to match, so the stone
+  // never cuts through it.
+  if (kind == 5) {
+    float ahead = min(max(splat.scales.x, max(splat.scales.y, splat.scales.z)) + 0.04, min(0.5, far * 0.4)), less = (far - ahead) / far;
+    world = eye + (world - eye) * less;
+    splat.scales *= less;
   }
   splat.center = world;
   splat.flags = GSPLAT_FLAG_ACTIVE;

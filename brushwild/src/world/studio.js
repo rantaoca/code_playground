@@ -6,6 +6,8 @@ import { chamberSource } from './chamber.js';
 import { foamSource, landSource, pondSource, seaSource } from './land.js';
 import { PLANTS } from './plants.js';
 import { makeScene } from './scene.js';
+import { stonesOf } from './stones.js';
+import { strokesPicture } from './strokes.js';
 import { templeSource } from './temple.js';
 import { totemSource } from './totem.js';
 
@@ -34,6 +36,9 @@ export function makeStudio(seed, spec, zones, layers, quest) {
       PLANTS[kind](random, layer, variant);
       return made.map(({ brush, options }) => ({ ...options, patch: brush.finish() }));
     },
+    // The solid, painted stone of a room or of the porch, and the brush marks for it.
+    stones: (name) => stonesOf(scene, quest, name),
+    strokes: strokesPicture,
     // Plants of the given 16 m cells, as plain data without the rules they came from.
     plants: (cells) => cells.flatMap(([i, j]) => scene.plantsIn(i, j).map(({ rule, ...plant }) => ({ ...plant, near: rule.near ?? 0 }))),
   };

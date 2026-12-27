@@ -1,9 +1,9 @@
-// The walls, floors and ceilings of the rooms inside the temple, and how light falls on them. The painter covers them with
-// strokes, and src/look/shell.js puts a solid wall right behind, so nothing ever shows through.
+// The walls, floors and ceilings of the rooms inside the temple, and how light falls on them. stones.js makes them solid.
 // A surface starts at `o` and runs `A` metres along `a` and `B` metres along `b`; it faces `n`. All are (u, v, y) in the
 // temple's own directions. holes are [a0, a1, b0, b1]. half(b) is where a wall ends at the sides, below a stepped ceiling.
 import { clamp, hex, mix, mixColour, smooth } from '../lib/math.js';
 
+export const WOOD = ['#332a3f', '#5f4a52', '#94755f', '#c9a883', '#f0d9b4'].map(hex);
 const norm = (a) => { const l = Math.hypot(...a) || 1; return a.map((x) => x / l); };
 
 // A stepped vault: the ceiling closes in from the walls, one ledge above the other.
@@ -82,6 +82,7 @@ export function lightIn(inside, quest, name) {
       k *= mix(0.72, 1, smooth(0, 1.3, near));
       k *= mix(1, 0.62, smooth(space.wall - 0.6, space.tall, y - space.y0));
     }
+    if (space.kind === 'door' && k > 0.62) k = 0.62 + (k - 0.62) * 0.5; // bright, but the stones can still be told apart
     return Math.max(k, k * (1 - sun * 0.35) + sun * 0.62);
   };
   const ramp = (of) => ['dark', 'shade', 'stone', 'sun', 'glow'].map((key) => hex(of[key])), own = ramp(look), other = below ? ramp(below) : own;
@@ -89,5 +90,5 @@ export function lightIn(inside, quest, name) {
     const t = clamp(k / 1.2) * 4, i = Math.min(3, Math.floor(t)), c = mixColour(own[i], own[i + 1], t - i);
     return along ? mixColour(c, mixColour(other[i], other[i + 1], t - i), along) : c;
   };
-  return { bright, colour, shafts, look, room };
+  return { bright, colour, shafts, look, room, ramps: { ramp: own, other, moss: look.moss } };
 }

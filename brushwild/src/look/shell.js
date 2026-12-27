@@ -1,9 +1,7 @@
-// Solid walls right behind the painted ones inside the temple, and flat plates with carved writing or pictures. Splats have
-// no real depth, so without these you would see rooms through each other. All of it is a few hundred triangles.
+// Draws the solid, painted stone of the temple, and flat plates with carved writing or pictures. Splats have no real depth
+// and no sharp edges, so walls, floors, steps, door frames and the altar are solid, with the brush marks in their shader.
 import * as THREE from 'three';
-import { lightIn, surfacesOf } from '../world/surfaces.js';
 
-const CELL = 1.6, LAP = 0.12;
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
 // Collects four-sided pieces, given in the temple's directions (u, v, y), and turns them so that they face n.
@@ -21,37 +19,32 @@ class Sheets {
   }
 }
 
-const SOLID = `precision highp float; uniform mat4 viewMatrix, projectionMatrix; in vec3 position, light; out vec3 lit, world; void main() { lit = light; world = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`;
-const FLAT = `precision highp float; uniform vec3 eye, frame[4]; uniform int through; in vec3 lit, world; out vec4 result; void main() { if (through == 1) for (int i = 0; i < 4; i++) if (dot(world - eye, frame[i]) < 0.0) discard; result = vec4(lit, 1.0); }`;
-
 // Seen from outside, only what lies within the doorway shows, just like the splats in there. painter: src/look/painter.js.
 export const within = (painter, camera) => ({ frame: painter.uniforms.frame, through: painter.uniforms.through, eye: { value: camera.position } });
 const anywhere = () => ({ frame: { value: Array.from({ length: 4 }, () => new THREE.Vector3()) }, through: { value: 0 }, eye: { value: new THREE.Vector3() } });
 
-// The shell of one room, stair or passage, with what stands in it.
-export function shellOf(inside, quest, name) {
-  const sheets = new Sheets(inside), { bright, colour } = lightIn(inside, quest, name), tone = (p, n) => colour(Math.max(0.12, bright(...p, ...n) * 0.9));
-  for (const s of surfacesOf(inside, name)) {
-    const back = s.what === 'steps' ? 0.24 : s.what === 'floor' ? 0.03 : 0.07, columns = Math.max(1, Math.ceil(s.A / CELL)), rows = Math.max(1, Math.ceil(s.B / CELL));
-    // Cut along the edges of the openings, and leave those out.
-    const as = [...new Set([...Array(columns + 1).keys()].map((i) => i / columns * s.A).concat(s.holes.flatMap(([a, b]) => [Math.max(0, a), Math.min(s.A, b)])))].sort((a, b) => a - b), bs = [...new Set([...Array(rows + 1).keys()].map((i) => i / rows * s.B).concat(s.holes.map((h) => Math.min(s.B, h[3]))))].sort((a, b) => a - b);
-    as[0] = bs[0] = -LAP; as[as.length - 1] = s.A + LAP; bs[bs.length - 1] = s.B + LAP; // they reach behind each other, so no corner is open
-    const at = (a, b) => [0, 1, 2].map((k) => s.o[k] + s.a[k] * a + s.b[k] * b - s.n[k] * back);
-    for (let i = 1; i < as.length; i++) for (let j = 1; j < bs.length; j++) {
-      const a = (as[i] + as[i - 1]) / 2, b = (bs[j] + bs[j - 1]) / 2;
-      if (as[i] - as[i - 1] < 1e-3 || s.holes.some(([h0, h1, , top]) => a > h0 && a < h1 && b < top)) continue;
-      const points = [at(as[i - 1], bs[j - 1]), at(as[i], bs[j - 1]), at(as[i], bs[j]), at(as[i - 1], bs[j])];
-      sheets.quad(points, s.n, points.map((p) => tone(p, s.n)));
-    }
-  }
-  for (const one of inside.solids) if (one.room === name) {
-    const inset = one.name === 'machine' ? 0.2 : one.name === 'pillar' ? 0.17 : 0.07, u0 = one.u0 + inset, u1 = one.u1 - inset, v0 = one.v0 + inset * 0.7, v1 = one.v1 - inset * 0.7, y0 = one.name === 'bench' ? one.y + one.tall - 0.08 : one.y, y1 = one.y + one.tall * (one.name === 'machine' ? 0.74 : 1) - 0.04;
-    const box = [[[u0, v0, y0], [u1, v0, y0], [u1, v0, y1], [u0, v0, y1], [0, -1, 0]], [[u0, v1, y0], [u1, v1, y0], [u1, v1, y1], [u0, v1, y1], [0, 1, 0]], [[u0, v0, y0], [u0, v1, y0], [u0, v1, y1], [u0, v0, y1], [-1, 0, 0]], [[u1, v0, y0], [u1, v1, y0], [u1, v1, y1], [u1, v0, y1], [1, 0, 0]], [[u0, v0, y1], [u1, v0, y1], [u1, v1, y1], [u0, v1, y1], [0, 0, 1]]];
-    if (one.name !== 'sockets') for (const [a, b, c, d, n] of box) sheets.quad([a, b, c, d], n, [a, b, c, d].map((p) => tone(p, n)));
-  }
-  const material = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: SOLID, fragmentShader: FLAT, uniforms: anywhere() }), mesh = new THREE.Mesh(sheets.geometry(), material);
-  mesh.frustumCulled = false; mesh.renderOrder = -4; mesh.visible = false; mesh.name = name;
-  return mesh;
+// The brush marks that all painted stone shares, from what a worker painted (src/world/strokes.js).
+export function marksOf({ data, size }) {
+  const t = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; t.needsUpdate = true;
+  return t;
+}
+
+// Painted stone with ink along its edges, from the shapes of src/world/stones.js. shaders: { stone, line }.
+// colours: { ramp, other, moss, mistColour, mistReach, painted, pixel }, the last four as uniforms that others keep up to date.
+export function stoneOf(shapes, marks, shaders, { ramp, other = ramp, moss, wood, green, ink, ...shared }) {
+  const V = (a) => new THREE.Vector3(...a), group = new THREE.Group(), all = { ...anywhere(), ...shared };
+  const make = (part, sizes, text, uniforms, more) => {
+    const g = new THREE.BufferGeometry(), [vertexShader, fragmentShader] = text.split('//--');
+    for (const [name, size] of Object.entries(sizes)) g.setAttribute(name, new THREE.BufferAttribute(part[name], size));
+    g.setIndex(new THREE.BufferAttribute(part.index, 1)); g.computeBoundingSphere();
+    const mesh = new THREE.Mesh(g, new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader, fragmentShader, uniforms: { ...all, ...uniforms }, ...more }));
+    mesh.frustumCulled = false; group.add(mesh);
+    return mesh;
+  };
+  make(shapes.faces, { position: 3, normal: 3, lit: 3, at: 2, cell: 4 }, shaders.stone, { strokes: { value: marks }, ramp: { value: ramp.map(V) }, other: { value: other.map(V) }, wood: { value: wood.map(V) }, mossDark: { value: V(green[0]) }, mossLight: { value: V(green[1]) }, moss: { value: moss } }, {}).renderOrder = -4;
+  make(shapes.lines, { position: 3, other: 3, side: 3 }, shaders.line, { ink: { value: V(ink) } }, { transparent: true, depthWrite: false, side: THREE.DoubleSide }).renderOrder = -3;
+  return group;
 }
 
 // A flat piece of stone with a carved picture on it. place: { u, v, y, wide, tall, face }, seen from the side that face points

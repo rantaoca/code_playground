@@ -1,11 +1,11 @@
 // What you see of the quest: the rooms of the temple and what can be seen of them from where you stand, writing and carvings,
 // the slabs, what lies on the altar, in the niches and on the workbench, the machine's sockets, and the light in a totem.
 import * as THREE from 'three';
-import { clamp, hex, mix, smooth } from '../lib/math.js';
+import { clamp, hex, mix, mixColour, smooth } from '../lib/math.js';
 import { FigureShape } from '../look/figures.js';
-import { pictureOf, plateOf, shellOf, within } from '../look/shell.js';
+import { marksOf, pictureOf, plateOf, stoneOf, within } from '../look/shell.js';
 import { addThing, Copies } from '../survive/shapes.js';
-import { lightIn } from '../world/surfaces.js';
+import { WOOD, lightIn } from '../world/surfaces.js';
 import { frontAt, letterLines, notchLines } from '../world/totem.js';
 import { drawBait, drawNiche, drawSlab, drawText } from './carvings.js';
 import { givenFor, hintAt, isCovered, nextFloor } from './rules.js';
@@ -31,16 +31,30 @@ export default {
     const clipped = (material) => Object.assign(material.uniforms, within(painter, camera));
     const socketAt = (i) => spots.sockets.u + (i - (parts.length - 1) / 2) * spots.sockets.gap;
     const day = (at, n) => { const { temple, sun } = island, l = Math.max(0, (temple.along.x * n[0] + temple.front.x * n[1]) * sun.x + n[2] * sun.y + (temple.along.z * n[0] + temple.front.z * n[1]) * sun.z), a = hex('#77748c'), b = hex('#f0e4cf'); return a.map((x, i) => mix(x, b[i], 0.35 + 0.62 * l)); };
+    // The solid, painted stone. The workers make the shapes, so this says false while they are busy.
+    const { palette: c } = scene, { mistColour, mistReach, painted: grown } = painter.uniforms, stone = { stone: files['src/look/shaders/stone.glsl'], line: files['src/look/shaders/line.glsl'] }, common = { wood: WOOD, green: ['#2f5148', '#a9b863'].map(hex), ink: [0.13, 0.11, 0.17], pixel: shared.dot, mistColour };
+    let marks = null, asked = 0, stopped = false;
+    const solid = (name) => Boolean(marks) && core.get('world').ask({ type: 'stones', name }, (shapes) => {
+      asked--;
+      if (stopped) return;
+      const outside = name === 'porch', { frame, through, eye: from } = within(painter, camera);
+      const group = stoneOf(shapes, marks, stone, outside ? { ...common, ramp: [mixColour(c.rockShade, c.shadow, 0.45), c.rockShade, c.rock, mixColour(c.rock, c.rockSun, 0.55), c.rockSun], moss: 0.3, mistReach, painted: grown, eye: from }
+        : { ...common, ...lightOf(name).ramps, mistReach: { value: 1e9 }, painted: { value: 1 }, frame, through, eye: from });
+      group.visible = outside; shells.set(name, add(group));
+    }) && Boolean(++asked);
     /** @type {any} */ const named = {};
     const todo = [
       () => { named.entrance = plate(null, spots.entrance, drawText(quest.entrance, spots.entrance, { pixels: 1024 }), { light: day, thick: 0.1 }); },
-      ...inside.spaces.map((space) => () => { const mesh = shellOf(inside, quest, space.name); clipped(mesh.material); shells.set(space.name, add(mesh)); }),
+      ...inside.spaces.map((space) => () => solid(space.name)),
       ...spots.walls.map((wall) => () => plate(wall.room, wall, drawText(quest.floors[wall.floor - 1].wall, wall, { pixels: 1024 }), { light: inRoom(wall.room, 1.25), thick: 0.09 })),
       ...spots.baits.map((bait, i) => () => { const { animal } = quest.floors[i], kind = files[`data/animals/${animal}.json`]; (named.baits ??= [])[i] = plate(bait.room, bait, drawBait(kind, files['data/foods.json'][kind.bait], bait), { light: inRoom(bait.room, 1.15), thick: 0.05, glow: [1.35, 1.05, 0.5] }); }),
       ...gates.map((gate, k) => () => { (named.slabs ??= [])[k] = plate(gate.space, { u: (gate.u0 + gate.u1) / 2, v: gate.v, y: gate.y + gate.tall / 2, wide: gate.u1 - gate.u0, tall: gate.tall, face: gate.face }, drawSlab(k + 1), { light: inRoom(gate.room, 1.1), thick: 0.16 }); }),
       ...parts.map((part, i) => () => { const at = { u: socketAt(i), v: spots.sockets.v + spots.sockets.face * 0.2, y: spots.sockets.y + 0.48, wide: 1.06, tall: 0.36, face: spots.sockets.face }; (named.lines ??= [])[i] = Object.assign(plate(spots.sockets.room, at, drawText(quest.parts[part].socket, at, { pixels: 512 }), { light: inRoom(spots.sockets.room, 1.3), thick: 0.05 }), { hint: 0, at, part }); }),
       ...parts.map((part, i) => () => { const niche = spots.niches[i], at = { ...niche, wide: 0.86, tall: 0.86, face: 1 }; if (niche) plate(niche.room, at, drawNiche(files['data/things.json'][part], NICHE, at), { light: inRoom(niche.room, 0.9), thick: 0.02 }); }),
     ];
+
+    // The porch belongs to the land, so it is there from the start.
+    const early = [() => core.get('world').ask({ type: 'strokes' }, (picture) => { marks = marksOf(picture); }), () => solid('porch')];
 
     // --- What stands there, as solid figures ---
     const shaders = { vertex: files[VERT], fragment: files[FRAG] }, figure = (name, most) => { const { shape, colours } = quest.scenery[name], one = new Copies(addThing(new FigureShape(), 0, shape, colours).repeat(most), most, shaders); one.sun.set(island.temple.front.x * 0.4 + 0.2, 0.85, island.temple.front.z * 0.4); one.count = 0; shared.figures.add(one.object); return one; };
@@ -113,17 +127,17 @@ export default {
     painter.uniforms.hollow.value.set(island.temple.front.x, island.temple.front.z, porch.out, 0);
     let painted = false, count = 0; // has the hall arrived? Until then the doorway stays dark
     const see = () => {
-      if (count++ % 20 === 0) painted = !todo.length && [...painter.groups].some((group) => group.room === 'hall');
+      if (count++ % 20 === 0) painted = !todo.length && !asked && [...painter.groups].some((group) => group.room === 'hall');
       eye.copy(camera.position); camera.getWorldDirection(v);
       const { u, v: out } = inside.local(eye.x, eye.z), ahead = out - porch.out, facing = v.x * island.temple.front.x + v.z * island.temple.front.z, near = Math.abs(ahead) < 0.55 && Math.abs(u) < 3;
       if (p.room) {
         const rooms = inside.sees(p.room);
         // The land shows through the doorway only, and only if you look its way.
         const land = rooms.has('door') && (near || facing > -0.25) && (p.room !== 'stairs 1' || eye.y > inside.ground - 0.6);
-        painter.look(true, rooms, land, near ? null : frameOf());
+        painter.look(true, rooms, land, near ? null : frameOf(), near);
       } else {
         const close = painted && ahead > 0 && ahead < 34 && Math.abs(u) < ahead * 1.9 + 2 && facing < 0.35, rooms = close ? inside.sees(ahead < 9 ? 'door' : 'hall') : [];
-        painter.look(false, rooms, true, close && !near ? frameOf() : null);
+        painter.look(false, rooms, true, close && !near ? frameOf() : null, close && near);
       }
       painter.uniforms.hollow.value.w = painter.view.rooms.size ? base + porch.doorTall : 0;
     };
@@ -132,15 +146,13 @@ export default {
     place();
     let empty = false;
     return {
-      get ready() { return !todo.length; }, plates, shells,
-      // Makes everything at once, for checks.
-      finish() { while (todo.length) todo.shift()(); },
-      file(path) { if (path === SHADER || path === GLOW || path === CUT || path === 'data/quest.json') core.use(core.modules.get('scenery').module); },
+      get ready() { return !early.length && !asked && (!todo.length || (!p.room && Math.hypot(p.x - door.x, p.z - door.z) > NEAR)); }, plates, shells,
+      file(path) { if ([SHADER, GLOW, CUT, 'src/look/shaders/stone.glsl', 'src/look/shaders/line.glsl', 'data/quest.json'].includes(path)) core.use(core.modules.get('scenery').module); },
       frame(dt) {
         see();
         const { view } = painter, far = Math.hypot(p.x - door.x, p.z - door.z);
-        if (todo.length && (far < NEAR || p.room)) todo.shift()();
-        for (const [name, mesh] of shells) mesh.visible = view.rooms.has(name);
+        if (early.length ? early[0]() !== false : todo.length && (far < NEAR || p.room) && todo[0]() !== false) (early.length ? early : todo).shift();
+        for (const [name, group] of shells) group.visible = name === 'porch' ? !p.room || view.open : view.rooms.has(name);
         for (const one of plates) one.mesh.visible = one.room ? view.rooms.has(one.room) || (named.slabs?.includes(one) && view.rooms.has(gates[named.slabs.indexOf(one)].room)) : !p.room && far < 60;
         named.slabs?.forEach((one, k) => { const t = moving.slabs[k]; one.mesh.position.y = -smooth(0, 1, t) * (gates[k].tall + 0.25); if (t >= 1) one.mesh.visible = false; if (t > 0 && t < 1 && !shared.stillness) one.mesh.position.x = Math.sin(state.clock * 70) * 0.006; });
         named.baits?.forEach((one, i) => { const { uniforms } = one.mesh.material, t = moving.carved[i]; uniforms.done.value = t; uniforms.shine.value = q.seen.includes(i + 1) || t < 1 ? 0 : 0.35 + 0.3 * Math.sin(state.clock * 2.2); });
@@ -166,7 +178,7 @@ export default {
         if (p.room) { const { bright, colour } = lightOf(p.room), at = inside.local(p.x, p.z), k = clamp(bright(at.u, at.v, p.y + 1.1, 0, 0, 1) * 0.8 + 0.42), c = colour(k * 1.2), top = Math.max(...c); goal.fromArray(c).multiplyScalar((0.62 + 0.38 * k) / top); } else goal.fromArray(white);
         dim.lerp(goal, 1 - Math.exp(-3 * dt)); shared.dim = dim;
       },
-      stop() { for (const run of undo) run(); for (const mesh of keep) { mesh.removeFromParent(); mesh.geometry.dispose(); mesh.material.uniforms.picture?.value.dispose(); mesh.material.dispose(); } bowls.dispose(); stands.dispose(); shared.placed = shared.dim = null; painter.look(false, [], true, null); painter.uniforms.hollow.value.w = 0; },
+      stop() { stopped = true; for (const run of undo) run(); for (const one of keep) { one.removeFromParent(); one.traverse((mesh) => { mesh.geometry?.dispose(); mesh.material?.uniforms.picture?.value.dispose(); mesh.material?.dispose(); }); } marks?.dispose(); bowls.dispose(); stands.dispose(); shared.placed = shared.dim = null; painter.look(false, [], true, null); painter.uniforms.hollow.value.w = 0; },
     };
   },
 };

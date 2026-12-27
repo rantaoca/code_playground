@@ -158,12 +158,13 @@ export class Painter {
     }
   }
 
-  // Says where you look from. frame: four planes through your eyes and the edges of the doorway, or null.
-  look(inside, rooms, open, frame) {
+  // Says where you look from. frame: four planes through your eyes and the edges of the doorway, or null. On the threshold
+  // itself there is no frame, but nothing from outside may lie behind you.
+  look(inside, rooms, open, frame, threshold = false) {
     const { view, uniforms } = this, key = `${inside}/${open}/${Boolean(frame)}/${[...rooms].join()}`;
     if (key !== view.key) { Object.assign(view, { key, inside, rooms: new Set(rooms), open }); this.changed = true; }
     view.cut = Boolean(frame);
-    uniforms.through.value = frame ? (inside ? 2 : 1) : 0;
+    uniforms.through.value = threshold ? 3 : frame ? (inside ? 2 : 1) : 0;
     if (frame) { view.frame.set(frame); for (let i = 0; i < 4; i++) uniforms.frame.value[i].fromArray(frame, i * 3); }
   }
 

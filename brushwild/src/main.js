@@ -22,7 +22,7 @@ import teach from './ui/teach.js';
 import ui from './ui/ui.js';
 import world from './world/world.js';
 
-const SHADERS = ['paint', 'splat.frag', 'screen.vert', 'sky', 'paper', 'figure.vert', 'figure.frag', 'skin.vert', 'skin.frag', 'ink', 'star', 'marks', 'sheet', 'carved', 'glow', 'cut'].map((name) => `src/look/shaders/${name}.glsl`);
+const SHADERS = ['paint', 'splat.frag', 'screen.vert', 'sky', 'paper', 'figure.vert', 'figure.frag', 'skin.vert', 'skin.frag', 'ink', 'star', 'marks', 'sheet', 'carved', 'glow', 'cut', 'stone', 'line'].map((name) => `src/look/shaders/${name}.glsl`);
 
 const query = new URLSearchParams(location.search), oops = document.getElementById('oops');
 const store = {
