@@ -138,12 +138,13 @@ async function world(browser) {
   const got = await page.evaluate(async () => {
     const core = window.brushwild, dev = window.brushwildDev, { state } = core, key = (type, code) => dispatchEvent(new KeyboardEvent(type, { code })), wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
     core.drawing = false; core.now = () => core.lastTime;
-    for (let i = 0; i < 400 && core.get('animals').list.some((me) => !me.rig); i++) { core.frame(core.lastTime + 16); await wait(5); }
     // The bait calls one of them, so the way it smells and comes is part of it.
     const round = (_, x) => (typeof x === 'number' ? Math.round(x * 1e9) / 1e9 : x); // the last digits depend on how long the page has been open
     const facts = () => JSON.stringify([{ ...state, settings: 0 }, core.get('animals').list.map(({ at, rig, want, left }) => [at, want, left, rig && [rig.x, rig.z, rig.yaw, [...rig.pose], rig.mood]])], round);
     const things = core.get('things'), plant = things.plants.filter((one) => !one.high).sort((a, b) => Math.hypot(a.x - state.player.x, a.z - state.player.z) - Math.hypot(b.x - state.player.x, b.z - state.player.z))[0];
     Object.assign(state.player, { x: plant.x + 0.6, z: plant.z, yaw: Math.PI / 2, pitch: -0.4 });
+    // Workers make the animals near you in real time. One that arrives in the middle of the run would be there from the start in the replay.
+    for (let i = 0; i < 40 || core.get('animals').pending; i++) { if (i > 3000) throw new Error('the animals never came'); core.frame(core.lastTime + 16); await wait(5); }
     const says = [];
     let n = 0;
     const seconds = (s, each) => { for (let i = 0; i < s * 60; i++) { each?.(i); core.frame(core.lastTime + 14 + (n++ * 7) % 6); } };
