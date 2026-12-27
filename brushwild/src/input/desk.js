@@ -48,6 +48,8 @@ export default function desk(core, input) {
     const now = document.pointerLockElement === layer;
     if (captured && !now && core.state.mode === 'play') core.setMode('pause'); // Escape frees the mouse and pauses.
     captured = now;
+    // Browsers take a moment to capture the mouse. If you paused in the meantime, the menu needs it back.
+    if (now && core.state.mode !== 'play') document.exitPointerLock();
   };
   const list = /** @type {[EventTarget, string, any][]} */ ([[window, 'keydown', down], [window, 'keyup', up], [window, 'blur', letGo], [layer, 'mousedown', press], [window, 'mouseup', release], [layer, 'contextmenu', (event) => event.preventDefault()], [window, 'pointermove', move], [document, 'pointerlockchange', lock]]);
   for (const [on, name, run] of list) on.addEventListener(name, run);

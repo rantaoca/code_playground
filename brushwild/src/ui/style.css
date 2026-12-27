@@ -34,6 +34,8 @@ button.main:disabled { background: var(--paper); border-color: var(--line); colo
 .card p { margin: 10px 0 20px; color: var(--soft); }
 .card button { width: 100%; }
 #title .card { left: calc(18px + var(--left)); bottom: calc(18px + var(--bottom)); }
+#elsewhere { width: 100%; margin-top: 10px; }
+#elsewhere[hidden] { display: none; }
 #pause { position: absolute; inset: 0; background: rgb(0 0 0 / 0.35); }
 #pause .card { left: 50%; top: 50%; transform: translate(-50%, -50%); }
 #pause label { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; border-bottom: 1px solid var(--line); }
@@ -141,6 +143,9 @@ body:has(#zoo.rhythm) #say, body:has(#zoo.charge) #say { display: none; }
   #pause label { min-height: 48px; }
   #pause .card { display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; }
   #pause h2, #pause .row { grid-column: 1 / -1; }
+  #keys { grid-area: 2 / 1 / span 4; align-content: center; }
+  #pause label { grid-column: 2; }
+  #pause label:last-of-type { border: 0; }
   #prompt, body[data-using=touch] #prompt { left: 50%; right: auto; transform: translateX(-50%); bottom: calc(16px + var(--bottom)); }
   body[data-using=touch] #held { flex-direction: row; bottom: auto; top: calc(88px + var(--top)); }
   #say { top: calc(20px + var(--top)); }

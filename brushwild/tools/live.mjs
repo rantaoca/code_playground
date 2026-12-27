@@ -1,4 +1,5 @@
-// Checks what only shows in a running page: live edits, automatic quality, a lost graphics card, and the speed test page.
+// Checks what only shows in a running page: live edits, automatic quality, a lost graphics card, the speed test page, and
+// the menus with a saved game.
 // Edits are made in a copy of the folder, so your files are never touched.
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -11,7 +12,7 @@ import { ROOT } from './server.mjs';
 export async function live() {
   const copy = mkdtempSync(path.join(tmpdir(), 'brushwild-')), browser = await launch();
   for (const name of ['src', 'data', 'vendor', 'index.html', 'tuning.json']) cpSync(path.join(ROOT, name), path.join(copy, name), { recursive: true });
-  const results = await Promise.allSettled([edits(browser, copy), quality(browser), lost(browser), speedTest(browser)]);
+  const results = await Promise.allSettled([edits(browser, copy), quality(browser), lost(browser), speedTest(browser), menus(browser)]);
   await browser.close();
   rmSync(copy, { recursive: true });
   for (const r of results) if (r.status === 'rejected') console.error('FAILED ', r.reason?.message ?? r.reason);
@@ -103,5 +104,28 @@ async function speedTest(browser) {
   const { text } = await page.evaluate(() => /** @type {any} */ (window).brushwild.shared.perfResult);
   must(/fps/.test(text) && /Memory/.test(text) && /Resolution/.test(text) && !log.outside.length, 'the speed test runs, shows its result as text and sends nothing');
   await page.locator('#copy').tap();
+  await server.close();
+}
+
+// Pausing in the instant after starting must give the mouse back. Then a reload, and leaving the island.
+async function menus(browser) {
+  const server = await startServer(), { page } = await openGame(browser, server, 'seed=live', COMPUTER);
+  await page.locator('#start').click();
+  const trapped = await page.evaluate(async () => {
+    const c = /** @type {any} */ (window).brushwild; let n = 0, times = 0;
+    document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement) times++; });
+    for (let i = 0; i < 12; i++) { c.setMode('play'); if (i % 2) await new Promise((r) => { setTimeout(r, i * 4); }); c.setMode('pause'); await new Promise((r) => { setTimeout(r, 200); }); if (document.pointerLockElement) { n++; document.exitPointerLock(); await new Promise((r) => { setTimeout(r, 100); }); } }
+    return { n, times };
+  });
+  must(!trapped.n && trapped.times > 0, `the pause menu always gets the mouse back (captured ${trapped.times} times)`);
+  await page.locator('#another').click();
+  must(/seed=live/.test(page.url()) && /behind/.test(await page.locator('#another').textContent()), 'leaving an island you have begun asks once more');
+  await page.reload();
+  await page.waitForFunction(() => /** @type {any} */ (window).brushwild?.ready, null, { timeout: 60000 });
+  await page.waitForFunction(() => !(/** @type {HTMLButtonElement} */ (document.querySelector('#start')).disabled));
+  must(await page.locator('#start').textContent() === 'Keep going' && await page.locator('#elsewhere').isVisible(), 'after a reload the first screen offers to keep going');
+  await page.locator('#elsewhere').click(); await page.locator('#elsewhere').click();
+  await page.waitForFunction(() => !location.search.includes('seed=live') && /** @type {any} */ (window).brushwild?.ready, null, { timeout: 60000 });
+  must(await page.evaluate(() => /** @type {any} */ (window).brushwild.state.awake !== true), 'a second tap leads to a new island');
   await server.close();
 }
