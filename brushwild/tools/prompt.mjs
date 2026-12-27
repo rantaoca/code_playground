@@ -124,6 +124,8 @@ async function again(browser) {
   await page.locator('[data-do=stop]').click();
   await page.waitForFunction(() => /^Stopped\./.test(window.brushwildDev.status.end?.text));
   must((await box(page)).words === 'hang', 'Stop ends it, and your words come back');
+  await page.locator('#dev textarea').fill('later'); await page.keyboard.press('Enter'); await page.locator('[data-do=close]').click();
+  await page.waitForFunction(() => /^No file was changed\. T opens the box\.$/.test(document.querySelector('#dev-line').textContent));
   must(log.problems().length === 0, `no errors${log.problems().join('; ')}`);
   await server.close();
   return root;
@@ -165,7 +167,7 @@ async function world(browser) {
     me.place(p.x + 4, p.z, 0); core.frame(core.lastTime + 1);
     found.animal = look(Math.atan2(-4, 0), Math.atan2(0.5 * me.size - 1.6, 4)); me.place(p.x + 40, p.z + 40, 0);
     const { island } = scene, { temple } = island, at = temple.world(0, 45), yaw = Math.atan2(temple.front.x, temple.front.z);
-    Object.assign(p, { ...at, y: island.floor(at.x, at.z) });
+    Object.assign(p, { ...at, y: island.floor(at.x, at.z) }); for (let i = 0; i < 60; i++) core.frame(core.lastTime + 16); // your eyes follow a moment later
     found.sky = look(yaw, 1.2); found.temple = look(yaw, 0.15); found.ground = look(yaw, -1.2);
     return found;
   });
@@ -189,9 +191,9 @@ async function running(browser) {
   must(seen.mode === 'play' && seen.went > 0 && Math.abs(seen.widths[1] + 0.203) < 1e-9, 'the window changes while the game runs');
   must(/Changed tuning\.json/.test((await box(page)).line) || await page.waitForFunction(() => /Changed tuning/.test(document.querySelector('#dev-line').textContent)), 'and one line says so');
   await page.waitForFunction(() => window.heard.filter((one) => one.startsWith('judged')).length > 1 && window.brushwildDev.tape.t > 7, null, { timeout: 40000 });
-  await page.keyboard.press('b');
   const { from, took, now, old } = await page.evaluate(async () => {
     const { brushwild: core, brushwildDev: dev } = window, old = window.heard.splice(0), wait = (ms) => new Promise((r) => { setTimeout(r, ms); }), end = core.state.clock;
+    dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyB' })); // in here, so that not a picture lies between the two
     while (!dev.playing || core.state.clock >= end) await wait(1);
     const from = core.state.clock, began = performance.now(); while (dev.playing) await wait(5);
     return { from, took: (performance.now() - began) / 1000, now: window.heard.splice(0), old };

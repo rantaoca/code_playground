@@ -60,7 +60,7 @@ function list(root, dir = '', found = []) {
 // files while the tool is at work, so that it never gets half of a change. patience: seconds of silence before the tool is stopped.
 export function makePrompt({ root, tool = null, tell = () => {}, hold = () => {}, patience = 600 }) {
   const key = randomBytes(32).toString('hex'), home = path.join(root, HOME), full = (file) => path.join(root, ...file.split('/'));
-  const status = { tool: Boolean(tool), running: false, since: 0, words: '', lines: /** @type {{ who: string, text: string }[]} */ ([]), end: /** @type {null | { how: string, text: string }} */ (null), back: /** @type {string | null} */ (null), talk: false };
+  const status = { tool: Boolean(tool), running: false, since: 0, words: '', lines: /** @type {{ who: string, text: string }[]} */ ([]), end: /** @type {null | { how: string, text: string, changed: boolean }} */ (null), back: /** @type {string | null} */ (null), talk: false };
   let talk = null, child = null, over = Promise.resolve(), finishNow = () => {}, stopper = () => {};
 
   // --- Restore points ---
@@ -183,7 +183,7 @@ export function makePrompt({ root, tool = null, tell = () => {}, hold = () => {}
       if (known?.[2] === 'ended') { talk = null; write('talk.json', null); }
       const failed = why ?? (known ? known[1](known[0].exec(wrote)) : result?.is_error ? `The tool gave up: ${short(problem)}` : code !== 0 ? `The tool ended with an error (${code}). ${short(noise.trim().split('\n').slice(-6).join('\n'))}` : !result ? `The tool said nothing that this can read.${noise.trim() ? ` It began with: ${short(noise, 160)}` : ''}` : null);
       const files = changed.length ? `Changed ${changed.join(', ')}.` : 'No file was changed.';
-      status.end = { how: why ? 'stopped' : failed ? 'failed' : 'done', text: [failed, files, ...said].filter(Boolean).join('\n') };
+      status.end = { how: why ? 'stopped' : failed ? 'failed' : 'done', text: [failed, files, ...said].filter(Boolean).join('\n'), changed: changed.length > 0 };
       status.running = false;
       refresh(); hold(false); tell(status); resolve();
     };

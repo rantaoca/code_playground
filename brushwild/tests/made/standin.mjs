@@ -20,6 +20,7 @@ if (word === 'signed') { say({ type: 'result', subtype: 'success', is_error: tru
 if (word === 'rubbish') { process.stdout.write('{"type": "assistant", \n\u0000\u0001 not JSON\n[1, 2]\nnull\n{"type":"assistant","message":{"content":"?"}}\n{"type":"assistant","message":{"content":[null,{"type":"text"},{"type":"tool_use"}]}}\n'); process.exit(0); }
 if (word === 'stubborn') process.on('SIGTERM', () => {});
 if (word === 'hang' || word === 'stubborn') { text('Thinking.'); await wait(60000); }
+if (word === 'later') await wait(900);
 if (word === 'command') { use('Bash', { command: 'ls' }); await wait(60000); }
 
 text('I will look at the numbers first.');

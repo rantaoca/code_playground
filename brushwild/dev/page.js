@@ -278,13 +278,13 @@ const news = () => {
   if (running) { answer = ''; if (box.hidden) say(`At work: ${lines.at(-1)?.text.split('\n')[0].slice(0, 90) ?? 'reading'}`, 600); }
   else if (before) {
     if (end?.how !== 'done' && !words.value) words.value = dev.status.words; // so you can send it again
-    if (box.hidden) say(`${end?.text.split('\n')[0].slice(0, 160) ?? ''} B goes back 5 seconds, U undoes it, T opens the box.`, 10);
+    if (box.hidden) say(`${end?.text.split('\n')[0].slice(0, 160) ?? ''} ${end?.changed ? 'B goes back 5 seconds, U undoes it, ' : ''}T opens the box.`, 10);
   }
   before = running;
   show();
 };
 document.addEventListener('brushwild-status', news);
-new MutationObserver(() => { if (!oops.hidden && box.hidden && dev.status?.end) say('That broke something. U undoes it, T shows what.', 12); show(); }).observe(oops, { attributes: true, childList: true });
+new MutationObserver(() => { if (!oops.hidden && box.hidden && dev.status?.end?.changed) say('That broke something. U undoes it, T shows what.', 12); show(); }).observe(oops, { attributes: true, childList: true });
 setInterval(() => { if (dev.status?.running && !box.hidden) show(); }, 1000);
 
 function hide() { box.hidden = true; answer = ''; }
