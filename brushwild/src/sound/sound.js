@@ -105,6 +105,7 @@ export default {
       wind: (note, me) => play('growl', { side: where(me), pitch: voiceOf(me) + (note.ask === 'dodge' ? 3 : 0), loud: 0.7, wobble: 1 }),
       open: (_, me) => play('snort', { side: where(me), pitch: voiceOf(me), loud: 0.9 }),
       stun: (_, me) => play('squeal', { side: where(me), pitch: voiceOf(me), loud: 0.9 }),
+      flee: (_, me) => { drop(); play('squeal', { side: where(me), pitch: voiceOf(me) + 2, loud: 1 }); },
       yield: (_, me) => { drop(); play('sigh', { side: where(me), pitch: voiceOf(me) }); },
       beaten: (_, me) => play('sigh', { side: where(me), pitch: voiceOf(me) - 3, loud: 0.8 }),
       judged: ({ did, how }) => { if (did === 'parry' && how === 'perfect') play('clang', { wobble: 1 }); else if (did === 'parry' && how === 'normal') play('block', { wobble: 1 }); else if (did === 'dodge' && how === 'perfect') play('dodge', { loud: 1, pitch: 7 }); },
@@ -112,13 +113,25 @@ export default {
       hit: ({ how }, me) => { if (how === 'glance') play('glance', { wobble: 3 }); else { play('hit', { wobble: 2, pitch: how === 'stun' ? -3 : 0 }); if (how !== 'mercy' && how !== 'beaten') play('snort', { side: where(me), pitch: voiceOf(me) + 5, loud: 0.7 }); } },
       end: (how) => { if (how !== 'fallen') drop(); },
     };
+    // How loud something at a place is from where you stand.
+    const near = (at, reach) => clamp(1 - Math.hypot(at.x - state.player.x, at.z - state.player.z) / reach) ** 1.5;
+    // What your hands do. Anything else that has an instrument of its own name is heard too, such as the moves of a new food.
+    const handled = {
+      picked: ({ from }) => play(from === 'fruit' ? 'pick' : 'thud', { loud: from === 'fruit' ? 1 : 0.6, pitch: from === 'fruit' ? 0 : 7, side: -0.2, wobble: 2 }),
+      dropped: ({ thing }) => play(thing.wet ? 'splash' : 'thud', { loud: 0.9, side: -0.2, wobble: 2 }),
+      ate: () => play('gulp', { loud: 0.9, wobble: 2 }), made: () => play('thud', { loud: 0.5, pitch: 9 }),
+      cup: () => play('splash', { loud: 0.9, pitch: 4, wobble: 2 }), full: () => play('thud', { loud: 0.5, pitch: 4 }), left: () => play('thud', { loud: 0.7 }),
+      munch: ({ at }) => play('munch', { loud: near(at, 26), side: where({ at }), wobble: 3 }),
+    };
+    let sighs = 1, pants = 1;
+
     // Small animals squeak, big ones rumble.
     const voiceOf = (me) => -10 * Math.log2(me?.size ?? 1);
 
     const mute = () => { state.settings.sound = !state.settings.sound; core.emit('settings'); if (state.settings.sound) { wake(); } };
     const undo = [
       core.on('fight', ({ name, detail, foe }) => said[name]?.(detail, foe)), core.on('pace', () => { drop(); offset = null; }),
-      core.on('swing', () => play('swing', { wobble: 3 })), core.on('dodge', () => play('dodge', { loud: 0.7, wobble: 2 })), core.on('fallen', () => { drop(); play('fallen'); }),
+      core.on('swing', () => play('swing', { wobble: 3 })), core.on('did', (one) => { if (handled[one.what]) handled[one.what](one); else if (INSTRUMENTS[one.what]) play(one.what, { loud: 0.9, wobble: 2 }); }), core.on('dodge', () => play('dodge', { loud: 0.7, wobble: 2 })), core.on('fallen', () => { drop(); play('fallen'); }),
       core.on('mute', mute), core.on('mode', (mode) => { if (mode === 'play' && kept.ctx) wake(); }),
     ];
 
@@ -150,9 +163,17 @@ export default {
         const step = Math.floor(p.stride * 2.05 / (TAU / 2));
         if (step !== stride) { stride = step; if (p.speed > 0.5 && !p.dodge) play(p.depth > 0.1 ? 'splash' : 'step', { loud: clamp(p.speed / 5) * 0.8, wobble: 4, side: step % 2 ? 0.15 : -0.15 }); }
         if ((p.depth > 0.4) !== wet) { wet = p.depth > 0.4; if (wet) play('splash', { loud: 1 }); }
+        // The drier you get, the heavier you breathe. An animal that ran from you is out of breath too, so you can hear it.
+        const parched = clamp(1 - (p.water ?? 100) / core.tuning.survive.thirst.dry);
+        if (parched > 0.05 && (sighs -= dt * (0.45 + 0.55 * parched)) < 0) { sighs = 1.7; play('breath', { loud: 0.4 + 0.6 * parched, wobble: 2 }); }
+        if ((pants -= dt) < 0) {
+          pants = 1.5;
+          const tired = core.get('animals')?.list.filter((me) => me.state.flee?.stage === 'spent' && me.far < 30).sort((a, b) => a.far - b.far)[0];
+          if (tired) play('breath', { loud: 0.9 * near(tired.at, 30), side: where(tired), pitch: voiceOf(tired) - 5, wobble: 1 });
+        }
         if ((birds -= dt) < 0) { birds = 7 + Math.random() * 14; if (!fight && island.inland(p.x, p.z) > 14) play('bird', { loud: 0.5 + 0.5 * Math.random(), side: Math.random() * 2 - 1, wobble: 6 }); }
 
-        if (fight?.grid && !fight.over && Number.isFinite(core.frozen) && !['yield', 'beaten'].includes(fight.phase)) plan(fight);
+        if (fight?.grid && !fight.over && Number.isFinite(core.frozen) && !['yield', 'beaten', 'flee'].includes(fight.phase)) plan(fight);
       },
       stop() {
         stopped = true; drop();

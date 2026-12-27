@@ -268,4 +268,29 @@ function shells(random, layer, variant) {
   }
 }
 
-export const PLANTS = { palm, lowpalm, tree, bush, rock, log, grass, tallgrass, flower, leafy, reed, lily, shells };
+// One print of something that has fled this way: two hoofs pressed into the ground, and grass bent along its path (-z).
+// The animal's own colour floats above it, see drift.
+function prints(random, layer, variant) {
+  const near = layer(4, { reach: 46, still: true }), side = variant % 2 ? 1 : -1;
+  for (let i = 0; i < 3; i++) { // bent stalks, pale because you see their undersides
+    const x = (random() - 0.5) * 0.7, z = (random() - 0.5) * 0.9, a = (random() - 0.5) * 0.7;
+    near.colour(i % 2 ? C.cream : C.straw).shift(near.random.bell() * 0.04).stroke(x, 0.05 + 0.03 * random(), z, Math.sin(a), 0.08, -Math.cos(a), 0, 1, 0.1, 0.62, 0.05, 1.3);
+  }
+  for (const [x, z] of [[0.13 * side, 0.1], [-0.12 * side, -0.32]]) for (const half of [-1, 1]) {
+    near.colour(C.rockDeep).shift(-0.12, 0.03).stroke(x + half * 0.034, 0.035, z, half * 0.12, 0, -1, 0, 1, 0, 0.17, 0.062, 1.7);
+  }
+}
+
+// Dabs of paint an animal loses as it runs, drifting in the breeze. White, so each copy takes the animal's colour.
+function drift(random, layer) {
+  const near = layer(4, { reach: 60, sway: 0.16 });
+  for (let i = 0; i < 5; i++) {
+    const y = 0.35 + 0.85 * ((i + random()) / 5), a = random() * 6.28, r = 0.12 + 0.3 * random(), size = 0.045 + 0.045 * random();
+    near.colour(C.white).shift(near.random.bell() * 0.05).stroke(Math.cos(a) * r, y, Math.sin(a) * r, random() - 0.5, 0.35, -1, Math.cos(a), 0.4, Math.sin(a), size * 3.2, size, 1.5, 0.02);
+  }
+}
+
+// Templates no zone asks for by name: { kind: how many variants }.
+export const EXTRA = { prints: 2, drift: 3 };
+
+export const PLANTS = { palm, lowpalm, tree, bush, rock, log, grass, tallgrass, flower, leafy, reed, lily, shells, prints, drift };

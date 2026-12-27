@@ -163,6 +163,7 @@ export default {
       state.animals ??= {};
       for (const name of files['data/zones.json']) (files[`data/zones/${name}.json`].animals ?? []).forEach(({ kind, ahead, across, roam }, n) => {
         const id = `${name}-${kind}-${n}`, at = island.place(ahead, across * island.side), home = mover.spot(at.x, at.z);
+        if (state.animals[id]?.kind !== kind) delete state.animals[id]; // a save from before this one lived here
         const saved = state.animals[id] ??= { id, kind, seed: hash(island.seed, hashText(id)), ...home, yaw: random() * 6.28, home, born: { ...home }, roam, doing: 'stand', left: 1 + random() * 4 };
         list.push(new Animal(saved, BEHAVE[kind]));
       });

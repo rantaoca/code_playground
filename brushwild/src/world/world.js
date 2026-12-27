@@ -2,6 +2,7 @@
 import { hashText } from '../lib/random.js';
 import { PLANT_CELL } from './island.js';
 import { loadModel } from './model.js';
+import { EXTRA } from './plants.js';
 import { makeScene } from './scene.js';
 import { makeSources } from './studio.js';
 
@@ -51,6 +52,7 @@ export default {
     // Plant templates: painted once, shared by every copy.
     const templates = new Map(), kinds = [];
     for (const zone of zones) for (const { kind, variants = 1, sway } of zone.plants) for (let v = 0; v < variants; v++) if (!kinds.some((k) => k.key === kind + v)) kinds.push({ key: kind + v, kind, v, sway });
+    for (const [kind, variants] of Object.entries(EXTRA)) for (let v = 0; v < variants; v++) kinds.push({ key: kind + v, kind, v, sway: undefined });
     const held = [];
 
     const loaded = new Map(); // key -> { group, far limit }
@@ -131,6 +133,8 @@ export default {
       scene, workers: count,
       // Has a worker make something. False when all of them are busy: ask again later.
       ask: (message, done) => ask(message, (result) => { if (!stopped) done(result); }, true),
+      // The layers of a template, to put copies of it somewhere, or undefined while it is still being painted.
+      template: (key) => templates.get(key),
       file() { if (recipe() !== built) core.use(core.modules.get('world').module); },
       get pending() { return wanted.length + waiting.size + kinds.length + painter.uploads.length; },
       frame() {

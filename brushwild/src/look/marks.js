@@ -9,7 +9,7 @@ import { FULL } from '../player/moves.js';
 
 const SHADER = 'src/look/shaders/marks.glsl', MOST = 96, FLOATS = 16;
 const RING = 0, BURST = 1, INKRING = 2, SLASH = 3, DROP = 4, BAR = 5, STAR = 6, WEDGE = 7, PUFF = 8;
-const ORANGE = hex('#ea580c'), INK = [0.11, 0.09, 0.14], WHITE = [1, 0.995, 0.97], MIST = [0.93, 0.95, 0.96], BALANCE = hex('#5f74ad'), WATER = hex('#2f8fb8'), DRY = hex('#9a6b52'), GRASS = ['#8fbf4a', '#5d9440', '#c7cf6a'].map(hex);
+const ORANGE = hex('#ea580c'), INK = [0.11, 0.09, 0.14], WHITE = [1, 0.995, 0.97], MIST = [0.93, 0.95, 0.96], BALANCE = hex('#5f74ad'), WATER = hex('#2f8fb8'), DRY = hex('#9a6b52'), SEA = hex('#9cd0d8'), GRASS = ['#8fbf4a', '#5d9440', '#c7cf6a'].map(hex);
 
 export default {
   name: 'marks',
@@ -104,7 +104,16 @@ export default {
       },
       wound({ share }) { hurt = Math.max(hurt, share === 1 ? 1.15 : 0.4); },
     };
+    // Chips, juice and water from what your hands do. The colours are those of the food.
+    const did = {
+      knock: (c) => chips(4, [c.husk, c.fibre], 190), split: (c) => { chips(8, [c.husk, c.fibre, c.dark], 300); chips(9, [c.milk, c.flesh], 260); }, scoop: (c) => chips(3, [c.flesh], 130), chop: (c) => chips(6, [c.flesh, c.flesh, c.husk], 240),
+      cup: () => water(12, 260), gulp: () => water(5, 120),
+      dropped: (_, { thing }) => { if (!thing.wet) return; const at = project(thing.x, thing.y, thing.z); if (at.inside) splash(at.x, at.y, 8, [WHITE, SEA], 170, { x: 0, y: -1 }, 0.8); },
+    };
+    const chips = (many, colours, force) => { const { leftHand: at } = shared; if (!at) return; const { x, y } = project(at.x, at.y, at.z); splash(x, y - 14, many, colours.filter(Boolean).map(hex), force, { x: 0.15, y: -1 }, 0.5); };
+    const water = (many, force) => splash(width / 2, height * 0.86, many, [WHITE, SEA, WHITE], force, { x: 0, y: -1 }, 0.6);
     const undo = [
+      core.on('did', (one) => { if (!shared.stillness) did[one.what]?.(one.thing ? files['data/foods.json'][one.thing.of]?.colours ?? {} : {}, one); }),
       core.on('fight', ({ name, detail, foe }) => { if (name === 'begin') { its.me = foe; its.left = its.lost = foe.state.health / core.get('fight').now.full; its.balance = 0; } if (foe?.rig) seen[name]?.(detail, foe); }),
       core.on('swing', (attack) => { lastSwing = attack; }),
       core.on('strike', (attack) => {
@@ -152,7 +161,7 @@ export default {
       // The animal's: over its head, until a moment after the fight.
       const fight = core.get('fight')?.now, { me } = its;
       if (!me) return;
-      const on = fight && playing && !['yield', 'beaten'].includes(fight.phase);
+      const on = fight && playing && !['yield', 'beaten', 'flee'].includes(fight.phase);
       its.shown = ease(its.shown, on ? 1 : 0, on ? 9 : fight ? 5 : 2.5, dt);
       if (!fight && its.shown < 0.01) { its.me = null; return; }
       if (!me.rig) return;

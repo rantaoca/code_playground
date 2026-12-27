@@ -14,7 +14,8 @@ export default {
     const { state, shared } = core, { scene } = shared, { island } = scene;
     const input = () => core.get('input'), walker = makeWalker(scene, () => core.tuning);
     const p = state.player = Object.assign(state.player ?? {}, { ...newPlayer(island), ...newMoves(), ...state.player });
-    state.things.knife ??= { ...island.knife, taken: false };
+    state.things.knife ??= { ...island.knife, taken: state.hands.right === 'knife' };
+    p.y = Math.max(p.y, island.floor(p.x, p.z)); // a save doesn't know how high the land is
     const old = { x: p.x, y: p.y, z: p.z }, turn = { x: 0, y: 0 }, idle = { x: 0, z: 0 }, wish = { x: 0, z: 0 };
     let turned = p.turned ?? 0, rise = 1, lastYaw = p.yaw, kneel = 0, lockYaw = 0, lockPitch = 0, manual = 9, shake = 0, shook = 0, swift = 0;
 

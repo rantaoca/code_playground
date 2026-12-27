@@ -86,7 +86,7 @@ export default {
             at.set(x + v.x, y + hangs + v.y, z + v.z);
             if (ripe >= 1 && one.d < SPARKLE) star(at.x + 0.05 - 0.1 * seed, at.y + 0.07, at.z, 1.1, 2.4, seed, 0);
           } else {
-            const { lie } = facts; size = lie.size;
+            const { lie } = facts; size = lie.size * (0.4 + 0.6 * (thing.left ?? 1)); // bait shrinks while it is eaten
             q.setFromEuler(e.set(0, thing.yaw + seed * 0.6, 0)).multiply(own.setFromEuler(e.set(lie.turn[0], lie.turn[1], lie.turn[2])));
             y += lie.up * size - (thing.wet ? 0.02 - (still ? 0 : 0.008 * Math.sin(clock * 1.7 + seed * TAU)) : 0.004);
             at.set(x, y, z);

@@ -104,6 +104,16 @@ export class Painter {
     this.changed = true;
   }
 
+  // Lets the copies of a group fade away like something in the distance: 1 is as they were made, 0 is gone.
+  fadeGroup(group, share) {
+    group.full ??= group.copies.map((id) => this.copyData[id * COPY_FLOATS + 6]);
+    group.copies.forEach((id, i) => {
+      this.copyData[id * COPY_FLOATS + 6] = group.full[i] * share;
+      this.dirtyCopies[0] = Math.min(this.dirtyCopies[0], id); this.dirtyCopies[1] = Math.max(this.dirtyCopies[1], id);
+    });
+    this.changed = true;
+  }
+
   removeGroup(group) {
     if (!this.groups.delete(group)) return;
     for (const id of group.copies) { this.copyPatch[id] = null; this.freeCopies.push(id); }

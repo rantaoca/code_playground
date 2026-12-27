@@ -4,7 +4,7 @@
 //   core.on('did', ({ what, ... }) => ...)   each small moment of it, for sounds and splashes
 //   core.on('changed')                       something lasting changed: a good moment to save
 import { span, turnTo } from '../lib/math.js';
-import { restingPlace } from './ground.js';
+import { lieAt, restingPlace } from './ground.js';
 import { about, cut, eat, hold, letGo, ripe, thirst, WATER } from './rules.js';
 
 const BUSY = new Set(['eat', 'cut', 'drink']); // both hands are needed, so your guard is down
@@ -18,6 +18,9 @@ export default {
     const book = () => ({ foods: files['data/foods.json'], things: files['data/things.json'] }), rules = () => core.tuning.survive;
     p.water ??= WATER;
     things.lying ??= []; things.picked ??= {}; things.next ??= 1; state.known ??= {};
+    // After a reload: the land may have changed a little since, so everything lies on it again. Old picks are forgotten.
+    for (const one of things.lying) if (one.y === undefined) Object.assign(one, lieAt(island, one.x, one.z));
+    for (const id in things.picked) if (state.clock - things.picked[id] > rules().grows.after) delete things.picked[id];
     const plants = scene.foodPlants(book().foods);
     let near = null, look = 0;
     shared.doing = null;

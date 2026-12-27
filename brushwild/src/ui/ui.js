@@ -56,6 +56,7 @@ export default {
       title.hidden = mode !== 'title'; pause.hidden = mode !== 'pause'; menu.hidden = mute.hidden = mode !== 'play';
       teach(lesson);
       if (mode !== 'play') { prompt.hidden = held.hidden = true; showing = holds = null; pressed = 0; say.classList.remove('on'); }
+      for (const link of [$('another'), $('elsewhere')]) { delete link.dataset.sure; link.textContent = 'A different island'; }
       if (mode === 'pause') { $('keys').innerHTML = Object.entries(KEYS[shared.using]).map(([what, how]) => `<dt>${what}</dt><dd>${how}</dd>`).join(''); $('resume').focus({ preventScroll: true }); }
       if (mode === 'play') {
         /** @type {HTMLElement} */ (document.activeElement)?.blur?.();
@@ -103,13 +104,16 @@ export default {
     view.value = String(state.settings.view); bob.checked = state.settings.bob;
     const another = new URLSearchParams(location.search);
     another.set('seed', String(Math.floor(Math.random() * 1e6)));
-    /** @type {HTMLAnchorElement} */ ($('another')).href = `?${another}`;
+    // Leaving an island you have begun takes two taps.
+    const leave = /** @type {HTMLAnchorElement[]} */ ([$('another'), $('elsewhere')]);
+    for (const link of leave) { link.href = `?${another}`; listen(link, 'click', (event) => { if (!state.awake || link.dataset.sure) return; event.preventDefault(); link.dataset.sure = 'yes'; link.textContent = 'Leave this one behind?'; }); }
+    if (state.awake) { $('intro').textContent = 'Your island is as you left it.'; leave[1].hidden = false; }
     using(shared.using); settings(); show(state.mode);
 
     return {
       tell,
       frame() {
-        if (start.disabled && core.ready) { start.disabled = false; start.textContent = 'Start'; }
+        if (start.disabled && core.ready) { start.disabled = false; start.textContent = state.awake ? 'Keep going' : 'Start'; }
         const things = core.get('things'), near = state.mode === 'play' && !shared.taking && !shared.doing ? things?.near : null;
         const name = near ? TOUCH[near.what](near.thing && near.what !== 'knife' ? things.nameOf(near.thing) : '') : null;
         if (name !== showing) {

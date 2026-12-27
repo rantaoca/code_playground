@@ -1,5 +1,6 @@
 // Starts the game: loads the data files and shaders, sets up the core and plugs in the modules.
 import animals from './animals/animals.js';
+import trail from './animals/trail.js';
 import { Core, newState } from './core.js';
 import fight from './fight/fights.js';
 import input from './input/input.js';
@@ -9,6 +10,7 @@ import { countMemory } from './memory.js';
 import hands from './player/hands.js';
 import player from './player/player.js';
 import { Quality } from './quality.js';
+import save, { makeSaves } from './save.js';
 import sound from './sound/sound.js';
 import show from './survive/show.js';
 import things from './survive/things.js';
@@ -45,10 +47,11 @@ async function begin() {
   }));
 
   // The local dev server can hand over the place you were in before the page reloaded.
-  const kept = /** @type {any} */ (globalThis).brushwildPlace, seed = query.get('seed') ?? store.get('seed') ?? String(Math.floor(Math.random() * 1e6));
+  const kept = /** @type {any} */ (globalThis).brushwildPlace, saves = makeSaves(store), seed = query.get('seed') ?? saves.seed ?? store.get('seed') ?? String(Math.floor(Math.random() * 1e6));
   const state = kept ?? newState(seed);
   if (!kept) Object.assign(state.settings, store.get('settings'));
   store.set('seed', state.seed);
+  if (!kept && !query.has('test')) saves.restore(state, files);
   const core = new Core({ files, state, onError: showError }), { shared } = core, { tuning } = core;
   Object.assign(globalThis, { brushwild: core });
   core.drawing = !(/** @type {any} */ (globalThis).brushwildQuiet); // the checks load everything before they draw
@@ -69,7 +72,7 @@ async function begin() {
     core.rest = quality.rest;
     store.set('quality', quality.level);
   });
-  shared.work = 0;
+  shared.work = 0; shared.saves = saves;
   shared.test = query.get('test'); // the zoo and other test pages bring their own animals
   core.on('worked', (ms) => { shared.work += (ms - shared.work) * 0.05; });
 
@@ -78,7 +81,7 @@ async function begin() {
   motion.addEventListener('change', () => { shared.stillness = motion.matches; });
   core.on('settings', () => store.set('settings', state.settings));
 
-  for (const module of [look, input, world, player, things, hands, show, animals, fight, marks, sound, ui]) core.use(module);
+  for (const module of [look, input, world, player, things, hands, show, animals, trail, fight, marks, sound, ui, save]) core.use(module);
   if (query.has('debug')) core.use((await import('./ui/debug.js')).default);
   if (shared.test === 'perf') core.use((await import('./ui/perf.js')).default);
   if (shared.test === 'zoo') core.use((await import('./ui/zoo.js')).default);

@@ -3,7 +3,7 @@
 import path from 'node:path';
 import { openGame, OUT, settle } from './game.mjs';
 
-export const SCENES = ['coconuts', 'palm', 'holdcoconut', 'holdleather', 'holdmeat', 'holdbait', 'picking', 'crack', 'open', 'scoop', 'sip', 'cutting', 'dropped', 'cup', 'drinking', 'drinkfull', 'thirsty', 'loot'];
+export const SCENES = ['coconuts', 'palm', 'holdcoconut', 'holdleather', 'holdmeat', 'holdbait', 'picking', 'crack', 'open', 'scoop', 'sip', 'cutting', 'dropped', 'cup', 'drinking', 'drinkfull', 'thirsty', 'loot', 'coming', 'eating', 'trail', 'spent'];
 
 const play = (page, scene) => page.evaluate(async (scene) => {
   const core = /** @type {any} */ (window).brushwild, { state } = core, { island } = core.shared.scene, p = state.player, things = core.get('things'), animals = core.get('animals'), input = core.get('input');
@@ -38,7 +38,24 @@ const play = (page, scene) => page.evaluate(async (scene) => {
     await run(0.3); await begin('touch', scene === 'cup' ? 1.06 : 1.5);
   } else if (scene === 'thirsty') { p.water = 4; p.health = 60; }
   else if (scene === 'loot') { const me = { at: { x: p.x - Math.sin(p.yaw) * 2.6, z: p.z - Math.cos(p.yaw) * 2.6, yaw: 0 }, state: { kind: 'boar' } }; p.pitch = -0.4; core.emit('leaves', me); }
-  if (!core.shared.doing) await run(1.4);
+  else if (['coming', 'eating', 'trail', 'spent'].includes(scene)) {
+    for (let i = 0; i < 400 && animals.list.some((me) => !me.rig); i++) { core.frame(now += 1); await wait(); }
+    const me = animals.list[0], until = async (yes, most = 40) => { for (let t = 0; t < most && !yes(); t += 0.1) await run(0.1); };
+    for (const one of animals.list) { delete one.state.lure; delete one.state.flee; delete one.state.trail; delete one.state.fled; }
+    stand(27, -5, 0.15, -0.22);
+    const ahead = (far) => ({ x: p.x - Math.sin(p.yaw) * far, z: p.z - Math.cos(p.yaw) * far }), put = (far) => { const at = animals.mover.spot(ahead(far).x, ahead(far).z); me.place(at.x, at.z, p.yaw + Math.PI); };
+    if (scene === 'coming' || scene === 'eating') {
+      const from = ahead(3.4); put(20);
+      things.lay({ kind: 'bait', of: 'coconut' }, { ...from, y: island.floor(from.x, from.z) }, 0, { mine: true });
+      await until(() => me.state.lure?.stage === (scene === 'coming' ? 'wary' : 'eat')); await run(scene === 'coming' ? 0.8 : 2.2);
+    } else {
+      put(3); me.state.health = 2.5; me.flee();
+      await until(() => me.state.flee?.stage === 'spent', 30);
+      if (scene === 'spent') { const { x, z } = me.at; p.x = x - Math.sin(me.state.flee.yaw) * 9; p.z = z - Math.cos(me.state.flee.yaw) * 9; p.y = island.floor(p.x, p.z); p.yaw = Math.atan2(p.x - x, p.z - z); p.pitch = -0.12; } else { p.yaw = Math.atan2(p.x - me.state.trail[12], p.z - me.state.trail[13]); p.pitch = -0.2; }
+      await run(0.5);
+    }
+  }
+  if (!core.shared.doing) await run(scene === 'coming' ? 0 : 1.4);
   // The land arrives without time moving on, then everything is drawn until the order of the splats is final.
   const frozen = core.frozen; core.frozen = Infinity;
   for (let i = 0; i < 4000 && (i < 40 || core.get('world').pending); i++) { core.frame(now += 1); if (i % 4 === 0) await wait(); }

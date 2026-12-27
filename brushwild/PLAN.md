@@ -96,8 +96,8 @@ From step 3:
 
 Step 4, in progress (this list goes when the step is done):
 
-- Done: the left hand, picking up and dropping, the coconut, eating, cutting bait, thirst, drinking, waking with half health.
-- Open: leather and meat from beaten boars, the lure, breaking off with a trail, saving, sounds, the long bot, `shots` of bait and trail, `perf`, docs.
+- Done: the left hand, picking up and dropping, the coconut, eating, cutting bait, thirst, drinking, waking with half health, leather and meat, the lure, breaking off with a trail, saving, sounds.
+- Open: the long bot, looking at all `shots`, `perf`, docs, the card's screenshot.
 
 ## Decisions
 
