@@ -9,7 +9,7 @@ import { FULL } from '../player/moves.js';
 
 const SHADER = 'src/look/shaders/marks.glsl', MOST = 96, FLOATS = 16;
 const RING = 0, BURST = 1, INKRING = 2, SLASH = 3, DROP = 4, BAR = 5, STAR = 6, WEDGE = 7, PUFF = 8;
-const ORANGE = hex('#ea580c'), INK = [0.11, 0.09, 0.14], WHITE = [1, 0.995, 0.97], MIST = [0.93, 0.95, 0.96], BALANCE = hex('#5f74ad'), GRASS = ['#8fbf4a', '#5d9440', '#c7cf6a'].map(hex);
+const ORANGE = hex('#ea580c'), INK = [0.11, 0.09, 0.14], WHITE = [1, 0.995, 0.97], MIST = [0.93, 0.95, 0.96], BALANCE = hex('#5f74ad'), WATER = hex('#2f8fb8'), DRY = hex('#9a6b52'), GRASS = ['#8fbf4a', '#5d9440', '#c7cf6a'].map(hex);
 
 export default {
   name: 'marks',
@@ -58,7 +58,7 @@ export default {
     resize();
 
     // What the bars show follows the real numbers: the lost part stays for a moment, then runs off.
-    const mine = { left: 1, lost: 1, wait: 0, shown: 0 }, its = { left: 1, lost: 1, wait: 0, shown: 0, balance: 0, me: null, bright: 0 };
+    const mine = { left: 1, lost: 1, wait: 0, shown: 0 }, drink = { left: 1, lost: 1, wait: 0 }, its = { left: 1, lost: 1, wait: 0, shown: 0, balance: 0, me: null, bright: 0 };
     const follow = (bar, share, dt) => {
       if (share < bar.left - 0.001) bar.wait = 0.55;
       bar.left = share > bar.left ? ease(bar.left, share, 5, dt) : share;
@@ -113,7 +113,7 @@ export default {
         const turn = Math.atan2(-attack.y, attack.x), y = foe?.inside ? clamp(foe.y, height * 0.4, height * 0.62) : height * 0.52;
         add(SLASH, foe?.inside ? mix(width / 2, foe.x, 0.4) : width / 2, y + 20 * k, long, 58 * k * up, 0.26, { t: 0.17, turn, a: 17 * k, colour: WHITE });
       }),
-      core.on('wake', () => { hurt = 0; mine.left = mine.lost = 1; }),
+      core.on('wake', () => { hurt = 0; mine.left = mine.lost = state.player.health / FULL; drink.left = drink.lost = state.player.water / 100; }),
     ];
 
     // The warning: a ring that closes can be parried, a burst that breaks out can't. Both meet the strike.
@@ -145,6 +145,10 @@ export default {
       mine.shown = ease(mine.shown, playing ? 1 : 0, 9, dt);
       const long = 78 * k, low = p.health < 30 && playing && !shared.stillness ? 0.5 + 0.5 * Math.sin(state.clock * 7) : 0;
       put(BAR, 22 + safe.left + long, 34 + safe.top, long, 14 * k, 0, mine.shown, 0, mine.left, mine.lost, (15 + low * 2.5) * k, 0, INK, 0.13);
+      // Water, right below it: thinner, blue, and brown when you are drying out.
+      const { dry } = core.tuning.survive.thirst, water = p.water ?? 100, parched = clamp(1 - water / dry), beat = parched && playing && !shared.stillness ? 0.5 + 0.5 * Math.sin(state.clock * 5) : 0;
+      follow(drink, water / 100, dt);
+      put(BAR, 22 + safe.left + long * 0.8, 34 + safe.top + 21 * k, long * 0.8, 11 * k, 0, mine.shown, 0, drink.left, drink.lost, (9.5 + beat * 2) * k, 0, parched > 0.45 ? DRY : WATER, 0.47);
       // The animal's: over its head, until a moment after the fight.
       const fight = core.get('fight')?.now, { me } = its;
       if (!me) return;
@@ -197,8 +201,9 @@ export default {
         const flow = playing ? core.frozen > 1 ? 0 : (core.frozen > 0 ? 0.35 : core.pace) * dt : 0;
         // Torn paper at the edges tells you that you were hit, and stays while you have little health left.
         hurt = Math.max(0, hurt - dt * 1.9);
-        const { health } = state.player;
+        const { health, water = 100 } = state.player, { dry } = core.tuning.survive.thirst;
         shared.torn = playing ? Math.max(hurt, health < 35 ? 0.55 * (1 - health / 35) + 0.12 : 0) : 0;
+        shared.dry = playing ? clamp(1 - water / dry) : 0;
         if (playing) {
           extras(flow, now);
           warn(now);
@@ -223,7 +228,7 @@ export default {
         renderer.render(scene, camera);
       },
       file(path) { if (path === SHADER) { const [a, b] = files[SHADER].split('//--'); material.vertexShader = a; material.fragmentShader = b; material.needsUpdate = true; } },
-      stop() { for (const run of undo) run(); shared.torn = 0; geometry.dispose(); material.dispose(); },
+      stop() { for (const run of undo) run(); shared.torn = shared.dry = 0; geometry.dispose(); material.dispose(); },
     };
   },
 };

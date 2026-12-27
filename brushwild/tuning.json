@@ -8,6 +8,16 @@
     "mouse": { "look": 0.0022 },
     "pad": { "dead": 0.16, "lookX": 3.1, "lookY": 2.0 }
   },
+  "survive": {
+    "hand": { "pick": 0.6, "picked": 0.3, "drop": 0.5, "dropped": 0.22, "falls": 0.32, "reach": 1.9, "hold": 420 },
+    "thirst": { "lasts": 480, "still": 0.75, "run": 1.35, "fight": 1.6, "hurts": 0.45, "dry": 30 },
+    "drink": { "long": 3.7, "cups": [1.0, 2.5], "sips": [1.6, 3.1], "water": 55, "enough": 96 },
+    "cut": { "long": 1.5, "chops": [0.3, 0.6, 0.88, 1.14], "done": 1.22 },
+    "grows": { "after": 420, "ripens": 40 },
+    "wake": { "health": 50, "water": 50 },
+    "slow": { "eat": 0.4, "cut": 0.4, "drink": 0, "pick": 0.6, "drop": 0.8 },
+    "most": 60
+  },
   "animals": { "lies": 5, "fades": 2.2, "back": 150 },
   "timing": { "parry": { "perfect": 130, "normal": 300 }, "dodge": { "perfect": 150, "normal": 360 }, "perfectAfter": 0.3, "normalAfter": 0.2, "touch": 1.2, "relaxed": 1.6 },
   "moves": { "swing": { "hit": 0.11, "next": 0.42, "length": 0.5 }, "guard": { "rest": 0.22 } },

@@ -68,7 +68,7 @@ export default {
       renderer.setRenderTarget(before);
       return ready;
     };
-    const paper = pass('paper', { picture: { value: target.texture }, grain: { value: grain }, part: { value: new THREE.Vector2(1, 1) }, size: { value: new THREE.Vector2(1, 1) }, pixel: { value: 1 }, frame: { value: core.state.mode === 'play' ? 0.1 : 1 }, veil: { value: 0 } });
+    const paper = pass('paper', { picture: { value: target.texture }, grain: { value: grain }, part: { value: new THREE.Vector2(1, 1) }, size: { value: new THREE.Vector2(1, 1) }, pixel: { value: 1 }, frame: { value: core.state.mode === 'play' ? 0.1 : 1 }, veil: { value: 0 }, dry: { value: 0 } });
     const paperScene = new THREE.Scene();
     paperScene.add(paper);
 
@@ -148,6 +148,7 @@ export default {
         const p = paper.material.uniforms;
         const { torn = 0 } = shared, frame = state.mode === 'title' ? 1 : 0.1 + torn;
         p.frame.value += (frame - p.frame.value) * (1 - Math.exp(-(torn && frame > p.frame.value ? 26 : 4) * dt));
+        p.dry.value += ((shared.dry ?? 0) - p.dry.value) * (1 - Math.exp(-2 * dt));
         if (!core.drawing) return;
 
         const share = Math.min(1, quality.now.scale / shared.pixels.ratio), w = Math.round(width * share), h = Math.round(height * share);

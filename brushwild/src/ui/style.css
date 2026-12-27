@@ -80,7 +80,19 @@ kbd:empty { display: none; }
 #gesture i { position: absolute; right: 0; top: 4px; width: 56px; height: 56px; border-radius: 50%; background: #fff; border: 3px solid #0a0a0a; animation: flick 1.1s cubic-bezier(0.3, 0, 0.2, 1) infinite; }
 @keyframes flick { 0%, 25% { transform: none; opacity: 1; } 60% { transform: translateX(-94px); opacity: 1; } 85%, 100% { transform: translateX(-94px); opacity: 0; } }
 #prompt { position: absolute; left: 50%; bottom: calc(27% + var(--bottom)); transform: translateX(-50%); white-space: nowrap; }
-body[data-using=touch] #prompt { bottom: calc(19% + var(--bottom)); min-height: 56px; }
+#prompt span, #use span { display: grid; gap: 5px; text-align: left; }
+#prompt b { font-weight: 600; }
+#prompt small, #use small { font-size: 14px; font-weight: 400; color: var(--soft); line-height: 1.2; }
+#prompt small:empty { display: none; }
+/* On a phone it sits by the right thumb, so the left one can walk. */
+body[data-using=touch] #prompt { left: auto; right: calc(20px + var(--right)); transform: none; bottom: calc(19% + var(--bottom)); min-height: 56px; }
+/* What your left hand can do. On a phone the buttons are at the edge, above where the walking thumb rests. */
+#held { position: absolute; left: calc(18px + var(--left)); bottom: calc(18px + var(--bottom)); display: flex; gap: 8px; }
+#held button { padding: 0 16px 0 10px; border: 0; font-weight: 500; }
+#use { position: relative; overflow: hidden; }
+#use i { position: absolute; inset: 0; background: var(--ink); opacity: 0.22; transform: scaleX(0); transform-origin: left; }
+body[data-using=touch] #held { flex-direction: column; align-items: flex-start; bottom: calc(44% + var(--bottom)); }
+body[data-using=touch] #held button { min-height: 56px; min-width: 116px; padding: 0 16px; justify-content: flex-start; border: 2px solid var(--ink); font-weight: 600; touch-action: none; }
 #say { position: absolute; left: 50%; top: calc(84px + var(--top)); transform: translateX(-50%); width: max-content; max-width: calc(100% - 36px); padding: 9px 16px; background: var(--paper); color: var(--ink); text-align: center; pointer-events: none; opacity: 0; transition: opacity 0.3s; }
 #say.on { opacity: 1; }
 #oops { position: absolute; left: 0; right: 0; bottom: 0; max-height: 45%; overflow: auto; margin: 0; padding: 14px 18px calc(14px + var(--bottom)); background: #0a0a0a; color: #fff; border-top: 4px solid var(--orange); font: 14px/1.45 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; user-select: text; -webkit-user-select: text; }
@@ -129,7 +141,8 @@ body:has(#zoo.rhythm) #say, body:has(#zoo.charge) #say { display: none; }
   #pause label { min-height: 48px; }
   #pause .card { display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; }
   #pause h2, #pause .row { grid-column: 1 / -1; }
-  #prompt, body[data-using=touch] #prompt { bottom: calc(16px + var(--bottom)); }
+  #prompt, body[data-using=touch] #prompt { left: 50%; right: auto; transform: translateX(-50%); bottom: calc(16px + var(--bottom)); }
+  body[data-using=touch] #held { flex-direction: row; bottom: auto; top: calc(88px + var(--top)); }
   #say { top: calc(20px + var(--top)); }
   #parry { bottom: calc(22px + var(--bottom)); }
   #lesson { top: calc(16px + var(--top)); width: min(430px, calc(100% - 420px)); padding: 10px 14px; gap: 8px; }

@@ -21,27 +21,11 @@ const minus = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const unit = (a) => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 
-function palm(random, layer, variant) {
-  const tall = [8.6, 7.4, 9.6][variant], lean = [1.5, 2.9, 0.9][variant], bend = [0.6, 1.5, -0.7][variant];
-  const trunk = (t) => [lean * t * t, tall * t, bend * Math.sin(t * 2.6) * 0.5];
-  const crown = trunk(1);
-  const far = layer(7, { reach: 1e4, sway: 0.011 }), mid = layer(4, { reach: 62, sway: 0.011 }), near = layer(4, { reach: 22, sway: 0.011 });
-  for (let i = 0; i < 7; i++) {
-    const a = trunk(i / 7), b = trunk((i + 1) / 7), d = minus(b, a), m = trunk((i + 0.5) / 7), wide = mix(0.44, 0.24, i / 7);
-    far.colour(mixColour(C.barkSun, C.bark, 0.35 + 0.3 * random()));
-    far.stroke(m[0] - 0.05, m[1], m[2] + 0.04, ...d, 0.6, 0, 0.8, 1.6, wide, 1.4);
-    far.colour(C.barkShade);
-    far.stroke(m[0] + wide * 0.3, m[1], m[2] - 0.06, ...d, 0.8, 0, -0.5, 1.5, wide * 0.6, 1.1);
-  }
-  for (let i = 0; i < 26; i++) { // Rings on the trunk.
-    const m = trunk((i + random()) / 27), a = random() * 6.28, w = mix(0.2, 0.12, i / 26);
-    near.colour(random() < 0.6 ? C.barkShade : C.barkSun).shift(near.random.bell() * 0.05);
-    near.stroke(m[0] + Math.cos(a) * w, m[1], m[2] + Math.sin(a) * w, -Math.sin(a), 0.1, Math.cos(a), Math.cos(a), 0, Math.sin(a), 0.32, 0.06, 1);
-  }
-  const count = 13;
+// The crown of a palm: fronds that rise, arch over and hang down, with leaflets on both sides.
+function fronds(random, { far, mid, near }, crown, { count, short, full }) {
   for (let i = 0; i < count; i++) {
     const young = i % 3 === 0, a = i / count * 6.283 * 1.618 * 3 + random() * 0.35, dir = [Math.cos(a), Math.sin(a)];
-    const long = (young ? 2.9 : 3.7) * (0.88 + 0.26 * random()), rise = young ? 0.95 + 0.25 * random() : 0.42 + 0.3 * random(), fall = young ? 0.85 : 0.95 + 0.4 * random();
+    const long = (young ? short : full) * (0.88 + 0.26 * random()), rise = young ? 0.95 + 0.25 * random() : 0.42 + 0.3 * random(), fall = young ? 0.85 : 0.95 + 0.4 * random();
     const at = (t) => { const p = frond(dir, long, rise, fall, t); return [crown[0] + p[0], crown[1] + p[1], crown[2] + p[2]]; };
     const across = [-dir[1], 0, dir[0]];
     for (let k = 0; k < 4; k++) {
@@ -63,11 +47,48 @@ function palm(random, layer, variant) {
       into.stroke(p[0] + w[0] * leaf * 0.5, p[1] + w[1] * leaf * 0.5, p[2] + w[2] * leaf * 0.5, ...w, ...unit(cross(w, d)), leaf, 0.115, 1.15, 0, 0.05);
     }
   }
+}
+
+function palm(random, layer, variant) {
+  const tall = [8.6, 7.4, 9.6][variant], lean = [1.5, 2.9, 0.9][variant], bend = [0.6, 1.5, -0.7][variant];
+  const trunk = (t) => [lean * t * t, tall * t, bend * Math.sin(t * 2.6) * 0.5];
+  const crown = trunk(1);
+  const far = layer(7, { reach: 1e4, sway: 0.011 }), mid = layer(4, { reach: 62, sway: 0.011 }), near = layer(4, { reach: 22, sway: 0.011 });
+  for (let i = 0; i < 7; i++) {
+    const a = trunk(i / 7), b = trunk((i + 1) / 7), d = minus(b, a), m = trunk((i + 0.5) / 7), wide = mix(0.44, 0.24, i / 7);
+    far.colour(mixColour(C.barkSun, C.bark, 0.35 + 0.3 * random()));
+    far.stroke(m[0] - 0.05, m[1], m[2] + 0.04, ...d, 0.6, 0, 0.8, 1.6, wide, 1.4);
+    far.colour(C.barkShade);
+    far.stroke(m[0] + wide * 0.3, m[1], m[2] - 0.06, ...d, 0.8, 0, -0.5, 1.5, wide * 0.6, 1.1);
+  }
+  for (let i = 0; i < 26; i++) { // Rings on the trunk.
+    const m = trunk((i + random()) / 27), a = random() * 6.28, w = mix(0.2, 0.12, i / 26);
+    near.colour(random() < 0.6 ? C.barkShade : C.barkSun).shift(near.random.bell() * 0.05);
+    near.stroke(m[0] + Math.cos(a) * w, m[1], m[2] + Math.sin(a) * w, -Math.sin(a), 0.1, Math.cos(a), Math.cos(a), 0, Math.sin(a), 0.32, 0.06, 1);
+  }
+  fronds(random, { far, mid, near }, crown, { count: 13, short: 2.9, full: 3.7 });
   for (let i = 0; i < 5; i++) {
     const a = i * 1.35 + variant, x = crown[0] + Math.cos(a) * 0.24, z = crown[2] + Math.sin(a) * 0.24;
     mid.colour(mixColour(C.husk, C.leafDeep, random() * 0.7)).dab(x, crown[1] - 0.28, z, Math.cos(a), 0.2, Math.sin(a), 0.27, 1.5, 1.1);
     near.colour(C.cream).dab(x + Math.cos(a) * 0.1, crown[1] - 0.2, z + Math.sin(a) * 0.1, Math.cos(a), 0.6, Math.sin(a), 0.08, 1);
   }
+}
+
+// A young palm no taller than you, so its coconuts hang within reach. The coconuts are solid things, drawn elsewhere
+// (data/foods.json says where they hang). Its fronds rise steeply, which leaves the view on them open.
+function lowpalm(random, layer, variant) {
+  const far = layer(6, { reach: 95, sway: 0.018 }), mid = layer(4, { reach: 42, sway: 0.018 }), near = layer(4, { reach: 14, sway: 0.018 });
+  const lean = [0.16, -0.12][variant], crown = [lean, 1.9, 0.04];
+  for (let i = 0; i < 4; i++) {
+    const t = (i + 0.5) / 4, x = lean * t * t, y = 1.82 * t, wide = mix(0.36, 0.2, t);
+    far.colour(mixColour(C.barkSun, C.bark, 0.35 + 0.3 * random())).stroke(x - 0.03, y, 0.03, lean * t, 1, 0, 0.6, 0, 0.8, 0.6, wide, 1.4);
+    far.colour(C.barkShade).stroke(x + wide * 0.3, y, -0.05, lean * t, 1, 0, 0.8, 0, -0.5, 0.5, wide * 0.6, 1.1);
+  }
+  for (let i = 0; i < 16; i++) { // the rough stumps of old fronds
+    const t = (i + random()) / 17, a = i * 2.4, w = mix(0.17, 0.11, t);
+    near.colour(random() < 0.55 ? C.barkShade : C.barkSun).stroke(lean * t * t + Math.cos(a) * w, 1.82 * t, Math.sin(a) * w, -Math.sin(a), 0.5, Math.cos(a), Math.cos(a), 0.2, Math.sin(a), 0.2, 0.07, 1.1);
+  }
+  fronds(random, { far, mid, near }, crown, { count: 10, short: 1.55, full: 2.05 });
 }
 
 // Leaves on a rounded clump: dark and cool below, bright on top.
@@ -247,4 +268,4 @@ function shells(random, layer, variant) {
   }
 }
 
-export const PLANTS = { palm, tree, bush, rock, log, grass, tallgrass, flower, leafy, reed, lily, shells };
+export const PLANTS = { palm, lowpalm, tree, bush, rock, log, grass, tallgrass, flower, leafy, reed, lily, shells };

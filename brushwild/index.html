@@ -20,7 +20,8 @@
   <button id="menu" aria-label="Pause" hidden></button>
   <button id="mute" aria-pressed="false" aria-label="Mute" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L13 5v14l-5.5-4.5H4z"/><path class="on" d="M16 9c1.5 1.8 1.5 4.2 0 6M18.5 6.5c3 3.2 3 7.8 0 11"/><path class="off" d="m16.5 9.5 5 5m0-5-5 5"/></svg></button>
   <button id="parry" aria-label="Parry" hidden><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M9 33 37 9l3-1-1 3L15 39zM8 30l10 10M13 35l-6 6"/><path d="M30 34c5-1 9-5 10-10"/></svg>Parry</button>
-  <button id="prompt" hidden><kbd></kbd><span></span></button>
+  <div id="held" hidden><button id="use"><i></i><kbd></kbd><span></span></button><button id="bait"><kbd></kbd><span>Make bait</span></button><button id="drop"><kbd></kbd><span>Drop</span></button></div>
+  <button id="prompt" hidden><kbd></kbd><span><b></b><small></small></span></button>
   <div id="say" role="status"></div>
   <div id="word"></div>
   <div id="gesture" aria-hidden="true" hidden><i></i></div>

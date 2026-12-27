@@ -46,6 +46,20 @@ export function makeScene(seed, spec, zones) {
     };
   };
 
+  // Each rule has a grid of its own. Where the plant of one grid point would stand, and whether one grows there.
+  const spot = { h: 0, x: 0, z: 0 };
+  const spotOf = (rule, i, j) => {
+    const h = spot.h = hash(seed, rule.id, i, j), s = rule.spacing;
+    spot.x = (i + 0.15 + 0.7 * ((h & 0xffff) / 0xffff)) * s; spot.z = (j + 0.15 + 0.7 * ((h >>> 16) / 0xffff)) * s;
+    return spot;
+  };
+  const grows = (rule, { h, x, z }) => { const chance = allowed(rule, x, z); return chance > 0 && (hash(h, 9) & 0xffff) / 0xffff < chance; };
+  // The ones the zone's file puts at a fixed place, seen from where you wake.
+  const placed = (zone.placed ?? []).map((piece, n) => {
+    const at = island.place(piece.ahead, piece.across * side), rule = rules.find((r) => r.kind === piece.kind);
+    return make(rule, hash(seed, 77, n), at.x, at.z, { ...piece, yaw: piece.yaw === undefined ? undefined : island.yaw + piece.yaw * side });
+  });
+
   const cells = new Map();
   const plantsIn = (cx, cz) => {
     const key = cx * 65536 + cz;
@@ -56,23 +70,34 @@ export function makeScene(seed, spec, zones) {
     for (const rule of rules) {
       const s = rule.spacing;
       for (let i = Math.floor(x0 / s) - 1; i <= x1 / s; i++) for (let j = Math.floor(z0 / s) - 1; j <= z1 / s; j++) {
-        const h = hash(seed, rule.id, i, j);
-        const x = (i + 0.15 + 0.7 * ((h & 0xffff) / 0xffff)) * s, z = (j + 0.15 + 0.7 * ((h >>> 16) / 0xffff)) * s;
-        if (x < x0 || x >= x1 || z < z0 || z >= z1) continue;
-        const chance = allowed(rule, x, z);
-        if (chance > 0 && (hash(h, 9) & 0xffff) / 0xffff < chance) list.push(make(rule, h, x, z));
+        const { h, x, z } = spotOf(rule, i, j);
+        if (x >= x0 && x < x1 && z >= z0 && z < z1 && grows(rule, spot)) list.push(make(rule, h, x, z));
       }
     }
-    (zone.placed ?? []).forEach((piece, n) => {
-      const at = island.place(piece.ahead, piece.across * side);
-      if (at.x < x0 || at.x >= x1 || at.z < z0 || at.z >= z1) return;
-      const rule = rules.find((r) => r.kind === piece.kind);
-      list.push(make(rule, hash(seed, 77, n), at.x, at.z, { ...piece, yaw: piece.yaw === undefined ? undefined : island.yaw + piece.yaw * side }));
-    });
+    for (const plant of placed) if (plant.x >= x0 && plant.x < x1 && plant.z >= z0 && plant.z < z1) list.push(plant);
     if (cells.size > 900) cells.clear();
     list.solid = list.filter((plant) => plant.rule.solid);
     cells.set(key, list);
     return list;
+  };
+
+  // Every plant that bears food, on the whole island, worked out once. Each has an id that lasts as long as the seed does,
+  // and fruits: where each one hangs. foods is data/foods.json.
+  /** @type {any[] | null} */ let bearing = null;
+  const foodPlants = (foods) => {
+    if (bearing) return bearing;
+    bearing = [];
+    const bear = (plant, of, id) => {
+      const { at } = foods[of].grows, c = Math.cos(plant.yaw), s = Math.sin(plant.yaw), k = plant.size;
+      bearing.push({ id, of, x: plant.x, y: plant.y, z: plant.z, yaw: plant.yaw, fruits: at.map(([x, y, z]) => ({ x: plant.x + (c * x + s * z) * k, y: plant.y + y * k, z: plant.z + (c * z - s * x) * k })) });
+    };
+    for (const rule of rules) {
+      if (!foods[rule.food]) continue;
+      const s = rule.spacing, edge = Math.ceil(island.half * 1.2 / s);
+      for (let i = -edge; i <= edge; i++) for (let j = -edge; j <= edge; j++) if (grows(rule, spotOf(rule, i, j))) bear(make(rule, spot.h, spot.x, spot.z), rule.food, `${rule.kind}/${i},${j}`);
+      placed.forEach((plant, n) => { if (plant.rule === rule) bear(plant, rule.food, `${rule.kind}/placed ${n}`); });
+    }
+    return bearing;
   };
 
   const near = (x, z, radius, visit) => {
@@ -113,5 +138,5 @@ export function makeScene(seed, spec, zones) {
     return clamp(dark);
   };
 
-  return { island, zone, palette, plantsIn, near, solids, shade };
+  return { island, zone, palette, plantsIn, foodPlants, near, solids, shade };
 }

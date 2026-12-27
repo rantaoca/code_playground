@@ -1,0 +1,115 @@
+// Draws what lies in the world and what hangs on the plants, and the small stars of light that help you find it. What you
+// hold is drawn by src/player/hands.js.
+import * as THREE from 'three';
+import { clamp, smooth, span, TAU } from '../lib/math.js';
+import { hashText } from '../lib/random.js';
+import { FigureShape } from '../look/figures.js';
+import { about } from './rules.js';
+import { addThing, Copies } from './shapes.js';
+
+const VERT = 'src/look/shaders/figure.vert.glsl', FRAG = 'src/look/shaders/figure.frag.glsl', STAR = 'src/look/shaders/star.glsl';
+const MOST = 9, STARS = 20, FAR = 55, SPARKLE = 24; // of one kind at once, stars at once, metres to see a thing, metres at which ripe food glints
+
+export default {
+  name: 'show',
+  order: 32, // after your hands, which say where a dropped thing falls from
+  after: ['look', 'things'],
+  start(core) {
+    const { state, shared, files } = core, { camera, world, figures } = shared, live = core.get('things'), { island } = shared.scene, { sun } = island;
+    const book = { foods: files['data/foods.json'], things: files['data/things.json'] }, shaders = { vertex: files[VERT], fragment: files[FRAG] };
+    const make = (thing) => {
+      const { shape: parts, colours } = about(thing, book), shape = new FigureShape();
+      for (let i = 0; i < MOST; i++) addThing(shape, i, parts, colours, 0.55);
+      const figure = new Copies(shape, MOST, shaders);
+      figure.sun.set(sun.x, sun.y + 0.25, sun.z).normalize(); figures.add(figure.object);
+      return figure;
+    };
+    // One figure for each kind of thing, made the first time one is near.
+    const kinds = new Map(), figureOf = (thing) => { const key = about(thing, book) === book.things[thing.kind] ? thing.kind : `${thing.kind}/${thing.of}`; if (!kinds.has(key)) kinds.set(key, make(thing)); return kinds.get(key); };
+    for (const of of Object.keys(book.foods)) if (live.plants.some((plant) => plant.of === of)) figureOf({ kind: 'food', of }).count = 0;
+
+    // The stars.
+    const data = new Float32Array(STARS * 6), buffer = new THREE.InstancedInterleavedBuffer(data, 6).setUsage(THREE.DynamicDrawUsage), geometry = new THREE.InstancedBufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); geometry.setIndex([0, 1, 2, 0, 2, 3]);
+    geometry.setAttribute('centre', new THREE.InterleavedBufferAttribute(buffer, 4, 0)); geometry.setAttribute('look', new THREE.InterleavedBufferAttribute(buffer, 2, 4));
+    const [vertexShader, fragmentShader] = files[STAR].split('//--'), stars = new THREE.Mesh(geometry, new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader, fragmentShader, transparent: true, depthWrite: false }));
+    stars.frustumCulled = false; stars.renderOrder = 20; world.add(stars);
+    let lit = 0;
+    // every says how many seconds pass between two flashes, soft how much light stays in between.
+    const star = (x, y, z, much, every, seed, soft) => {
+      if (lit >= STARS) return;
+      const far = span(x - camera.position.x, y - camera.position.y, z - camera.position.z), beat = (state.clock / every + seed) % 1, still = shared.stillness;
+      const flash = still ? 0.8 : Math.max(soft, Math.sin(Math.min(1, beat / Math.min(1, 1 / every)) * Math.PI)), size = Math.max(0.035, 0.026 * far / 3.2) * (0.5 + 0.75 * flash) * much, o = lit * 6;
+      if (flash < 0.03) return;
+      data[o] = x; data[o + 1] = y; data[o + 2] = z; data[o + 3] = size; data[o + 4] = still ? 0 : flash * 0.35 + seed; data[o + 5] = clamp(flash * 1.4); lit++;
+    };
+
+    const seeds = new Map(), seedOf = (id) => { if (!seeds.has(id)) seeds.set(id, (hashText(String(id)) % 1000) / 1000); return seeds.get(id); };
+    const m = new THREE.Matrix4(), e = new THREE.Euler(0, 0, 0, 'YXZ'), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(), at = new THREE.Vector3(), own = new THREE.Quaternion();
+    const falls = new Map(); // id -> { t, from }
+    const undo = [core.on('did', ({ what, thing }) => { if (what === 'dropped' && shared.leftHand) falls.set(thing.id, { t: 0, from: shared.leftHand.clone() }); })];
+    let shown = [], wait = 0;
+
+    // What is near enough to draw, and in front of you.
+    const choose = () => {
+      const p = state.player, sin = Math.sin(p.yaw), cos = Math.cos(p.yaw), near = [];
+      const see = (x, z, far, one) => {
+        const dx = x - p.x, dz = z - p.z, d = span(dx, dz);
+        if (d < far && (d < 3 || -dx * sin - dz * cos > d * 0.1)) near.push({ ...one, d });
+      };
+      for (const one of state.things.lying) see(one.x, one.z, FAR, { thing: one, x: one.x, y: one.y, z: one.z });
+      for (const plant of live.plants) {
+        if (Math.abs(plant.x - p.x) > FAR || Math.abs(plant.z - p.z) > FAR) continue;
+        plant.fruits.forEach((fruit, i) => { const id = `${plant.id}/${i}`; if (live.grown(id) > 0) see(fruit.x, fruit.z, FAR, { thing: { kind: 'food', of: plant.of }, id, plant, x: fruit.x, y: fruit.y, z: fruit.z }); });
+      }
+      shown = near.sort((a, b) => a.d - b.d);
+    };
+    undo.push(core.on('changed', () => { wait = 0; }), core.on('did', () => { wait = 0; }));
+
+    return {
+      get discs() { let n = 0; for (const figure of kinds.values()) n += figure.discs; return n; },
+      frame(dt) {
+        if ((wait -= dt) <= 0) { wait = 0.2; choose(); }
+        lit = 0;
+        for (const figure of kinds.values()) figure.next = 0;
+        const { clock } = state, still = shared.stillness;
+        for (const one of shown) {
+          const { thing, x, z, id, plant } = one, facts = about(thing, book);
+          if (!facts) continue;
+          const figure = figureOf(thing), seed = seedOf(id ?? thing.id);
+          let { y } = one, size;
+          if (plant) {
+            // It hangs from its stalk and sways a little.
+            const ripe = live.grown(id), swing = still ? 0 : 0.09 * Math.sin(clock * 1.5 + seed * TAU) + 0.03 * Math.sin(clock * 3.7 + seed * 40), hangs = 0.1;
+            size = facts.grows.size * (0.25 + 0.75 * ripe);
+            e.set(swing, seed * TAU, swing * 0.7); q.setFromEuler(e); v.set(0, -hangs, 0).applyQuaternion(q);
+            at.set(x + v.x, y + hangs + v.y, z + v.z);
+            if (ripe >= 1 && one.d < SPARKLE) star(at.x + 0.05 - 0.1 * seed, at.y + 0.07, at.z, 1.1, 2.4, seed, 0);
+          } else {
+            const { lie } = facts; size = lie.size;
+            q.setFromEuler(e.set(0, thing.yaw + seed * 0.6, 0)).multiply(own.setFromEuler(e.set(lie.turn[0], lie.turn[1], lie.turn[2])));
+            y += lie.up * size - (thing.wet ? 0.02 - (still ? 0 : 0.008 * Math.sin(clock * 1.7 + seed * TAU)) : 0.004);
+            at.set(x, y, z);
+            const fall = falls.get(thing.id);
+            if (fall) {
+              fall.t += dt; const t = fall.t / core.tuning.survive.hand.falls;
+              if (t >= 1) falls.delete(thing.id); else { at.lerpVectors(fall.from, at, t); at.y = fall.from.y + (y - fall.from.y) * t * t; size *= 0.75 + 0.25 * smooth(0, 1, t); }
+            } else star(x, y + 0.13, z, 0.8, 2.9, seed, 0.12);
+          }
+          if (figure.next >= MOST) continue;
+          figure.bones[figure.next++].copy(m.compose(at, q, s.setScalar(size)));
+        }
+        for (const figure of kinds.values()) if (figure.count !== figure.next) figure.count = figure.next;
+        const { knife } = state.things;
+        if (knife && !knife.taken) star(knife.x, knife.y + 0.5, knife.z, 1, 1.82, 0, 0.35);
+        geometry.instanceCount = lit; stars.visible = lit > 0;
+        if (lit) { buffer.clearUpdateRanges(); buffer.addUpdateRange(0, lit * 6); buffer.needsUpdate = true; }
+      },
+      file(path) {
+        if (path === VERT || path === FRAG) for (const figure of kinds.values()) figure.setShaders(files[VERT], files[FRAG]);
+        if (path === STAR || path.startsWith('data/foods') || path.startsWith('data/things')) core.use(core.modules.get('show').module);
+      },
+      stop() { for (const run of undo) run(); for (const figure of kinds.values()) figure.dispose(); stars.removeFromParent(); geometry.dispose(); stars.material.dispose(); },
+    };
+  },
+};

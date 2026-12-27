@@ -94,6 +94,11 @@ From step 3:
 - A fight in tall grass costs the main thread about 1 ms, or 3.5 ms with drawing calls, on the slowed processor. Single pictures reach about 30 ms.
 - On a phone, a large boar's head fills the screen at the moment of a strike. Marks there have to be placed by where the eyes are, not by the middle of the head.
 
+Step 4, in progress (this list goes when the step is done):
+
+- Done: the left hand, picking up and dropping, the coconut, eating, cutting bait, thirst, drinking, waking with half health.
+- Open: leather and meat from beaten boars, the lure, breaking off with a trail, saving, sounds, the long bot, `shots` of bait and trail, `perf`, docs.
+
 ## Decisions
 
 - Asked for by the user: push to the pull request after every step, and keep the home page card linking to the game.

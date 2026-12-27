@@ -1,6 +1,6 @@
 // Xbox-style controller. Sticks are read once per frame. Buttons are read every few milliseconds, because a controller
 // can't say when a button went down, and a frame is far too coarse to judge a parry by.
-const BUTTONS = { 2: 'attack', 4: 'parry', 1: 'dodge', 0: 'touch' }, START = 9, Y = 3;
+const BUTTONS = { 2: 'attack', 4: 'parry', 1: 'dodge', 0: 'touch', 12: 'use', 13: 'drop', 14: 'bait' }, START = 9, Y = 3;
 
 export default function pad(core, input) {
   const source = { x: 0, z: 0, poll, stop() { clearInterval(often); } }, before = new Set();

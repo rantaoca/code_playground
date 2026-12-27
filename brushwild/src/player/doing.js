@@ -1,0 +1,93 @@
+// How your hands move while you eat, cut, drink, pick something up or put it down: where each hand should be at every
+// moment. Everything is in metres in front of your eyes: x right, y up, -z ahead. src/player/hands.js moves the hands there.
+// Where a food is cracked, scooped or bitten comes from its data file: eat.moves in data/foods.json.
+import * as THREE from 'three';
+import { clamp, mix, smooth } from '../lib/math.js';
+
+export const vec = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const LEFT = 1, RIGHT = 0;
+
+// How high the blade is above what it knocks on, this long before (below 0) or after the knock.
+const blow = (t) => (t < -0.3 ? 0.055 : t < -0.09 ? mix(0.055, 0.105, smooth(-0.3, -0.09, t)) : t < 0 ? mix(0.105, 0, (t + 0.09) / 0.09) : mix(0, 0.055, smooth(0.03, 0.2, t)));
+
+export function makeDoing() {
+  // What the hands should do now, and how the thing looks: cut open, its lid (0 to 1 on its way), a piece on the knife, gone.
+  /** @type {any} */
+  const out = { left: null, right: null, knife: true, open: false, lid: 0, bite: 0, water: 0, cups: false, both: true, gone: false };
+  /** @type {any[]} */ const hands = [{ at: vec(), turn: [0, 0, 0], tip: null, edge: null, reach: 0, point: vec() }, { at: vec(), turn: [0, 0, 0], reach: 0 }];
+  const work = vec(), spot = vec();
+
+  // now: shared.doing. thing: the middle of what the left hand holds, seen from your eyes, and up: which way it opens.
+  // frame: { spread, low, back }, where hands rest on this screen. lefty: whether the left hand holds something.
+  return function doing(now, { thing, frame, food, tuning, lefty, target }) {
+    const { spread, low, back } = frame, { t } = now, [right, left] = hands;
+    out.left = out.right = null; out.knife = true; out.open = false; out.lid = out.bite = out.water = 0; out.cups = false; out.gone = false;
+    right.tip = right.edge = null; right.bent = left.bent = false; right.reach = 0;
+    // In front of you, where both hands meet to work.
+    work.set(-0.05 - 0.14 * Math.max(0, spread - 0.12), low * 0.74 - 0.01, back);
+    const knock = (height, slant = 0) => { // the blade lies across the thing, its edge down
+      out.right = right; right.point.set(thing.x + 0.004, thing.y + 0.05 + height, thing.z + 0.012 + height * 0.3); right.reach = 0.135;
+      right.tip = [-0.95, 0.06 + slant + height * 2.4, -0.16]; right.edge = [-0.2, -0.3 + height * 4, -0.9];
+    };
+
+    if (now.what === 'eat' && food) {
+      const { moves } = food.eat, last = moves.at(-1)[1] + 0.25;
+      out.left = left; left.turn = [0.3, -0.25, Math.PI - 0.12]; left.at.copy(work);
+      const cracked = moves.find(([what]) => what === 'split')?.[1] ?? 0;
+      out.open = Boolean(food.open) && t >= cracked;
+      out.lid = out.open && cracked ? clamp((t - cracked) / 0.45) : 0;
+      // The move that is nearest in time decides.
+      let i = 0;
+      while (i < moves.length - 1 && t > moves[i][1] + (moves[i][0] === 'scoop' ? 0.62 : 0.2)) i++;
+      const [what, when] = moves[i], from = t - when;
+      if (what === 'knock' || what === 'split') { knock(blow(from)); left.at.y -= 0.012 * Math.max(0, 1 - Math.abs(from - 0.03) / 0.06); } else if (what === 'scoop') {
+        // The tip digs in, then carries a piece to your mouth.
+        const dig = smooth(-0.32, -0.06, from) * (1 - smooth(0.08, 0.36, from)), eat = smooth(0.1, 0.42, from) * (1 - smooth(0.5, 0.75, from));
+        out.right = right; right.reach = 0.232;
+        right.point.set(mix(thing.x + 0.035, thing.x - 0.004 + 0.012 * Math.sin(from * 22) * dig, dig), thing.y + mix(0.075, 0.012, dig), thing.z + 0.01);
+        spot.set(0.0, -0.165, -0.25); right.point.lerp(spot, eat);
+        right.tip = [-0.9, mix(-0.36, 0.1, eat), mix(-0.24, 0.05, eat)]; right.edge = [-0.2, mix(0.05, 0.3, eat), -0.9];
+        out.bite = from > 0.02 && from < 0.46 ? 1 : 0;
+      } else { // sip and bite bring the food itself to your mouth
+        const up = smooth(-0.55, -0.12, from) * (1 - smooth(0.3, 0.6, from));
+        spot.set(-0.034, -0.235, -0.27); left.at.lerp(spot, up); left.turn = [mix(0.3, what === 'sip' ? 0.8 : 0.5, up), -0.25, Math.PI - 0.12];
+        out.right = right; right.at.set(spread + 0.05, low * 1.2, back + 0.02); right.turn = [0.42, 0.42, -1.18];
+      }
+      // What is left is thrown aside, out of sight.
+      if (t > last) { const away = smooth(0, 0.3, t - last); left.at.x -= 0.1 * away; left.at.y -= 0.34 * away; out.gone = t > last + 0.3 || !food.open; out.right = null; }
+    } else if (now.what === 'cut' && food) {
+      const { chops, done } = tuning.cut;
+      out.left = left; left.turn = [0.36, -0.25, Math.PI - 0.1]; left.at.copy(work);
+      out.open = Boolean(food.open) && t >= chops[0]; out.lid = out.open ? clamp((t - chops[0]) / 0.45) : 0;
+      let near = chops[0];
+      for (const one of chops) if (Math.abs(t - one) < Math.abs(t - near) || (one > near && t > near + 0.13)) near = one;
+      if (t < done + 0.12) { knock(blow(t - near) * 0.8 - 0.004, 0.06); left.at.y -= 0.01 * Math.max(0, 1 - Math.abs(t - near - 0.03) / 0.06); }
+    } else if (now.what === 'drink') {
+      // The knife goes to your belt, and your hands meet in the water.
+      const { cups, sips } = tuning.drink, away = smooth(0, 0.32, t) * (1 - smooth(now.long - 0.32, now.long, t)), hidden = t > 0.32 && t < now.long - 0.34;
+      out.knife = !hidden; out.cups = hidden;
+      let dip = 0, sip = 0;
+      cups.forEach((cup, i) => { dip = Math.max(dip, smooth(cup - 0.42, cup - 0.05, t) * (1 - smooth(cup + 0.1, cup + 0.4, t))); sip = Math.max(sip, smooth(cup + 0.22, sips[i] - 0.06, t) * (1 - smooth(sips[i] + 0.24, sips[i] + 0.5, t))); if (t > cup && t < sips[i] + 0.2) out.water = 1 - 0.85 * smooth(sips[i] - 0.08, sips[i] + 0.2, t); });
+      const both = out.both = !lefty, x = both ? 0.03 : 0.065, y = mix(low * 0.86, low * 1.05, dip), z = mix(back, back - 0.1, dip);
+      for (const hand of both ? [RIGHT, LEFT] : [RIGHT]) {
+        const one = hands[hand], mirror = hand === LEFT ? -1 : 1;
+        one.bent = true; one.at.set(x * mirror, y, z); spot.set((both ? 0.034 : 0.05) * mirror, -0.225, -0.25); one.at.lerp(spot, sip);
+        if (!hidden) one.at.set(hand === RIGHT ? spread : -spread * 0.9, low - 0.34 * away, back);
+        one.turn = hidden ? [mix(0.2, 0.42, sip) - 0.4 * dip, 0.1 * mirror, (Math.PI - (both ? 0.42 : 0.12)) * -mirror] : hand === RIGHT ? [0.42, 0.42, -1.18] : [0.42, -0.2, 0.95];
+        if (hand === RIGHT || hidden) out[hand === RIGHT ? 'right' : 'left'] = one;
+      }
+      // What you hold stays out of the way.
+      if (!both) { out.left = left; left.bent = false; left.turn = null; left.at.set(-spread * 1.12, low * 1.06, back); }
+    } else if (now.what === 'pick' && target) {
+      // Straight to the thing, as far as your arm goes.
+      const { picked } = tuning.hand, go = t < picked ? smooth(0, picked, t) : 1 - smooth(picked + 0.04, now.long, t);
+      spot.copy(target); if (spot.length() > 0.5) spot.setLength(0.5);
+      spot.x = clamp(spot.x, -spread * 1.2, spread * 0.4) - 0.01; spot.y = clamp(spot.y, low * 0.95, -0.03); spot.z = Math.min(spot.z, back + 0.02);
+      out.left = left; left.at.set(-spread, low, back).lerp(spot, go); left.turn = [mix(0.35, -0.1, go), mix(-0.2, -0.1, go), mix(0.95, 1.25, go)]; left.bent = go > 0.1;
+    } else if (now.what === 'drop') {
+      const { dropped } = tuning.hand, go = t < dropped ? smooth(0, dropped, t) : 1 - smooth(dropped + 0.05, now.long, t);
+      out.left = left; left.at.set(mix(-spread, -spread * 0.72, go), low - 0.02 * go, back - 0.13 * go); left.turn = null;
+    }
+    return out;
+  };
+}

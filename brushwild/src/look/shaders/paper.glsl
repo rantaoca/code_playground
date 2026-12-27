@@ -5,6 +5,7 @@ uniform vec2 part, size;   // how much of the buffer is filled, and the canvas s
 uniform float pixel;       // canvas pixels per CSS pixel
 uniform float frame;       // how far the unpainted border reaches in, 0 to 1
 uniform float veil;        // white mist over everything, 0 to 1
+uniform float dry;         // how parched you are, 0 to 1
 in vec2 uv;
 out vec4 colour;
 
@@ -25,6 +26,15 @@ vec3 smoothEdges(vec2 p, vec2 texel, vec2 limit) {
   vec3 wide = near * 0.5 + 0.25 * (texture(picture, clamp(p - along * 0.5, vec2(0.0), limit)).rgb + texture(picture, clamp(p + along * 0.5, vec2(0.0), limit)).rgb);
   float light = dot(wide, L);
   return light < low || light > high ? near : wide;
+}
+
+// How far a point is from the nearest crack in dry earth: the border between two cells. Below 0.03 is inside one.
+vec2 cell(vec2 i) { return fract(sin(vec2(dot(i, vec2(127.1, 311.7)), dot(i, vec2(269.5, 183.3)))) * 43758.5453); }
+float cracks(vec2 p) {
+  vec2 i = floor(p), f = p - i;
+  float one = 9.0, two = 9.0;
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(x, y); float d = length(g + cell(i + g) * 0.86 - f); if (d < one) { two = one; one = d; } else two = min(two, d); }
+  return two - one;
 }
 
 void main() {
@@ -50,8 +60,16 @@ void main() {
 
   c = mix(c, PAPER + dip * 0.05, smoothstep(0.35, 1.0, veil + (wide.r - 0.5) * 0.35 * veil));
 
-  // The unpainted edge, ragged like a brush that ran dry.
   vec2 border = min(at, size / pixel - at);
+  // Thirst: from the edges inwards the colours bleach, and the paper cracks like dry earth.
+  if (dry > 0.0) {
+    float far = min(border.x, border.y) / (30.0 + 95.0 * dry) + (wide.g - 0.5) * 0.7, parched = 1.0 - smoothstep(0.35, 1.0, far);
+    c = mix(c, vec3(0.93, 0.8, 0.64) * (0.32 + 0.75 * dot(c, vec3(0.3, 0.55, 0.15))), parched * 0.8 * smoothstep(0.0, 0.25, dry));
+    float thin = 0.05 * smoothstep(0.45, 1.0, parched) * dry;
+    c = mix(c, vec3(0.42, 0.28, 0.23), (1.0 - smoothstep(thin * 0.6, thin + 0.015, cracks(at / 46.0 + (tooth.rg - 0.5) * 0.22))) * step(0.004, thin) * 0.75);
+  }
+
+  // The unpainted edge, ragged like a brush that ran dry.
   float ragged = (wide.r - 0.5) * 46.0 + (tooth.a - 0.5) * 20.0 + (tooth.g - 0.5) * 13.0;
   float inside = smoothstep(-2.0, 5.0, min(border.x, border.y) + ragged * frame - 30.0 * frame + 6.0 * (1.0 - frame));
   c = mix(PAPER + dip * 0.03, c, inside);

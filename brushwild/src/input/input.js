@@ -2,7 +2,8 @@
 //   input.x, input.z   where to walk, -1 to 1: right and ahead
 //   input.turnX, turnY how far the view should turn since last asked, in radians. Read with takeTurn().
 //   input.take(action) a press that nobody used yet, made at most `memory` ms ago. Its `at` is the game time of the press.
-// The actions: attack (with x and y, the way of the swipe), parry, dodge (with x and z, the way to go) and touch.
+// The actions: attack (with x and y, the way of the swipe), parry, dodge (with x and z, the way to go), touch, and for what
+// the left hand holds use, drop and bait.
 import desk from './desk.js';
 import pad from './pad.js';
 import { Presses } from './presses.js';

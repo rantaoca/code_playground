@@ -10,7 +10,7 @@ const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf
 
 // The real hands, without a screen. wide is the shape of the screen, which decides where the hands are held.
 function hold(wide) {
-  const files = { 'tuning.json': JSON.parse(read('tuning.json')), ...Object.fromEntries(['star', 'figure.vert', 'figure.frag'].map((name) => [`src/look/shaders/${name}.glsl`, read(`src/look/shaders/${name}.glsl`)])) };
+  const files = { ...Object.fromEntries(['tuning.json', 'data/foods.json', 'data/things.json'].map((path) => [path, JSON.parse(read(path))])), ...Object.fromEntries(['star', 'figure.vert', 'figure.frag'].map((name) => [`src/look/shaders/${name}.glsl`, read(`src/look/shaders/${name}.glsl`)])) };
   const core = new Core({ files, state: newState('x'), onError: (e) => { throw e; } }), { state, shared } = core;
   Object.assign(shared, { camera: new THREE.PerspectiveCamera(wide < 1 ? 70 : 60, wide, 0.05, 1200), world: new THREE.Scene(), figures: new THREE.Scene(), scene: { island: { sun: { x: 0.5, y: 0.7, z: 0.5 }, knife: { yaw: 0 } } }, stillness: false });
   state.player = { x: 0, z: 0, yaw: 0, pitch: 0, speed: 0, stride: 0, dodge: null, ...newMoves() };
@@ -39,7 +39,7 @@ function hold(wide) {
   };
   const run = (seconds, each) => { let worst = 99, off = -99; for (let t = 0; t < seconds; t += 1 / 60) { each?.(t); state.clock += 1 / 60; live.frame(1 / 60, 0.5); shared.camera.updateMatrixWorld(); worst = Math.min(worst, gap(blade)); off = Math.max(off, gap(grip)); } return { worst, off }; };
   run(1);
-  return { core, p: state.player, run };
+  return { core, p: state.player, run, hand, live, knife, blade };
 }
 
 test('the blade never touches the thumb, and the thumb stays on the handle, in everything the hand does', () => {
@@ -62,5 +62,68 @@ test('the blade never touches the thumb, and the thumb stays on the handle, in e
   for (const [name, [blade, grip]] of Object.entries(found)) {
     assert.ok(blade > 1.5, `${name}: the blade comes within ${blade.toFixed(1)} mm of the thumb`);
     assert.ok(grip < 1, `${name}: the thumb floats ${grip.toFixed(1)} mm off the handle`);
+  }
+});
+
+// Everything the left hand can hold, now and later: whatever stands in the data files.
+const foods = JSON.parse(read('data/foods.json')), things = JSON.parse(read('data/things.json'));
+const HOLDS = [...Object.keys(foods).flatMap((of) => ['food', 'bait'].map((kind) => ({ kind, of }))), ...Object.keys(things).filter((kind) => kind !== 'bait').map((kind) => ({ kind, of: 'boar' }))];
+
+test('nothing you hold cuts into your fingers, and none of it floats', () => {
+  const lines = [], v = new THREE.Vector3(), back = new THREE.Matrix4();
+  for (const thing of HOLDS) for (const wide of [390 / 844, 1.6]) {
+    const { core, run, hand, live, blade, knife } = hold(wide), name = thing.kind === 'food' ? thing.of : `${thing.of} ${thing.kind}`, food = foods[thing.of];
+    core.state.hands.left = thing; run(1);
+    const { figure } = live.parts.made.get(`${thing.kind}/${thing.of}`), { array } = figure.object.geometry.getAttribute('place').data, discs = [], bones = figure.bones;
+    for (let i = 0; i < array.length; i += 16) discs.push({ at: new THREE.Vector3(array[i], array[i + 1], array[i + 2]), bone: array[i + 7] });
+    // Every bone of the left hand's fingers as a rounded stick, and its palm as a flat one.
+    const sticks = Array.from({ length: 15 }, (_, i) => i + 19).map((bone) => { const l = hand.limbs.subarray(hand.discs.find((d) => d.bone === bone).limb * 16); return { bone, finger: Math.floor((bone - 19) / 3), long: l[7], from: l[3], to: l[12] }; });
+    // How far these points are from the skin of each finger, thumb first. Below 0 is inside. Then the palm.
+    const gaps = (list, matrix) => {
+      const least = [1, 1, 1, 1, 1, 1];
+      for (const { bone, finger, long, from, to } of sticks) for (const one of list) {
+        const m = matrix ?? bones[one.bone];
+        if (!m.elements[0] && !m.elements[1] && !m.elements[2]) continue; // this part is hidden
+        v.copy(one.at).applyMatrix4(m).applyMatrix4(back.copy(hand.bones[bone]).invert());
+        const t = Math.min(1, Math.max(0, -v.z / long));
+        least[finger] = Math.min(least[finger], Math.hypot(v.x, v.y, v.z + t * long) - (from + (to - from) * t));
+      }
+      for (const one of list) {
+        const m = matrix ?? bones[one.bone];
+        if (!m.elements[0] && !m.elements[1] && !m.elements[2]) continue;
+        v.copy(one.at).applyMatrix4(m).applyMatrix4(back.copy(hand.bones[18]).invert());
+        if (v.z > -0.012 || v.z < -0.07 || Math.abs(v.x) > 0.026) continue;
+        const r = 0.0335 + 0.008 * (-0.012 - v.z) / 0.058;
+        least[5] = Math.min(least[5], -0.42 * Math.sqrt(r * r - v.x * v.x) - v.y);
+      }
+      return least.map((g) => g * 1000);
+    };
+    const still = gaps(discs), deep = Math.min(...still), touching = still.filter((g) => g < 2.5).length;
+    lines.push(`${name} ${still.map((g) => g.toFixed(1)).join(' ')}`);
+    assert.ok(deep > -3, `${name}: ${deep.toFixed(1)} mm inside your hand (${still.map((g) => g.toFixed(1))})`);
+    assert.ok(touching >= (thing.kind === 'bait' ? 1 : 3), `${name}: only ${touching} fingers touch it (${still.map((g) => g.toFixed(1))})`);
+    if (thing.kind !== 'food') continue;
+    // Eating it and cutting it up: neither the blade nor the thing goes into a finger on the way.
+    for (const [what, long] of [['eat', food.eat.long], ['cut', core.tuning.survive.cut.long]]) {
+      let blades = 99, whole = still, when = 0;
+      core.shared.doing = { what, t: 0, long, step: 0, thing };
+      run(long, (t) => {
+        core.shared.doing.t = t; if (what === 'cut' && t > core.tuning.survive.cut.done) core.shared.doing.made = true;
+        const near = Math.min(...gaps(blade, knife.bones[0])); if (near < blades) { blades = near; when = t; }
+        whole = gaps(discs).map((g, i) => Math.min(g, whole[i]));
+      });
+      core.shared.doing = null; run(0.5);
+      lines.push(`${what} ${name}: blade ${blades.toFixed(1)} at ${when.toFixed(2)} s, the thing ${whole.map((g) => g.toFixed(1)).join(' ')}`);
+      assert.ok(blades > 1.5, `${what} ${name}: the blade comes within ${blades.toFixed(1)} mm of a finger after ${when.toFixed(2)} s`);
+      assert.ok(Math.min(...whole) > -3, `${what} ${name}: ${Math.min(...whole).toFixed(1)} mm inside your hand (${whole.map((g) => g.toFixed(1))})`);
+    }
+  }
+  console.log(`# from what you hold to thumb, four fingers and palm, in mm: ${lines.join(' | ')}`);
+});
+
+test('no food has a colour near the orange that warns you', () => {
+  for (const [name, { colours }] of [...Object.entries(foods), ...Object.entries(things)]) for (const [part, hex] of Object.entries(colours ?? {})) {
+    const c = new THREE.Color(hex).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace), off = Math.abs(((c.h * 360 - 21 + 540) % 360) - 180);
+    assert.ok(off > 25 || c.s < 0.6 || c.l < 0.2 || c.l > 0.85, `${name}, ${part}: ${hex} is close to #ea580c`);
   }
 });

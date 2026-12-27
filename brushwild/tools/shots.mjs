@@ -1,7 +1,7 @@
 // Pictures of the places that matter, at three sizes, plus a check that nothing shimmers.
 // --only card retakes screenshot.png, the picture on the home page.
 // Options: --only island (everything without animals), --only animals, --only fight (or one of its moments, see
-// fight.mjs), or names: start,pond,steady,zoo,hidden,holes,twenty,
+// fight.mjs), --only survive (or one of its scenes, see survive.mjs), or names: start,pond,steady,zoo,hidden,holes,twenty,
 // twentyback,around,moods,walk,run,moves   --size phone,side,computer   --seed 7   --quality 3
 import path from 'node:path';
 import { animalJobs, PLAIN } from './animals.mjs';
@@ -10,6 +10,7 @@ import { COMPUTER, launch, PHONE, PHONE_SIDE } from './browser.mjs';
 import { openGame, OUT, place, settle, startServer } from './game.mjs';
 import { ROOT } from './server.mjs';
 import { difference } from './pictures.mjs';
+import { SCENES, surviveShots } from './survive.mjs';
 
 const SIZES = { phone: PHONE, side: PHONE_SIDE, computer: COMPUTER };
 // ahead and across are metres from where you wake, across towards the pond. temple is metres in front of the temple.
@@ -47,10 +48,11 @@ export async function shots({ options }) {
   if (only?.includes('island')) only.push('steady');
   const views = only?.includes('island') ? null : only?.filter((name) => VIEWS[name]);
   const fights = !only || only.some((name) => name === 'fight' || MOMENTS.includes(name));
-  for (const name of only ?? []) if (!VIEWS[name] && name !== 'fight' && !MOMENTS.includes(name) && !animals.includes(name) && !['steady', 'island', 'animals'].includes(name)) throw new Error(`There is no picture called ${name}.`);
+  for (const name of only ?? []) if (!VIEWS[name] && name !== 'fight' && !MOMENTS.includes(name) && name !== 'survive' && !SCENES.includes(name) && !animals.includes(name) && !['steady', 'island', 'animals'].includes(name)) throw new Error(`There is no picture called ${name}.`);
   try {
     const beasts = !only || only.some((name) => animals.includes(name)) ? animalJobs(browser, server, { only, sizes, devices: SIZES, query, say }) : [];
     if (fights) beasts.push(fightShots(browser, server, { only, sizes, devices: SIZES, query, say }).then((wrong) => wrong.some(Boolean)));
+    if (!only || only.some((name) => name === 'survive' || SCENES.includes(name))) beasts.push(surviveShots(browser, server, { only, sizes, devices: SIZES, query, say }).then((wrong) => wrong.some(Boolean)));
     await Promise.all((views && !views.length ? [] : sizes).map(async (size) => {
       const { page, log } = await openGame(browser, server, query, SIZES[size]);
       for (const name of views ?? USUAL[size]) {

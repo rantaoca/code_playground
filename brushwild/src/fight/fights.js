@@ -5,7 +5,6 @@
 import { ease, span, turnTo } from '../lib/math.js';
 import { rng } from '../lib/random.js';
 import { newPlayer } from '../player/walk.js';
-import { FULL } from '../player/moves.js';
 import { Fight } from './fight.js';
 import { windows } from './timing.js';
 
@@ -77,13 +76,14 @@ export default {
         if (fight) { if (!list.includes(foe)) fight.end('gone'); else if (!fight.over) fight.step(dt, state.clock); if (fight.over) finish(fight.over); }
         if (p.health <= 0 && !fallen) { fallen = { t: 0 }; core.emit('fallen'); }
         if (!fallen) return;
-        // No food yet, so nothing else could heal you: you wake on the beach with full health. The island stays as it was.
+        // You wake on the beach, weak and a little less thirsty. The island stays as it was.
         fallen.t += dt;
         p.veil = Math.max(p.veil, Math.min(1, fallen.t / 1.5));
         if (fallen.t < 1.9) return;
+        const { wake } = core.tuning.survive;
         fallen = null; state.tally.woken++;
-        Object.assign(p, newPlayer(shared.scene.island), { health: FULL, veil: 1, turned: (p.turned ?? 0) + 1 });
-        core.emit('wake');
+        Object.assign(p, newPlayer(shared.scene.island), { health: wake.health, water: Math.max(p.water ?? 0, wake.water), veil: 1, turned: (p.turned ?? 0) + 1 });
+        core.emit('wake'); core.emit('changed');
       },
       // The grass between you and the animal lies down, and gets up again afterwards.
       frame(dt) {

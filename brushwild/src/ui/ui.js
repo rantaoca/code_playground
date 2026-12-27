@@ -2,7 +2,7 @@
 const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
 
 // What to press for each action, by device. Touch has its own buttons.
-const NAMES = { keys: { touch: 'E', skip: 'Enter' }, pad: { touch: 'A', skip: 'Y' }, touch: { touch: '', skip: '' } };
+const NAMES = { keys: { touch: 'E', skip: 'Enter', use: 'F', drop: 'Q', bait: 'R' }, pad: { touch: 'A', skip: 'Y', use: '↑', drop: '↓', bait: '←' }, touch: { touch: '', skip: '', use: '', drop: '', bait: '' } };
 const HOW = {
   touch: 'Left thumb walks, right thumb looks. Flick left to dodge.',
   keys: 'WASD to walk, mouse to look, Space to dodge.',
@@ -10,9 +10,9 @@ const HOW = {
 };
 // The pause menu lists the controls, for anyone who skipped the practice.
 const KEYS = {
-  touch: { Attack: 'Tap or swipe, right side', Parry: 'Parry button', Dodge: 'Flick, left side' },
-  keys: { Attack: 'Click', Parry: 'Right click', Dodge: 'Space', Mute: 'M' },
-  pad: { Attack: 'X', Parry: 'LB', Dodge: 'B', Mute: 'Y when paused' },
+  touch: { Attack: 'Tap or swipe, right side', Parry: 'Parry button', Dodge: 'Flick, left side', Drop: 'Hold the left button' },
+  keys: { Attack: 'Click', Parry: 'Right click', Dodge: 'Space', 'Pick up, drink': 'E', Eat: 'F', 'Make bait': 'R', Drop: 'Q', Mute: 'M' },
+  pad: { Attack: 'X', Parry: 'LB', Dodge: 'B', 'Pick up, drink': 'A', Eat: 'D-pad up', 'Make bait': 'D-pad left', Drop: 'D-pad down', Mute: 'Y when paused' },
 };
 const ARMED = { touch: 'Tap or swipe on the right to use the knife.', keys: 'Click to use the knife.', pad: 'X to use the knife.' };
 // The practice, one sentence at a time.
@@ -24,7 +24,8 @@ const LESSON = {
 };
 // Why a hit got through. Too late is only known a moment after it.
 const WHY = { early: 'Too early', late: 'Too late', wrong: 'Dodge that one' };
-const THINGS = { knife: 'Pick up the knife' };
+// What the button says when you can touch something.
+const TOUCH = { knife: () => 'Pick up the knife', lying: (name) => `Pick up the ${name}`, fruit: (name) => `Pick the ${name}`, water: () => 'Drink' };
 
 export default {
   name: 'ui',
@@ -33,7 +34,8 @@ export default {
     const { state, shared } = core, title = $('title'), pause = $('pause'), prompt = $('prompt'), start = /** @type {HTMLButtonElement} */ ($('start')), say = $('say'), menu = $('menu');
     const view = /** @type {HTMLInputElement} */ ($('view')), bob = /** @type {HTMLInputElement} */ ($('bob')), undo = [];
     const listen = (on, name, run) => { on.addEventListener(name, run); undo.push(() => on.removeEventListener(name, run)); };
-    const parry = $('parry'), word = $('word');
+    const parry = $('parry'), word = $('word'), held = $('held'), use = $('use'), bait = $('bait'), drop = $('drop');
+    let holds = null, pressed = 0, dropped = false;
     let sayUntil = 0, showing = null, told = null, wordUntil = 0, lesson = null;
 
     const tell = (text, seconds = 5) => { say.textContent = text; say.classList.add('on'); sayUntil = performance.now() + seconds * 1000; };
@@ -53,7 +55,7 @@ export default {
     const show = (mode) => {
       title.hidden = mode !== 'title'; pause.hidden = mode !== 'pause'; menu.hidden = mute.hidden = mode !== 'play';
       teach(lesson);
-      if (mode !== 'play') { prompt.hidden = true; showing = null; say.classList.remove('on'); }
+      if (mode !== 'play') { prompt.hidden = held.hidden = true; showing = holds = null; pressed = 0; say.classList.remove('on'); }
       if (mode === 'pause') { $('keys').innerHTML = Object.entries(KEYS[shared.using]).map(([what, how]) => `<dt>${what}</dt><dd>${how}</dd>`).join(''); $('resume').focus({ preventScroll: true }); }
       if (mode === 'play') {
         /** @type {HTMLElement} */ (document.activeElement)?.blur?.();
@@ -63,7 +65,8 @@ export default {
     const using = (name) => {
       document.body.dataset.using = name;
       if (told && told !== name && state.mode === 'play') { told = name; tell(HOW[name], 6); }
-      showing = null; teach(lesson);
+      showing = holds = null; teach(lesson);
+      for (const [button, action] of /** @type {[HTMLElement, string][]} */ ([[use, 'use'], [bait, 'bait'], [drop, 'drop']])) button.querySelector('kbd').textContent = NAMES[name][action];
     };
     undo.push(core.on('mode', show), core.on('using', using), core.on('confirm', play), core.on('say', (text) => tell(text)));
     undo.push(core.on('fight', ({ name, detail }) => {
@@ -88,6 +91,13 @@ export default {
     listen(menu, 'click', () => core.setMode('pause'));
     // Acts when the finger lands, not when it lifts.
     listen(prompt, 'pointerdown', (event) => { event.preventDefault(); core.get('input').press('touch', event.timeStamp); });
+    // What you hold: a tap uses it, holding the button drops it. If it can only be dropped, a tap is enough.
+    const press = (action, event) => core.get('input').press(action, event.timeStamp);
+    listen(use, 'pointerdown', (event) => { event.preventDefault(); if (state.hands.left?.kind !== 'food' && shared.using === 'touch') press('drop', event); else { pressed = performance.now(); dropped = false; } });
+    listen(window, 'pointerup', (event) => { if (pressed && !dropped && event.target instanceof Node && use.contains(event.target)) press('use', event); pressed = 0; });
+    listen(window, 'pointercancel', () => { pressed = 0; });
+    listen(bait, 'pointerdown', (event) => { event.preventDefault(); press('bait', event); });
+    listen(drop, 'pointerdown', (event) => { event.preventDefault(); press('drop', event); });
     listen(view, 'input', () => { state.settings.view = Number(view.value); core.emit('settings'); });
     listen(bob, 'change', () => { state.settings.bob = bob.checked; core.emit('settings'); });
     view.value = String(state.settings.view); bob.checked = state.settings.bob;
@@ -100,12 +110,26 @@ export default {
       tell,
       frame() {
         if (start.disabled && core.ready) { start.disabled = false; start.textContent = 'Start'; }
-        const thing = state.mode === 'play' && !shared.taking ? core.get('player')?.near : null, name = thing && thing === state.things.knife ? 'knife' : null;
+        const things = core.get('things'), near = state.mode === 'play' && !shared.taking && !shared.doing ? things?.near : null;
+        const name = near ? TOUCH[near.what](near.thing && near.what !== 'knife' ? things.nameOf(near.thing) : '') : null;
         if (name !== showing) {
-          showing = name;
-          prompt.hidden = !name;
-          if (name) { prompt.lastElementChild.textContent = THINGS[name]; prompt.firstElementChild.textContent = NAMES[shared.using].touch; }
+          showing = name; prompt.hidden = !name;
+          if (name) {
+            const food = near.thing?.kind === 'food' && state.known[near.thing.of] ? core.files['data/foods.json'][near.thing.of].says : '', [title, more] = prompt.lastElementChild.children;
+            title.textContent = name; more.textContent = food; prompt.firstElementChild.textContent = NAMES[shared.using].touch;
+          }
         }
+        const { left } = state.hands, has = state.mode === 'play' && left && !shared.doing && !lesson ? left.kind : null;
+        if (has !== holds) {
+          holds = has; held.hidden = !has; pressed = 0;
+          const food = has === 'food', touch = shared.using === 'touch';
+          use.hidden = !food && !touch; bait.hidden = !food; drop.hidden = touch;
+          use.lastElementChild.innerHTML = food ? `Eat${touch ? '<small>Hold to drop</small>' : ''}` : 'Drop';
+        }
+        // The button fills while you hold it.
+        const full = pressed ? (performance.now() - pressed - 90) / (core.tuning.survive.hand.hold - 90) : 0;
+        /** @type {HTMLElement} */ (use.firstElementChild).style.transform = `scaleX(${Math.max(0, Math.min(1, full))})`;
+        if (full >= 1 && !dropped) { dropped = true; pressed = 0; core.get('input').press('drop'); }
         const fights = state.mode === 'play' && Boolean(shared.foe) && shared.using === 'touch';
         if (parry.hidden === fights) parry.hidden = !fights;
         if (wordUntil && performance.now() > wordUntil) { wordUntil = 0; word.classList.remove('on'); }

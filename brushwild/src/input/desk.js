@@ -1,7 +1,7 @@
 // Mouse and keyboard. The mouse is captured while playing. Where that isn't possible, drag to look.
 // Left button attacks, along the way the mouse was moving. Right button parries.
 const KEYS = { KeyW: [0, 1], KeyS: [0, -1], KeyA: [-1, 0], KeyD: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
-const ACTIONS = { Space: 'dodge', KeyE: 'touch' };
+const ACTIONS = { Space: 'dodge', KeyE: 'touch', KeyF: 'use', KeyQ: 'drop', KeyR: 'bait' };
 
 export default function desk(core, input) {
   const layer = /** @type {HTMLElement} */ (document.querySelector('#touch')), held = new Set(), source = { x: 0, z: 0, stop };

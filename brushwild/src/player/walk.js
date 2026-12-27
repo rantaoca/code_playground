@@ -10,9 +10,11 @@ export function newPlayer(island) {
   return { x, z, y: island.floor(x, z), yaw: island.yaw, pitch: 0, vx: 0, vz: 0, vy: 0, dodge: null, depth: 0, speed: 0, stride: 0, veil: 0, ...newMoves() };
 }
 
+// How high the water stands here, -100 where there is none.
+export const waterAt = (island, x, z) => (island.inland(x, z) < 6 ? 0 : island.pondEdge(x, z) < 1 ? island.pond.level : -100);
+
 export function makeWalker(scene, tuning) {
-  const { island } = scene, { pond } = island;
-  const waterAt = (x, z) => (island.inland(x, z) < 6 ? 0 : island.pondEdge(x, z) < 1 ? pond.level : -100);
+  const { island } = scene;
 
   // Can the body stand at (x, z), coming from height y? (fx, fz) is the way it is heading.
   const open = (x, z, y, fx, fz) => {
@@ -72,7 +74,7 @@ export function makeWalker(scene, tuning) {
       }
       p.speed = span(p.x - x0, p.z - z0) / dt;
 
-      const floor = island.floor(p.x, p.z), water = waterAt(p.x, p.z), { swimDepth } = tuning().body;
+      const floor = island.floor(p.x, p.z), water = waterAt(island, p.x, p.z), { swimDepth } = tuning().body;
       p.depth = Math.max(0, water - floor);
       const rest = p.depth > swimDepth ? water - swimDepth : floor;
       if (p.y > rest + 0.55) { p.vy -= 18 * dt; p.y = Math.max(rest, p.y + p.vy * dt); } else { p.vy = 0; p.y += (rest - p.y) * (1 - Math.exp(-16 * dt)); }

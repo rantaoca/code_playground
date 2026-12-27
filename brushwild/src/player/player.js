@@ -1,6 +1,6 @@
 // You: moves the body in fixed steps, and places the camera at its eyes in between.
 import { windows } from '../fight/timing.js';
-import { clamp, mix, smooth, turnTo } from '../lib/math.js';
+import { clamp, ease, mix, smooth, turnTo } from '../lib/math.js';
 import { newMoves, slowed, stepMoves } from './moves.js';
 import { makeWalker, newPlayer } from './walk.js';
 
@@ -16,21 +16,8 @@ export default {
     const p = state.player = Object.assign(state.player ?? {}, { ...newPlayer(island), ...newMoves(), ...state.player });
     state.things.knife ??= { ...island.knife, taken: false };
     const old = { x: p.x, y: p.y, z: p.z }, turn = { x: 0, y: 0 }, idle = { x: 0, z: 0 }, wish = { x: 0, z: 0 };
-    let turned = p.turned ?? 0, rise = 1, lastYaw = p.yaw, near = null, lockYaw = 0, lockPitch = 0, manual = 9, shake = 0, shook = 0, swift = 0;
+    let turned = p.turned ?? 0, rise = 1, lastYaw = p.yaw, kneel = 0, lockYaw = 0, lockPitch = 0, manual = 9, shake = 0, shook = 0, swift = 0;
 
-    // The thing you could touch right now, if any.
-    const reachable = () => {
-      const { knife } = state.things, { far } = core.tuning.touch;
-      if (!knife.taken && Math.hypot(knife.x - p.x, knife.z - p.z) < far) return knife;
-      return null;
-    };
-    const touchThing = () => {
-      const thing = reachable();
-      if (thing !== state.things.knife || shared.taking) return;
-      shared.taking = { t: 0, thing: 'knife' }; // The hands module shows it, and the knife changes hands at the deepest point.
-      core.emit('take', 'knife');
-    };
-    const off = core.on('press', (action) => { if (action === 'touch' && state.mode === 'play') touchThing(); });
     // In a fight your view gently follows the animal, unless you are looking around yourself.
     const follow = (dt) => {
       const { foe } = shared, { view } = core.tuning.fight;
@@ -66,24 +53,17 @@ export default {
     const offMode = core.on('mode', (mode) => { if (mode === 'play' && !state.awake) { state.awake = true; rise = shared.stillness ? 1 : 0; } });
 
     return {
-      get near() { return near; },
       step(dt) {
         old.x = p.x; old.y = p.y; old.z = p.z;
-        const give = input() ?? idle, down = p.health <= 0 || rise < 0.6, armed = state.hands.right === 'knife', { moves, walk } = core.tuning;
+        const give = input() ?? idle, down = p.health <= 0 || rise < 0.6, things = core.get('things'), armed = state.hands.right === 'knife' && !things?.guardDown, { moves, walk } = core.tuning;
         const take = (action, use) => (down || (!armed && action !== 'dodge') ? null : give.take?.(action, !use));
-        const dodge = stepMoves(p, dt, state.clock, take, { ...moves, dodgeTime: walk.dodgeTime }, core.get('fight')?.timing() ?? CALM, on), slow = slowed(p);
+        const dodge = stepMoves(p, dt, state.clock, take, { ...moves, dodgeTime: walk.dodgeTime }, core.get('fight')?.timing() ?? CALM, on), slow = slowed(p) * (things?.slow ?? 1);
         wish.x = down ? 0 : give.x * slow; wish.z = down ? 0 : give.z * slow;
         walker.step(p, dt, wish, dodge ? { x: dodge.x ?? give.x, z: dodge.z ?? give.z } : null);
         follow(dt);
         if (dodge) core.emit('dodge');
         if ((p.turned ?? 0) !== turned) { turned = p.turned; old.x = p.x; old.y = p.y; old.z = p.z; }
         if (rise < 1) rise = Math.min(1, rise + dt / 2.1);
-        near = reachable();
-        if (shared.taking) {
-          shared.taking.t += dt;
-          if (shared.taking.t >= 0.42 && !state.things.knife.taken) { state.things.knife.taken = true; state.hands.right = 'knife'; core.emit('taken', 'knife'); }
-          if (shared.taking.t > 1.1) shared.taking = null;
-        }
       },
       frame(dt, blend) {
         const { camera } = shared, { eyes } = core.tuning.body, { settings } = state;
@@ -101,16 +81,19 @@ export default {
         const up = smooth(0, 1, rise);
         camera.position.set(x + Math.cos(p.yaw) * sway, y + mix(0.42, eyes, up) + bob - dip, z - Math.sin(p.yaw) * sway);
         const back = state.mode === 'play' ? 1 - blend : 0, down = shared.stillness ? 0 : smooth(0, 0.8, clamp(p.veil) * (p.health <= 0 ? 1 : 0)), floored = shared.stillness ? 0 : smooth(0.45, 0.9, p.stagger) * 0.35;
-        camera.position.y -= down * 0.9 + floored;
+        // Down on one knee to drink.
+        const { doing } = shared, low = doing?.what === 'drink' ? smooth(0, 0.7, doing.t) * (1 - smooth(doing.long - 0.6, doing.long, doing.t)) : 0;
+        kneel = ease(kneel, low, 14, dt);
+        camera.position.y -= down * 0.9 + floored + kneel * 0.86;
         shake *= Math.exp(-8 * dt); shook += dt;
         const jx = shake * Math.sin(shook * 71) * 0.028, jy = shake * Math.sin(shook * 57 + 1) * 0.022;
-        camera.rotation.set(p.pitch - lockPitch * back + (1 - up) * 0.28 + jx, p.yaw - lockYaw * back + jy, (1 - up) * 0.12 + down * 0.5 + jy * 1.4 + floored * 0.12, 'YXZ');
+        camera.rotation.set(p.pitch - lockPitch * back + (1 - up) * 0.28 - kneel * (0.42 + p.pitch * 0.8) + jx, p.yaw - lockYaw * back + jy, (1 - up) * 0.12 + down * 0.5 + jy * 1.4 + floored * 0.12, 'YXZ');
         // The mist out at sea.
         const { mistReach } = core.tuning.sky, look = shared.painter?.uniforms;
         if (look) look.mistReach.value = mix(mistReach * (shared.quality?.now.far ? 1 : 0.8), 5, Math.sqrt(p.veil));
         shared.veil = p.veil;
       },
-      stop() { off(); offMode(); offFight(); offWake(); },
+      stop() { offMode(); offFight(); offWake(); },
     };
   },
 };
