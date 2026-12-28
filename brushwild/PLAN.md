@@ -162,21 +162,21 @@ Kept short: what a later step needs and can't see at once in the code. How to ad
 - Step 8: hands and things keep their strokes in 16-bit numbers. Two foods had cost 13 MB, and now cost 3.
 - Step 8: the carvings of the bait follow the list of floors in `data/quest.json`, and a test allows only floors whose animal lives in a finished zone. So nothing hints at an animal that doesn't exist yet.
 - Step 8: tide pools and the rocks with sea grapes were painted again, because they are looked at from standing height. The strokes for it came from what nobody sees: fine layers of far plants, and half-empty pages of far woods, foam and mist.
-- Step 8: `perf` also counts at a tide pool and at the busiest place in the meadow. The old three places had hidden that a walk round the island at the best quality ran out of room on a phone.
+- Step 8: `perf` also counts at a tide pool and at the busiest place in the meadow. The old three places had hidden that the version before ran out of room at that meadow view on a computer, and on a walk round the island on a phone.
 
 ## The large island in numbers (step 8)
 
-Measured on December 27, 2026, in the headless browser. Before is the version with the small island, measured on the same day.
+Measured on December 27 and 28, 2026, in the headless browser. Before is the version with the small island. Splats, memory and room are counted at two more places now, a tide pool and the busiest meadow view, so those rows don't compare exactly with before.
 
 | What | Limit | Before | Now |
 | --- | --- | --- | --- |
-| Ready to walk, slowed line and processor | 10 s, our goal 7.5 | 6.0 to 6.3 s | 6.3 to 6.4 s |
-| Main thread while walking, processor slowed 4x | 8 ms | 3.1 ms, with drawing 8.8 | 2.1 to 2.2 ms, with drawing 6.4 to 6.6 |
+| Ready to walk, slowed line and processor | 10 s, our goal 7.5 | 6.0 to 6.3 s | 6.3 to 6.8 s |
+| Main thread while walking, processor slowed 4x | 8 ms | 3.1 ms, with drawing 8.8 | 2.1 to 2.6 ms, with drawing 6.5 to 7.4. In a slow hour 3.3 and 8.5 |
 | Six boars in tall grass, with drawing | 8 ms | 7.6 ms | 6.0 to 7.9 ms |
-| Splats, starting level | 300,000 | 263,000 | 259,000 |
-| Splats on a phone, upright and on its side | 500,000 | 297,000 and 429,000 | 278,000 and 423,000 |
-| Memory on a phone, upright and on its side | 400 MB, goal 300 | 193 and 206 MB | 197 and 214 MB |
-| Room for strokes, phone and computer | 100% | 68% and 46% | 88% and 93% |
+| Splats, starting level | 300,000 | 263,000 | 263,000 |
+| Splats on a phone, upright and on its side | 500,000 | 297,000 and 429,000 | 287,000 and 418,000 |
+| Memory on a phone, upright and on its side | 400 MB, goal 300 | 193 and 206 MB | 220 and 234 MB, of which 2 to 5 MB are new and the rest comes from the two added places |
+| Room for strokes, phone and computer | 100% | 68% and 46% | 85% and 60% |
 | Memory growth, minute 5 to 30 | 5% | 0.2% | 0.4%, 160 MB throughout |
 | First download | 10 MB | 4.4 MB | 4.6 MB |
 | Straight across the island and back | no holes, no freeze | | 1.5 to 1.7 ms on average, worst picture 20 to 40 ms, no land missing within 45 m, 181 MB before and 186 after |
@@ -212,10 +212,10 @@ Measured on December 27, 2026, in a headless browser without a graphics card. Be
 ## Problems left open
 
 - Step 8: the large island has not been on a real phone yet. `?test=perf` there walks from the beach to the door and on into the meadow.
-- Step 8: room for strokes on a computer is 93% used. The next zone replaces meadow instead of adding to it, but look at that row first.
+- Step 8: room for strokes is 85% used on a phone, at the busiest place in the meadow. The next zone replaces meadow instead of adding to it, but look at that row first.
 - Step 8: how the three new patterns feel in the hand is untested. The tests only show that each can be answered in time without losing health.
 - Step 8: the meadow is a stand-in made of what exists, so far from the shore it repeats itself. From the beach the sea ends in a crisp line in front of the mist.
-- Two rows of `perf` sit right at our own limit of 8 ms: turning, and the first second with six boars near you, both with drawing calls. In a good hour they take 7.3 and 7.4 ms, in a slow one up to 9.5 and 11.6. Measured in turns, step 5 took as long (8.3 to 11.6 and 8.0 to 12.4). Nearly half of it is Spark reading distances back from the graphics card, which goes through another process here. The plan's budget is without drawing, and there it is 3.2 ms at most.
+- Two rows of `perf` sit right at our own limit of 8 ms: turning, and the first second with six boars near you, both with drawing calls. In a good hour they take 7.3 and 7.4 ms, in a slow one up to 9.5 and 11.6. On December 28 turning took 8.5 ms in a slow hour, when the version before took 8.9, and 6.5 to 7.4 ms in three calm runs. Measured in turns, step 5 took as long (8.3 to 11.6 and 8.0 to 12.4). Nearly half of it is Spark reading distances back from the graphics card, which goes through another process here. The plan's budget is without drawing, and there it is 3.2 ms at most.
 - Step 6: once, with about 16 pages running on this computer, a double tap on the left hand didn't open its menu in the tap test. More than 100 further double taps all worked, also with the page slowed 14 times, so the cause isn't known. The likeliest one is that the tester's two taps came more than 0.42 s apart. The test now measures that and says so.
 - Checked again after step 6, in turns with step 5 and three times each: walking 3.3 ms against 3.6, six boars with drawing 9.8 ms against 9.2 in the first second and 7.8 against 8.0 later. That is the same within the noise of this computer.
 - **First test on a real phone, after step 7: pass.** An iPhone in Chrome, which uses Safari's engine, 60 seconds of `?test=perf` on the small island: 59.5 fps on average, 48.5 in the slowest 5%, longest freeze 35 ms, 218 MB, at most 407,000 splats, sharpness 1.5. It climbed from level 3 to level 1, the best one.
