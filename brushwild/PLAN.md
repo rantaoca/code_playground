@@ -219,7 +219,7 @@ Kept short: what a later step needs and can't see at once in the code. How to ad
 - Step 10, live editing: since the quicker start, a change to the animals' bones or to anything the workers use loaded the page anew instead of being swapped in. `prompt` found it. `supply.js` names the worker's file itself again, and a quick test in `test` watches over it. A zone's own code still loads the page anew, as in step 9.
 - Step 10: toads fall asleep 130 m away from you instead of 230. Three of them behind the temple cost half a millisecond in every picture on the shore. They come into sight little by little between 80 and 96 m.
 - Step 10: a hint that is too long for the screen wraps. The mooncap's ran off the left edge of a phone.
-- Step 10, the walking tester answers when it meets its first fight, where time waits for you. Before, one run in three stood still for good without saying so. Now a standstill is an error after 30 s.
+- Step 10, the walking tester answers when it meets its first fight, where time waits for you. Before, one run stood still for good without saying so. Now a standstill is an error after 30 s.
 - Step 10: `test` takes 1.6 minutes instead of 1.9, with all its checks, seeds and numbers. A test about one kind of animal lets the others sleep, as the game does with those far away.
 
 ## The marsh in numbers (step 10)
@@ -229,19 +229,19 @@ Measured on December 28, 2026, in the headless browser. Before is step 9 (c4f9c2
 | What | Limit | Before | Now |
 | --- | --- | --- | --- |
 | Ready to walk, 4G and processor slowed 4x | 10 s, goal 7.5 | 7.8 and 8.0 s | 6.6 to 7.0 s |
-| Walking without drawing, processor slowed 4x | 8 ms | 3.1 to 4.1 ms, in turns | 3.7 to 5.1 ms, in turns. Alone 2.7 and 2.8 |
-| Turning on the shore, with drawing | 12 ms, and 1 ms more than before | 7.8 and 8.5 ms | 8.4 and 8.7 ms, so 0.4 more |
+| Walking without drawing, processor slowed 4x | 8 ms | 3.2 and 4.0 ms, in turns | 4.0 and 3.7 ms, in turns. Alone 2.7 and 2.8 |
+| Turning on the shore, with drawing | 12 ms, and 1 ms more than before | 7.4 and 7.1 ms, in turns | 7.7 and 8.1 ms, so 0.6 more |
 | Six boars in tall grass, with drawing | 12 ms | 7.3 to 9.6 ms | 7.8 ms |
 | Splats on a phone, starting level | 300,000 | 259,000 | 255,000 |
 | Splats on a phone, upright and on its side | 500,000 | 336,000 and 410,000 | 328,000 and 433,000 |
-| Memory on a phone, upright and on its side | 400 MB, goal 300 | MEMOLD | 260 and 274 MB |
+| Memory on a phone, upright and on its side | 400 MB, goal 300 | 236 and 248 MB | 260 and 274 MB |
 | Room for strokes, phone and computer | 100%, goal 90 | 88% and 69% | 71% and 65% |
 | Layers of paint, at the busiest places and in the worst part | 92 and 495 | meadow 90 and 475, shore 85 and 367, jungle 91 and 362 | meadow 90 and 466, shore 81 and 386, jungle 83 and 316, marsh 74 and 342 |
-| Memory growth, minute 5 to 30 | 5% | 3.6% | GROWTH |
+| Memory growth, minute 5 to 30 | 5% | 3.6% | 4.3 to 4.8%, close to the limit. At the same place after three rounds within 1% of the first |
 | First download | 10 MB | 4.9 MB in 228 files | 3.4 MB in 260 files |
-| The whole game, five islands, played by the tester | | 16 to 41 minutes, 25 in the middle | WHOLE |
+| The whole game, five islands, played by the tester | | 16 to 41 minutes, 25 in the middle | 31, 38, 44, 49 and 51 minutes, no deaths |
 
-- **How long each way takes**, on those five islands, in minutes of game time: WAYS
+- **How long each way takes**, on those five islands, in minutes of game time: waking up to the first offering 5 to 7, reading floor 1 by 8 to 10, the jungle's part 7 to 10, the marsh's part 10, 11, 12, 12 and 13, and from floor 3 to the end 5 to 23. The marsh's part should have been 6 to 10. It was 13 to 17 before three toads moved closer to the temple. The tester also reloads the page 20 to 40 times in each game, often in the middle of a fight. The last stretch is long where parts drop late: these five islands are unlucky and need 6.2 extra animals on average. Over 20,000 islands the average is 2.6 and the middle 1.
 - **The real phone** was only measured before this step: 59.4 pictures a second on average, 48.3 in the slowest 5%, 233 MB.
 
 ## The jungle in numbers (step 9)
