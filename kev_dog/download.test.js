@@ -38,7 +38,7 @@ test('tries a piece again after a dropped connection', async () => {
 test('gives up with the place it stopped, then carries on from there', async () => {
   let offline = true;
   const { asked, get } = setup((piece) => offline && piece === 1);
-  await assert.rejects(async () => whole(await get(URL_)), /stopped at 8 MB: Load failed/);
+  await assert.rejects(async () => whole(await get(URL_)), /model.onnx_data stopped at 8 MB: Load failed/);
   offline = false;
   asked.length = 0;
   assert.ok(await whole(await get(URL_)));

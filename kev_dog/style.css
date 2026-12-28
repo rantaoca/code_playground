@@ -71,3 +71,8 @@ summary { padding: 6px 0; font-size: 0.875rem; color: var(--ink-2); cursor: poin
 #chat > details { padding-top: 4px; }
 #chat > details label { display: block; margin: 4px 0 6px; font-size: 0.875rem; color: var(--ink-2); }
 #stats { margin-top: 8px; }
+
+#report { margin: 16px 0; }
+#report pre { max-height: 40vh; overflow: auto; margin: 8px 0 0; padding: 12px; border: 1px solid var(--line); font-size: 0.75rem; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.quiet { min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink-2); font-size: 0.875rem; text-decoration: underline; }
+.quiet:hover { background: none; color: var(--ink); }

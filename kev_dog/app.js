@@ -1,5 +1,6 @@
 import { REACTIONS, PROMPT, NOTHING, question, describe, rank, pick } from './dog.js';
 import { makeFetch } from './download.js';
+import { log, explain, startReport, runChecks, watchReport, report } from './report.js';
 
 const $ = (id) => document.getElementById(id);
 const SAMPLES = ['I pet the dog', 'Sit!', 'I throw a stick', 'I put down a bowl of food', 'The doorbell rings', 'Bad dog!', 'I pick up my car keys', 'Who’s a good boy?'];
@@ -29,44 +30,62 @@ async function wake() {
   $('warning').hidden = true;
   $('progress').hidden = false;
   $('loading').textContent = 'Starting…';
+  $('report').hidden = true;
+  startReport();
   localStorage.setItem(LOADING, 'downloading');
-  let step = 'getting the code';
+  let step;
+  const next = (name) => log(`step: ${step = name}`);
+  next('getting the code');
   const awake = await navigator.wakeLock?.request('screen').catch(() => null); // A dark screen stops the download.
   navigator.storage?.persist?.().catch(() => {}); // Asks the browser not to clear Kev when space runs low.
   const start = performance.now();
   try {
     const [{ OpenJev }, { env }] = await Promise.all([import('open-jev'), import('@huggingface/transformers')]);
-    env.fetch = makeFetch();
+    env.fetch = makeFetch({ log });
     env.useBrowserCache = false; // download.js keeps the files instead.
-    step = 'downloading Kev';
+    next('downloading Kev');
     jev = await OpenJev.load({
       model: 'kev-0.6b',
       device: 'webgpu', // This copy of Kev doesn't run on the main processor in a browser.
       onProgress({ progress, loaded, total }) {
         $('progress').value = progress;
-        if (progress === 1) {
-          step = 'starting Kev';
+        if (progress === 1 && step === 'downloading Kev') {
+          next('starting Kev');
           localStorage.setItem(LOADING, 'starting');
         }
         $('loading').textContent = progress < 1 ? `${MB(loaded)} of ${MB(total)} MB` : 'Almost there. Jeff is stretching…';
       },
     });
-    step = 'asking Kev the first question';
+    next('asking Kev the first question');
     favorites = await getFavorites();
     loadSeconds = (performance.now() - start) / 1000;
     showStats(jev.runtime);
+    log(`awake after ${loadSeconds.toFixed(1)}s`);
     $('intro').hidden = true;
     $('chat').hidden = false;
     $('message').focus();
   } catch (e) {
     console.error(e);
+    log(`FAIL while ${step}: ${explain(e)}`);
     warn(`Jeff didn’t wake up. It went wrong while ${step}: ${e?.message ?? e}${step === 'downloading Kev' ? '. Tap the button to carry on where it stopped.' : ''}`);
     $('wake').disabled = false;
     $('progress').hidden = true;
     $('loading').textContent = '';
+    localStorage.removeItem(LOADING);
+    await check();
   }
   localStorage.removeItem(LOADING);
   awake?.release();
+}
+
+// Tests each part Kev needs, and shows the report with a button to copy it.
+async function check() {
+  $('report').hidden = false;
+  $('copy').disabled = $('wake').disabled = true;
+  $('copy').textContent = 'Checking what’s wrong…';
+  await runChecks();
+  $('copy').disabled = $('wake').disabled = false;
+  $('copy').textContent = 'Copy report';
 }
 
 const askKev = async (message) => (await jev.decide(describe(message), [question(prompt)]))[0].probabilities;
@@ -133,9 +152,25 @@ $('samples').append(...SAMPLES.map((text) => el('button', { type: 'button', text
 $('prompt').value = PROMPT;
 $('wake').onclick = wake;
 
+watchReport((text) => { $('report-text').textContent = text; });
+$('copy').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(report());
+    $('copy').textContent = 'Copied';
+  } catch {
+    getSelection().selectAllChildren($('report-text'));
+    $('copy').textContent = 'Selected. Copy it by hand.';
+  }
+});
+$('check').addEventListener('click', () => {
+  startReport();
+  check();
+});
 const unfinished = localStorage.getItem(LOADING);
 if (unfinished) {
   localStorage.removeItem(LOADING);
+  $('report').hidden = false;
+  log(`the page closed while ${unfinished}`);
   warn(unfinished === 'downloading'
     ? 'Last time, the page closed during the download. What arrived is kept, so you can carry on.'
     : 'Last time, the page closed while Kev was starting. Your device probably ran out of memory. Closing other tabs and apps may help.');
