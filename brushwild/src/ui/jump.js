@@ -38,10 +38,19 @@ export default {
       core.use(core.modules.get('quest').module); core.emit('changed'); return true;
     };
     // Places to look at. The quest stays as it is.
+    const far = (a) => Math.hypot(a.x - p.x, a.z - p.z), living = (kind) => core.get('animals').list.filter((one) => one.state.kind === kind && one.state.lies === undefined).sort((a, b) => far(a.state) - far(b.state))[0];
+    // On open ground, so many metres from it, or as near to that as there is room.
+    const beside = (me, metres, pitch) => { const room = (x, z) => me.mover.free(x, z, 0.8) && island.zones.hidden(x, z) < 0.4; for (let i = 0; i < 400; i++) { const w = i * 2.4, r = metres + (i % 40) * 0.1, x = me.at.x + Math.cos(w) * r, z = me.at.z + Math.sin(w) * r; if (room(x, z) || i === 399) { stand(x, z, me.at, null, pitch); return; } } };
+    const plant = (of) => { const [one] = core.get('things').plants.filter((it) => it.of === of && !it.high && it.fruits.length).sort((a, b) => far(a) - far(b)); if (one) { const [fruit] = one.fruits, w = Math.atan2(fruit.x - one.x, fruit.z - one.z); stand(fruit.x + Math.sin(w) * 1.3, fruit.z + Math.cos(w) * 1.3, fruit, null, -0.1); } };
     const places = {
       'tide pools': () => { const [shelf] = island.shelves; stand(shelf.x, shelf.z, core.get('things').plants.filter((one) => one.of === 'starkelp').sort((a, b) => Math.hypot(a.x - shelf.x, a.z - shelf.z) - Math.hypot(b.x - shelf.x, b.z - shelf.z))[0], null, -0.2); },
       'a boar that knows it all': () => { state.won.boar = 9; const [me] = core.get('animals').list.filter((one) => one.state.kind === 'boar' && one.state.lies === undefined).sort((a, b) => Math.hypot(a.state.x - p.x, a.state.z - p.z) - Math.hypot(b.state.x - p.x, b.state.z - p.z)); if (me) stand(me.state.x + 5, me.state.z + 5, me.state); },
       'a sea turtle': () => { const me = core.get('animals').list.find((one) => one.state.kind === 'turtle'); if (me) stand(me.state.x + 6, me.state.z + 6, me.state, null, -0.15); },
+      'the falls': () => { const g = island.zones.list.find(({ id }) => id === 'jungle')?.ground; if (g) { const at = g.spot(16, 3); stand(at.x, at.z, g.spot(-4, 1), null, 0.05); } },
+      'flame fruit': () => plant('flamefruit'), 'a cacao pod': () => plant('cacao'), 'a night fig': () => plant('nightfig'),
+      'a deer, with nothing': () => { const me = living('deer'); if (me) { hold(null); beside(me, 20); } },
+      'a deer, with its food in your hand': () => { const me = living('deer'); if (me) { hold('food', core.files['data/animals/deer.json'].bait); beside(me, 26); } },
+      'a hungry panther': () => { const me = living('panther'); if (me) { me.state.hunger = 1; beside(me, 19); p.yaw += Math.PI; } }, // behind you: one you look at slinks away
     };
     list.parentElement.hidden = false; list.replaceChildren(...[['', 'Jump to …'], ...[...steps, ...Object.entries(places)].map(([id]) => [String(id), String(id)])].map(([value, text]) => { const one = document.createElement('option'); one.value = value; one.textContent = text; return one; }));
     const pick = () => { if (places[list.value]) places[list.value](); else if (list.value) to(list.value); list.value = ''; list.blur(); if (state.mode !== 'play') core.setMode('play'); };

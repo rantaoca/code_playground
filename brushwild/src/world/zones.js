@@ -16,6 +16,8 @@ import { smooth } from '../lib/math.js';
 //     gloom(x, z, clock)  0 to 1, how much mist and shade lies there, on top of the zone's air
 //     hidden(x, z)      0 to 1, how well leaves hide you there
 //     tint(rule, x, z)  how much lighter or darker than usual a plant is there, about -0.4 to 0.4
+//     blocks            [{ x, z, radius }]: round places that trails go around, such as a wall of rock with its pool. Only there
+//                       do animals look out for ground that is too steep
 //     placed(island) -> [{ kind, x, z, y, size, yaw, variant }]: single plants, once ponds and trails are known
 //   plants    { kind: function(random, layer, variant) }, like those in plants.js, which also has tools for them
 //   far       { kind: { high, wide, stem, stone, share } }: how its tall plants look as a few strokes far away, see FAR in land.js

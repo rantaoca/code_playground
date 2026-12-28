@@ -12,9 +12,11 @@ export function makeMover(scene) {
   // zone: the number of the one it lives in and never leaves.
   // Streams that reach up to its knees are no obstacle.
   const deep = (x, z) => { const y = island.zones.water(x, z); return y > -100 && y - island.height(x, z) > 0.55; };
+  // Walls of rock that a zone has, such as at a waterfall. They stand only in its blocks, so the slope is measured only there.
+  const wall = (x, z) => island.zones.blocks.some((one) => span(one.x - x, one.z - z) < one.radius) && span(island.height(x + 0.5, z) - island.height(x - 0.5, z), island.height(x, z + 0.5) - island.height(x, z - 0.5)) > 1.3;
   const free = (x, z, room = 0.4, over = 'land', zone = -1) => {
     if (zone >= 0 && island.zones.several && island.zones.at(x, z) !== zone) return false;
-    if (island.inland(x, z) < (over === 'land' ? 6 : -18) || (over === 'land' && (island.pondEdge(x, z) < 0.6 + room || deep(x, z))) || (over !== 'air' && island.cliffAt(x, z) > 0.5)) return false;
+    if (island.inland(x, z) < (over === 'land' ? 6 : -18) || (over === 'land' && (island.pondEdge(x, z) < 0.6 + room || deep(x, z))) || (over !== 'air' && (island.cliffAt(x, z) > 0.5 || wall(x, z)))) return false;
     const { u, v } = temple.local(x, z);
     if (Math.max(Math.abs(u), Math.abs(v)) < temple.foot + 1 + room) return false;
     if (over === 'air') return true;

@@ -62,6 +62,12 @@ export const place = (page, view) => page.evaluate((v) => {
   // Places that lie somewhere else on every island: where you stand, and what you look at.
   const away = (a, m) => { const l = Math.hypot(a.x, a.z); return { x: a.x * (1 + m / l), z: a.z * (1 + m / l) }; }, near = (list, a) => [...list].sort((q, r) => Math.hypot(q.x - a.x, q.z - a.z) - Math.hypot(r.x - a.x, r.z - a.z))[0];
   const meadow = (one) => island.zones.at(one.x, one.z) === 1;
+  const jungle = island.zones.list.find(({ id }) => id === 'jungle'), g = jungle?.ground;
+  // Whether no trunk stands in the first 18 m towards the temple.
+  const open = (x, z) => { const l = Math.hypot(x, z); for (let r = 1; r < 18; r++) { const a = x * (1 - r / l), b = z * (1 - r / l); let hit = false; core.shared.scene.solids(a, b, 3, (one, wide) => { if (Math.hypot(one.x - a, one.z - b) < wide + 0.6) hit = true; }); if (hit) return false; } return true; };
+  // The first place in the jungle where something is so, and the way from there along which it stays so.
+  const find = (is) => { for (let i = 0; i < 20000; i++) { const w = i * 2.39996, r = 1.4 * Math.sqrt(i), x = jungle.centre.x + Math.cos(w) * r, z = jungle.centre.z + Math.sin(w) * r; if (jungle.share(x, z) > 0.98 && is(x, z)) return { x, z }; } throw new Error('no such place in the jungle'); };
+  const along = (p, much) => { let best = 0, most = -1e9; for (let i = 0; i < 24; i++) { const w = i / 24 * 6.283; let sum = 0; for (let r = 2; r < 14; r += 2) sum += much(p.x + Math.sin(w) * r, p.z + Math.cos(w) * r); if (sum > most) { most = sum; best = w; } } return { x: p.x + Math.sin(best) * 9, z: p.z + Math.cos(best) * 9 }; };
   const spots = {
     'tide pool': () => [away(island.shelves[0], -12), island.shelves[0]],
     'foot of a cliff': () => {
@@ -71,12 +77,21 @@ export const place = (page, view) => page.evaluate((v) => {
     },
     'meadow pond': () => { const ponds = island.pools.filter(meadow), pond = ponds[ponds.length >> 1]; return [{ x: pond.x + pond.radius + 5, z: pond.z + 3 }, pond]; },
     'meadow trail': () => { const trail = island.trails.filter((one) => one.length > 14 && meadow(one[one.length >> 1])).at(-1), k = trail.length >> 1; return [trail[k], trail[Math.min(trail.length - 1, k + 6)]]; },
+    ...(jungle ? {
+      'jungle path': () => { const p = find((x, z) => g.trackGap(x, z) < 0.4 && g.openGap(x, z) > 6 && island.pathGap(x, z) > 9); return [p, along(p, (x, z) => -g.trackGap(x, z))]; },
+      'jungle clearing': () => [find((x, z) => g.openGap(x, z) < -2 && island.pondEdge(x, z) > 9 && g.poolEdge(x, z) > 30 && open(x, z)), { x: 0, z: 0 }], // towards the temple
+      'jungle stream': () => { const p = find((x, z) => { const { gap, half } = g.toStream(x, z); return gap - half > 0.3 && gap - half < 0.9 && g.trackGap(x, z) > 2; }); return [p, along(p, (x, z) => -island.zones.wet(x, z))]; },
+      'gloom': () => { const p = find((x, z) => g.gloom(x, z, 0) > 0.98 && g.trackGap(x, z) < 0.5); return [p, along(p, (x, z) => -g.trackGap(x, z))]; },
+      'falls': () => [g.spot(16, 3), g.spot(-4, 1)],
+      'edge of the jungle': () => { const c = jungle.centre, l = Math.hypot(c.x, c.z); let r = l; while (r < 420 && jungle.share(c.x / l * r, c.z / l * r) > 0.02) r += 3; return [{ x: c.x / l * r, z: c.z / l * r }, c]; },
+    } : {}),
   };
   const [stand, to] = v.spot ? (typeof v.spot === 'string' ? spots[v.spot]() : v.spot) : [];
   const at = stand ?? (v.temple ? temple.world(v.across ?? 0, v.temple) : island.place(v.ahead ?? 0, (v.across ?? 0) * island.side));
   const yaw = to ? Math.atan2(at.x - to.x, at.z - to.z) : (v.temple ? Math.atan2(temple.front.x, temple.front.z) : island.yaw) - (v.turn ?? 0) * island.side;
   Object.assign(p, { x: at.x, z: at.z, y: island.floor(at.x, at.z), yaw, pitch: v.pitch ?? 0, vx: 0, vz: 0, dodge: null });
   core.state.awake = true; // already standing
+  if (v.owl !== undefined) p.effect = v.owl ? { of: 'nightfig', word: 'Owl', sees: true, left: 90, lasts: 90 } : null;
   if (v.mode) core.setMode(v.mode);
   if (v.knife !== undefined) { core.state.things.knife.taken = v.knife; core.state.hands.right = v.knife ? 'knife' : null; }
 }, view);

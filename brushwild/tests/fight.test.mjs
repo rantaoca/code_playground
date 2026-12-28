@@ -18,7 +18,7 @@ const tuning = read('tuning.json'), boar = read('data/animals/boar.json'), KINDS
 // The temple's animals so far, in the order of their floors.
 const made = new Map(), animal = (seed, kind = boar) => { const key = `${kind.name} ${seed}`; if (!made.has(key)) made.set(key, buildAnimal(kind, seed)); return made.get(key); };
 // An endless flat field without water or trees.
-const field = { island: { floor: () => 0, inland: () => 99, pondEdge: () => 99, waterAt: () => -100, zones: { slow: () => 1, thirst: () => 1, water: () => -100 }, cliffAt: () => 0, pond: { level: -9 }, temple: { foot: 1, local: () => ({ u: 99, v: 99 }) }, coast: () => 999 }, solids() {} };
+const field = { island: { floor: () => 0, inland: () => 99, pondEdge: () => 99, waterAt: () => -100, zones: { slow: () => 1, thirst: () => 1, water: () => -100, blocks: [] }, cliffAt: () => 0, pond: { level: -9 }, temple: { foot: 1, local: () => ({ u: 99, v: 99 }) }, coast: () => 999 }, solids() {} };
 
 // The real clock, body, animal and fight, without a browser. press(action, ms) is a touch at that moment, and like in a
 // browser the game hears of it just before the next picture.

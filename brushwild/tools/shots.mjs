@@ -30,6 +30,13 @@ export const VIEWS = {
   cliff: { mode: 'play', spot: 'foot of a cliff', pitch: 0.08, knife: true },
   meadowpond: { mode: 'play', spot: 'meadow pond', pitch: -0.05, knife: true },
   trail: { mode: 'play', spot: 'meadow trail', pitch: -0.05, knife: true },
+  jungle: { mode: 'play', spot: 'jungle path', knife: true },
+  jungleedge: { mode: 'play', spot: 'edge of the jungle', knife: true },
+  clearing: { mode: 'play', spot: 'jungle clearing', pitch: 0.06, knife: true },
+  stream: { mode: 'play', spot: 'jungle stream', pitch: -0.1, knife: true },
+  falls: { mode: 'play', spot: 'falls', pitch: 0.05, knife: true },
+  owl: { mode: 'play', spot: 'gloom', knife: true, owl: true },
+  gloom: { mode: 'play', spot: 'gloom', knife: true, owl: false },
 };
 
 // Every view on an upright phone, and the ones that differ most at the other sizes.

@@ -24,8 +24,9 @@ export default function deer(me, { you, mover, random, dt, scare }) {
   const eyes = () => me.watch({ x: you.x, y: you.y + 1.5, z: you.z });
 
   if (state.doing === 'alert') {
-    eyes(); me.stop();
-    if (state.left < 4.6) me.face(Math.atan2(at.x - you.x, at.z - you.z)); // first the head, then the whole body
+    // Whoever it was is gone, such as into the temple. Without anyone it can't be close, and it calms down below.
+    me.stop(); if (you) eyes(); else { me.watch(null); state.left = 0; }
+    if (you && state.left < 4.6) me.face(Math.atan2(at.x - you.x, at.z - you.z)); // first the head, then the whole body
     const waited = 5.4 - state.left, closer = state.near - far;
     if (waited > mix(LISTENS[0], LISTENS[1], smooth(3, 9, far)) && (far < FLIGHT * (still ? 0.75 : 1) || (!still && (closer > 0.6 || far < SIGHT * 0.8)) || (waited < 2 && closer > 1.5))) { me.watch(null); me.play('flee'); scare(); return; }
     if (state.left > 0 || far < FLIGHT * 0.75) return;

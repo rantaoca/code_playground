@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { hashText } from '../src/lib/random.js';
+import { Way } from '../src/animals/way.js';
 import { makeScene } from '../src/world/scene.js';
 import { loadCode } from '../src/world/zones.js';
 import { files, life, read, scenes } from './life.mjs';
@@ -115,6 +116,26 @@ test('you can always walk away from its fight: it only trots after you', () => {
     const left = run(40, () => { time += 1 / 120; to(island.start.x, island.start.z); return !me.fighting; }); g.input.z = 0;
     assert.ok(left && time < 25, `${seed}: it lets go after ${time.toFixed(0)} s`); assert.ok(p.health > 40, `${seed}: ${p.health.toFixed(0)} health left`);
   }
+});
+
+test('no animal walks up the rock of the falls, and from its top there is a way down', () => {
+  for (const seed of SEEDS) {
+    const { deer: [me], scene } = start(seed), { island } = scene, { ground } = island.zones.list[2], { free } = me.mover; let walls = 0;
+    for (let a = -30; a <= 6; a += 0.5) for (let b = -26; b <= 26; b += 0.5) {
+      const { x, z } = ground.spot(a, b), up = span(island.height(x + 0.5, z) - island.height(x - 0.5, z), island.height(x, z + 0.5) - island.height(x, z - 0.5));
+      if (up > 3) { walls++; assert.ok(!free(x, z, 0.3), `${seed}: ${a}, ${b} is as steep as ${up.toFixed(1)}`); }
+    }
+    assert.ok(walls > 100, 'there is a wall of rock');
+    const top = ground.spot(-22, 0), way = new Way(free, me.mover.spot(top.x, top.z), me.state.home, { most: 9000 }); while (!way.done) way.work(2000);
+    assert.ok(way.points, `${seed}: a way down`);
+  }
+});
+
+test('it calms down if you vanish into the temple while it looks at you', () => {
+  const errors = [], g = start('1'), { deer: [me], p, run, go, core } = g, at = beside(me, 9), to = walker(g); core.onError = (error, name) => errors.push(`${name}: ${error.message}`); go(at.x, at.z);
+  assert.ok(run(20, () => { to(me.at.x, me.at.z, 0.6); return me.state.doing === 'alert'; }), 'it looks up'); g.input.z = 0;
+  const inside = g.scene.inside.world(0, g.scene.inside.byName.get('hall').v0 + 3); Object.assign(p, { ...inside, room: 'hall', y: g.scene.inside.byName.get('hall').y0 }); run(3);
+  assert.deepEqual(errors, []); assert.notEqual(me.state.doing, 'alert'); assert.ok(!me.state.flee);
 });
 
 test('cornered, it kicks once and is off again', () => {

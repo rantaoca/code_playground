@@ -88,7 +88,7 @@ export async function player([place, hunts, quest = false]) {
   // way off and stands still until the animal eats.
   const lure = (kind, of) => {
     const { left } = state.hands, mine = (one) => one.state.kind === kind && one.state.lies === undefined, [prey] = animals.list.filter((one) => mine(one) && !one.state.flee).sort((a, b) => far(a.at) - far(b.at));
-    lazy.lures = of; const guest = animals.list.find((one) => mine(one) && one.state.lure?.stage === 'eat');
+    lazy.lures = of; const [guest] = animals.list.filter((one) => mine(one) && ['eat', 'full'].includes(one.state.lure?.stage)).sort((a, b) => far(a.at) - far(b.at)); // it lets you near while it eats, and for a while after
     if (guest && far(guest.at) < 30) { if (!lazy.greeted) { lazy.greeted = true; count.lured++; } if (goal?.kind === 'go guest' && Math.hypot(goal.x - guest.at.x, goal.z - guest.at.z) > 0.6) goal = null; if (travel(null, guest.at.x, guest.at.z, 1.7, 'guest')) press('attack'); return; }
     if (lazy.laid > state.clock) { goal = null; return; }
     if (left?.kind === 'bait' && left.of === of) {
@@ -225,6 +225,8 @@ export async function player([place, hunts, quest = false]) {
   let now = Math.max(c.lastTime, performance.now()); c.now = () => now;
   // What to do now is worked out afresh: the quest itself only looks ten times a second.
   const facts = () => ({ clock: state.clock, x: p.x, z: p.z, health: p.health, water: p.water, hand: state.hands.left && `${state.hands.left.kind}/${state.hands.left.of}`, knife: state.hands.right, quest: Q && { ...rules.objective(state, Q.book), heard: [...heard], state: JSON.stringify(state.quest) }, room: p.room, lying: state.things.lying.length, known: Object.keys(state.known).length, ran: animals.list.filter((me) => me.state.flee).length, flights: animals.list.filter((me) => me.state.fled).map((me) => `${me.state.flee?.stage ?? "-"} ${me.far.toFixed(0)} ${me.state.lies ?? ""}`).join(), lies: animals.list.filter((me) => me.state.lies !== undefined).length, woken: state.tally.woken, mode: state.mode });
+  // Bodies are built in real time, and minutes of the game would pass before an animal that is called has one.
+  const bodies = async () => { for (const from = performance.now(); animals.pending && performance.now() - from < 1500;) { await new Promise((r) => { setTimeout(r, 4); }); c.frame(now); } };
   w.brushwildBot = {
     facts,
     async run(seconds) {
@@ -233,7 +235,7 @@ export async function player([place, hunts, quest = false]) {
       const until = state.clock + seconds;
       for (let n = 0; state.clock < until && n < 4000; n++) {
         const waits = c.get('fight').now?.waiting; if (waits) input.press(waits.ask, now, waits.ask === 'dodge' ? { x: 1, z: 0 } : null); // the practice stands still until then
-        c.frame(now = Math.max(now, c.lastTime) + 33.4); if (n % 12 === 0) await new Promise((r) => { setTimeout(r, 0); });
+        c.frame(now = Math.max(now, c.lastTime) + 33.4); if (n % 12 === 0) { await new Promise((r) => { setTimeout(r, 0); }); await bodies(); }
       }
       const told = { ...facts(), lowest, stuck: walks, doing: shared.doing?.what ?? null, goal: goal && { ...goal, steps: way?.points?.length ?? null, at }, near: things.near?.what ?? null, fighting: Boolean(c.get('fight').now), count: { ...count } };
       for (const name in count) count[name] = 0;
