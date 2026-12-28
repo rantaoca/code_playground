@@ -69,7 +69,7 @@ export function makeWalker(scene, tuning) {
       }
 
       // With the effect of some foods, water and mud don't slow you: you wade and swim as fast as you run.
-      const wades = Boolean(p.effect?.wades), swims = p.depth > tuning().body.swimDepth, slow = wades ? 1 : mix(1, wade, smooth(0.25, 1, p.depth)) * (p.room ? 1 : island.zones.slow(p.x, p.z)), top = swims && !wades ? swim : run * slow * (p.effect?.quick ?? 1);
+      const wades = Boolean(p.effect?.wades), swims = p.depth > tuning().body.swimDepth, slow = wades ? 1 : mix(1, wade, smooth(0.25, 1, p.depth)) * (p.room ? 1 : island.zones.slow(p.x, p.z)), top = (swims && !wades ? swim : run * slow * (p.effect?.quick ?? 1)) * (p.effect?.drowsy ?? 1);
       const go = toWorld(wish.x, wish.z);
       const hold = 1 - Math.exp(-grip * dt);
       p.vx += (go.x * top - p.vx) * hold; p.vz += (go.z * top - p.vz) * hold;

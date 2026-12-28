@@ -14,7 +14,7 @@ const POSES = ['rear', 'reach', 'trail', 'lie', 'graze'];
 
 // Legs in order: front right, front left, back right, back left. falls is when in the cycle each foot lands, down the
 // share of it that the foot stays there. bob, rock and flex are how far the body moves up and down, tips and bends.
-// long makes the strides longer than usual, and carry is how high the neck is held.
+// long makes the strides longer than usual and reach keeps a foot down for longer, and carry is how high the neck is held.
 export const GAITS = [
   { name: 'walk', below: 0.6, falls: [0.75, 0.25, 0.5, 0], down: 0.64, lift: 0.06, fold: [0.75, 0.3], crouch: 0, beats: 2, bob: 0.014, low: 0.07, rock: 0.016, flex: 0, sway: 0.02, nod: 0.05 },
   { name: 'trot', below: 1.65, falls: [0, 0.5, 0.5, 0], down: 0.44, lift: 0.1, fold: [1.15, 0.5], crouch: 0.012, beats: 2, bob: 0.024, low: 0.22, rock: 0.012, flex: 0, sway: 0.004, nod: 0.02 },
@@ -99,7 +99,7 @@ export class FourLegged extends Rig {
     this.going = ease(this.going, this.pacing ? 1 : 0, 9, dt);
     if (this.pacing) {
       this.still = 0;
-      const stride = 2.3 * (gait.long ?? 1) * h * Math.pow(fast, 0.6), time = Math.max(0.3 * Math.sqrt(size), stride / v), down = Math.min(sum((g) => g.down), 1.05 * h / (v * time)), lift = sum((g) => g.lift), on = dt / time;
+      const stride = 2.3 * (gait.long ?? 1) * h * Math.pow(fast, 0.6), time = Math.max(0.3 * Math.sqrt(size), stride / v), down = Math.min(sum((g) => g.down), 1.05 * h * (gait.reach ?? 1) / (v * time)), lift = sum((g) => g.lift), on = dt / time;
       this.phase = share(this.phase + on);
       for (const leg of legs) {
         // The order of the feet changes over about a stride, never fast enough to turn a leg back.
@@ -305,12 +305,12 @@ export default {
   },
   limbs({ kind, shape, bone, bones, both }) {
     const legs = [];
-    for (const [pair, { in: parent, part, joints }] of Object.entries(kind.legs)) for (const [side, turn] of both) {
+    for (const [pair, { in: parent, part, joints, tip = 0.05 }] of Object.entries(kind.legs)) for (const [side, turn] of both) {
       const names = ['Upper', 'Lower', 'Cannon', 'Hoof'].map((n) => pair + n + side);
       joints.forEach((j, i) => bone(names[i], i ? names[i - 1] : parent, shape.at(part, turn(j))));
       const hoof = bones.at(-1).at;
       // foot is the spot under the tip of the hoof. It stays put while the animal steps over it.
-      legs.push({ front: pair === 'front', side: side === 'R' ? 1 : -1, first: bones.length - 4, foot: [hoof[0], 0, hoof[2] - 0.05] });
+      legs.push({ front: pair === 'front', side: side === 'R' ? 1 : -1, first: bones.length - 4, foot: [hoof[0], 0, hoof[2] - tip] });
     }
     return legs;
   },

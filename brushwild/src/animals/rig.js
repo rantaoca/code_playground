@@ -45,6 +45,7 @@ export class Rig {
     // The way the head is stretched on the fastest pictures and by how much, and the middle of the head.
     this.smear = [0, 0, 0]; this.smearAt = [0, 0, 0]; this.skull = animal.face ? [0, animal.face.eye[1], animal.face.eye[2]] : bones[this.index.head].at;
     /** @type {number[] | null} */ this.headAt = null; this.lifted = 0; this.breath = 0;
+    this.reach = kind.reach ?? 0; this.bold = 0; // how far a tongue goes in metres, and from 0 to 1 how bright the marks of its coat are
     this.going = 0; this.lastX = this.lastZ = 0; // going: 0 standing, 1 on its way
   }
 

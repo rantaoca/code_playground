@@ -103,7 +103,9 @@ export default {
     const said = {
       ambush: (_, me) => play('roar', { side: where(me), pitch: voiceOf(me) + 3, loud: 0.8 }),
       rise: (_, me) => play('roar', { side: where(me), pitch: voiceOf(me), loud: 0.9 }),
-      wind: (note, me) => play('growl', { side: where(me), pitch: voiceOf(me) + (note.ask === 'dodge' ? 3 : 0), loud: 0.7, wobble: 1 }),
+      turn: (_, me) => { drop(); play('croak', { side: where(me), pitch: voiceOf(me) - 5, loud: 1 }); play('roar', { side: where(me), pitch: voiceOf(me) - 7, loud: 0.9, when: (kept.ctx?.currentTime ?? 0) + 1.45 }); },
+      up: (_, me) => play('bubble', { side: where(me), loud: 1 }),
+      wind: (note, me) => play(me.entry.kind.says?.wind ?? 'growl', { side: where(me), pitch: voiceOf(me) + (note.ask === 'dodge' ? 3 : 0), loud: 0.7, wobble: 1 }),
       strike: ({ sound }, me) => { if (sound) play(sound, { side: where(me), pitch: voiceOf(me) - 5, loud: 1 }); },
       open: (_, me) => play('snort', { side: where(me), pitch: voiceOf(me), loud: 0.9 }),
       stun: (_, me) => play('squeal', { side: where(me), pitch: voiceOf(me), loud: 0.9 }),
@@ -111,7 +113,7 @@ export default {
       yield: (_, me) => { drop(); play('sigh', { side: where(me), pitch: voiceOf(me) }); },
       beaten: (_, me) => play('sigh', { side: where(me), pitch: voiceOf(me) - 3, loud: 0.8 }),
       judged: ({ did, how, sharp }) => { if (sharp) play('sharp', { loud: 0.9 }); if (did === 'parry' && how === 'perfect') play('clang', { wobble: 1 }); else if (did === 'parry' && how === 'normal') play('block', { wobble: 1 }); else if (did === 'dodge' && how === 'perfect') play('dodge', { loud: 1, pitch: 7 }); },
-      wound: ({ share }) => { if (share === 1) play('hurt'); },
+      wound: ({ share, spared }) => { if (share === 1) play('hurt', { loud: spared ? 0.6 : 1 }); if (spared) play('sturdy', { wobble: 1 }); },
       hit: ({ how }, me) => { if (how === 'glance') play('glance', { wobble: 3 }); else { play('hit', { wobble: 2, pitch: how === 'stun' ? -3 : 0 }); if (how !== 'mercy' && how !== 'beaten') play('snort', { side: where(me), pitch: voiceOf(me) + 5, loud: 0.7 }); } },
       end: (how) => { if (how !== 'fallen') drop(); },
     };
@@ -119,7 +121,10 @@ export default {
     const near = (at, reach) => clamp(1 - Math.hypot(at.x - state.player.x, at.z - state.player.z) / reach) ** 1.5;
     // What your hands do. Anything else that has an instrument of its own name is heard too, such as the moves of a new food.
     const handled = {
-      picked: ({ from }) => play(from === 'fruit' ? 'pick' : 'thud', { loud: from === 'fruit' ? 1 : 0.6, pitch: from === 'fruit' ? 0 : 7, side: -0.2, wobble: 2 }),
+      picked: ({ from, thing }) => {
+        const own = from === 'fruit' ? core.files['data/foods.json'][thing.of]?.grows.sound : null;
+        play(own ?? (from === 'fruit' ? 'pick' : 'thud'), { loud: from === 'fruit' ? 1 : 0.6, pitch: from === 'fruit' ? 0 : 7, side: -0.2, wobble: 2 });
+      },
       dropped: ({ thing }) => play(thing.wet ? 'splash' : 'thud', { loud: 0.9, side: -0.2, wobble: 2 }),
       ate: () => play('gulp', { loud: 0.9, wobble: 2 }), made: ({ thing }) => (thing?.kind === 'map' ? play('letter', { loud: 0.7, pitch: -5 }) : play('thud', { loud: 0.5, pitch: 9 })),
       cup: () => play('splash', { loud: 0.9, pitch: 4, wobble: 2 }), full: () => play('thud', { loud: 0.5, pitch: 4 }), left: () => play('thud', { loud: 0.7 }),
@@ -129,7 +134,7 @@ export default {
       looked: () => {}, scrape: () => play('scratch', { loud: 1, pitch: -6, wobble: 2 }), word: () => play('wakes', { loud: 1, pitch: -5 }),
       munch: ({ at }) => play('munch', { loud: near(at, 26), side: where({ at }), wobble: 3 }),
     };
-    let sighs = 1, pants = 1;
+    let sighs = 1, pants = 1, drips = 1, yawns = 0.6;
 
     // Small animals squeak, big ones rumble.
     const voiceOf = (me) => (me?.entry?.kind.voice ?? 0) - 10 * Math.log2(me?.size ?? 1); // "voice" in its file: how many semitones higher than a boar
@@ -138,8 +143,9 @@ export default {
     const undo = [
       core.on('fight', ({ name, detail, foe }) => said[name]?.(detail, foe)), core.on('pace', () => { drop(); offset = null; }),
       // Steps splash in water, and mud sucks at your feet.
-      core.on('footfall', ({ side, speed, depth, mud }) => { const wet = depth > 0.1, deep = !wet && mud > 0.4; play(state.player.room ? 'tap' : wet ? 'splash' : deep ? 'suck' : 'step', { loud: clamp(speed / (deep ? 2.6 : 5)) * (deep ? 1 : 0.8), wobble: 4, side: side * 0.15 }); }),
+      core.on('footfall', ({ side, speed, depth, mud }) => { const wet = depth > 0.1, deep = !wet && mud > 0.4; const heavy = Boolean(state.player.effect?.drowsy); play(state.player.room ? 'tap' : wet ? 'splash' : deep ? 'suck' : 'step', { loud: clamp(speed / (deep ? 2.6 : 5)) * (deep ? 1 : 0.8), wobble: 4, side: side * 0.15, pitch: heavy ? -5 : 0 }); if (heavy) play('thud', { loud: 0.32 * clamp(speed / 3), pitch: -2, side: side * 0.15, wobble: 2 }); }),
       core.on('swing', () => play('swing', { wobble: 3 })), core.on('did', (one) => { if (handled[one.what]) handled[one.what](one); else if (INSTRUMENTS[one.what]) play(one.what, { loud: 0.9, wobble: 2 }); }), core.on('dodge', () => play('dodge', { loud: 0.7, wobble: 2 })), core.on('fallen', () => { drop(); play('fallen'); }),
+      core.on('splash', ({ x, z, size, me, out }) => play(out ? 'splash' : 'plunge', { loud: near({ x, z }, 40) * (out ? 0.8 : 1), side: where({ at: { x, z } }), pitch: -5 * Math.log2(size), wobble: 1 })),
       // One that notices you snorts, and then you hear it run.
       core.on('notice', (me) => play('snort', { loud: near(me.at, 32), side: where(me), pitch: voiceOf(me) + 3, wobble: 1 })), core.on('fled', (me) => { play('rustle', { loud: near(me.at, 30), side: where(me), pitch: -2 }); play('thud', { loud: 0.6 * near(me.at, 26), side: where(me), pitch: voiceOf(me) - 4 }); }),
       // Something creeps closer: leaves rustle on its side, then it growls. Even far off you hear it.
@@ -147,6 +153,8 @@ export default {
         const side = where(me), loud = 0.35 + 0.65 * near(me.at, 26);
         if (what === 'rustle') play('rustle', { loud, side, pitch: -1, wobble: 4 }); else if (what === 'growl') play('growl', { loud: 1, side, pitch: voiceOf(me) - 7 }); else if (what === 'spotted') play('growl', { loud: 0.7, side, pitch: voiceOf(me) + 1 });
       }),
+      // Its voice, by the name of the move it makes: "says" in its file.
+      core.on('voice', ({ me, voice }) => { const loud = near(me.at, 55); if (loud > 0.02) play(voice, { loud: 0.8 * loud, side: where(me), pitch: voiceOf(me), wobble: 2 }); }),
       core.on('mute', mute), core.on('mode', (mode) => { if (mode === 'play' && kept.ctx) wake(); }),
     ];
 
@@ -178,7 +186,10 @@ export default {
         if ((p.depth > 0.4) !== wet) { wet = p.depth > 0.4; if (wet) play('splash', { loud: 1 }); }
         // The drier you get, the heavier you breathe. An animal that ran from you is out of breath too, so you can hear it.
         const parched = clamp(1 - (p.water ?? 100) / core.tuning.survive.thirst.dry);
-        if (parched > 0.05 && (sighs -= dt * (0.45 + 0.55 * parched)) < 0) { sighs = 1.7; play('breath', { loud: 0.4 + 0.6 * parched, wobble: 2 }); }
+        if (parched > 0.05 && (sighs -= dt * (0.45 + 0.55 * parched)) < 0) { sighs = 1.7; play('breath', { loud: (0.4 + 0.6 * parched) * (p.effect?.quenched ? 0.5 : 1), wobble: 2 }); }
+        // Quenched: now and then a drop falls. Drowsy: you breathe slowly, and yawn.
+        if (p.effect?.quenched && (drips -= dt) < 0) { drips = 5 + 4 * Math.random(); play('drip', { loud: 0.7, wobble: 4, side: Math.random() - 0.5 }); }
+        if (p.effect?.drowsy) { if ((yawns -= dt) < 0) { yawns = 9; play('yawn', { loud: 0.8, wobble: 1 }); } } else yawns = 0.6;
         if ((pants -= dt) < 0) {
           pants = 1.5;
           const tired = core.get('animals')?.list.filter((me) => me.state.flee?.stage === 'spent' && me.far < 30).sort((a, b) => a.far - b.far)[0];

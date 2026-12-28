@@ -58,7 +58,7 @@ export function cut(state) {
 // Thirst never stops. Without any water left you get weaker, slowly.
 export function thirst(p, dt, fighting, { lasts, still, run, fight, hurts }) {
   const rate = fighting ? fight : p.speed < 0.3 ? still : 1 + (run - 1) * smooth(3, 4.6, p.speed);
-  p.water = Math.max(0, p.water - WATER / lasts * rate * dt);
+  p.water = Math.max(0, p.water - WATER / lasts * rate * (p.effect?.quenched ?? 1) * dt);
   if (!p.water) p.health = Math.max(0, p.health - hurts * dt);
 }
 

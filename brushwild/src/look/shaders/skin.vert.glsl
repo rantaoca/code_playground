@@ -33,11 +33,16 @@ void main() {
   from -= pull * dot(eye - smearAt, pull) * much / (1.0 + much);
   vec3 n = normalize(vec3(dot(x.xyz, facing.xyz), dot(y.xyz, facing.xyz), dot(z.xyz, facing.xyz)));
   vec3 t = vec3(dot(x.xyz, along.xyz), dot(y.xyz, along.xyz), dot(z.xyz, along.xyz));
+  // A bone that swells takes its discs along, and a round piece only gets longer. One that shrinks to nothing hides them.
+  float grow = length(t) / size, reach = place.w, scale = size;
+  if (grow < 0.01) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  if (grow > 0.3 && grow < 1.03) grow = 1.0;
+  if (paint.w > 0.0) reach *= grow; else scale *= grow;
   t = normalize(t - n * dot(t, n));
   vec3 s = cross(n, t), restSide = cross(facing.xyz, along.xyz), way = from - middle;
   bool piece = paint.w > 0.0;
   // A disc that faces away is hidden behind the others.
-  if (!piece && dot(n, way) < -0.1 * place.w * size) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  if (!piece && dot(n, way) < -0.1 * place.w * scale) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   if (piece) {
     // Turn to the eye, just large enough to cover the piece.
     float far = length(way), wide = facing.w * (1.0 + abs(along.w)) * max(1.0, bend.x), near = 1.05 + wide * size / far;
@@ -45,18 +50,18 @@ void main() {
     vec3 e = t - way * dot(t, way);
     float tilt = length(e);
     e = tilt > 0.01 ? e / tilt : s;
-    vec3 o = (e * corner.x * ((place.w + wide * max(length(ends.xy), length(ends.zw))) * tilt + wide * sqrt(max(0.0, 1.0 - tilt * tilt))) + cross(way, e) * corner.y * wide) * near;
+    vec3 o = (e * corner.x * ((reach + wide * max(length(ends.xy), length(ends.zw))) * tilt + wide * sqrt(max(0.0, 1.0 - tilt * tilt))) + cross(way, e) * corner.y * wide) * near;
     at = vec3(dot(o, t), dot(o, s), dot(o, n));
   } else at = vec3(corner * vec2(place.w, facing.w) * 1.14, 0.0);
-  vec3 spot = middle + (t * at.x + s * at.y + n * at.z) * size, ray = spot - from;
-  look = vec3(dot(ray, t), dot(ray, s), dot(ray, n)) / size;
+  vec3 spot = middle + (t * at.x + s * at.y + n * at.z) * scale, ray = spot - from;
+  look = vec3(dot(ray, t), dot(ray, s), dot(ray, n)) / scale;
   rest = (place.xyz + along.xyz * at.x + restSide * at.y + facing.xyz * at.z - coatFrom) * coatScale;
   restLook = (along.xyz * look.x + restSide * look.y + facing.xyz * look.z) * coatScale;
   spot += pull * dot(spot - smearAt, pull) * much;
   ray += pull * dot(ray, pull) * much;
   gl_Position = projectionMatrix * viewMatrix * vec4(spot, 1.0);
   deep = vec4(gl_Position.zw, (projectionMatrix * viewMatrix * vec4(ray, 0.0)).zw);
-  oval = vec4(place.w, facing.w, bend.xy);
+  oval = vec4(reach, facing.w, bend.xy);
   light = vec4(dot(sun, t), dot(sun, s), dot(sun, n), along.w);
   sunThere = normalize(vec3(x.x * sun.x + y.x * sun.y + z.x * sun.z, x.y * sun.x + y.y * sun.y + z.y * sun.z, x.z * sun.x + y.z * sun.y + z.z * sun.z));
   cuts = ends;

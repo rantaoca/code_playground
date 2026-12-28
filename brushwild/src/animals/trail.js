@@ -22,10 +22,10 @@ export default {
       while (one.n * 3 < trail.length) {
         const i = one.n, x = trail[i * 3], z = trail[i * 3 + 1];
         if (!sheds && island.onRock(x, z, island.inland(x, z))) { one.n++; continue; } // a belly leaves no track on rock
-        const yaw = trail[i * 3 + 2], place = { x, y: island.floor(x, z), z, yaw, size };
+        const floor = island.floor(x, z), water = island.waterAt(x, z), wet = sheds && water > floor + 0.2, yaw = trail[i * 3 + 2], place = { x, y: wet ? water + 0.015 : floor, z, yaw, size }; // through water it leaves clouds of mud
         one.group ??= painter.addGroup({ x, z, radius: 4, reach: 62 });
         one.group.radius = Math.max(one.group.radius, span(x - one.group.x, z - one.group.z) + 3);
-        if (!put(one.group, `${prints}${i % 2}`, place) || (sheds && i % 2 && !put(one.group, `drift${i % 3}`, { ...place, yaw: yaw + i * 2.4, tint: colours[sheds[i % 4 === 1 ? 0 : 1]] }))) return;
+        if (!put(one.group, wet ? `cloud${i % 2}` : `${prints}${i % 2}`, place) || (sheds && i % 2 && !put(one.group, `drift${i % 3}`, { ...place, yaw: yaw + i * 2.4, tint: colours[sheds[i % 4 === 1 ? 0 : 1]] }))) return;
         one.n++;
       }
     };

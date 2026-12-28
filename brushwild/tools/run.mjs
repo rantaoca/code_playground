@@ -2,6 +2,7 @@
 // Output goes to brushwild/.out/, which git ignores.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
 import path from 'node:path';
 import { ROOT, startServer } from './server.mjs';
 
@@ -31,7 +32,7 @@ const commands = {
   async test() {
     const code = existsSync(path.join(ROOT, 'src')) ? await program(process.execPath, ['node_modules/typescript/bin/tsc', '-p', '.']) : 0;
     const files = readdirSync(path.join(ROOT, 'tests')).filter((f) => f.endsWith('.test.mjs')).map((f) => `tests/${f}`);
-    return (await program(process.execPath, ['--test', ...(options._ ?? files)])) || code;
+    return (await program(process.execPath, ['--test', `--test-concurrency=${availableParallelism()}`, ...(options._ ?? files)])) || code; // node itself would leave one core idle
   },
   shots: () => import('./shots.mjs').then((m) => m.shots({ options })),
   film: () => import('./film.mjs').then((m) => m.film({ options })),

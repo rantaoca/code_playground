@@ -14,11 +14,14 @@ import { FULL, newMoves, slowed, stepMoves } from '../src/player/moves.js';
 import { makeWalker } from '../src/player/walk.js';
 
 const read = (path) => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'));
-const tuning = read('tuning.json'), boar = read('data/animals/boar.json'), KINDS = [boar, read('data/animals/deer.json'), read('data/animals/panther.json')], ORDER = { parry: 0, dodge: 1 };
+const tuning = read('tuning.json'), boar = read('data/animals/boar.json'), KINDS = [boar, read('data/animals/deer.json'), read('data/animals/panther.json'), read('data/animals/toad.json')], ORDER = { parry: 0, dodge: 1 };
 // The temple's animals so far, in the order of their floors.
 const made = new Map(), animal = (seed, kind = boar) => { const key = `${kind.name} ${seed}`; if (!made.has(key)) made.set(key, buildAnimal(kind, seed)); return made.get(key); };
 // An endless flat field without water or trees.
 const field = { island: { floor: () => 0, inland: () => 99, pondEdge: () => 99, waterAt: () => -100, zones: { slow: () => 1, thirst: () => 1, water: () => -100, blocks: [] }, cliffAt: () => 0, pond: { level: -9 }, temple: { foot: 1, local: () => ({ u: 99, v: 99 }) }, coast: () => 999 }, solids() {} };
+
+// For one that dives there is a pool every 9 metres. The rest of the field stays dry.
+const pools = (x, z, near, far) => { const list = [], i = Math.round(x / 9 - 0.5), j = Math.round(z / 9 - 0.5); for (let a = i - 2; a <= i + 2; a++) for (let b = j - 2; b <= j + 2; b++) { const one = { x: (a + 0.5) * 9, z: (b + 0.5) * 9, key: `${a},${b}` }, d = Math.hypot(one.x - x, one.z - z); if (d >= near && d <= far) list.push({ ...one, far: d }); } return list.sort((a, b) => a.far - b.far); };
 
 // The real clock, body, animal and fight, without a browser. press(action, ms) is a touch at that moment, and like in a
 // browser the game hears of it just before the next picture.
@@ -32,7 +35,7 @@ function arena({ fps = 60, size = 1, seed = 3, bpm = null, touch = false, relaxe
     step(dt) { if (!this.led) mover.step(this.at, dt, { want: this.want, face: null }, kind.paces, size); this.said = rig.step(dt); if (this.said === 'hit') this.hits.push(core.state.clock); },
   };
   rig.place(0, -4, Math.PI, ground);
-  const fight = new Fight({ foe, you: p, kind, tuning, windows: () => w, random: rng(5), time: core, only, tell: (name, detail) => { told.push({ name, detail, clock: core.state.clock }); if (name === 'strike') strikes.push({ ...detail, clock: core.state.clock }); }, ...options });
+  const fight = new Fight({ foe, you: p, kind, tuning, windows: () => w, random: rng(5), time: core, only, dives: kind.dives ? pools : undefined, tell: (name, detail) => { told.push({ name, detail, clock: core.state.clock }); if (name === 'strike') strikes.push({ ...detail, clock: core.state.clock }); }, ...options });
   const tempo = bpm ?? kind.fight.bpm;
   fight.bpm = tempo;
   const hits = [], take = (action, use) => presses.take(action, tuning.input.memory / 1000, !use);
@@ -169,7 +172,8 @@ test('it arrives exactly when it strikes, at every size and tempo, also when you
       a.wish.x = way * 0.6;
       a.until(() => a.strikes.length > seen, 30);
       const { length } = a.strikes, far = Math.hypot(a.foe.at.x - a.p.x, a.foe.at.z - a.p.z);
-      if (!way) assert.ok(far < fight.reach + 0.35, `${a.strikes[length - 1].move}, size ${size}, ${bpm}: ${far.toFixed(2)} m away, reaches ${fight.reach.toFixed(2)}`);
+      const { move, reach = 0 } = a.strikes[length - 1], most = Math.max(fight.reach, reach); // a tongue strikes from afar, everything else touches you
+      if (!way) assert.ok(far < most + 0.35, `${move}, size ${size}, ${bpm}: ${far.toFixed(2)} m away, reaches ${most.toFixed(2)}`);
       assert.ok(far > 0.42 * size + 0.2, `stands ${far.toFixed(2)} m from you`);
       seen = length;
     }
@@ -200,11 +204,15 @@ for (const kind of KINDS) test(`${kind.name}: every pattern can be answered with
 });
 
 for (const kind of KINDS) test(`${kind.name}: the first one has one pattern, each win may add one, and a new one shows soon`, () => {
-  const { patterns } = kind.fight, seen = (won, n = 6, seed = 1) => { const fight = new Fight({ foe: { size: 1, state: {}, at: {}, play() {}, stop() {} }, you: {}, kind, tuning, windows: () => ({}), random: rng(seed), time: {}, won }), list = []; fight.clock = 0; for (let i = 0; i < n; i++) { fight.begin(0); list.push(fight.played[0]); } return list; };
-  assert.deepEqual([...new Set(seen(0, 20))], [Object.keys(patterns)[0]]);
-  for (const [name, { from = 0 }] of Object.entries(patterns)) { if (!from) continue; assert.ok(!seen(from - 1, 60).includes(name), `${name} not yet`); assert.equal(seen(from)[1], name, `${name} is the second one of its first fight`); }
-  const all = seen(9, 400); assert.equal(new Set(all).size, Object.keys(patterns).length); assert.ok(!all.some((one, i) => one === all[i - 1] && one === all[i - 2]), 'never three times in a row');
-  for (const name of Object.keys(patterns)) assert.ok(all.filter((one) => one === name).length > 60, name);
+  const { patterns } = kind.fight, seen = (won, n = 6, seed = 1, half = 1) => { const fight = new Fight({ foe: { size: 1, state: {}, at: { x: 0, z: -4 }, play() {}, stop() {} }, you: { x: 0, z: 0 }, kind, tuning, windows: () => ({}), random: rng(seed), time: {}, won, dives: kind.dives ? pools : undefined }), list = []; fight.clock = 0; fight.half = half; for (let i = 0; i < n; i++) { fight.hole = null; fight.begin(0); list.push(fight.played[0]); } return list; };
+  // One that changes halfway has patterns for each half, and each half is learned in the same way.
+  for (const half of kind.fight.half ? [1, 2] : [1]) {
+    const own = Object.entries(patterns).filter(([, one]) => (one.half ?? half) === half);
+    assert.deepEqual([...new Set(seen(0, 20, 1, half))], [own[0][0]]);
+    for (const [name, { from = 0 }] of own) { if (!from) continue; assert.ok(!seen(from - 1, 60, 1, half).includes(name), `${name} not yet`); assert.equal(seen(from, 6, 1, half)[1], name, `${name} is the second one of its first fight`); }
+    const all = seen(9, 400, 1, half); assert.equal(new Set(all).size, own.length); assert.ok(!all.some((one, i) => one === all[i - 1] && one === all[i - 2]), 'never three times in a row');
+    for (const [name] of own) assert.ok(all.filter((one) => one === name).length > 60, name);
+  }
 });
 
 test('only a dodge breaks off a swing, no parry counts during one, and a press shortly before its end is remembered', () => {

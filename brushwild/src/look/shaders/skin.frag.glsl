@@ -9,7 +9,8 @@ uniform vec3 soft;               // how softly each layer ends
 uniform vec3 coatFrom, coatScale, eyeColour, inkColour;
 uniform vec4 mist;               // colour and how much of it
 uniform float glint, pale, gone; // eyes catch the light just before an attack; a beaten animal loses its colour, then dissolves
-uniform vec4 eyeAt, eyeUp, eyeOut; // the right eye in the rest pose: middle and size, its up, the way it faces
+uniform float bold;              // 0 to 1: the marks of the coat grow, deepen and get a bright rim
+uniform vec4 eyeAt, eyeUp, eyeOut; // the right eye in the rest pose: middle and size, its up and 1 for a pupil that lies flat, the way it faces
 uniform vec4 lids;               // how far open, slant, lower lid, size of the pupil
 uniform vec4 brows;              // height, slant, thickness, how much the eyes spin
 uniform vec4 gaze;               // where both eyes look, smile, clock
@@ -49,7 +50,7 @@ void drawEye(vec2 p, float side, float shine, inout vec3 c) {
     } else {
       e = mix(e, inkColour, 1.0 - smoothstep(iris - edge, iris + edge, r));
       e = mix(e, tone, 1.0 - smoothstep(iris - 0.1 - edge, iris - 0.1 + edge, r));
-      e = mix(e, inkColour * 0.6, 1.0 - smoothstep(-edge, edge, length(q * vec2(1.5, 0.92)) - lids.w * 0.5));
+      e = mix(e, inkColour * 0.6, 1.0 - smoothstep(-edge, edge, length(q * mix(vec2(1.5, 0.92), vec2(0.72, 1.75), eyeUp.w)) - lids.w * 0.5));
       e = mix(e, vec3(1.0), 1.0 - smoothstep(-edge, edge, length((q - vec2(0.2 * side, 0.27)) * vec2(1.0, 0.85)) - 0.17));
       e = mix(e, vec3(1.0), 1.0 - smoothstep(-edge, edge, length(q + vec2(0.24 * side, 0.3)) - 0.085));
     }
@@ -110,7 +111,8 @@ void main() {
     if (what.x < 2 || what.z == 1) lit = dot(normalize(texture(form, q).rgb - 0.502), sunThere); // a tuft lies in the same light as the skin around it
     vec3 layers = texture(coat, q).rgb;
     c = mix(colours[0], colours[1], above(layers.x, 0.5, soft.x));
-    c = mix(c, colours[2], above(layers.y, 0.5, soft.y));
+    if (bold > 0.0) c = mix(c, mix(colours[1], vec3(1.0), 0.4), above(layers.y, 0.5 - 0.19 * bold, soft.y));
+    c = mix(c, mix(colours[2], colours[2] * vec3(0.5, 0.42, 0.6), bold), above(layers.y, 0.5 - 0.11 * bold, soft.y));
     c = mix(c, colours[3], above(layers.z, 0.5, soft.z));
   } else c = colours[paintWith];
 

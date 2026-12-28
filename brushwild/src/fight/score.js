@@ -9,7 +9,11 @@
 //     run     how long before landing the body itself comes at you, if that is longer than the strike
 //     warn    how long before landing the orange mark shows
 //     harm    health it costs; stand  how far from you it winds up, in metres; commit  when it stops following you
+//     reach   for a tongue: how far it strikes, in metres. The body stays where it is
+//     out     with this one it leaps out of the water, if the pattern began in it
 //     past    after a dodge it runs on past you for so many beats and turns around; sound  an instrument played as it lands
+//   half    1 or 2: only used before or after the fight changes, see "half" in the animal's fight
+//   dive    it dives first, and comes up in a pool near you. Where there is none, it does the same from land
 //   open    from when, for how long and for how many hits it is open at the end
 const COMMIT = 0.2, WARN = 0.9;
 

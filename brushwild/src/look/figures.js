@@ -20,8 +20,8 @@ export class FigureShape {
   // A limb from a to b, with its own radius at each end and round caps. flat below 1 squashes it along the direction `up`.
   // paint(t, angle) gives the colour at t (0 to 1 along the limb). A radius of 0 ends in a clean point.
   // bevel turns it into a blade: flat sides, a ground edge on one side and a spine on the other, split by straight lines.
-  // below leaves out all that is higher than this, for a shell that is cut open.
-  limb(bone, a, b, ra, rb, paint, { detail = 1, flat = 1, up = [0, 1, 0], caps = true, bevel = 0, below = Infinity } = {}) {
+  // below leaves out all that is higher than this, for a shell that is cut open. above does the opposite, for the cap of a mushroom.
+  limb(bone, a, b, ra, rb, paint, { detail = 1, flat = 1, up = [0, 1, 0], caps = true, bevel = 0, below = Infinity, above = -Infinity } = {}) {
     const from = new THREE.Vector3().fromArray(a), axis = new THREE.Vector3().fromArray(b).sub(from), long = axis.length();
     axis.normalize();
     const v = new THREE.Vector3().fromArray(up).addScaledVector(axis, -axis.dot(new THREE.Vector3().fromArray(up))).normalize(), u = new THREE.Vector3().crossVectors(v, axis);
@@ -53,7 +53,7 @@ export class FigureShape {
         t.copy(axis).addScaledVector(n, -axis.dot(n)).normalize();
         const next = r * Math.hypot(cv, cu * flat) * turn;
         p.copy(from).addScaledVector(axis, s).addScaledVector(u, cu * r).addScaledVector(v, cv * r * flat);
-        if (p.y > below) continue;
+        if (p.y > below || p.y < above) continue;
         this.disc(bone, p.x, p.y, p.z, n.x, n.y, n.z, wide * COVER, colour(Math.min(1, Math.max(0, s / long)), w), { along: [t.x, t.y, t.z], across: Math.max(next, wide * 0.12) * COVER, limb: id });
       }
     });

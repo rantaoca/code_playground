@@ -39,7 +39,9 @@ export function makeMover(scene) {
     free, island,
 
     // The same for one animal, which knows what it moves over and where it may go. Behaviours get this one.
-    of: (me) => ({ island, free: (x, z, room) => free(x, z, room, me.at.over, me.at.zone), spot: (x, z, room) => spot(x, z, room, me.at.over, me.at.zone) }),
+    of: (me) => ({ island, free: (x, z, room) => free(x, z, room, me.at.over, me.at.zone), spot: (x, z, room) => spot(x, z, room, me.at.over, me.at.zone),
+      // Where it can dive, see dives() in the code of a zone. Nowhere in a zone without deep water.
+      dives: (x, z, near, far) => (island.zones.list[me.at.zone]?.ground.dives?.(x, z, near, far) ?? []).filter((one) => free(one.x, one.z, 0.35 * me.size, 'water', me.at.zone)) }),
     // Where an animal from a zone's file lives: "ahead" and "across" like a plant, "around" and "inland" like a totem, or
     // "shelf": the number of a rocky shelf with tide pools, or "den": the number of a place the zone itself has chosen.
     home({ ahead = 0, across = 0, around, inland = 30, shelf, den }, zone) {

@@ -76,7 +76,7 @@ export function hang(brush, random, x, y, z, long, wide, strands, thick = 0.13) 
   }
 }
 // A flat cushion of small leaves: dark below, pale on top.
-function cushion(brush, random, x, y, z, wide, high, count, size, alpha = 1.5) {
+export function cushion(brush, random, x, y, z, wide, high, count, size, alpha = 1.5) {
   for (let i = 0; i < count; i++) {
     const v = 1 - 1.7 * ((i + 0.5) / count), r = Math.sqrt(Math.max(0, 1 - v * v)), a = i * 2.39996 + random(), n = [Math.cos(a) * r, v, Math.sin(a) * r], lit = v * 0.5 + 0.5 + brush.random.bell() * 0.22, k = 0.75 + 0.3 * random();
     brush.colour(lit < 0.45 ? mixColour(C.oliveShade, C.oliveDeep, Math.max(0, lit / 0.45)) : mixColour(mixColour(C.oliveDeep, C.olive, 0.5), C.oliveSun, Math.min(1, (lit - 0.45) / 0.5))).shift(brush.random.bell() * 0.03);
@@ -85,7 +85,7 @@ function cushion(brush, random, x, y, z, wide, high, count, size, alpha = 1.5) {
 }
 // Long blades that fan out from one spot, bent at the tip. parts: how many short strokes each is painted with, so that one right in
 // front of you stays crisp.
-function blades(brush, random, count, tall, wide, fan, foot, tip, { spread = 0.12, nod = 0.12, parts = 1 } = {}) {
+export function blades(brush, random, count, tall, wide, fan, foot, tip, { spread = 0.12, nod = 0.12, parts = 1 } = {}) {
   for (let i = 0; i < count; i++) {
     const a = i * 2.39996 + random(), out = fan * (0.3 + 0.7 * random()), h = tall * (0.68 + 0.45 * random()), x = Math.cos(a) * spread * random(), z = Math.sin(a) * spread * random(), c = Math.cos(a), s = Math.sin(a), tone = random(), turn = random() < 0.5;
     const at = (t) => [x + (c * out + 0.08) * h * t + c * nod * out * h * 2 * t * t, h * t - nod * out * h * 1.4 * t ** 3, z + s * out * h * t + s * nod * out * h * 2 * t * t];
@@ -195,7 +195,7 @@ function sedge(random, layer, variant) {
 
 /** One round leaf. @param {any} far @param {any} near @param {any} random @param {number[]} at @param {number} size @param {number} a @param {number[]} n @param {number[][]} tones */
 // Far away it is two strokes, close by a fan of small ones with veins and a pale rim, so that it stays crisp at your knees.
-function dish(far, near, random, [x, y, z], size, a, n, tones, fan = 9) {
+export function dish(far, near, random, [x, y, z], size, a, n, tones, fan = 9) {
   const [deep, body, light, vein] = tones;
   const u = unit(cross(n, [Math.sin(a), 0, -Math.cos(a)])), v = cross(u, n), at = (b, r) => [x + (u[0] * Math.cos(b) + v[0] * Math.sin(b)) * r, y + (u[1] * Math.cos(b) + v[1] * Math.sin(b)) * r, z + (u[2] * Math.cos(b) + v[2] * Math.sin(b)) * r];
   const tone = random();
@@ -209,7 +209,7 @@ function dish(far, near, random, [x, y, z], size, a, n, tones, fan = 9) {
   }
 }
 // A flower with two rings of petals around a gold heart.
-function blossom(far, near, random, [x, y, z], size, [pale, warm, tip]) {
+export function blossom(far, near, random, [x, y, z], size, [pale, warm, tip]) {
   for (let ring = 0; ring < 2; ring++) for (let k = 0; k < 6; k++) {
     const b = k * 1.047 + ring * 0.5, c = Math.cos(b), s = Math.sin(b), open = ring ? 0.8 : 1.7, out = unit([c * open, 1.2, s * open]), px = x + c * 0.31 * size * open, pz = z + s * 0.31 * size * open, py = y + 0.26 * size, face = [-c, open * 0.8, -s];
     far.colour(mixColour(pale, ring ? pale : warm, 0.4 + random() * 0.4)).stroke(px, py, pz, ...out, ...face, size, size * 0.5, 1.65);

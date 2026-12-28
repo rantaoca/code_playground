@@ -73,7 +73,7 @@ export function makeSupply({ files, seed: named, onError, workers: made = makeWo
     }).catch((error) => onError(error, `zone ${zones[k].id}`));
   };
   let begun = false;
-  const prints = zones.flatMap(({ animals = [] }) => animals.map(({ kind }) => [files[`data/animals/${kind}.json`]?.prints, 2])).filter(([name]) => name);
+  const prints = zones.flatMap(({ animals = [] }) => animals.flatMap(({ kind }) => { const { prints: own, dives } = files[`data/animals/${kind}.json`] ?? {}; return [[own, 2], [dives && 'cloud', 2]]; })).filter(([name]) => name);
   for (const [kind, variants] of [...Object.entries(EXTRA), ...prints]) for (let v = 0; v < variants; v++) if (!kinds.some((k) => k.key === kind + v)) kinds.push({ key: kind + v, kind, v, sway: undefined });
 
   for (const [kind, variants] of Object.entries(LATER)) for (let v = 0; v < variants; v++) kinds.unshift({ key: kind + v, kind, v, sway: undefined, late: -1 }); // no zone's

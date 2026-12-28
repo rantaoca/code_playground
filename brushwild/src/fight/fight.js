@@ -12,21 +12,25 @@ import { judge } from './timing.js';
 
 const HOOK = 0.12; // a press can reach us this late and still undo a hit
 const DASH = 1.35; // how gently a dash starts
+const UP = [3.6, 7]; // metres from you where it comes up out of the water
 
 export const fullHealth = (kind, size) => kind.fight.health * (0.75 + 0.25 * size);
 const tough = (size) => 0.7 + 0.3 * size; // bigger ones hit harder
 
 export class Fight {
   // time is the core: freeze(), thaw() and setPace(). windows() gives the timing for the device in use right now.
-  // free(x, z, room) says whether the animal can stand there, push(at) keeps it away from others.
+  // free(x, z, room) says whether the animal can stand there, push(at) keeps it away from others. dives(x, z, near, far) lists
+  // the places so far from there where it can dive in or come up.
   /** @param {any} parts */
-  constructor({ foe, you, kind, tuning, windows, random, time, tell = () => {}, free = () => true, push = () => {}, practice = false, only = null, gentle = false, flees = false, brief = false, ambush = false, won = 0 }) {
-    this.foe = foe; this.you = you; this.kind = kind; this.tuning = tuning; this.windows = windows; this.random = random; this.time = time; this.tell = tell; this.free = free; this.push = push;
+  constructor({ foe, you, kind, tuning, windows, random, time, tell = () => {}, free = () => true, push = () => {}, dives = () => [], practice = false, only = null, gentle = false, flees = false, brief = false, ambush = false, won = 0 }) {
+    this.foe = foe; this.you = you; this.kind = kind; this.tuning = tuning; this.windows = windows; this.random = random; this.time = time; this.tell = tell; this.free = free; this.push = push; this.dives = dives;
     this.practice = practice; this.only = only; this.gentle = gentle; this.flees = flees; this.brief = brief; this.ambush = ambush; this.won = practice ? 0 : won; this.played = [];
     this.full = fullHealth(kind, foe.size);
     foe.state.health ??= this.full; foe.state.balance ??= 0;
     this.phase = 'rise'; this.since = 0; this.clock = null; this.score = null; this.grid = null; this.bpm = kind.fight.bpm;
     this.case = null; this.lastHit = null; this.missed = null; this.waiting = null; this.done = { parry: false, dodge: false, hits: 0 };
+    // half is 2 once the fight has changed. wet: it strikes from the water. hole: where it dives in, and where it comes up.
+    /** @type {any} */ this.hole = null; this.half = 1; this.wet = false;
     this.log = []; this.over = null; this.way = random() < 0.5 ? -1 : 1; this.slowUntil = 0; this.lost = 0; this.until = 0;
   }
 
@@ -45,6 +49,7 @@ export class Fight {
     this.clock = clock;
     if (this.phase !== 'rise') { this.since = clock; return; } // your first blow has already made it run or give up
     foe.mood('angry');
+    if (this.turns) this.change(); // it was this badly hurt already
     if (this.ambush && kind.fight.ambush) { this.grid = { from: clock, beat: this.beat }; this.tell('ambush'); this.begin(clock, 'ambush'); return; } // it began with a jump
     foe.play(kind.fight.rise.move, { seconds: kind.fight.rise.seconds });
     this.enter('rise');
@@ -76,7 +81,25 @@ export class Fight {
   }
 
   // Between two patterns it circles around you.
-  rest(seconds) { this.until = this.clock + seconds; this.turnAt = 0; this.foe.mood('angry'); this.enter('rest'); }
+  rest(seconds) { if (this.turns) { this.turn(); return; } this.until = this.clock + seconds; this.turnAt = 0; this.foe.mood('angry'); this.enter('rest'); }
+
+  // --- Halfway ---
+  // "half" in the animal's fight: below this share of its health (at) it takes a breath, blows itself up and goes on at another
+  // tempo (bpm), with other rests and with the patterns that belong there.
+
+  get turns() { const { half } = this.kind.fight; return Boolean(half) && this.half === 1 && !this.practice && this.health <= half.at * this.full; }
+
+  turn() { const { move, seconds } = this.kind.fight.half; this.foe.bold = 1; this.foe.mood('angry'); this.foe.play(move, { seconds }); this.enter('turn'); }
+
+  change() { this.half = 2; this.bpm = this.kind.fight.half.bpm; this.foe.bold = 1; this.played = []; }
+
+  _turn(dt, clock, t) {
+    const { half } = this.kind.fight;
+    this.face(dt); this.slide(dt, t < 0.5 && this.far < 5 ? -3.6 : 0, 14);
+    if (t < half.seconds) return;
+    this.change(); this.grid = { from: clock, beat: this.beat };
+    this.rest(half.first ?? 0.6);
+  }
 
   _rest(dt, clock) {
     const { foe, you } = this, { circle, near } = this.kind.fight, r = circle + 0.6 * foe.size;
@@ -103,17 +126,54 @@ export class Fight {
   }
 
   begin(from, name = this.pick(), pattern = this.kind.fight.patterns[name] ?? this.kind.fight.ambush) {
-    if (name !== 'ambush') this.played.unshift(name);
+    if (name !== 'ambush' && !this.hole) this.played.unshift(name);
+    if (pattern.dive && !this.hole && this.dive(name)) return;
+    this.hole = null;
     this.score = score(pattern, from, this.beat);
     this.enter('pattern', name);
     this.foe.play(this.score.pose, { seconds: Math.max(0.2, this.score.notes[0].winds - this.clock) });
     this.winding = -1;
   }
 
+  // --- Water ---
+
+  // Where it could dive in now, and where it would come up: near you, and in another pool if there is one.
+  holes() {
+    const { foe, you } = this, into = this.dives(foe.at.x, foe.at.z, 0, 14)[0]; if (!into) return null;
+    const list = this.dives(you.x, you.z, ...UP), out = list.find((one) => one.key !== into.key) ?? list[0];
+    return out ? { into, out, stage: 'in', since: this.clock, moved: 0 } : null;
+  }
+
+  dive(name) { const hole = this.holes(); if (!hole) return false; this.hole = { ...hole, name }; this.foe.play('flee'); this.enter('dive'); return true; }
+
+  // It leaps in, swims under water and mud to where it comes up, and waits there for the next beat with only its eyes out.
+  _dive(dt, clock) {
+    const { foe, hole } = this, { at } = foe, slow = Math.sqrt(foe.size), t = clock - hole.since, next = (stage) => { hole.stage = stage; hole.since = clock; }, goal = hole.stage === 'in' ? hole.into : hole.out, dx = goal.x - at.x, dz = goal.z - at.z, far = span(dx, dz);
+    if (hole.stage === 'up') {
+      foe.low = 'lurk'; this.wet = true; this.face(dt, 5); at.speed = 0;
+      if (this.far > UP[1] + 2.5 && hole.moved < 3) { const other = this.dives(this.you.x, this.you.z, ...UP)[0]; if (other) { hole.out = other; hole.moved++; next('under'); return; } } // you have run off
+      if (t > 0.5) this.begin(nextBeat(this.grid, clock + 0.1), hole.name);
+      return;
+    }
+    foe.watch(null);
+    if (hole.stage === 'in') {
+      if (t < 0.25) { this.face(dt, 8, Math.atan2(-dx, -dz)); this.slide(dt, 0); return; }
+      if (!hole.leapt && far < 3.4) { hole.leapt = true; foe.play('dive', { seconds: 0.9 }); }
+      if (far < 0.7 || t > 3) { this.tell('dived'); next('under'); return; }
+    } else { foe.low = 'under'; if (far < 0.5 || t > 5) { foe.play('lurk'); this.tell('up'); next('up'); return; } }
+    this.face(dt, 9, Math.atan2(-dx, -dz)); at.speed = Math.min((hole.stage === 'in' ? 6.6 : 7.5) * slow, 1.5 + far * 4);
+    at.x += dx / (far || 1) * Math.min(far, at.speed * dt); at.z += dz / (far || 1) * Math.min(far, at.speed * dt);
+  }
+
+  // Out of the water again, for whatever reason.
+  ashore() { this.wet = false; this.hole = null; this.foe.low = null; }
+
   pick() {
     // It knows more patterns the more of its kind you have won against. A new one comes second, so a fight always begins with
     // something you may know. None comes three times in a row.
-    const { patterns } = this.kind.fight, { won, played } = this, [last, before] = played, known = Object.keys(patterns).filter((name) => (patterns[name].from ?? 0) <= won), fresh = won && known.find((name) => patterns[name].from === won);
+    // Patterns that need water wait until there is some.
+    const { patterns } = this.kind.fight, { won, played } = this, [last, before] = played, all = Object.keys(patterns).filter((name) => (patterns[name].from ?? 0) <= won && (patterns[name].half ?? this.half) === this.half);
+    const dry = all.some((name) => patterns[name].dive) && !this.holes() ? all.filter((name) => !patterns[name].dive) : all, known = dry.length ? dry : all, fresh = won && known.find((name) => patterns[name].from === won);
     const names = known.length < 2 ? known : known.filter((name) => name !== (played.length ? last === before && last : fresh)), pick = names[Math.floor(this.random() * names.length)], name = this.only ?? ((played.length === 1 && fresh) || pick);
     return name;
   }
@@ -129,6 +189,7 @@ export class Fight {
       this.winding = note.i;
       foe.mood('angry');
       foe.play(note.move, { hit: note.lands - clock, strike: note.strike, after: note.after });
+      if (note.out) foe.low = null;
       this.tell('wind', note);
     }
     if (!note.warned && clock >= note.warns - 1e-9 && note.ask !== 'still') { note.warned = true; this.tell('warn', note); }
@@ -139,7 +200,9 @@ export class Fight {
 
   // Backs off or comes closer until its wind-up begins, then runs so that it arrives exactly on the beat.
   approach(dt, clock, note) {
-    const { foe, you } = this, { size } = foe, slow = Math.sqrt(size), touch = this.reach;
+    const { foe, you } = this, { size } = foe, slow = Math.sqrt(size), touch = note.reach ? Math.max(this.reach, note.reach) : this.reach;
+    foe.tongue = note.reach ? clamp(this.far - 0.62 * size - 0.2, 0.5, note.reach) : 0;
+    if (this.wet) { if (!note.out || clock < note.runs) { this.face(dt, 5); foe.at.speed = 0; return; } this.wet = false; }
     if (clock < note.runs) {
       const last = this.score.notes[note.i - 1];
       if (last?.past && !this.stopped && !this.case && clock < last.lands + last.past * this.score.beat) {
@@ -148,7 +211,7 @@ export class Fight {
         last.side ??= off > 0 ? -1 : 1; foe.at.speed = 7.2 * slow; foe.at.turn = ease(foe.at.turn, near ? 3.4 * last.side : 0, 16, dt); foe.at.yaw += foe.at.turn * dt; this.move(dt); return;
       }
       this.face(dt, 4.5);
-      const still = last && clock < last.lands + last.after * 0.5, gap = still ? 0 : this.far - Math.max(note.stand, touch + 0.35), most = clock >= note.winds ? 1.3 : 5.6 * slow;
+      const still = last && clock < last.lands + last.after * 0.5, gap = still ? 0 : this.far - Math.max(note.stand, note.reach ? 0 : touch + 0.35), most = clock >= note.winds ? 1.3 : 5.6 * slow;
       this.slide(dt, Math.abs(gap) < 0.12 ? 0 : clamp(gap * 3.5, -most, most), 16);
       return;
     }
@@ -164,6 +227,7 @@ export class Fight {
 
   open() {
     const { foe } = this, { open } = this.kind.fight;
+    this.ashore();
     foe.play(open.move, { seconds: open.seconds }); foe.mood('tired');
     // The better you answered, the longer it stands open. After a pattern that hit you every time it is hardly tired.
     const asked = this.score.notes.filter((n) => n.ask !== 'still'), share = asked.length ? asked.filter((n) => n.answered).length / asked.length : 1, { opens, closes, hits } = this.score;
@@ -188,7 +252,7 @@ export class Fight {
 
   _shut(dt, clock, t) {
     this.face(dt, 3); this.slide(dt, t < 0.55 ? -3.2 : 0, 14);
-    if (t > 0.75) this.rest(this.kind.fight.rest * (0.85 + 0.3 * this.random()));
+    if (t > 0.75) this.rest((this.half === 2 ? this.kind.fight.half.rest : this.kind.fight.rest) * (0.85 + 0.3 * this.random()));
   }
 
   // After a hit it flinches, then goes back to the pose of its opening or stun.
@@ -196,6 +260,7 @@ export class Fight {
 
   stun() {
     const { stun } = this.kind.fight;
+    this.pulled = this.wet; this.ashore(); // caught by its tongue, it is pulled out of the water
     this.case = null; this.goal = null; this.flinch = 0;
     this.foe.play('stunned', { seconds: stun + 1 });
     this.until = this.clock + stun;
@@ -204,7 +269,8 @@ export class Fight {
 
   _stun(dt, clock, t) {
     // It staggers back far enough for you to see all of it.
-    this.slide(dt, t < 0.7 && this.far < this.reach + 0.25 ? -2.4 : 0, 7); this.foe.watch(null);
+    if (this.pulled && t < 0.9 && this.far > this.reach + 0.3) { this.face(dt, 6); this.slide(dt, Math.min(10, 3 + 4 * (this.far - this.reach)), 16); } else this.slide(dt, t < 0.7 && this.far < this.reach + 0.25 ? -2.4 : 0, 7);
+    this.foe.watch(null);
     this.recover(clock, { move: 'stunned', seconds: this.until - clock + 1 });
     if (clock < this.until) return;
     this.foe.state.balance = 0;
@@ -212,7 +278,7 @@ export class Fight {
   }
 
   // On its last health it stops fighting and backs away.
-  yield() { this.case = null; this.goal = null; this.foe.state.balance = 0; this.foe.play('yield', { seconds: 60 }); this.foe.mood('hurt'); this.enter('yield'); }
+  yield() { this.ashore(); this.case = null; this.goal = null; this.foe.state.balance = 0; this.foe.play('yield', { seconds: 60 }); this.foe.mood('hurt'); this.enter('yield'); }
 
   _yield(dt, clock, t) {
     const { foe } = this;
@@ -228,7 +294,7 @@ export class Fight {
 
   _beaten(dt, clock, t) { this.slide(dt, 0, 9); this.foe.watch(null); if (t > 0.65) this.end('beaten'); }
 
-  end(how) { if (this.over) return; this.over = how; this.time.thaw(); this.time.setPace(1); this.foe.led = false; this.foe.stop(); this.tell('over', how); }
+  end(how) { if (this.over) return; this.over = how; this.time.thaw(); this.time.setPace(1); this.ashore(); this.foe.led = false; this.foe.tongue = 0; this.foe.stop(); this.tell('over', how); }
 
   // --- Moving it ---
 
@@ -252,7 +318,7 @@ export class Fight {
   // Would this strike hit someone standing there?
   reaches(note, x = this.you.x, z = this.you.z) {
     const { at } = this.foe, dx = x - at.x, dz = z - at.z, far = span(dx, dz);
-    return far < this.reach + (note.wide ?? 0.6) && Math.abs(turnTo(at.yaw, Math.atan2(-dx, -dz))) < 1.25;
+    return far < Math.max(this.reach, note.reach ?? 0) + (note.wide ?? 0.6) && Math.abs(turnTo(at.yaw, Math.atan2(-dx, -dz))) < 1.25;
   }
 
   land(note) {
@@ -324,9 +390,9 @@ export class Fight {
 
   // Takes your health. Returns how much.
   wound(note, share) {
-    const { you, foe } = this, { exposed } = this.tuning.fight.feel, harm = this.practice || this.gentle ? 0 : (note.harm ?? 0) * tough(foe.size) * share * (you.exposed ? exposed : 1);
+    const { you, foe } = this, { exposed } = this.tuning.fight.feel, tougher = you.effect?.tough ?? 1, harm = this.practice || this.gentle ? 0 : (note.harm ?? 0) * tough(foe.size) * share * (you.exposed ? exposed : 1) * tougher;
     you.health = Math.max(0, you.health - harm);
-    this.tell('wound', { harm, share, note });
+    this.tell('wound', { harm, share, note, spared: harm > 0 ? harm / tougher - harm : 0 }); // spared: what a food kept from you
     if (you.health <= 0) this.end('fallen');
     return harm;
   }
@@ -358,7 +424,7 @@ export class Fight {
   // Your knife arrives. Says what it did, or null if the animal is out of reach.
   strike(attack) {
     const { foe, you, phase } = this, { state, at, size } = foe, { knife } = this.tuning.fight, dx = at.x - you.x, dz = at.z - you.z;
-    if (this.over || phase === 'beaten' || phase === 'flee') return null;
+    if (this.over || phase === 'beaten' || phase === 'flee' || foe.low === 'under') return null;
     if (span(dx, dz) > knife.reach + knife.body * size || Math.abs(turnTo(you.yaw, Math.atan2(-dx, -dz))) > knife.arc) return null;
     if (phase === 'yield') { state.health = 0; foe.play('beaten'); this.enter('beaten'); return this.said('beaten', this.full); }
     const how = phase === 'stun' ? 'stun' : phase === 'open' ? 'open' : phase === 'rise' && !this.grid && !this.struck ? 'first' : 'glance';
@@ -372,6 +438,11 @@ export class Fight {
     if (how !== 'glance') this.done.hits++;
     // Without bait it breaks off, however hard the blow was.
     if (this.flees && (this.brief || left < this.full * this.kind.fight.flees)) { state.health = Math.max(left, yields + 1); this.said(how, harm); this.flee(); return how; }
+    // No blow is hard enough to skip what comes halfway: it wakes up, shakes itself free and changes.
+    const { half } = this.kind.fight, least = half ? half.at * this.full : 0;
+    if (half && this.half === 1 && !this.practice && this.phase !== 'rise' && left <= least) {
+      state.health = Math.min(state.health, least); foe.play('hurt'); this.flinch = 0; this.left = 0; this.until = Math.min(this.until, this.clock + 0.45); return this.said(how, harm);
+    }
     // The last blow is always a choice: first it gives up.
     state.health = Math.max(left, Math.min(state.health, yields * 0.5));
     if (left <= yields) { this.said('mercy', harm); this.yield(); return 'mercy'; }

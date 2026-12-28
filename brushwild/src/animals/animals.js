@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { STEP } from '../core.js';
 import { fullHealth } from '../fight/fight.js';
-import { clamp, mix, span, turnTo } from '../lib/math.js';
+import { clamp, ease, mix, span, turnTo } from '../lib/math.js';
 import { hash, hashText, rng } from '../lib/random.js';
 import { AnimalFigure } from './figure.js';
 import { calmDown, flee, startFlee } from './flee.js';
@@ -55,6 +55,9 @@ export default {
         this.entry = null; this.dressed = null; this.ground = over === 'land' ? ground : (x, z) => Math.max(island.floor(x, z), island.waterAt(x, z) - 0.25 * this.size); // the others swim
         this.still = false; // the zoo has put it in a pose
         this.fighting = this.led = false; // a fight says what it does, or even where it stands
+        // For a kind that "dives": 'under' water or mud, out of sight, or it 'lurks' with only its eyes above the water. Otherwise it
+        // swims where it is deep and walks where it isn't. tongue is how far a strike reaches, bold how bright its marks are.
+        /** @type {'under' | 'lurk' | null} */ this.low = null; this.tongue = 0; this.bold = 0; /** @type {boolean | undefined} */ this.wet = undefined;
       }
 
       get size() { return this.state.size ?? this.entry?.animal?.traits.size ?? 1; }
@@ -66,7 +69,7 @@ export default {
       stop() { this.want = null; }
       face(yaw) { this.facing = yaw; }
       watch(point) { if (this.rig) this.rig.watch = point || null; }
-      play(name, how) { this.rig?.play(name, how); }
+      play(name, how) { this.rig?.play(name, how); const voice = this.entry?.kind.says?.[name]; if (voice) core.emit('voice', { me: this, voice }); }
       mood(name) { if (this.rig) this.rig.mood = name; }
       // Puts it somewhere at once.
       place(x, z, yaw) { Object.assign(this.at, { x, z, yaw, speed: 0, turn: 0 }); Object.assign(this.old, { x, z, yaw, up: this.at.up }); this.want = null; this.rig?.place(x, z, yaw, this.ground); }
@@ -77,9 +80,21 @@ export default {
         if (!rig) { if (this.asleep && this.state.lies !== undefined && (this.state.lies += dt) > core.tuning.animals.back) renew(this, this.state.born ?? this.state.home); return; }
         if (this.state.lies !== undefined) this.lie(dt); else if (!this.fighting && this.behave && !this.flees(dt) && !lure.step(this, dt)) this.act(dt);
         if (!this.rig) return; // another one has just taken its place
+        this.sink(dt);
         if (!this.led) { this.left = mover.step(at, dt, { want: this.want, face: this.facing }, this.paces, this.size); mover.push(at, this.size, list); }
         this.said = rig.step(dt); // 'hit' in the step an attack lands, 'done' in the one a move ends, otherwise null
         Object.assign(this.state, { x: at.x, z: at.z, yaw: at.yaw });
+      }
+
+      // How deep the water is where it is, in its own size.
+      get deep() { return (island.waterAt(this.at.x, this.at.z) - island.floor(this.at.x, this.at.z)) / this.size; }
+      sink(dt) {
+        const { dives } = this.entry.kind, { at, rig, low } = this; if (!dives) return;
+        const { deep } = this, wet = deep > 0.45 && at.up < 0.3 * this.size;
+        if (wet !== this.wet) { if (this.wet !== undefined && (at.speed > 2.2 || low === 'under')) core.emit('splash', { x: at.x, z: at.z, size: this.size, me: this, out: !wet }); this.wet = wet; }
+        const goal = low === 'under' ? dives.under : deep > 0.45 ? (low === 'lurk' && !this.fighting ? dives.lurk : dives.swim) : 0;
+        at.up = ease(at.up, goal * this.size, low === 'under' ? 8 : 5, dt); if (!goal && Math.abs(at.up) < 0.003) at.up = 0;
+        rig.reach = this.tongue || this.entry.kind.reach; rig.bold = ease(rig.bold, this.bold, 1.6, dt);
       }
 
       // A step of its day. What a shy one listens for is you, or an animal that hunts its kind and is nearer.
@@ -99,7 +114,7 @@ export default {
       get health() { return this.entry.kind.fight ? (this.state.health ?? 1e9) / fullHealth(this.entry.kind, this.size) : 1; }
       // Breaks off a fight and runs, see flee.js. baited: it won't run from a fight, for now.
       flee() { startFlee(this); }
-      flees(dt) { const by = this.state.flee?.by, from = by && list.find((one) => one.state.id === by); return flee(this, { you: from ? { x: from.at.x, z: from.at.z, animal: true } : state.player, mover: this.mover, random, dt, tuning: core.tuning, health: this.health, shy: Boolean(this.entry.kind.fight?.shy), say: (name) => core.emit(name, this) }); }
+      flees(dt) { const by = this.state.flee?.by, from = by && list.find((one) => one.state.id === by); return flee(this, { you: from ? { x: from.at.x, z: from.at.z, animal: true } : state.player, mover: this.mover, random, dt, tuning: core.tuning, health: this.health, shy: Boolean(this.entry.kind.fight?.shy), dives: Boolean(this.entry.kind.dives), say: (name) => core.emit(name, this) }); }
       get baited() { return (this.state.baited ?? 0) > state.clock; }
       // A fight begins: it isn't hiding any more. A fight is over: the bait it came for is free again.
       stand() { calmDown(this); delete this.state.stalk; }
@@ -169,6 +184,7 @@ export default {
       const { state: it } = me;
       for (const key of ['lies', 'health', 'balance', 'spared', 'temper', 'gave', 'fled', 'baited', 'snubs', 'flee', 'trail', 'lure', 'heed', 'wary', 'kicked', 'stalk', 'hunger', 'chased']) delete it[key];
       Object.assign(it, { seed: hash(it.seed, 7), doing: 'stand', left: 2, home: { x: home.x, z: home.z } });
+      me.low = null; me.tongue = me.bold = 0;
       me.entry = null; me.place(home.x, home.z, random() * 6.28); me.rig = null; me.undress();
     };
     // The nearest animal that hunts this kind and isn't busy, if it is nearer than you and near enough to matter.

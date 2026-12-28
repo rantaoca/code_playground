@@ -18,7 +18,7 @@ export default {
     if (p.room && !scene.inside.has(p.room)) p.room = null;
     p.y = p.room ? scene.inside.floorAt(p.room, p.x, p.z) : Math.max(p.y, island.floor(p.x, p.z)); // a save doesn't know how high the land is
     const old = { x: p.x, y: p.y, z: p.z }, turn = { x: 0, y: 0 }, idle = { x: 0, z: 0 }, wish = { x: 0, z: 0 };
-    let turned = p.turned ?? 0, rise = 1, lastYaw = p.yaw, kneel = 0, lockYaw = 0, lockPitch = 0, manual = 9, shake = 0, shook = 0, swift = 0, whirl = 1, foot = 0, sunk = 0;
+    let turned = p.turned ?? 0, rise = 1, lastYaw = p.yaw, kneel = 0, lockYaw = 0, lockPitch = 0, manual = 9, shake = 0, shook = 0, swift = 0, whirl = 1, foot = 0, sunk = 0, drowsy = 0, owedX = 0, owedY = 0;
 
     // In a fight your view gently follows the animal, unless you are looking around yourself.
     const follow = (dt) => {
@@ -73,13 +73,17 @@ export default {
       frame(dt, blend) {
         const { camera } = shared, { eyes } = core.tuning.body, { settings } = state;
         const t = input()?.takeTurn(turn) ?? turn;
-        p.yaw -= t.x; p.pitch = clamp(p.pitch - t.y, -1.35, 1.35);
+        // Drowsy: your head follows your thumb late, as if it were heavy. It still turns as far as you asked.
+        drowsy = ease(drowsy, p.effect?.drowsy ? 1 : 0, 2.5, dt); owedX += t.x; owedY += t.y;
+        const share = drowsy < 0.02 ? 1 : 1 - Math.exp(-mix(40, 5.5, drowsy) * dt), dx = owedX * share, dy = owedY * share; owedX -= dx; owedY -= dy;
+        p.yaw -= dx; p.pitch = clamp(p.pitch - dy, -1.35, 1.35);
         if (Math.abs(t.x) + Math.abs(t.y) > 0.004) manual = 0;
         shared.turning = mix(shared.turning ?? 0, Math.abs(turnTo(lastYaw, p.yaw)) / Math.max(dt, 1e-3), 0.3);
         lastYaw = p.yaw;
         const x = mix(old.x, p.x, blend), y = mix(old.y, p.y, blend), z = mix(old.z, p.z, blend);
         // Gentle head movement: one small dip per step. Off with the setting, and under reduced motion.
-        const { much, phase } = gait(p, blend), moving = settings.bob && !shared.stillness ? much : 0, bob = Math.sin(phase * 2) * 0.02 * moving, sway = Math.sin(phase) * 0.012 * moving;
+        const { much, phase } = gait(p, blend), moving = settings.bob && !shared.stillness ? much : 0, bob = Math.sin(phase * 2) * 0.02 * moving * (1 + 1.6 * drowsy), sway = Math.sin(phase) * 0.012 * moving * (1 + 2.5 * drowsy);
+        const nod = settings.bob && !shared.stillness ? drowsy * 0.05 * smooth(0.72, 0.94, state.clock * 0.19 % 1) * (1 - smooth(0.94, 1, state.clock * 0.19 % 1)) : 0; // now and then it sinks, and you catch it
         const dip = p.dodge && !shared.stillness ? Math.sin(clamp(p.dodge.t / core.tuning.walk.dodgeTime) * Math.PI) * 0.1 : 0;
         // Waking up: from lying in the sand to standing.
         const up = smooth(0, 1, rise);
@@ -92,7 +96,7 @@ export default {
         camera.position.y -= sunk + down * 0.9 + floored + kneel * 0.86;
         shake *= Math.exp(-8 * dt); shook += dt;
         const jx = shake * Math.sin(shook * 71) * 0.028, jy = shake * Math.sin(shook * 57 + 1) * 0.022;
-        camera.rotation.set(p.pitch - lockPitch * back + (1 - up) * 0.28 - kneel * (0.42 + p.pitch * 0.8) + jx, p.yaw - lockYaw * back + jy, (1 - up) * 0.12 + down * 0.5 + jy * 1.4 + floored * 0.12, 'YXZ');
+        camera.rotation.set(p.pitch - nod - lockPitch * back + (1 - up) * 0.28 - kneel * (0.42 + p.pitch * 0.8) + jx, p.yaw - lockYaw * back + jy, (1 - up) * 0.12 + down * 0.5 + jy * 1.4 + floored * 0.12, 'YXZ');
         camera.updateMatrixWorld(); // for all that follows your eyes. Without it, your hands are one picture behind.
         // The mist out at sea.
         const { mistReach } = shared.air ?? core.tuning.sky, look = shared.painter?.uniforms;

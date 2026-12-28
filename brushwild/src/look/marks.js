@@ -3,13 +3,13 @@
 // - Lasting marks (the warning, the bars) are worked out anew for each picture, from the fight itself.
 // - Passing marks are thrown with add() and live for a moment.
 import * as THREE from 'three';
-import { clamp, ease, hex, mix, smooth, TAU } from '../lib/math.js';
+import { clamp, ease, hex, mix, mixColour, smooth, TAU } from '../lib/math.js';
 import { rng } from '../lib/random.js';
 import { FULL } from '../player/moves.js';
 
 const SHADER = 'src/look/shaders/marks.glsl', MOST = 96, FLOATS = 16;
 const RING = 0, BURST = 1, INKRING = 2, SLASH = 3, DROP = 4, BAR = 5, STAR = 6, WEDGE = 7, PUFF = 8;
-const ORANGE = hex('#ea580c'), INK = [0.11, 0.09, 0.14], WHITE = [1, 0.995, 0.97], MIST = [0.93, 0.95, 0.96], DUST = [0.9, 0.85, 0.76], BALANCE = hex('#5f74ad'), WATER = hex('#2f8fb8'), DRY = hex('#9a6b52'), SEA = hex('#9cd0d8'), MUD = ['#4c465e', '#6f6679', '#8d8396'].map((one) => hex(one)), SHARP = hex('#bfe6ff'), GRASS = ['#8fbf4a', '#5d9440', '#c7cf6a'].map(hex), BARK = ['#dcc6a8', '#b59a84', '#7d6f7d'].map(hex);
+const ORANGE = hex('#ea580c'), INK = [0.11, 0.09, 0.14], WHITE = [1, 0.995, 0.97], MIST = [0.93, 0.95, 0.96], DUST = [0.9, 0.85, 0.76], BALANCE = hex('#5f74ad'), WATER = hex('#2f8fb8'), DRY = hex('#9a6b52'), QUENCHED = hex('#4fc3d9'), HUSK = ['#f3e6cb', '#8a6a5c'].map((one) => hex(one)), SEA = hex('#9cd0d8'), MUD = ['#4c465e', '#6f6679', '#8d8396'].map((one) => hex(one)), SHARP = hex('#bfe6ff'), GRASS = ['#8fbf4a', '#5d9440', '#c7cf6a'].map(hex), BARK = ['#dcc6a8', '#b59a84', '#7d6f7d'].map(hex);
 
 export default {
   name: 'marks',
@@ -28,7 +28,7 @@ export default {
 
     // Passing marks. The list is as long as it gets and never grows.
     const passing = Array.from({ length: 56 }, () => ({ kind: 0, t: 1, life: 0, x: 0, y: 0, vx: 0, vy: 0, fall: 0, w: 0, h: 0, turn: 0, a: 0, b: 0, c: 0, d: 0, seed: 0, alpha: 1, colour: INK }));
-    let next = 0, n = 0, width = 1, height = 1, safe = { top: 0, right: 0, bottom: 0, left: 0 };
+    let quench = 0, next = 0, n = 0, width = 1, height = 1, safe = { top: 0, right: 0, bottom: 0, left: 0 };
     const add = (kind, x, y, w, h, life, more) => { const one = passing[next = (next + 1) % passing.length]; Object.assign(one, { kind, x, y, w, h, life, t: 0, vx: 0, vy: 0, fall: 0, turn: 0, a: 0, b: 0, c: 0, d: 0, seed: random(), alpha: 1, colour: INK }, more); return one; };
     const put = (kind, x, y, w, h, progress, alpha, turn, a, b, c, d, colour, seed) => {
       if (n >= MOST || alpha <= 0.004) return;
@@ -107,11 +107,24 @@ export default {
           } else for (let i = 0; i < 6; i++) { const w = random() * TAU; add(DROP, x + Math.cos(w) * 20, y + Math.sin(w) * 20, 9 * k, 3 * k, 0.2, { vx: Math.cos(w) * 330, vy: Math.sin(w) * 330, turn: w, a: 1, colour: WHITE }); }
         }
       },
-      wound({ share }) { hurt = Math.max(hurt, share === 1 ? 1.15 : 0.4); },
+      // Halfway it changes: its colours burst out around it, twice.
+      turn(_, me) {
+        const at = project(me.rig.x, me.rig.y + 0.5 * me.size, me.rig.z), k = boost(), [light, dark] = paints(me); if (!at.inside || shared.stillness) return;
+        add(INKRING, at.x, at.y, 420 * k, 420 * k, 0.9, { a: 30 * k, b: 380 * k, c: 26 * k, colour: dark }); add(INKRING, at.x, at.y, 560 * k, 560 * k, 1.5, { t: -0.55, a: 30 * k, b: 520 * k, c: 44 * k, colour: light });
+        splash(at.x, at.y, 18, [light, dark], 420, null, 1.2);
+      },
+      wound({ share, spared }) {
+        hurt = Math.max(hurt, (share === 1 ? 1.15 : 0.4) * (spared ? 0.6 : 1));
+        if (!spared || shared.stillness) return;
+        // Tough: the blow breaks on you. A pale ring as wide as you are, and splinters that fly off it.
+        const k = boost(), x = width / 2, y = height * 0.62;
+        add(INKRING, x, y, 330 * k, 330 * k, 0.55, { a: 120 * k, b: 300 * k, c: 30 * k, colour: HUSK[0] }); add(INKRING, x, y, 250 * k, 250 * k, 0.4, { a: 90 * k, b: 230 * k, c: 9 * k, colour: HUSK[1] });
+        for (let i = 0; i < 12; i++) { const w = -Math.PI * (i + 0.5) / 12; add(DROP, x + Math.cos(w) * 150 * k, y + Math.sin(w) * 150 * k, (15 + 9 * random()) * k, 5 * k, 0.45, { vx: Math.cos(w) * 420, vy: Math.sin(w) * 420, fall: 700, turn: w, colour: HUSK[i % 2] }); }
+      },
     };
     // Chips, juice and water from what your hands do. The colours are those of the food.
     const did = {
-      knock: (c) => chips(4, [c.husk, c.fibre], 190), split: (c) => { chips(8, [c.husk, c.fibre, c.dark], 300); chips(9, [c.milk, c.flesh], 260); }, scoop: (c) => chips(3, [c.flesh], 130), tear: (c) => { chips(9, [c.flesh, c.glow, c.milk], 260); chips(4, [c.husk, c.fibre], 200); }, bite: (c) => chips(3, [c.flesh], 120), pop: (c) => chips(8, [c.glow, c.glass, c.shine], 230, 0.13), chew: (c) => chips(5, [c.ribbon, c.edge, c.gloss], 180), effect: () => { wades = 0; spray(1.4, 14); }, chop: (c) => chips(6, c.flesh ? [c.flesh, c.flesh, c.husk] : Object.values(c).slice(0, 3), 240),
+      knock: (c) => chips(4, [c.husk, c.fibre], 190), split: (c) => { chips(8, [c.husk, c.fibre, c.dark], 300); chips(9, [c.milk, c.flesh], 260); }, scoop: (c) => chips(3, [c.flesh], 130), tear: (c) => { chips(9, [c.flesh, c.glow, c.milk], 260); chips(4, [c.husk, c.fibre], 200); }, bite: (c) => chips(3, [c.flesh], 120), puff: (c) => { chips(13, [c.spore, c.dot, c.glow], 150, 0.12); chips(8, [c.spore], 60, 0.2); }, nibble: (c) => chips(4, [c.flesh, c.cap], 130), peel: (c) => chips(5, [c.husk, c.pale], 200), crunch: (c) => chips(6, [c.flesh, c.glow, c.milk], 230), pop: (c) => chips(8, [c.glow, c.glass, c.shine], 230, 0.13), chew: (c) => chips(5, [c.ribbon, c.edge, c.gloss], 180), effect: () => { wades = 0; spray(1.4, 14); }, chop: (c) => chips(6, c.flesh ? [c.flesh, c.flesh, c.husk] : Object.values(c).slice(0, 3), 240),
       whack: (_, { at }) => { const { x, y, inside } = project(at.x, at.y, at.z); if (inside) splash(x, y, 13, BARK, 330, { x: 0.4, y: -0.8 }, 0.75); },
       // Dust along the foot of a heavy door that sinks into the ground.
       grind: (_, { gate }) => { if (gate.name === 'way') dusty = core.tuning.quest.door * 0.85; }, scrape: () => { const tip = shared.knifeTip; if (tip) { const at = project(tip.x, tip.y, tip.z); if (at.inside) splash(at.x, at.y, 4, [MIST, WHITE], 90, { x: 0, y: 1 }, 0.4); } },
@@ -163,6 +176,11 @@ export default {
       for (let i = 0; i < 6; i++) leaf(from - side * (6 + 26 * random()) * k, height * (0.4 + 0.16 * random()), (7 + 6 * random()) * near * k, { vx: -side * (50 + 90 * random()) * k, vy: (random() - 0.75) * 70 * k, fall: 60 * k });
     };
     const undo = [
+      // Something heavy goes into the water or comes out of it.
+      core.on('splash', ({ x, z, size, out }) => {
+        const at = project(x, shared.scene.island.waterAt(x, z), z); if (!at.inside || at.ahead > 40 || shared.stillness) return;
+        const big = clamp(0.5 * size * scale(at.ahead) / 80, 0.25, 1.5); for (const side of [-0.55, 0, 0.55]) splash(at.x, at.y, out ? 4 : 8, [WHITE, SEA, WHITE, MUD[1]], (out ? 260 : 460) * Math.sqrt(big), { x: side, y: -1 }, big);
+      }),
       core.on('hunt', ({ what, me }) => { if (what === 'rustle') leaves(me); else if (what === 'growl') leaves(me, 1.5); }),
       core.on('footfall', kick),
       core.on('did', (one) => { if (!shared.stillness) did[one.what]?.(one.thing ? files['data/foods.json'][one.thing.of]?.colours ?? {} : {}, one); }),
@@ -210,7 +228,10 @@ export default {
       const { dry } = core.tuning.survive.thirst, water = p.water ?? 100, parched = clamp(1 - water / dry), beat = parched && playing && !shared.stillness ? 0.5 + 0.5 * Math.sin(state.clock * 5) : shared.points === 'water' ? points * 1.6 : 0, ends = shared.bars ??= { health: { x: 0, y: 0 }, water: { x: 0, y: 0 } };
       Object.assign(ends.health, { x: 22 + safe.left + long * 2, y: 34 + safe.top }); Object.assign(ends.water, { x: 22 + safe.left + long * 1.6, y: 34 + safe.top + 21 * k }); // where the hint of src/ui/teach.js points
       follow(drink, water / 100, dt);
-      put(BAR, 22 + safe.left + long * 0.8, 34 + safe.top + 21 * k, long * 0.8, 11 * k, 0, mine.shown, 0, drink.left, drink.lost, (9.5 + beat * 2) * k, 0, parched > 0.45 ? DRY : WATER, 0.47);
+      put(BAR, 22 + safe.left + long * 0.8, 34 + safe.top + 21 * k, long * 0.8, 11 * k, 0, mine.shown, 0, drink.left, drink.lost, (9.5 + beat * 2) * k, 0, parched > 0.45 ? DRY : quench > 0.02 ? mixColour(WATER, QUENCHED, quench * (0.75 + 0.25 * Math.sin(state.clock * 1.6))) : WATER, 0.47);
+      // Quenched: it is fuller in colour, and a drop hangs at its end.
+      quench = ease(quench, p.effect?.quenched ? 1 : 0, 3, dt);
+      if (quench > 0.02) put(DROP, 22 + safe.left + long * 1.6 + 10 * k, 34 + safe.top + (21 + (shared.stillness ? 0 : Math.sin(state.clock * 1.6))) * k, 9 * k, 5.6 * k, 0, mine.shown * quench, -Math.PI / 2, 1, 1, 0, 0, QUENCHED, 0.3);
       // The animal's: over its head, until a moment after the fight.
       const fight = core.get('fight')?.now, { me } = its;
       if (!me) return;
@@ -274,7 +295,7 @@ export default {
         }
         for (const one of passing) {
           if (one.t >= 1) continue;
-          one.t += flow / one.life;
+          one.t += flow / one.life; if (one.t < 0 && playing) continue; // it comes a moment later
           if (one.t >= 1 || !playing) { one.t = 1; continue; }
           one.vy += one.fall * flow; const slow = Math.exp(-(one.fall ? 1.5 : 7) * flow); one.vx *= slow; one.vy *= slow;
           one.x += one.vx * flow; one.y += one.vy * flow;

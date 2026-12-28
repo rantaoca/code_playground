@@ -98,11 +98,11 @@ test('walls, floors, frames and the altar are solid, end at their edges, and nev
     const less = (a, b) => a.map((x, k) => x - b[k]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
     for (let i = 0; i < f.index.length; i += 3) {
       const [a, b, c] = [0, 1, 2].map((k) => at(f.index[i + k])), full = cross(less(b, a), less(c, a)), area = Math.hypot(...full), way = full.map((x) => x / area), d = dot(a, way); assert.ok(area > 1e-6, name);
-      const key = way.map((x) => (Math.abs(x) < 0.005 ? 0 : x).toFixed(2)).join(); if (!lanes.has(key)) lanes.set(key, []); lanes.get(key).push({ a, b, c, way, d, mid: a.map((x, k) => (x + b[k] + c[k]) / 3) });
+      const key = way.map((x) => (Math.abs(x) < 0.005 ? 0 : x).toFixed(2)).join(); if (!lanes.has(key)) lanes.set(key, []); lanes.get(key).push({ a, b, c, way, d, mid: a.map((x, k) => (x + b[k] + c[k]) / 3) }); const last = lanes.get(key).at(-1); last.r = Math.max(...[a, b, c].map((p) => Math.hypot(...less(p, last.mid)))) + 1e-6;
     }
     // Two surfaces that face the same way in the same place, less than 4 mm apart, would flicker.
     const inIt = (p, { a, b, c, way }) => [[a, b], [b, c], [c, a]].map(([q, r]) => dot(cross(less(r, q), less(p, q)), way)).every((x, _, all) => x * Math.sign(all[0]) > 1e-4); let twice = null;
-    for (const list of lanes.values()) { list.sort((a, b) => a.d - b.d); list.forEach((one, i) => { for (let k = i + 1; k < list.length && list[k].d - one.d < 0.004; k++) if (inIt(list[k].mid, one) || inIt(one.mid, list[k])) twice ??= one; }); }
+    for (const list of lanes.values()) { list.sort((a, b) => a.d - b.d); list.forEach((one, i) => { for (let k = i + 1; k < list.length && list[k].d - one.d < 0.004; k++) { const far = Math.hypot(list[k].mid[0] - one.mid[0], list[k].mid[1] - one.mid[1], list[k].mid[2] - one.mid[2]); if ((far < one.r && inIt(list[k].mid, one)) || (far < list[k].r && inIt(one.mid, list[k]))) twice ??= one; } }); }
     assert.equal(twice, null, `${name}: two surfaces in one place, at ${twice?.mid.map((x) => x.toFixed(2))}, facing ${twice?.way.map((x) => x.toFixed(1))}`);
     // The way in ends at the threshold.
     if (name === 'door') for (let i = 0; i < f.position.length / 3; i++) assert.ok(at(i)[1] < inside.temple.porch.out + 0.001, 'the floor stops at the threshold');

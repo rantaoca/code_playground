@@ -404,6 +404,24 @@ function haul(random, layer, variant) {
   }
 }
 
+// A wet print of webbed feet: dark where it pressed the ground, with a rim of light, a few drops beside it.
+function webs(random, layer, variant) {
+  const near = layer(4, { reach: 50, still: true }), side = variant % 2 ? 1 : -1;
+  for (const [x, z, long] of [[0.34, -0.22, 0.3], [-0.36, 0.2, 0.42]]) {
+    const cx = x * side, turn = Math.sign(cx) * 0.35;
+    near.colour(C.siltDark).shift(-0.06).dab(cx, 0.03, z + 0.05, 0, 1, 0, long * 0.42, 1.2, 1.4);
+    for (const spread of [-0.62, 0, 0.62]) { const a = turn + spread, dx = Math.sin(a), dz = -Math.cos(a); near.colour(C.siltDark).shift(-0.1).stroke(cx + dx * long * 0.42, 0.036, z + dz * long * 0.42, dx, 0, dz, 0, 1, 0, long * 0.85, 0.085, 1.5); near.colour(C.siltDark).shift(-0.1).dab(cx + dx * long * 0.86, 0.038, z + dz * long * 0.86, 0, 1, 0, 0.075, 1, 1.6); }
+    near.colour(C.sky).stroke(cx + 0.03, 0.045, z + 0.1, 1, 0, 0.3, 0, 1, 0, long * 0.42, 0.045, 1.5);
+  }
+  for (let i = 0; i < 4; i++) near.colour(i % 2 ? C.siltDark : C.sky).dab((random() - 0.5) * 1.1, 0.035, (random() - 0.5) * 1.1, 0, 1, 0, 0.05 + 0.05 * random(), 1.3, 1.5);
+}
+// Mud that something has stirred up: a cloud that hangs in the water, darkest where it went through, with bubbles at its rim.
+function cloud(random, layer) {
+  const near = layer(4, { reach: 62, still: true, bias: -0.7 });
+  for (let i = 0; i < 13; i++) { const a = i * 2.39996, r = 0.62 * Math.sqrt((i + 0.3) / 13); near.colour(i < 5 ? C.siltDark : C.silt).shift(near.random.bell() * 0.03).dab(Math.cos(a) * r, 0.002 * (13 - i), Math.sin(a) * r * 1.25, 0, 1, 0, 0.34 - 0.14 * r + 0.1 * random(), 1.5, 1.5); }
+  for (let i = 0; i < 6; i++) { const a = random() * 6.283, r = 0.45 + 0.3 * random(), size = 0.045 + 0.05 * random(), x = Math.cos(a) * r, z = Math.sin(a) * r; near.colour(C.foam).dab(x, 0.03, z, 0, 1, 0, size, 1.8); near.colour(C.sky).dab(x + size * 0.15, 0.036, z, 0, 1, 0, size * 0.6, 1.8); }
+}
+
 // Dabs of paint an animal loses as it runs, drifting in the breeze. White, so each copy takes the animal's colour.
 function drift(random, layer) {
   const near = layer(4, { reach: 60, sway: 0.16 });
@@ -433,4 +451,4 @@ function bubbles(random, layer) {
 // Templates no zone asks for by name: { kind: how many variants }. Those in LATER wait until the first land is there.
 export const EXTRA = { prints: 2, drift: 3 }, LATER = { ring: 2, silt: 2, bubbles: 2 };
 
-export const PLANTS = { palm, lowpalm, tree, bush, rock, log, grass, tallgrass, flower, leafy, reed, lily, shells, graperock, kelp, prints, haul, drift, ring, silt, bubbles };
+export const PLANTS = { palm, lowpalm, tree, bush, rock, log, grass, tallgrass, flower, leafy, reed, lily, shells, graperock, kelp, prints, haul, webs, cloud, drift, ring, silt, bubbles };

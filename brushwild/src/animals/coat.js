@@ -38,13 +38,13 @@ export function pickCoat(kind, seed) {
   const snout = random() < 0.6 ? hex(random.pick(nose)) : mixColour(tip, base, 0.35), rose = mixColour(hex('#b5607c'), mixColour(base, dark, 0.3), 0.35);
   return {
     palette, light: random.pick(light), mark: random.pick(mark), accent: random.pick(accent),
-    colours: [base, pale, dark, tip, awayFromOrange(snout), hex('#fbf6e6'), mixColour(tip, hex('#2a2632'), 0.6), awayFromOrange(rose)], eye: hex(random.pick(eyes)),
+    colours: [base, pale, dark, tip, awayFromOrange(snout), hex('#fbf6e6'), mixColour(tip, hex('#2a2632'), 0.6), awayFromOrange(kind.coat.mouth ? hex(kind.coat.mouth) : rose)], eye: hex(random.pick(eyes)),
     // Free numbers for the patterns: how many, how wide, how wild.
     many: random(), wide: random(), wild: random(), high: random(), low: random(), soft: random() < 0.3 ? 1 : 0, seed: hash(seed, 1),
   };
 }
 
-export function makeCoat(plan, traits, { kind, discs, bones, index, legs, face, body, skin, shell, shape }) {
+export function makeCoat(plan, traits, { kind, discs, bones, index, legs, face, body, skin, shell, shape, lumps }) {
   const step = kind.coat.step ?? STEP; // small plates need finer paint
   const { coat } = traits, wave = noise3(hash(coat.seed, 2)), low = [1e9, 1e9, 1e9], high = [-1e9, -1e9, -1e9];
   for (let i = 0; i < discs.length; i += DISC) for (let k = 0; k < 3; k++) { low[k] = Math.min(low[k], discs[i + k]); high[k] = Math.max(high[k], discs[i + k]); }
@@ -111,7 +111,7 @@ export function makeCoat(plan, traits, { kind, discs, bones, index, legs, face, 
     rump: (p) => (tailAt ? mix(0.12, 0.165, coat.wide) - Math.hypot(p.x * 0.75, p.y - tailAt[1] + 0.03, p.z - tailAt[2]) + 0.012 * p.slow : -1),
     blaze: (p) => Math.min(mix(0.03, 0.055, coat.wide) * small * (1.2 - 0.6 * smooth(brow, nose, p.a)) - Math.abs(p.x), p.a - brow + 0.05, p.y - middle(p.a) + 0.02),
   };
-  Object.assign(shapes, plan.coats?.({ coat, cells, bumps, middle, rump, long, brow, nose, elbow, face, bones, index, kind, skin, shell, shape }));
+  Object.assign(shapes, plan.coats?.({ coat, cells, bumps, middle, rump, long, brow, nose, elbow, face, bones, index, kind, skin, shell, shape, lumps }));
   const layers = [coat.light, coat.mark, coat.accent].map((names) => names.split('+').map((name) => shapes[name]));
 
   // Only paint near the skin: mark the points of the block that some disc touches.

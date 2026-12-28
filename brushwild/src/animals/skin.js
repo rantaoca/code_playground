@@ -124,8 +124,9 @@ export class Skin {
 
   // Spreads discs over flesh so that every point is covered. fine is the size of a disc as a share of how thick the body
   // is there. look(point, bone, normal) gives { kind, colour }. keep(x, y, z, normal) can leave
-  // parts out, and is asked again once the normal and the size are known.
-  cover(flesh, { fine = 0.62, least = 0.012, most = 0.09, look, smears = (bone) => 0, keep = null }) {
+  // parts out, and is asked again once the normal and the size are known. caps looks closely at the ends of each blob,
+  // which a wide flat body needs where nothing else covers them.
+  cover(flesh, { fine = 0.62, least = 0.012, most = 0.09, look, smears = (bone) => 0, keep = null, caps = false }) {
     const { random } = this, tries = [];
     for (const o of flesh.blobs) {
       const ax = [o.b[0] - o.a[0], o.b[1] - o.a[1], o.b[2] - o.a[2]], long = Math.hypot(...ax), dir = long > 1e-6 ? ax.map((c) => c / long) : [0, 1, 0];
@@ -133,6 +134,13 @@ export class Skin {
       const u = side.map((c, i) => c - dir[i] * k), ul = Math.hypot(...u); u.forEach((c, i) => { u[i] = c / ul; });
       const v = [dir[1] * u[2] - dir[2] * u[1], dir[2] * u[0] - dir[0] * u[2], dir[0] * u[1] - dir[1] * u[0]];
       const total = long + (o.ra + o.rb);
+      if (caps) for (const [end, r, way] of [[-o.ra, o.ra, 1], [long + o.rb, o.rb, -1]]) for (const back of [0, 0.03, 0.1, 0.2]) {
+        const ring = r * Math.sqrt(1 - (1 - back) ** 2), n = back ? 8 : 1, s = end + way * back * r, size = Math.min(most, Math.max(least, fine * r * Math.min(1, o.thin * 1.1))) / o.detail;
+        for (let j = 0; j < n; j++) {
+          const w = j / n * 6.2832 + back * 9, q = [0, 1, 2].map((i) => o.a[i] + dir[i] * s + (u[i] * Math.cos(w) + v[i] * Math.sin(w)) * ring);
+          tries.push({ x: o.mx + (q[0] - o.mx) * o.sx, y: o.my + (q[1] - o.my) * o.sy, z: o.mz + (q[2] - o.mz) * o.sz, size, order: random() });
+        }
+      }
       for (let s = -o.ra; s < long + o.rb;) {
         const t = Math.min(1, Math.max(0, long ? s / long : 0)), r = o.ra + (o.rb - o.ra) * t, size = Math.min(most, Math.max(least, fine * r * Math.min(1, o.thin * 1.1))) / o.detail, gap = size * 0.42;
         const over = s < 0 ? -s / o.ra : s > long ? (s - long) / o.rb : 0, ring = r * Math.sqrt(Math.max(0, 1 - over * over)), n = Math.max(3, Math.ceil(ring * 6.2832 / gap)), off = random() * 6.2832;

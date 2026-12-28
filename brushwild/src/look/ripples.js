@@ -29,7 +29,19 @@ export default {
       const left = (waits.get(who) ?? 0) - dt * (0.35 + Math.min(2.6, speed)); if (left > 0) { waits.set(who, left); return; }
       waits.set(who, 1); add('ring', x, z, { size: (1.1 + 0.35 * Math.min(4, speed)) * size, lasts: 1.6 + 0.4 * size });
     };
-    const undo = [core.on('footfall', ({ x, z, mud }) => { if (mud > 0.5) add('silt', x, z, { size: 0.55, lasts: 5 }); })];
+    // What swims under water, or under mud, can't be seen. Its wake can: rings, stirred up mud and bubbles, close enough together to
+    // point the way. One that lies in wait with only its eyes out breathes, so bubbles come up now and then.
+    const below = (me, dt) => {
+      const { x, z, speed, yaw } = me.at, { size } = me, under = me.low === 'under', left = (waits.get(me) ?? 0) - dt * (under ? 1.6 + Math.min(8, speed) : 1); if (left > 0) { waits.set(me, left); return; }
+      waits.set(me, under ? 1.1 : 2.2 + (turn * 0.37) % 1.6);
+      const wet = me.deep > 0.05, side = (turn % 2 ? 1 : -1) * 0.3 * size, a = x + Math.cos(yaw) * side, b = z - Math.sin(yaw) * side;
+      if (!under) { add('bubbles', x - Math.sin(yaw) * 0.5 * size + side * 0.4, z - Math.cos(yaw) * 0.5 * size, { size: 0.5 * size, lasts: 1.6 }); add('ring', x, z, { size: 1.7 * size, lasts: 2.4 }); return; }
+      if (wet) add('ring', x, z, { size: (1.9 + 0.12 * speed) * size, lasts: 1.9 });
+      add('silt', a, b, { size: (wet ? 1.5 : 1) * size, lasts: wet ? 3.4 : 5 }); add('bubbles', a, b, { size: 0.75 * size, lasts: 1.1 + (turn % 3) * 0.3 });
+    };
+    // Something big goes in or comes out: three rings, one after the other, and a cloud of mud.
+    const plunge = ({ x, z, size = 1 }) => { for (let i = 0; i < 3; i++) add('ring', x, z, { size: (2 + 1.1 * i) * size, lasts: 1.7 + 0.5 * i, wait: 0.16 * i }); add('silt', x, z, { size: 2.1 * size, lasts: 4 }); add('bubbles', x, z, { size: 1.1 * size, lasts: 1.6, wait: 0.2 }); };
+    const undo = [core.on('splash', plunge), core.on('footfall', ({ x, z, mud }) => { if (mud > 0.5) add('silt', x, z, { size: 0.55, lasts: 5 }); })];
 
     return {
       get count() { return shown.length; },
@@ -37,7 +49,7 @@ export default {
         while (shown.length && (shown[0].ends < state.clock || shown[0].ends > state.clock + 60)) painter.removeGroup(shown.shift().group);
         if (!core.ready || state.mode !== 'play') return;
         const p = state.player; if (!p.room) wade('you', p.x - Math.sin(p.yaw) * 0.5, p.z - Math.cos(p.yaw) * 0.5, p.speed, 1, dt);
-        for (const me of core.get('animals').list) if (me.seen && me.far < 45 && !(me.at.up < -0.75 * me.size)) wade(me, me.at.x, me.at.z, me.at.speed, me.size, dt);
+        for (const me of core.get('animals').list) if (!me.seen || me.far > 45) continue; else if (me.low) below(me, dt); else if (!(me.at.up < -0.75 * me.size)) wade(me, me.at.x, me.at.z, me.at.speed, me.size, dt);
       },
       stop() { for (const { group } of shown) painter.removeGroup(group); for (const run of undo) run(); shared.ripple = null; },
     };

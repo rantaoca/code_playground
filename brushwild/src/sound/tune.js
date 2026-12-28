@@ -7,7 +7,8 @@ const RIFF = [0, null, 3, null, 4, 3, null, 1, 0, null, 2, null, 3, null, 1, nul
 export function tune(step, phase) {
   const i = ((step % 16) + 16) % 16, on = i % 2 === 0, notes = [];
   const add = (sound, loud, pitch = 0) => notes.push({ sound, loud, pitch });
-  if (phase === 'yield' || phase === 'beaten') return notes;
+  if (phase === 'yield' || phase === 'beaten' || phase === 'turn') return notes; // it holds its breath, and so does the music
+  if (phase === 'dive') { if (i % 4 === 0) add('thump', 0.6); if (i % 8 === 4) add('bass', 0.6, 1); if (i % 4 === 2) add('wood', 0.18, -7); return notes; } // only a pulse while you watch the water
   if (on) add('wood', i % 8 === 0 ? 0.5 : 0.3); else add('shaker', 0.5);
   if (i % 4 === 0) add('thump', phase === 'pattern' ? 0.55 : 0.75);
   if (BASS[i] !== null) add('bass', 0.7, [0, 0, 0, 3, 5][BASS[i]]);

@@ -149,6 +149,21 @@ function ground({ land, zone }) {
     return dens[n % Math.max(1, dens.length)] ?? mere;
   };
 
+  // Where something can dive in or come up, between so many metres from a place: at most one spot in each pool, deep enough, the
+  // nearest first. key tells the pools apart.
+  const dives = (x, z, near, far) => {
+    const list = [];
+    for (const pool of poolsNear(x, z, far)) {
+      const from = Math.atan2(z - pool.z, x - pool.x); let best = null, least = far;
+      for (const turn of [0, 0.5, -0.5, 1.1, -1.1, 2, -2, Math.PI]) for (let r = pool.radius + 1; r > (pool.key === 'mere' ? M.island + 1.5 : 0); r -= 0.7) {
+        const px = pool.x + Math.cos(from + turn) * r, pz = pool.z + Math.sin(from + turn) * r, d = Math.hypot(px - x, pz - z); if (d < near || d >= least || spot(px, pz).edge > -2.4 || spot(px, pz).pool !== pool || gapAt(px, pz) < 3.2) continue;
+        best = { x: px, z: pz, key: pool.key }; least = d; break;
+      }
+      if (best) list.push({ ...best, far: least });
+    }
+    return list.sort((a, b) => a.far - b.far);
+  };
+
   // The way in to the totem: the giant stands so that the gap between its roots lies over the trail that leads there.
   let way = null;
   const door = () => {
@@ -207,7 +222,7 @@ function ground({ land, zone }) {
     // Mud slows you. In water it no longer counts, since wading has a speed of its own.
     mud: mire, slow: (x, z) => mix(1, soft.slow, mire(x, z)),
     // For what is painted here, for its animals and for the tests.
-    afloat: () => level, level, mirrors: (x, z, near) => (spot(x, z).edge < near ? level : undefined), totem, mere, spot, poolIn, poolsNear, bed, trod, muddy, stilts, door, shape,
+    afloat: () => level, level, mirrors: (x, z, near) => (spot(x, z).edge < near ? level : undefined), totem, mere, spot, poolIn, poolsNear, dives, bed, trod, muddy, stilts, door, shape,
   };
 }
 

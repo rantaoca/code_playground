@@ -5,10 +5,12 @@ import { hash, hashText, rng } from '../src/lib/random.js';
 import { Brush } from '../src/world/brush.js';
 import { PLANTS } from '../src/world/plants.js';
 import { makeScene } from '../src/world/scene.js';
-import { files, zonesNow } from './life.mjs';
+import { loadCode } from '../src/world/zones.js';
+import { files, read, zonesNow } from './life.mjs';
 
 const foods = files['data/foods.json'], tuning = files['tuning.json'], quest = files['data/quest.json'], span = Math.hypot;
-const scene = (seed) => makeScene(hashText(seed), tuning.island, zonesNow, quest);
+const zones = zonesNow.some(({ id }) => id === 'marsh') ? zonesNow : [...zonesNow, { id: 'marsh', ...read('data/zones/marsh.json') }]; await loadCode(zones);
+const scene = (seed) => makeScene(hashText(seed), tuning.island, zones, quest);
 
 test('every solid plant and rock says how wide it is painted, up to the height of your eyes', () => {
   // Where the strokes end that are painted between the ground and 1.8 m.

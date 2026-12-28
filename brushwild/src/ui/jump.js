@@ -47,9 +47,11 @@ export default {
       'a boar that knows it all': () => { state.won.boar = 9; const [me] = core.get('animals').list.filter((one) => one.state.kind === 'boar' && one.state.lies === undefined).sort((a, b) => Math.hypot(a.state.x - p.x, a.state.z - p.z) - Math.hypot(b.state.x - p.x, b.state.z - p.z)); if (me) stand(me.state.x + 5, me.state.z + 5, me.state); },
       'a sea turtle': () => { const me = core.get('animals').list.find((one) => one.state.kind === 'turtle'); if (me) stand(me.state.x + 6, me.state.z + 6, me.state, null, -0.15); },
       'the falls': () => { const g = island.zones.list.find(({ id }) => id === 'jungle')?.ground; if (g) { const at = g.spot(16, 3); stand(at.x, at.z, g.spot(-4, 1), null, 0.05); } },
-      'flame fruit': () => plant('flamefruit'), 'a cacao pod': () => plant('cacao'), 'a night fig': () => plant('nightfig'),
+      'flame fruit': () => plant('flamefruit'), 'a cacao pod': () => plant('cacao'), 'a night fig': () => plant('nightfig'), 'a mooncap': () => plant('mooncap'), 'a reed heart': () => plant('reedheart'), 'a lotus root': () => plant('lotusroot'),
       'a deer, with nothing': () => { const me = living('deer'); if (me) { hold(null); beside(me, 20); } },
       'a deer, with its food in your hand': () => { const me = living('deer'); if (me) { hold('food', core.files['data/animals/deer.json'].bait); beside(me, 26); } },
+      'a giant toad, with nothing': () => { const me = living('toad'); if (me) { hold(null); beside(me, 15); } },
+      'a giant toad, with its food in your hand': () => { const me = living('toad'); if (me) { hold('food', core.files['data/animals/toad.json'].bait); beside(me, 17); } },
       'a hungry panther': () => { const me = living('panther'); if (me) { me.state.hunger = 1; beside(me, 19); p.yaw += Math.PI; } }, // behind you: one you look at slinks away
     };
     list.parentElement.hidden = false; list.replaceChildren(...[['', 'Jump to …'], ...[...steps, ...Object.entries(places)].map(([id]) => [String(id), String(id)])].map(([value, text]) => { const one = document.createElement('option'); one.value = value; one.textContent = text; return one; }));

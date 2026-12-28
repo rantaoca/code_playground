@@ -12,6 +12,17 @@ const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf
 
 const strokesOf = (mesh) => Float32Array.from(mesh.geometry.getAttribute('place').data.array, THREE.DataUtils.fromHalfFloat);
 
+// How far the nearest of these points (x, y, z, one after the other) is from the skin of a rounded stick along -z, once the matrix has
+// put them where it is. In plain numbers, since this is asked a few hundred million times.
+const points = (discs) => Float64Array.from(discs.flatMap(({ at }) => [at.x, at.y, at.z]));
+function nearest(list, e, long, from, to, least) {
+  for (let i = 0; i < list.length; i += 3) {
+    const a = list[i], b = list[i + 1], c = list[i + 2], x = e[0] * a + e[4] * b + e[8] * c + e[12], y = e[1] * a + e[5] * b + e[9] * c + e[13], z = e[2] * a + e[6] * b + e[10] * c + e[14], t = Math.min(1, Math.max(0, -z / long)), off = z + t * long, wide = from + (to - from) * t, reach = least + wide, far = x * x + y * y + off * off;
+    if (reach < 0 || far < reach * reach) least = Math.min(least, Math.sqrt(far) - wide);
+  }
+  return least;
+}
+
 // The real hands, without a screen. wide is the shape of the screen, which decides where the hands are held.
 function hold(wide) {
   const files = { ...Object.fromEntries(['tuning.json', 'data/foods.json', 'data/things.json'].map((path) => [path, JSON.parse(read(path))])), ...Object.fromEntries(['star', 'figure.vert', 'figure.frag'].map((name) => [`src/look/shaders/${name}.glsl`, read(`src/look/shaders/${name}.glsl`)])) };
@@ -29,16 +40,10 @@ function hold(wide) {
   assert.equal(thumb.length, 3); assert.ok(thumb.every((t) => t.long > 0.015 && t.from > 0.007));
   const blade = knife.discs.filter((d) => d.at.y > 0.062), grip = knife.discs.filter((d) => d.at.y <= 0.062), v = new THREE.Vector3(), back = new THREE.Matrix4();
   // How far the nearest of these discs is from the skin of the thumb. Below 0 is inside.
+  const flat = new Map([blade, grip].map((discs) => [discs, points(discs)]));
   const gap = (discs) => {
     let least = 1;
-    for (const { bone, long, from, to } of thumb) {
-      back.copy(hand.bones[bone]).invert().multiply(knife.bones[0]);
-      for (const { at } of discs) {
-        v.copy(at).applyMatrix4(back);
-        const t = Math.min(1, Math.max(0, -v.z / long)), far = Math.hypot(v.x, v.y, v.z + t * long) - (from + (to - from) * t);
-        least = Math.min(least, far);
-      }
-    }
+    for (const { bone, long, from, to } of thumb) least = nearest(flat.get(discs), back.copy(hand.bones[bone]).invert().multiply(knife.bones[0]).elements, long, from, to, least);
     return least * 1000;
   };
   const run = (seconds, each) => { let worst = 99, off = -99; for (let t = 0; t < seconds; t += 1 / 60) { each?.(t); state.clock += 1 / 60; live.frame(1 / 60, 0.5); shared.camera.updateMatrixWorld(); worst = Math.min(worst, gap(blade)); off = Math.max(off, gap(grip)); } return { worst, off }; };
@@ -74,7 +79,7 @@ const foods = JSON.parse(read('data/foods.json')), things = JSON.parse(read('dat
 const HOLDS = [...Object.keys(foods).flatMap((of) => ['food', 'bait'].map((kind) => ({ kind, of }))), ...Object.keys(things).filter((kind) => kind !== 'bait' && !things[kind].sheet).map((kind) => ({ kind, of: 'boar' }))]; // sheets have their own test below
 
 test('nothing you hold cuts into your fingers, and none of it floats', () => {
-  const lines = [], v = new THREE.Vector3(), back = new THREE.Matrix4();
+  const lines = [], whole = new Map();
   for (const thing of HOLDS) for (const wide of [390 / 844, 1.6]) {
     const { core, run, hand, live, blade, knife } = hold(wide), name = thing.kind === 'food' ? thing.of : `${thing.of} ${thing.kind}`, food = foods[thing.of];
     core.state.hands.left = thing; run(1);
@@ -83,22 +88,20 @@ test('nothing you hold cuts into your fingers, and none of it floats', () => {
     // Every bone of the left hand's fingers as a rounded stick, and its palm as a flat one.
     const sticks = Array.from({ length: 15 }, (_, i) => i + 19).map((bone) => { const l = hand.limbs.subarray(hand.discs.find((d) => d.bone === bone).limb * 16); return { bone, finger: Math.floor((bone - 19) / 3), long: l[7], from: l[3], to: l[12] }; });
     // How far these points are from the skin of each finger, thumb first. Below 0 is inside. Then the palm.
+    const byBone = new Map(), sorted = (list) => { if (!byBone.has(list)) byBone.set(list, [...new Set(list.map((one) => one.bone))].map((bone) => ({ bone, points: points(list.filter((one) => one.bone === bone)) }))); return byBone.get(list); }, turned = new THREE.Matrix4();
     const gaps = (list, matrix) => {
-      const least = [1, 1, 1, 1, 1, 1];
-      for (const { bone, finger, long, from, to } of sticks) for (const one of list) {
-        const m = matrix ?? bones[one.bone];
+      const least = [1, 1, 1, 1, 1, 1], mine = matrix ? [{ bone: 0, points: whole.get(list) ?? whole.set(list, points(list)).get(list) }] : sorted(list);
+      for (const part of mine) {
+        const m = matrix ?? bones[part.bone];
         if (!m.elements[0] && !m.elements[1] && !m.elements[2]) continue; // this part is hidden
-        v.copy(one.at).applyMatrix4(m).applyMatrix4(back.copy(hand.bones[bone]).invert());
-        const t = Math.min(1, Math.max(0, -v.z / long));
-        least[finger] = Math.min(least[finger], Math.hypot(v.x, v.y, v.z + t * long) - (from + (to - from) * t));
-      }
-      for (const one of list) {
-        const m = matrix ?? bones[one.bone];
-        if (!m.elements[0] && !m.elements[1] && !m.elements[2]) continue;
-        v.copy(one.at).applyMatrix4(m).applyMatrix4(back.copy(hand.bones[18]).invert());
-        if (v.z > -0.012 || v.z < -0.07 || Math.abs(v.x) > 0.026) continue;
-        const r = 0.0335 + 0.008 * (-0.012 - v.z) / 0.058;
-        least[5] = Math.min(least[5], -0.42 * Math.sqrt(r * r - v.x * v.x) - v.y);
+        for (const { bone, finger, long, from, to } of sticks) least[finger] = nearest(part.points, turned.copy(hand.bones[bone]).invert().multiply(m).elements, long, from, to, least[finger]);
+        const e = turned.copy(hand.bones[18]).invert().multiply(m).elements;
+        for (let i = 0; i < part.points.length; i += 3) {
+          const [a, b, c] = [part.points[i], part.points[i + 1], part.points[i + 2]], x = e[0] * a + e[4] * b + e[8] * c + e[12], y = e[1] * a + e[5] * b + e[9] * c + e[13], z = e[2] * a + e[6] * b + e[10] * c + e[14];
+          if (z > -0.012 || z < -0.07 || Math.abs(x) > 0.026) continue;
+          const r = 0.0335 + 0.008 * (-0.012 - z) / 0.058;
+          least[5] = Math.min(least[5], -0.42 * Math.sqrt(r * r - x * x) - y);
+        }
       }
       return least.map((g) => g * 1000);
     };
@@ -150,7 +153,7 @@ function holes({ grid, across }) {
 }
 
 test('two hands scoop up water without cutting into each other, and nothing shows between them', () => {
-  const lines = [], a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), d = new THREE.Vector3(), back = new THREE.Matrix4();
+  const lines = [], a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), d = new THREE.Vector3(), back = [new THREE.Matrix4(), new THREE.Matrix4()];
   for (const wide of [390 / 844, 844 / 390, 1.6]) for (const thing of [null, { kind: 'leather', of: 'boar' }]) {
     const { core, run, hand, live } = hold(wide), { shared, state } = core, { drink } = core.tuning.survive, { bones } = hand, name = `${wide.toFixed(1)}${thing ? ', one hand full' : ''}`;
     state.hands.left = thing; run(1);
@@ -161,16 +164,17 @@ test('two hands scoop up water without cutting into each other, and nothing show
     const measure = () => {
       let fingers = 1, palms = 1;
       for (const one of sticks[0]) for (const other of sticks[1]) {
-        a.set(0, 0, 0).applyMatrix4(bones[one.bone]); b.set(0, 0, -one.long).applyMatrix4(bones[one.bone]); c.set(0, 0, 0).applyMatrix4(bones[other.bone]); d.set(0, 0, -other.long).applyMatrix4(bones[other.bone]).sub(c);
+        a.set(0, 0, 0).applyMatrix4(bones[one.bone]); b.set(0, 0, -one.long).applyMatrix4(bones[one.bone]).sub(a); c.set(0, 0, 0).applyMatrix4(bones[other.bone]); d.set(0, 0, -other.long).applyMatrix4(bones[other.bone]).sub(c); const l = d.lengthSq();
         for (let i = 0; i <= 6; i++) {
-          v.lerpVectors(a, b, i / 6); const t = Math.min(1, Math.max(0, v.clone().sub(c).dot(d) / d.lengthSq()));
-          fingers = Math.min(fingers, v.distanceTo(c.clone().addScaledVector(d, t)) - (one.from + (one.to - one.from) * i / 6) - (other.from + (other.to - other.from) * t));
+          const k = i / 6, x = a.x + b.x * k - c.x, y = a.y + b.y * k - c.y, z = a.z + b.z * k - c.z, t = Math.min(1, Math.max(0, (x * d.x + y * d.y + z * d.z) / l)), u = x - d.x * t, v = y - d.y * t, w = z - d.z * t;
+          fingers = Math.min(fingers, Math.sqrt(u * u + v * v + w * w) - (one.from + (one.to - one.from) * k) - (other.from + (other.to - other.from) * t));
         }
       }
       // The palm is a flat round limb: how far a point is from its axis, along it, and up from its flat side.
+      for (const mine of [0, 1]) back[mine].copy(bones[mine ? 1 : 18]).invert();
       for (const mine of [0, 1]) for (const { at, bone } of skin[mine]) {
         const p = palm[mine ? 0 : 1];
-        v.copy(at).applyMatrix4(bones[bone]).applyMatrix4(back.copy(bones[mine ? 1 : 18]).invert()).sub(p.a);
+        v.copy(at).applyMatrix4(bones[bone]).applyMatrix4(back[mine]).sub(p.a);
         const s = v.dot(p.axis), t = Math.min(1, Math.max(0, s / p.long)), end = s - t * p.long, up = v.dot(p.up), side = Math.sqrt(Math.max(0, v.lengthSq() - s * s - up * up)), far = Math.hypot(side, up / p.flat, end);
         palms = Math.min(palms, (far - p.from - (p.to - p.from) * t) * far / Math.hypot(side, up / p.flat ** 2, end));
       }

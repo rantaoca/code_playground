@@ -25,7 +25,7 @@ export class AnimalFigure {
       bones: { value: this.bones }, eye: { value: new THREE.Vector3() }, sun: { value: new THREE.Vector3(0, 1, 0) }, size: { value: animal.traits.size }, smear: { value: new THREE.Vector3() }, smearAt: { value: new THREE.Vector3() },
       coat: { value: this.blocks[0] }, form: { value: this.blocks[1] }, coatFrom: { value: new THREE.Vector3(...coat.from).subScalar(coat.step / 2) }, coatScale: { value: new THREE.Vector3(1 / (w * coat.step), 1 / (h * coat.step), 1 / (d * coat.step)) },
       colours: { value: colours.map(colour) }, soft: { value: new THREE.Vector3(...coat.soft) }, eyeColour: { value: colour(eye) }, inkColour: { value: colour(hex('#211c2b')) }, mist: vec4(1, 1, 1, 0), glint: { value: 0 }, pale: { value: 0 }, gone: { value: 0 },
-      eyeAt: vec4(...(face?.eye ?? [0, 0, 0]), face?.r ?? 0.001), eyeUp: vec4(up.x, up.y, up.z, 0), eyeOut: vec4(out.x, out.y, out.z, 0),
+      eyeAt: vec4(...(face?.eye ?? [0, 0, 0]), face?.r ?? 0.001), eyeUp: vec4(up.x, up.y, up.z, face?.flat ?? 0), bold: { value: 0 }, eyeOut: vec4(out.x, out.y, out.z, 0),
       lids: vec4(1, 0, 0, 0.6), brows: vec4(1.2, 0, 0.1, 0), gaze: vec4(0, 0, 0, 0), mouth: vec4(...(face?.mouth ?? [0, 0, 0, 0])), nose: vec4(...(face?.nose ?? [0, 0, 0, 1])),
     };
     this.material = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: vertex, fragmentShader: fragment, side: THREE.DoubleSide, defines: { BONES: MAX_BONES }, uniforms: this.uniforms });
@@ -47,6 +47,7 @@ export class AnimalFigure {
     u.gaze.value.set(gaze.x, gaze.y, face[7], rig.clock);
     u.smear.value.fromArray(rig.smear); u.smearAt.value.fromArray(rig.smearAt);
     u.glint.value = rig.glint;
+    u.bold.value = rig.bold ?? 0;
     u.pale.value = rig.pale; u.gone.value = rig.gone;
   }
 

@@ -12,7 +12,7 @@ import { still } from './survive.mjs';
 
 const SIZES = { phone: PHONE, side: PHONE_SIDE, computer: COMPUTER };
 // How long each moment lasts, in seconds.
-const SCENES = { drink: 3.6, drinkfull: 3.6, eat: 3.4, cut: 1.6, whack: 2.4, pick: 0.9, drop: 0.8, map: 1.6, walk: 4, mapwalk: 3, climb: 6, down: 4, up: 4, leave: 4, copy: 5, carve: 6, engrave: 4, altar: 2.4, meats: 2, flee: 8, bait: 14, die: 7, fight: 16, lost: 9, tusks: 7.4, stomp: 7.4, back: 11.4, deer: 12, deerbait: 18, deerfight: 14, pounce: 9, grapes: 3, kelp: 3.2, wade: 3, cutgrapes: 1.7, cutkelp: 1.7, pickgrapes: 1, pickkelp: 1 };
+const SCENES = { drink: 3.6, drinkfull: 3.6, eat: 3.4, cut: 1.6, whack: 2.4, pick: 0.9, drop: 0.8, map: 1.6, walk: 4, mapwalk: 3, climb: 6, down: 4, up: 4, leave: 4, copy: 5, carve: 6, engrave: 4, altar: 2.4, meats: 2, flee: 8, bait: 14, die: 7, fight: 16, lost: 9, tusks: 7.4, stomp: 7.4, back: 11.4, deer: 12, deerbait: 18, deerfight: 14, toad: 9, toadday: 16, toadbait: 24, toadfight: 26, toadpool: 14, pounce: 9, grapes: 3, kelp: 3.2, wade: 3, cutgrapes: 1.7, cutkelp: 1.7, pickgrapes: 1, pickkelp: 1 };
 
 // Runs in the page: sets the moment up and returns. window.film(seconds) then lets time pass and draws.
 async function stage(scene) {
@@ -29,7 +29,7 @@ async function stage(scene) {
   state.awake = true; state.things.knife.taken = true; state.hands.right = 'knife';
   Object.assign(p, { health: 70, water: 60, vx: 0, vz: 0, dodge: null });
   const stand = (x, z, yaw, pitch = -0.1) => Object.assign(p, { x, z, y: island.floor(x, z), yaw, pitch, room: null }), at = (ahead, across, turn = 0, pitch) => { const q = island.place(ahead, across * island.side); stand(q.x, q.z, island.yaw - turn * island.side, pitch); };
-  const hold = (kind, of) => { state.hands.left = { kind, of }; }, press = (action) => input.press(action, core.lastTime), fled = ['flee', 'fight', 'lost', 'bait', 'tusks', 'stomp', 'back', 'deer', 'deerbait', 'deerfight', 'pounce'].includes(scene);
+  const hold = (kind, of) => { state.hands.left = { kind, of }; }, press = (action) => input.press(action, core.lastTime), fled = ['flee', 'fight', 'lost', 'bait', 'tusks', 'stomp', 'back', 'deer', 'deerbait', 'deerfight', 'toad', 'toadday', 'toadbait', 'toadfight', 'toadpool', 'pounce'].includes(scene);
   const goal = { copy: 'copy', carve: 'carve', engrave: 'totems', altar: 'altar', meats: 'offer 1', down: 'read 1', up: 'read 1', leave: 'altar' }[scene];
   if (goal) jump.to(goal); else at(20, 3, 0.1);
   if (!fled) for (const one of [...animals.list]) animals.remove(one);
@@ -63,15 +63,16 @@ async function stage(scene) {
   else if (scene === 'altar') { indoors('hall', 0.3, 24.8, [0.2, 23.2]); p.pitch = -0.4; await run(1); press('touch'); }
   else if (scene === 'copy' || scene === 'carve' || scene === 'meats') { if (scene === 'copy') input.hold('touch', true); await run(1); press('touch'); }
   else if (scene === 'engrave') { const [t] = totems; stand(t.x + t.face.x * 1.9, t.z + t.face.z * 1.9, Math.atan2(t.face.x, t.face.z), 0.02); await run(1); press('touch'); }
-  else if (['deer', 'deerbait', 'deerfight', 'pounce'].includes(scene)) { // on open ground in the jungle
-    const kind = scene === 'pounce' ? 'panther' : 'deer', me = animals.list.find((one) => one.state.kind === kind), far = { deer: 19, deerbait: 24, deerfight: 3, pounce: 16 }[scene], { zones } = island;
-    for (let i = 0; i < 900; i++) { const w = i * 2.4, r = far + (i % 90) * 0.05, x = me.at.x + Math.cos(w) * r, z = me.at.z + Math.sin(w) * r; if (me.mover.free(x, z, 0.6) && zones.hidden(x, z) < (i > 500 ? 0.8 : 0.25)) { stand(x, z, Math.atan2(x - me.at.x, z - me.at.z)); break; } }
+  else if (scene.startsWith('toad') || ['deer', 'deerbait', 'deerfight', 'pounce'].includes(scene)) { // on open ground in the jungle or the marsh
+    const kind = scene === 'pounce' ? 'panther' : scene.startsWith('toad') ? 'toad' : 'deer', me = animals.list.find((one) => one.state.kind === kind), far = { deer: 19, deerbait: 24, deerfight: 3, pounce: 16, toad: 14, toadday: 17, toadbait: 22, toadfight: 3, toadpool: 3 }[scene], { zones } = island;
+    for (let i = 0; i < 900; i++) { const w = i * 2.4, r = far + (i % 90) * 0.05, x = me.at.x + Math.cos(w) * r, z = me.at.z + Math.sin(w) * r; if (me.mover.free(x, z, 0.6) && island.waterAt(x, z) < island.floor(x, z) && zones.hidden(x, z) < (i > 500 ? 0.8 : 0.25) && (kind !== 'toad' || i > 800 || [0.1, 0.25, 0.4, 0.55, 0.7, 0.85].every((s) => zones.hidden(x + (me.at.x - x) * s, z + (me.at.z - z) * s) < 0.1))) { stand(x, z, Math.atan2(x - me.at.x, z - me.at.z)); break; } }
     for (let i = 0; i < 400 && !(me.rig && me.dressed === 'done'); i++) { core.frame(now += 1); await wait(); }
     const turn = (by = 0.1) => { const d = Math.atan2(p.x - me.at.x, p.z - me.at.z) - p.yaw; p.yaw += Math.atan2(Math.sin(d), Math.cos(d)) * by; };
     if (scene === 'deer') { Object.assign(me.state, { doing: 'graze', left: 30 }); me.play('eat'); each = () => { turn(); input.z = 0.7; }; }
-    else if (scene === 'deerbait') { const b = { x: p.x - Math.sin(p.yaw) * 4, z: p.z - Math.cos(p.yaw) * 4 }; things.lay({ kind: 'bait', of: me.entry.kind.bait }, { ...b, y: island.floor(b.x, b.z) }, 0, { mine: true }); each = () => turn(0.03); }
-    else if (scene === 'deerfight') {
-      const f = core.get('fight'), done = new Set(); me.state.baited = state.clock + 60; f.begin(me);
+    else if (scene === 'toad') each = () => { turn(0.04); input.z = 0.6; }; else if (scene === 'toadday') { me.state.left = 1; each = () => turn(0.03); }
+    else if (scene === 'deerbait' || scene === 'toadbait') { const b = { x: p.x - Math.sin(p.yaw) * 4, z: p.z - Math.cos(p.yaw) * 4 }; things.lay({ kind: 'bait', of: me.entry.kind.bait }, { ...b, y: island.floor(b.x, b.z) }, 0, { mine: true }); each = () => turn(0.03); }
+    else if (scene === 'deerfight' || scene === 'toadfight' || scene === 'toadpool') {
+      const f = core.get('fight'), done = new Set(); me.state.baited = state.clock + 60; if (kind === 'toad') { const d = Math.atan2(p.x - me.at.x, p.z - me.at.z); me.place(p.x - Math.sin(d) * 3, p.z - Math.cos(d) * 3, d + Math.PI); } f.begin(me, scene === 'toadpool' ? { only: 'out of another pool', gentle: true } : {});
       each = () => {
         const n = f.now, note = n?.note; if (!n) return; input.z = input.x = 0; turn(0.12);
         if (note && note.ask !== 'still' && !done.has(note) && note.lands - state.clock < 0.03) { done.add(note); press(note.ask); }

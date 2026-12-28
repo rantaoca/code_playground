@@ -101,7 +101,7 @@ export function makeDoing() {
         out.right = right; right.at.set(spread + 0.05, low * 1.2, back + 0.02); right.turn = [0.42, 0.42, -1.18]; // out of the way
       } else { // sip, bite and chew bring the food itself to your mouth
         const up = smooth(-0.55, -0.12, from) * (1 - smooth(0.3, 0.6, from));
-        spot.set(-0.034, -0.235, -0.27); left.at.lerp(spot, up); left.turn = what === 'chew' ? [mix(0.2, 0.45, up), -0.5, 1.25] : [mix(0.3, what === 'sip' ? 0.8 : 0.5, up), -0.25, Math.PI - 0.12];
+        spot.set(-0.034, -0.235, -0.27); left.at.lerp(spot, up); left.turn = food.hold.way === 'grip' ? [mix(0.2, 0.45, up), -0.5, 1.25] : [mix(0.3, what === 'sip' ? 0.8 : 0.5, up), -0.25, Math.PI - 0.12];
         out.right = right; right.at.set(spread + 0.05, low * 1.2, back + 0.02); right.turn = [0.42, 0.42, -1.18];
       }
       // What is left is thrown aside, out of sight.

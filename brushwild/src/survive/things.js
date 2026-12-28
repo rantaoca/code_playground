@@ -28,6 +28,9 @@ export default {
     }
     for (const id in things.picked) if (state.clock - things.picked[id] > rules().grows.after) delete things.picked[id];
     const plants = scene.foodPlants(book().foods), learned = new Set();
+    // Those of them you could come close to soon. Looked up again when you have walked a few steps.
+    let close = { x: 1e9, z: 1e9, list: [] };
+    const around = () => { if (span(p.x - close.x, p.z - close.z) > 8) close = { x: p.x, z: p.z, list: plants.filter((one) => Math.abs(one.x - p.x) < 14 && Math.abs(one.z - p.z) < 14) }; return close.list; };
     let near = null, look = 0;
     shared.doing = null;
 
@@ -48,9 +51,10 @@ export default {
       return one;
     };
 
-    const looksAt = ({ x, y, z }) => {
+    // What grows at your feet, such as a root at the water's edge, only has to be ahead of an empty hand.
+    const looksAt = ({ what, x, y, z }) => {
       const d = span(x - p.x, z - p.z), tilt = Math.atan2((y ?? p.y) - p.y - core.tuning.body.eyes, Math.max(d, 0.3));
-      return (d < 0.4 || Math.abs(turnTo(p.yaw, Math.atan2(p.x - x, p.z - z))) < 0.6) && Math.abs(tilt - p.pitch) < 1.1;
+      return (d < 0.4 || Math.abs(turnTo(p.yaw, Math.atan2(p.x - x, p.z - z))) < 0.6) && (Math.abs(tilt - p.pitch) < 1.1 || (what === 'fruit' && y - p.y < 0.5 && !hands.left));
     };
     // Turns you to a place, and walks you closer until you are this far away. Your own steps don't count meanwhile.
     const approach = (x, z, near, dt, fast = 4.2) => {
@@ -83,7 +87,7 @@ export default {
       const { knife } = things;
       if (!knife.taken) offer('knife', knife.x, knife.z, core.tuning.touch.far, { thing: knife });
       for (const one of things.lying) if (!(one.by && one.left < 1) && Math.abs(one.y - p.y) < 2.4) offer('lying', one.x, one.z, hand.reach, { thing: one, y: one.y }); // not out of an animal's mouth
-      for (const plant of plants) {
+      for (const plant of around()) {
         if (Math.abs(plant.x - p.x) > 4 || Math.abs(plant.z - p.z) > 4) continue;
         if (plant.high) { // out of reach: the knife can knock one down, if you stand in front of the trunk
           const i = plant.fruits.findIndex((_, k) => grown(`${plant.id}/${k}`) >= 1);
@@ -93,8 +97,8 @@ export default {
         plant.fruits.forEach((fruit, i) => { const id = `${plant.id}/${i}`; if (grown(id) >= 1 && inPicture(fruit)) offer('fruit', fruit.x, fruit.z, hand.reach, { thing: { kind: 'food', of: plant.of }, id, y: fruit.y, plant, cut: book().foods[plant.of].grows.cut }); });
       }
       for (const { targets } of learned) targets?.(offer);
-      // In ponds and streams and around them you can always drink, unless you look at something else you could touch, or at the open map.
-      if (!p.room && !shared.raised && !(best && looksAt(best)) && island.fresh(p.x, p.z) < drink.near) best = { what: 'water', ...island.freshAt(p.x, p.z) };
+      // In ponds and streams and around them you can always drink, unless you look at something else you could touch, or at the open map, or fight.
+      if (!p.room && !shared.raised && !shared.foe && !(best && looksAt(best)) && island.fresh(p.x, p.z) < drink.near) best = { what: 'water', ...island.freshAt(p.x, p.z) };
       return best;
     };
 

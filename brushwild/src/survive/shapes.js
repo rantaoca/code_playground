@@ -12,7 +12,7 @@
 //   { line: [points], round, r, paint }    a line painted on something that is round about an axis (0 for x, 1 for y), such as a rib
 //   { star, face, r, paint }               a star with five points, flat on a surface
 //   { mark: [points], face, r, paint }     a line drawn on a flat surface, such as a letter
-// A part with "bite": n is gone after the n-th bite (eat.moves in data/foods.json).
+// A part with "bite": n is gone after the n-th move (eat.moves in data/foods.json).
 import * as THREE from 'three';
 import { hex, mix, smooth, TAU } from '../lib/math.js';
 import { rng } from '../lib/random.js';
