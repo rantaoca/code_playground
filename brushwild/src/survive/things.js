@@ -59,6 +59,14 @@ export default {
       if (gap > 0.02) { const v = Math.min(fast, gap * 9); p.vx = (x - p.x) / far * v; p.vz = (z - p.z) / far * v; }
     };
 
+    // Whether a fruit on its plant is roughly in the picture: up to 20 degrees past its edge, so you never have to aim. An upright
+    // phone sees 23 degrees to each side, a wide screen 45. What grows at your feet only has to be ahead of you.
+    const inPicture = ({ x, y, z }) => {
+      const d = span(x - p.x, z - p.z); if (d < 0.3) return true;
+      const high = (shared.camera?.fov ?? 70) * Math.PI / 360, wide = Math.atan(Math.tan(high) * (shared.camera?.aspect ?? 0.58)), tilt = Math.atan2(y - p.y - core.tuning.body.eyes, d);
+      return Math.abs(turnTo(p.yaw, Math.atan2(p.x - x, p.z - z))) < wide + 0.35 && (y - p.y < 0.5 || Math.abs(tilt - p.pitch) < high + 0.35);
+    };
+
     // What you could touch from where you stand. Things you look at come first.
     const reachable = () => {
       const { hand, drink, whack } = rules();
@@ -82,7 +90,7 @@ export default {
           if (i >= 0 && Math.abs(turnTo(p.yaw, Math.atan2(p.x - plant.x, p.z - plant.z))) < whack.turn) offer('palm', plant.stem.x, plant.stem.z, whack.reach, { thing: { kind: 'food', of: plant.of }, id: `${plant.id}/${i}`, plant, y: p.y + core.tuning.body.eyes });
           continue;
         }
-        plant.fruits.forEach((fruit, i) => { const id = `${plant.id}/${i}`; if (grown(id) >= 1) offer('fruit', fruit.x, fruit.z, hand.reach, { thing: { kind: 'food', of: plant.of }, id, y: fruit.y, plant, cut: book().foods[plant.of].grows.cut }); });
+        plant.fruits.forEach((fruit, i) => { const id = `${plant.id}/${i}`; if (grown(id) >= 1 && inPicture(fruit)) offer('fruit', fruit.x, fruit.z, hand.reach, { thing: { kind: 'food', of: plant.of }, id, y: fruit.y, plant, cut: book().foods[plant.of].grows.cut }); });
       }
       for (const { targets } of learned) targets?.(offer);
       // In ponds and streams and around them you can always drink, unless you look at something else you could touch, or at the open map.

@@ -294,3 +294,19 @@ test('next to a palm you choose with your eyes: down for what you dropped, up fo
   }
   assert.ok(tried >= 6, `${tried} palms tried`);
 });
+
+test('a fruit on its plant is only offered if it is roughly in the picture, on an upright phone and on a wide screen', () => {
+  let offered = 0;
+  for (const [aspect, fov, yes, no] of [[0.58, 70, 38, 48], [1.78, 59, 58, 70]]) for (const of of ['coconut', 'seagrapes', 'starkelp', 'flamefruit', 'cacao', 'nightfig']) for (let n = 0; n < 4; n++) {
+    const { p, core, run, live, toFood } = life(`sight ${n % 2}`); core.shared.camera = { aspect, fov };
+    const plant = toFood(n, of), name = `${of} ${n}, ${aspect}`; p.pitch = 0;
+    const [f] = plant.fruits, w = Math.atan2(f.x - plant.x, f.z - plant.z), x = f.x + Math.sin(w) * 1.05, z = f.z + Math.cos(w) * 1.05, ahead = Math.atan2(x - f.x, z - f.z);
+    for (let turn = 0; turn <= 180; turn += 2) for (const side of [-1, 1]) {
+      Object.assign(p, { x, z, y: plant.y, yaw: ahead + side * turn * Math.PI / 180, vx: 0, vz: 0 }); run(0.12);
+      const mine = live.near?.what === 'fruit' && live.near.id.startsWith(`${plant.id}/`), all = plant.fruits.map((one) => Math.hypot(p.x - one.x, p.z - one.z) < 0.32 ? 0 : Math.abs(Math.atan2(Math.sin(Math.atan2(p.x - one.x, p.z - one.z) - p.yaw), Math.cos(Math.atan2(p.x - one.x, p.z - one.z) - p.yaw))) * 180 / Math.PI);
+      if (Math.min(...all) > no) assert.ok(!mine, `${name}: offered ${turn} degrees to the side`);
+      if (turn < yes && !['lying', 'knife', 'water'].includes(live.near?.what)) { offered++; assert.equal(live.near?.what, 'fruit', `${name}: not offered at ${turn} degrees`); }
+    }
+  }
+  assert.ok(offered > 1500, `${offered}`);
+});
