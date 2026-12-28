@@ -225,7 +225,7 @@ if (unfinished) {
   }
 }
 if (location.hostname.endsWith('.workers.dev')) {
-  warn('Kev can’t download on a preview link, because Hugging Face refuses requests from its address. Use the live site.');
+  warn('Kev can’t download on a preview link, because Hugging Face refuses requests from its address. Use the live page with ?pr= and the pull request’s number.');
 }
 if (!(await chipReady())) {
   log('no graphics chip offered');
