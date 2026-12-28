@@ -1,0 +1,20 @@
+# Jeff the Dog
+
+A test of running Kev, a small decision model, in a phone's browser. You say or do something, and Kev picks how Jeff reacts. No build step.
+
+- `index.html`, `style.css`, `app.js`: the page.
+- `dog.js`: Jeff's reactions, the prompt, and how Kev's chances become a choice.
+
+Kev 0.6B is an open copy of TypeSafe's Jev, built on Qwen3 0.6B. It can't write. It gives a chance to each option it's shown.
+
+## Design decisions
+
+- **The model comes straight from Hugging Face** (`onnx-community/kev-0.6b-ONNX`, about 340 MB) and the browser keeps a copy. It's too big for GitHub. It only downloads after a tap.
+- **It needs a graphics chip the browser can use (WebGPU).** The browser's slower mode lacks an operation this copy of Kev uses. The page checks before downloading.
+- **It notices when the phone gave up.** Safari reloads a page that uses too much memory. A note in the browser from before loading shows that this happened.
+- **Each reaction comes with a hint about when a dog would do it.** On 24 messages not used for tuning, Kev's first choice made sense for 18, up from 13 without hints. It makes each answer about twice as slow.
+- **Kev's favorites are toned down.** It gives some reactions, such as wiggling with joy, to almost anything. Its answers to three messages that say nothing show which.
+- **No memory.** With earlier messages included, Kev repeated what the dog had just done: 1 of 12 choices made sense. The best of four other ways to write the history got 4 of 6.
+- **Jeff picks by chance between close choices,** so he isn't the same every time. In the same tests, this made no more mistakes.
+- **The prompt can be changed on the page,** because trying things out is the point.
+- **Nothing is saved.** Reloading starts again, apart from the model.
