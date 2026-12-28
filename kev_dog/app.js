@@ -175,6 +175,9 @@ if (unfinished) {
     ? 'Last time, the page closed during the download. What arrived is kept, so you can carry on.'
     : 'Last time, the page closed while Kev was starting. Your device probably ran out of memory. Closing other tabs and apps may help.');
 }
+if (location.hostname.endsWith('.workers.dev')) {
+  warn('Kev can’t download on a preview link, because Hugging Face refuses requests from its address. Use the live site.');
+}
 if (!(await navigator.gpu?.requestAdapter().catch(() => null))) {
   $('wake').disabled = true;
   warn('This browser can’t run Kev, because it can’t use your device’s graphics chip (WebGPU). On an iPhone, you need iOS 26 or later.');

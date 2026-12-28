@@ -12,6 +12,7 @@ Kev 0.6B is an open copy of TypeSafe's Jev, built on Qwen3 0.6B. It can't write.
 ## Design decisions
 
 - **The model comes straight from Hugging Face** (`onnx-community/kev-0.6b-ONNX`, about 340 MB) and the browser keeps a copy. It's too big for GitHub. It only downloads after a tap.
+- **Kev doesn't download on the pull request previews.** Hugging Face answers 404 to requests that come from a `workers.dev` page, though the live site works. Try changes to Kev on localhost or the live site. If previews are needed, keep a copy of the model somewhere of our own.
 - **It downloads in 8 MB pieces,** each kept and tried again up to 5 times. The library's own download is one 335 MB request, so an interruption lost everything. The screen stays on meanwhile, and the exact model version is fixed so pieces always match.
 - **When it fails, the page tests each part itself** (`report.js`): the network, storage, the graphics chip and memory. It writes a report with a Copy button, because phones can't show us a log. The log is kept as it goes, so it survives the phone closing the page. Nothing is sent anywhere.
 - **It needs a graphics chip the browser can use (WebGPU).** The browser's slower mode lacks an operation this copy of Kev uses. The page checks before downloading.
