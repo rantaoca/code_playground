@@ -1,6 +1,8 @@
 // Keeps the land around you loaded: puts what the workers make (supply.js) into the painter, and drops what is far away.
 import { makeSupply, recipe } from './supply.js';
 
+const CLOSE = [16, 30], EARLY = 8; // layers of a plant that reach no further than this are put there only while you are near, this many metres before they show
+
 export default {
   name: 'world',
   order: 40,
@@ -12,6 +14,7 @@ export default {
     if (early && early !== supply) early.stop();
     shared.supply = null;
     const { scene } = supply, { island } = scene, templates = new Map(), held = [], loaded = new Map(); // id of a piece -> its group in the painter
+    const plants = new Map(), looked = { x: 1e9, z: 0, detail: 0 }; // id of a piece -> what its plants show only close by, and where you were when that was last looked at
     shared.scene = scene;
 
     const addPatch = (result) => {
@@ -30,14 +33,16 @@ export default {
         if (item.cells) {
           const limit = item.size === 'small' ? 60 : files['tuning.json'].layers.plants[item.size], group = painter.addGroup({ x: item.x, z: item.z, radius: item.half + 6, reach: limit });
           loaded.set(item.id, group);
+          const close = CLOSE.map(() => []);
           for (const plant of result) {
             for (const layer of templates.get(plant.kind + plant.variant)) {
               if (!layer.held) continue;
-              painter.addCopy(group, layer.held, {
-                ...plant, reach: Math.min(layer.reach, plant.near || limit), inner: layer.inner ?? 0, sway: layer.sway ?? 0, bias: layer.bias ?? 0, kind: layer.still ? 'solid' : 'plant',
-              });
+              const reach = Math.min(layer.reach, plant.near || limit), copy = { ...plant, reach, inner: layer.inner ?? 0, sway: layer.sway ?? 0, bias: layer.bias ?? 0, kind: layer.still ? 'solid' : 'plant' };
+              const at = CLOSE.findIndex((far) => reach <= far);
+              if (at >= 0) close[at].push(layer.held, copy); else painter.addCopy(group, layer.held, copy);
             }
           }
+          plants.set(item.id, close.flatMap((list, i) => (list.length ? [{ x: item.x, z: item.z, half: item.half, reach: CLOSE[i], list, group: null }] : []))); looked.x = 1e9;
           return;
         }
         const patch = addPatch(result);
@@ -50,8 +55,25 @@ export default {
           kind: item.key.space ? 'inner' : result.at.flow ? 'flow' : spec.foam ? 'foam' : spec.sea ? 'water' : 'still',
         });
       },
-      drop(id) { const group = loaded.get(id); if (group) painter.removeGroup(group); loaded.delete(id); },
+      drop(id) {
+        const group = loaded.get(id); if (group) painter.removeGroup(group);
+        for (const one of plants.get(id) ?? []) if (one.group) painter.removeGroup(one.group);
+        loaded.delete(id); plants.delete(id);
+      },
     });
+
+    // Half of all copies would be fine strokes of plants that are too far away to show them.
+    const closeBy = ({ x, z }, detail) => {
+      if ((x - looked.x) ** 2 + (z - looked.z) ** 2 < 4 && Math.abs(detail - looked.detail) < 0.05) return;
+      looked.x = x; looked.z = z; looked.detail = detail;
+      for (const list of plants.values()) for (const one of list) {
+        const far = Math.hypot(one.x - x, one.z - z) - one.half - one.reach * detail;
+        if (!one.group && far < EARLY) {
+          one.group = painter.addGroup({ x: one.x, z: one.z, radius: one.half + 6, reach: one.reach });
+          for (let i = 0; i < one.list.length; i += 2) painter.addCopy(one.group, one.list[i], one.list[i + 1]);
+        } else if (one.group && far > EARLY * 2) { painter.removeGroup(one.group); one.group = null; }
+      }
+    };
 
     return {
       scene, workers: supply.workers, ask: supply.ask,
@@ -62,11 +84,13 @@ export default {
       get pending() { return supply.pending + painter.uploads.length; },
       frame() {
         supply.feed(state.player ?? island.start, Math.max(shared.detail ?? 1, 0.8));
+        closeBy(state.player ?? island.start, shared.detail ?? 1);
         if (!core.ready && supply.near) { core.ready = true; supply.settle(); }
       },
       stop() {
         supply.stop();
         for (const group of loaded.values()) painter.removeGroup(group);
+        for (const list of plants.values()) for (const { group } of list) if (group) painter.removeGroup(group);
         for (const patch of held) painter.removePatch(patch);
       },
     };

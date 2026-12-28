@@ -59,13 +59,44 @@ export const settle = (page, { draw = true } = {}) => page.evaluate(async (draw)
 // or as metres in front of the temple. turn is in radians, positive towards the pond.
 export const place = (page, view) => page.evaluate((v) => {
   const core = /** @type {any} */ (window).brushwild, { island } = core.shared.scene, { temple } = island, p = core.state.player;
-  const at = v.temple ? temple.world(v.across ?? 0, v.temple) : island.place(v.ahead ?? 0, (v.across ?? 0) * island.side);
-  const yaw = (v.temple ? Math.atan2(temple.front.x, temple.front.z) : island.yaw) - (v.turn ?? 0) * island.side;
+  // Places that lie somewhere else on every island: where you stand, and what you look at.
+  const away = (a, m) => { const l = Math.hypot(a.x, a.z); return { x: a.x * (1 + m / l), z: a.z * (1 + m / l) }; }, near = (list, a) => [...list].sort((q, r) => Math.hypot(q.x - a.x, q.z - a.z) - Math.hypot(r.x - a.x, r.z - a.z))[0];
+  const meadow = (one) => island.zones.at(one.x, one.z) === 1;
+  const spots = {
+    'tide pool': () => [away(island.shelves[0], -12), island.shelves[0]],
+    'foot of a cliff': () => {
+      const shore = island.shoreline(3), cliff = near(shore.filter((one) => island.cliffAt(one.x, one.z) > 0.8), island.start), l = Math.hypot(cliff.x, cliff.z);
+      const beach = near(shore.filter((one) => island.cliffAt(one.x, one.z) < 0.05 && Math.hypot(one.x - cliff.x, one.z - cliff.z) > 25), cliff), k = Math.hypot(beach.x, beach.z);
+      return [island.ashore(beach.x / k, beach.z / k, 3), { x: cliff.x * (1 + 4 / l), z: cliff.z * (1 + 4 / l) }];
+    },
+    'meadow pond': () => { const ponds = island.pools.filter(meadow), pond = ponds[ponds.length >> 1]; return [{ x: pond.x + pond.radius + 5, z: pond.z + 3 }, pond]; },
+    'meadow trail': () => { const trail = island.trails.filter((one) => one.length > 14 && meadow(one[one.length >> 1])).at(-1), k = trail.length >> 1; return [trail[k], trail[Math.min(trail.length - 1, k + 6)]]; },
+  };
+  const [stand, to] = v.spot ? (typeof v.spot === 'string' ? spots[v.spot]() : v.spot) : [];
+  const at = stand ?? (v.temple ? temple.world(v.across ?? 0, v.temple) : island.place(v.ahead ?? 0, (v.across ?? 0) * island.side));
+  const yaw = to ? Math.atan2(at.x - to.x, at.z - to.z) : (v.temple ? Math.atan2(temple.front.x, temple.front.z) : island.yaw) - (v.turn ?? 0) * island.side;
   Object.assign(p, { x: at.x, z: at.z, y: island.floor(at.x, at.z), yaw, pitch: v.pitch ?? 0, vx: 0, vz: 0, dodge: null });
   core.state.awake = true; // already standing
   if (v.mode) core.setMode(v.mode);
   if (v.knife !== undefined) { core.state.things.knife.taken = v.knife; core.state.hands.right = v.knife ? 'knife' : null; }
 }, view);
+
+// The busiest look at the meadow: of the places with the most plants around them, the one and the way with the most to draw.
+// Returns a view for place().
+export async function busiest(page, { places = 6 } = {}) {
+  const list = await page.evaluate((places) => {
+    const { scene } = /** @type {any} */ (window).brushwild.shared, { island } = scene, list = [];
+    for (let x = -360; x <= 360; x += 45) for (let z = -360; z <= 360; z += 45) if (island.zones.at(x, z) === 1 && island.inland(x, z) > 40 && island.pondEdge(x, z) > 4 && !island.cliffAt(x, z)) { let plants = 0; scene.near(x, z, 60, () => plants++); list.push({ x, z, plants }); }
+    return list.sort((a, b) => b.plants - a.plants).slice(0, places);
+  }, places);
+  let best = null;
+  for (const at of list) {
+    await place(page, { mode: 'play', knife: true, spot: [at, { x: 0, z: 0 }] }); await settle(page, { draw: false });
+    const { most, way } = await page.evaluate(() => { const ways = [.../** @type {any} */ (window).brushwild.shared.painter.around.ways], most = Math.max(...ways); return { most, way: ways.indexOf(most) / ways.length * Math.PI * 2 }; });
+    if (!best || most > best.most) best = { most, mode: 'play', knife: true, spot: [at, { x: at.x + Math.sin(way) * 50, z: at.z + Math.cos(way) * 50 }] };
+  }
+  return best;
+}
 
 // Puts the player into the temple, or before its door: { room, u, v } in the temple's own directions, looking at to.
 export const placeIn = (page, view) => page.evaluate((view) => {

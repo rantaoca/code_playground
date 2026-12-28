@@ -59,10 +59,11 @@ export function makeSupply({ files, seed: named, onError }) {
   // The inside of the temple is loaded as a whole when you come near its door.
   const all = new Set(inside.spaces.map((space) => space.name)), roomsAt = (x, z, room, far) => (room || (inside.way.wakes && Math.hypot(x - porch.x, z - porch.z) < far) ? all : null);
 
-  const pieces = (x, z, detail, rooms) => {
-    const list = [];
+  // spare: look further than strokes show, by a quarter of it, at most this many metres.
+  const pieces = (x, z, detail, rooms, spare = 0) => {
+    const list = [], wide = (reach) => reach * detail + Math.min(spare, reach * detail * 0.25);
     for (const source of Object.values(sources)) source.tiers.forEach((tier, t) => {
-      const radius = tier.reach >= 1e4 ? layers.sight : tier.reach * detail + 5;
+      const radius = tier.reach >= 1e4 ? layers.sight : wide(tier.reach) + 5;
       for (const key of tier.keys(x, z, radius, rooms)) {
         const far = source.inner ? 20 : Math.hypot(key.x - x, key.z - z);
         // Coarse layers first, near before far.
@@ -71,7 +72,7 @@ export function makeSupply({ files, seed: named, onError }) {
     });
     // Plants: grass only near you, bushes further, trees furthest. Beyond, woods are painted as strokes (land.js).
     for (const [size, f, first] of PLANTS) {
-      const reach = layers.plants[size] * detail, c = PLANT_CELL, n = f / c, r = f * 0.71;
+      const reach = wide(layers.plants[size]), c = PLANT_CELL, n = f / c, r = f * 0.71;
       for (let i = Math.floor((x - reach) / f); i <= (x + reach) / f; i++) for (let j = Math.floor((z - reach) / f); j <= (z + reach) / f; j++) {
         const cx = (i + 0.5) * f, cz = (j + 0.5) * f, far = Math.hypot(cx - x, cz - z);
         if (far > reach + r || island.inland(cx, cz) < -r - 12) continue;
@@ -86,7 +87,7 @@ export function makeSupply({ files, seed: named, onError }) {
   const plan = (x, z, detail, room) => {
     const list = pieces(x, z, detail, roomsAt(x, z, room, 34)), keep = new Set(list.map((item) => item.id));
     // Keep a margin before dropping land, so walking back and forth over a border loads nothing.
-    for (const { id } of pieces(x, z, detail * 1.25, roomsAt(x, z, room, 46))) keep.add(id);
+    for (const { id } of pieces(x, z, detail, roomsAt(x, z, room, 46), 16)) keep.add(id);
     for (const id of asked.keys()) if (!keep.has(id)) { asked.delete(id); sink?.drop(id); }
     wanted = list.filter((item) => !asked.has(item.id)).sort((a, b) => b.order - a.order);
   };

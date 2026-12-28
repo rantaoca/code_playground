@@ -55,8 +55,8 @@
     "sight": 780,
     "plants": { "tall": 230, "low": 135, "small": 46 },
     "woods": [
-      { "cell": 128, "perStroke": 3, "reach": 10000, "inner": 210, "bias": 6, "tall": true },
-      { "cell": 64, "perStroke": 3, "reach": 330, "inner": 118, "bias": 2 }
+      { "cell": 256, "perStroke": 3, "reach": 10000, "inner": 210, "bias": 6, "tall": true },
+      { "cell": 128, "perStroke": 3, "reach": 330, "inner": 118, "bias": 2 }
     ],
     "land": [
       { "cell": 300, "stroke": 32, "cover": 1.6, "perStroke": 6, "reach": 10000, "inner": 140, "bias": 22 },
@@ -75,7 +75,7 @@
       { "cell": 60, "stroke": 6.5, "cover": 1.4, "perStroke": 5, "reach": 150, "inner": 9, "bias": 2.4 },
       { "cell": 24, "stroke": 2.4, "cover": 1.2, "perStroke": 5, "reach": 48, "inner": 0, "bias": 0.7 }
     ],
-    "foam": { "cell": 16, "reach": 150 },
+    "foam": { "cell": 32, "reach": 150 },
     "pond": [
       { "stroke": 8, "cover": 2.4, "perStroke": 5, "reach": 10000, "inner": 70, "bias": 2 },
       { "stroke": 3.4, "cover": 2, "perStroke": 7, "reach": 130, "inner": 0, "bias": 1 },
@@ -89,17 +89,17 @@
     ],
     "tide": [
       { "part": "wash", "stroke": 1.3, "cover": 2.4, "perStroke": 5, "reach": 160, "inner": 0, "bias": 0.35 },
-      { "part": "sky", "stroke": 0.6, "cover": 1.2, "perStroke": 4, "reach": 26, "inner": 0, "bias": 0.05 },
+      { "part": "sky", "stroke": 0.6, "cover": 1.6, "perStroke": 4, "reach": 26, "inner": 0, "bias": 0.05 },
       { "part": "rim", "stroke": 0.36, "cover": 9, "perStroke": 4, "reach": 60, "inner": 3.5, "bias": -0.15 },
       { "part": "rim", "stroke": 0.17, "cover": 14, "perStroke": 3, "reach": 9, "inner": 0, "bias": -0.15 }
     ],
     "shelf": [
       { "cell": 16, "stroke": 1.0, "cover": 1.5, "perStroke": 5, "reach": 46, "inner": 5, "bias": 0.4 },
-      { "cell": 8, "stroke": 0.36, "cover": 1.6, "perStroke": 4, "reach": 13, "inner": 2.6, "bias": 0.3 },
-      { "cell": 4, "stroke": 0.15, "cover": 2, "perStroke": 3, "reach": 4.6, "inner": 0, "bias": 0 },
-      { "cell": 8, "stroke": 0.22, "cover": 18, "perStroke": 3, "reach": 9, "inner": 0, "bias": -0.25, "marks": true }
+      { "cell": 8, "stroke": 0.36, "cover": 1.6, "perStroke": 4, "reach": 13, "inner": 0, "bias": 0.4 },
+      { "cell": 4, "stroke": 0.15, "cover": 1.7, "perStroke": 3, "reach": 4.6, "inner": 0, "bias": 0 },
+      { "cell": 8, "stroke": 0.22, "cover": 18, "perStroke": 3, "reach": 8, "inner": 0, "bias": -0.25, "marks": true }
     ],
-    "mist": { "cell": 90, "from": 95, "to": 175, "tall": 9, "perStroke": 4, "reach": 10000, "inner": 60, "bias": 4 },
+    "mist": { "cell": 180, "from": 95, "to": 175, "tall": 9, "perStroke": 4, "reach": 10000, "inner": 60, "bias": 4 },
     "temple": [
       { "stroke": 3.6, "course": 1.3, "perStroke": 7, "reach": 10000, "inner": 0, "bias": 0.6, "split": 0, "cover": 1 },
       { "stroke": 1.9, "course": 0.66, "perStroke": 6, "reach": 66, "inner": 0, "bias": 0.2, "split": 33, "cover": 1 },

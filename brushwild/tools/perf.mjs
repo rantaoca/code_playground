@@ -4,7 +4,7 @@
 import { across } from './across.mjs';
 import { COMPUTER, launch, PHONE, PHONE_SIDE } from './browser.mjs';
 import { stage } from './fight.mjs';
-import { INDOORS, openGame, place, placeIn, settle, startServer } from './game.mjs';
+import { busiest, INDOORS, openGame, place, placeIn, settle, startServer } from './game.mjs';
 import { VIEWS } from './shots.mjs';
 
 const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
@@ -242,11 +242,11 @@ export async function perf({ options }) {
           const { page, context } = await openGame(browser, server, `seed=perf&quality=${level}&test=quest`, device);
           await fewPixels(page);
           const counts = []; let most = 0, memory = null, held = 0;
-          for (const view of ['start', 'grass', 'temple', ...Object.keys(INDOORS)]) {
-            if (INDOORS[view]) await placeIn(page, INDOORS[view]); else { await page.evaluate(() => { /** @type {any} */ (window).brushwild.state.player.room = null; }); await place(page, VIEWS[view]); }
+          for (const view of ['start', 'grass', 'temple', 'tide', 'busiest meadow', ...Object.keys(INDOORS)]) {
+            if (INDOORS[view]) await placeIn(page, INDOORS[view]); else { await page.evaluate(() => { /** @type {any} */ (window).brushwild.state.player.room = null; }); await place(page, VIEWS[view] ?? await busiest(page)); }
             const { active } = await settle(page); // jumping somewhere is sudden, so let the strokes settle to the limit first
             counts.push(`${view} ${Math.round(active / 1000)}`); most = Math.max(most, active);
-            held = await page.evaluate(() => { const { painter } = /** @type {any} */ (window).brushwild.shared; return Math.max(painter.splatsHeld / painter.pages / 1024, 1 - painter.freeCopies.length / painter.maxCopies, painter.full ? 2 : 0); });
+            held = await page.evaluate((held) => { const { painter } = /** @type {any} */ (window).brushwild.shared; return Math.max(held, painter.splatsHeld / painter.pages / 1024, 1 - painter.freeCopies.length / painter.maxCopies, painter.full ? 2 : 0); }, held);
             const now = await page.evaluate(() => { /** @type {any} */ (window).gc?.(); return /** @type {any} */ (window).brushwild.shared.memory(); });
             if (!memory || now.total > memory.total) memory = now;
           }

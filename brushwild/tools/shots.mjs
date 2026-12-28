@@ -15,6 +15,7 @@ import { SCENES, surviveShots } from './survive.mjs';
 
 const SIZES = { phone: PHONE, side: PHONE_SIDE, computer: COMPUTER };
 // ahead and across are metres from where you wake, across towards the pond. temple is metres in front of the temple.
+// spot names a place that lies somewhere else on every island: see place() in game.mjs.
 export const VIEWS = {
   title: { mode: 'title' },
   start: { mode: 'play', knife: false },
@@ -25,10 +26,14 @@ export const VIEWS = {
   grass: { mode: 'play', ahead: 46, across: -9, turn: 0.4, pitch: -0.1, knife: true },
   temple: { mode: 'play', temple: 66, across: 6, pitch: 0.16, knife: true },
   door: { mode: 'play', temple: 47, pitch: 0.05, knife: true },
+  tide: { mode: 'play', spot: 'tide pool', pitch: -0.28, knife: true },
+  cliff: { mode: 'play', spot: 'foot of a cliff', pitch: 0.08, knife: true },
+  meadowpond: { mode: 'play', spot: 'meadow pond', pitch: -0.05, knife: true },
+  trail: { mode: 'play', spot: 'meadow trail', pitch: -0.05, knife: true },
 };
 
 // Every view on an upright phone, and the ones that differ most at the other sizes.
-const USUAL = { phone: Object.keys(VIEWS), side: ['title', 'start', 'pond'], computer: ['title', 'start', 'sea', 'inland'] };
+const USUAL = { phone: Object.keys(VIEWS), side: ['title', 'start', 'pond'], computer: ['title', 'start', 'sea', 'inland', 'tide'] };
 
 const ANIMALS = [...Object.keys(PLAIN), 'zoo', 'hidden', 'holes'];
 // Each part and the pictures in it. A part can be asked for as a whole, and all of them together run one after the other.

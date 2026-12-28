@@ -64,11 +64,12 @@ export function landSource(scene, tiers) {
         if (blades && (rocky > 0.4 || random() > grass || path > 0.3)) return;
         if (random() < rocky) {
           let tone = mixColour(light > 0.02 ? c.rockSun : c.rock, c.rockShade, clamp(0.25 - light * 1.6 + fine * 0.3));
-          if (shelf) { // a shelf: its fine strokes are in shelf.js, and here lies only what is under them, dark and never over a pool
+          if (shelf) { // a shelf: its fine strokes are in shelf.js, and here lies only what is under them, dark, and the bed of the pools in the colour of their water
             if (size < 1.5) return;
-            const edge = island.tideEdge(x, z); if (size < 3 && edge < 0.9) return;
-            if (edge < 0 && size < 9) tone = poolTone(c, Math.min(edge, -1.2)); else tone = mixColour(mixColour(c.rockShade, c.rock, clamp(0.4 + fine * 0.6 + light * 2)), c.shadow, size < 3 ? 0.35 : 0.16);
-            brush.colour(tone).shift(random.bell() * 0.03).stroke(X, Y - (size < 3 ? 0.14 : 0.05), Z, dx, 0, dz, n.x, n.y, n.z, long * 0.7, width, 1.3);
+            const edge = island.tideEdge(x, z);
+            if (edge < -0.2 && size < 9) tone = poolTone(c, Math.min(edge, -1)); else tone = mixColour(mixColour(c.rockShade, c.rock, clamp(0.4 + fine * 0.6 + light * 2)), c.shadow, size < 3 ? 0.35 : 0.16);
+            const short = size < 9 && edge > -0.2 ? clamp((edge + 0.5) / (long * 0.7), 0.3, 1) : 1; // no end of it lies over the water
+            brush.colour(tone).shift(random.bell() * 0.03).stroke(X, Y - (size < 3 ? 0.14 : 0.05), Z, dx, 0, dz, n.x, n.y, n.z, long * 0.7 * short, size < 3 ? width * (1 + 0.8 * smooth(1.6, 2.6, edge) * smooth(0.05, 0.015, slope)) : width, 1.4); // wide enough to meet, but not over the water, and not standing up like fins on a slope
             return;
           }
           brush.colour(random() < 0.16 ? mixColour(tone, c.moss, 0.55) : tone).shift(random.bell() * 0.05, random.bell() * 0.02);

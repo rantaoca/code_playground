@@ -161,6 +161,8 @@ Kept short: what a later step needs and can't see at once in the code. How to ad
 - Step 8: the map shows the island as large as the leather allows, wherever the temple lies on it, and the arrow, the X and the temple are drawn smaller. On an island this large they covered each other near the bay. It still shows no other marks.
 - Step 8: hands and things keep their strokes in 16-bit numbers. Two foods had cost 13 MB, and now cost 3.
 - Step 8: the carvings of the bait follow the list of floors in `data/quest.json`, and a test allows only floors whose animal lives in a finished zone. So nothing hints at an animal that doesn't exist yet.
+- Step 8: tide pools and the rocks with sea grapes were painted again, because they are looked at from standing height. The strokes for it came from what nobody sees: fine layers of far plants, and half-empty pages of far woods, foam and mist.
+- Step 8: `perf` also counts at a tide pool and at the busiest place in the meadow. The old three places had hidden that a walk round the island at the best quality ran out of room on a phone.
 
 ## The large island in numbers (step 8)
 

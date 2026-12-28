@@ -165,7 +165,7 @@ function rock(random, layer, variant) { boulder(random, layer, [[0.95, 0.62, 0.7
 function boulder(random, layer, /** @type {number[]} */ S, wet = false) {
   // The widest strokes go as you come near, or it would be a soft heap in front of you. The next ones lie a little deeper and
   // fill it, and the fine ones on them make its faces.
-  const far = layer(6, { reach: 1e4, inner: 15, still: true }), mid = layer(5, { reach: 40, still: true, inner: 3 }), near = layer(3, { reach: 13, still: true, bias: 0.12 }), close = layer(3, { reach: 5.5, still: true });
+  const far = layer(6, { reach: 1e4, inner: 15, still: true }), mid = layer(5, { reach: 40, still: true, inner: 3 }), near = layer(3, { reach: 13, still: true }), close = layer(3, { reach: 5.5, still: true, bias: -0.12 });
   const lift = S[1] * 0.25;
   // Flat faces: points on a ball are pulled towards a few random planes.
   const planes = Array.from({ length: 9 }, () => { const n = unit([random() * 2 - 1, random() * 1.4 - 0.35, random() * 2 - 1]); return { n, d: 0.72 + random() * 0.22, tone: random() - 0.5 }; });
@@ -211,8 +211,8 @@ function boulder(random, layer, /** @type {number[]} */ S, wet = false) {
       const y = 0.95 - 1.1 * random(), a = random() * 6.283, r = Math.sqrt(1 - y * y), n = [Math.cos(a) * r, y, Math.sin(a) * r], f = face(n); if (!f.plane || !f.other) continue;
       const p = f.plane.n, q = f.other.n, d = [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]].map((v, k) => v * S[k]); if (Math.hypot(...d) < 0.2) continue;
       const lit = Math.max(p[1], q[1]) > 0.35; count--;
-      brush.colour(lit ? (wet ? mixColour(C.rock, C.rockSun, 0.35) : mixColour(C.rockSun, C.white, 0.3)) : C.rockDeep).shift(brush.random.bell() * 0.03);
-      lay(brush, n.map((v) => v * f.k * 1.006), d, unit([0, 1, 2].map((k) => (p[k] + q[k]) / S[k])), long * (0.7 + 0.6 * random()), wide, 1.3);
+      brush.colour(lit ? (wet ? mixColour(C.rock, C.rockSun, 0.1) : mixColour(C.rockSun, C.white, 0.3)) : C.rockDeep).shift(brush.random.bell() * 0.03);
+      lay(brush, n.map((v) => v * f.k * 1.006), d, unit([0, 1, 2].map((k) => (p[k] + q[k]) / S[k])), long * (0.7 + 0.6 * random()), wide, wet && lit ? 0.6 : 1.3);
     }
   };
   paint(far, 20, S[0] * 0.62, 0.78, 1.7, 1, false);
@@ -228,7 +228,7 @@ function boulder(random, layer, /** @type {number[]} */ S, wet = false) {
 // hang), so a picked plant is left with its runners.
 const STRINGS = [[0.68, 0.62, 0.24], [-0.16, 0.62, 0.68], [-0.66, 0.62, -0.24], [0.2, 0.62, -0.66]];
 function graperock(random, layer) {
-  const surface = boulder(random, layer, [0.86, 0.72, 0.82], true), mid = layer(5, { reach: 40, still: true, bias: -0.12 }), near = layer(4, { reach: 15, still: true, bias: -0.24 }); // over the strokes of the rock
+  const surface = boulder(random, layer, [0.86, 0.72, 0.82], true), mid = layer(5, { reach: 40, still: true, bias: -0.24 }), near = layer(4, { reach: 15, still: true, bias: -0.36 }); // over the strokes of the rock
   const leaf = (at, d, n, /** @type {number} */ long, /** @type {number} */ light) => { // a dark blade with its lit half on it
     const m = at.map((v, i) => v + d[i] * long * 0.5 + n[i] * 0.022), side = unit(cross(d, n)), lean = unit(d.map((v, i) => v + n[i] * 0.25));
     near.colour(mixColour(C.grapeDeep, C.grape, light * 0.6)).stroke(m[0], m[1], m[2], ...lean, ...n, long, long * 0.52, 1.5);
