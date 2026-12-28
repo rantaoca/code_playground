@@ -52,7 +52,7 @@ export function makeScene(seed, spec, zones, quest = { floors: [], word: '' }) {
 
   const make = (rule, h, x, z, given = {}) => {
     const r = (shift) => ((hash(h, shift) & 0xffff) / 0xffff);
-    const size = given.size ?? mix(rule.size[0], rule.size[1], r(1));
+    const size = given.size ?? sizeOf(rule, h);
     // tint: how much more light falls on a small plant here than on others.
     const { tint } = areas.list[rule.zone].ground, light = (r(3) - 0.5) * 2 * (rule.vary ?? 0.08) + (tint ? tint(rule, x, z) : 0), warm = (r(4) - 0.5) * (rule.vary ?? 0.08);
     const variant = given.variant ?? hash(h, 5) % (rule.variants ?? 1), yaw = given.yaw ?? (rule.facing === 'sun' ? -Math.atan2(sun.z, sun.x) : r(2) * Math.PI * 2), c = Math.cos(yaw), s = Math.sin(yaw);
@@ -72,6 +72,35 @@ export function makeScene(seed, spec, zones, quest = { floors: [], word: '' }) {
   };
   // The dice come first: looking at the place only ever lowers the chance, or raises it to rule.banks beside a stream.
   const grows = (rule, { h, x, z }) => { const dice = (hash(h, 9) & 0xffff) / 0xffff; return dice < Math.max(rule.chance, rule.banks ?? 0) && dice < allowed(rule, x, z); };
+  // What bears food keeps clear of everything solid, as wide as that is painted (rule.wide, at size 1): no pod inside the roots of
+  // a giant. If its place is taken it stands somewhere else in its own square of the grid, so there is as much food as the odds say.
+  const wide = rules.filter((rule) => rule.wide), sizeOf = (rule, h) => mix(rule.size[0], rule.size[1], (hash(h, 1) & 0xffff) / 0xffff), bearsAt = (rule, h) => rule.food && (rule.bears === undefined || (hash(h, 13) & 0xffff) / 0xffff < rule.bears);
+  const crowded = (rule, h, x, z, moved) => {
+    const own = rule.wide * sizeOf(rule, h), rank = rules.indexOf(rule);
+    for (const one of placed) if (one.rule.wide && Math.hypot(one.x - x, one.z - z) < own + one.rule.wide * one.size) return true;
+    for (const other of wide) {
+      const food = other.food && rules.indexOf(other); if (food > rank) continue; // of two that bear food, the first rule goes first
+      const s = other.spacing, far = own + other.wide * other.size[1];
+      for (let i = Math.ceil((x - far) / s - 0.85); i <= (x + far) / s - 0.15; i++) for (let j = Math.ceil((z - far) / s - 0.85); j <= (z + far) / s - 0.15; j++) {
+        const at = food < rank ? stands(other, i, j) : spotOf(other, i, j), gap = at ? Math.hypot(at.x - x, at.z - z) : far;
+        if (gap < far && gap > 0 && (other !== rule || moved || at.h < h || !bearsAt(rule, at.h)) && gap < own + other.wide * sizeOf(other, at.h) && (food < rank || grows(other, at))) return true;
+      }
+    }
+    return false;
+  };
+  const yields = (rule, h, x, z) => first.some((one) => Math.hypot(one.x - x, one.z - z) < one.rule.wide * one.size + rule.wide * sizeOf(rule, h));
+  // Where the plant of a grid point really stands, or null.
+  const found = new Map(), stands = (rule, i, j) => {
+    const { h, x, z } = spotOf(rule, i, j); if (!bearsAt(rule, h)) return grows(rule, spot) && !yields(rule, h, x, z) ? { h, x, z } : null;
+    let mine = found.get(rule); if (!mine) found.set(rule, mine = new Map());
+    const key = i * 65536 + j; let at = mine.get(key); if (at !== undefined) return at;
+    at = grows(rule, spot) ? { h, x, z } : null;
+    for (let n = 0; at && crowded(rule, h, at.x, at.z, n > 0); n++) {
+      do { n++; const w = hash(h, 20 + n); at = { h, x: (i + 0.3 + 0.4 * (w & 0xffff) / 0xffff) * rule.spacing, z: (j + 0.3 + 0.4 * (w >>> 16) / 0xffff) * rule.spacing }; } while (n < 24 && !grows(rule, at)); // the middle of the square, so that two that moved don't meet
+      if (n >= 24) at = null;
+    }
+    mine.set(key, at); return at;
+  };
   // The ones a zone's file puts at a fixed place, but none on a trail.
   const placed = areas.list.flatMap(({ k, data, place, yaw }) => (data.placed ?? []).map((piece, n) => {
     const at = place(piece.ahead, piece.across), rule = rules.find((r) => r.zone === k && r.kind === piece.kind);
@@ -82,6 +111,7 @@ export function makeScene(seed, spec, zones, quest = { floors: [], word: '' }) {
     const one = make(rules.find((r) => r.zone === k && r.kind === piece.kind), hash(seed, 79, n + k * 1000), piece.x, piece.z, piece), parts = one.posts ?? (one.rule.solid ? [{ x: one.x, z: one.z, wide: one.rule.solid * one.size }] : []);
     if (parts.every((part) => island.pathGap(part.x, part.z) > part.wide + 0.8)) placed.push({ ...one, n: 1000 + n });
   }
+  const first = placed.filter(({ rule, bears }) => rule.food && bears !== false); // they can't move, so whatever else is solid keeps clear of them
 
   // The plants in squares of 16 m, for the rules that pass a test. Lists are kept for a while. Whoever asks for something solid
   // or for shade looks at the big ones, and never has to work out a thousand tufts of grass.
@@ -97,8 +127,8 @@ export function makeScene(seed, spec, zones, quest = { floors: [], word: '' }) {
         if (!here[rule.zone]) continue;
         const s = rule.spacing;
         for (let i = Math.floor(x0 / s) - 1; i <= x1 / s; i++) for (let j = Math.floor(z0 / s) - 1; j <= z1 / s; j++) {
-          const { h, x, z } = spotOf(rule, i, j);
-          if (x >= x0 && x < x1 && z >= z0 && z < z1 && grows(rule, spot)) list.push(make(rule, h, x, z));
+          if (!rule.food) { const { h, x, z } = spotOf(rule, i, j); if (x >= x0 && x < x1 && z >= z0 && z < z1 && grows(rule, spot) && !(rule.wide && yields(rule, h, x, z))) list.push(make(rule, h, x, z)); continue; }
+          const one = stands(rule, i, j); if (one && one.x >= x0 && one.x < x1 && one.z >= z0 && one.z < z1) list.push(make(rule, one.h, one.x, one.z));
         }
       }
       for (const plant of set) if (plant.x >= x0 && plant.x < x1 && plant.z >= z0 && plant.z < z1) list.push(plant);
@@ -127,7 +157,10 @@ export function makeScene(seed, spec, zones, quest = { floors: [], word: '' }) {
       if (!foods[rule.food]) continue;
       // What grows on the shelves is only looked for there, or this would take most of the start.
       const s = rule.spacing, places = rule.shelf || rule.tide ? island.shelves.map(({ x, z }) => [x, z, 26]) : [[0, 0, island.half * 1.2]], done = new Set();
-      for (const [cx, cz, far] of places) for (let i = Math.floor((cx - far) / s); i <= (cx + far) / s; i++) for (let j = Math.floor((cz - far) / s); j <= (cz + far) / s; j++) if (!done.has(i * 1e5 + j) && done.add(i * 1e5 + j) && grows(rule, spotOf(rule, i, j))) bear(make(rule, spot.h, spot.x, spot.z), rule.food, `${rule.zone ? `${areas.list[rule.zone].id} ` : ''}${rule.kind}/${i},${j}`, spot.h);
+      for (const [cx, cz, far] of places) for (let i = Math.floor((cx - far) / s); i <= (cx + far) / s; i++) for (let j = Math.floor((cz - far) / s); j <= (cz + far) / s; j++) {
+        if (done.has(i * 1e5 + j)) continue;
+        done.add(i * 1e5 + j); const one = stands(rule, i, j); if (one) bear(make(rule, one.h, one.x, one.z), rule.food, `${rule.zone ? `${areas.list[rule.zone].id} ` : ''}${rule.kind}/${i},${j}`, one.h);
+      }
       for (const plant of placed) if (plant.rule === rule) bear(plant, rule.food, `${rule.kind}/placed ${plant.n}`, hash(seed, 78, plant.n));
     }
     return bearing;

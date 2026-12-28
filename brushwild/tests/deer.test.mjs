@@ -35,7 +35,7 @@ test('it lifts its head and looks at you before it runs, is faster than you, and
           return runs !== null && !me.state.flee;
         });
         g.input.z = 0; const name = `deer ${seed}, ${me.state.id}, ${round}`;
-        if (told.at(-1)?.name === 'begin' || me.fighting) { run(8); continue; } // you had it in a corner
+        if (told.at(-1)?.name === 'begin' || me.fighting) { assert.ok(run(90, () => !me.fighting && !me.state.flee), `${name}: it never settled`); continue; } // you had it in a corner
         assert.ok(done, `${name}: it got away`); assert.ok(runs - looks > 0.5 && runs - looks < 3, `${name}: it looked for ${(runs - looks).toFixed(1)} s first`); assert.ok(seen > was);
         const far = span(me.at.x - from.x, me.at.z - from.z), home = span(me.at.x - born.x, me.at.z - born.z);
         assert.ok(far > 25 && far < 150, `${name}: ${far.toFixed(0)} m`); assert.ok(home < 150, `${name}: ${home.toFixed(0)} m from where it was born`);
