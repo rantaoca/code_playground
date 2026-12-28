@@ -149,7 +149,8 @@ export function tideSource(scene, tiers) {
               brush.colour(mixColour(c.seaShallow, c.foam, 0.7)).stroke(x - shelf.x, 0.012, z - shelf.z, way.x, 0, way.z, 0, 1, 0, long * 0.8, size * 0.055, 1.2); continue;
             }
             island.normal(x, z, 0.16, n); const dy = -(n.x * way.x + n.z * way.z) / n.y;
-            brush.colour(mixColour(deep, rock, clamp((off + 0.05) * 1.9 + random.bell() * 0.22))).shift(random.bell() * 0.025);
+            const sandy = !island.onRock(x, z, island.inland(x, z)); // where a pool reaches the beach its rim is wet sand
+            brush.colour(sandy ? mixColour(c.sandWarm, c.earthShade, 0.25 + 0.2 * random()) : mixColour(deep, rock, clamp((off + 0.05) * 1.9 + random.bell() * 0.22))).shift(random.bell() * 0.025);
             brush.stroke(x - shelf.x, island.height(x, z) - TIDE + 0.01, z - shelf.z, way.x, dy, way.z, n.x, n.y, n.z, long, size * 0.42, 1.6 - 1.1 * smooth(0, size * 0.75, off)); // it fades out over the rock
           }
           continue;

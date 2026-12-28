@@ -41,7 +41,7 @@ Checked on December 26, 2026 in a cloud session in Auto mode. Run every command 
 
 ### Stage 2
 
-- [ ] Step 8: Shore, completed
+- [x] Step 8: Shore, completed
 - [ ] Step 9: Jungle
 - [ ] Step 10: Marsh
 - [ ] Step 11: Volcano
@@ -62,6 +62,8 @@ Kept short: what a later step needs and can't see at once in the code. How to ad
 - `shots` takes 11 minutes and no part of it more than 6. Take a part while you work, `--only card` after a change to the first screen, and `--only holes` after a change to how skin is made. Reduce `screenshot.png` to 256 colours with Pillow.
 - `live` checks live editing, falling and rising quality and a lost graphics context, in about 20 seconds.
 - Drawn pictures are the only slow part, 0.3 to 1.5 seconds each. Checks open the game with `openGame()`, move with `place()` and `settle()`, which loads and moves without drawing. Take pictures of animals on a plain background where you can. `core.get('zoo').pose([…])` holds any pose.
+- A check that waits for a change starts watching before it causes the change, and has a time limit. On a busy computer the change is there first, and one check then waited for ever.
+- Animals far away sleep and have no body (`rig`). To wait until all that count are there, use `core.get('animals').pending`.
 - A tool with its own clock must also set `core.now = () => core.lastTime`, and wait for `core.get('scenery').ready` after a jump, because workers build in real time.
 - `tests/life.mjs` gives you a real island with animals and without a browser, about 200 times faster than real time. `tools/stay.mjs` holds the tester that plays, with a person's limits. Chrome's touch simulation can't lift one finger while another stays down.
 - The computer that runs the checks changes its speed from hour to hour, by more than twice. Run `perf` with nothing else going on, and compare its first line, the time for a fixed sum, before you compare two runs: 3.9 to 4.4 ms on an ordinary hour. If a row is over, measure old and new in turns (`git archive` puts an old version in another folder) before you change anything.
@@ -211,6 +213,7 @@ Measured on December 27, 2026, in a headless browser without a graphics card. Be
 
 ## Problems left open
 
+- Checked again after step 8 by the lead, alone and in one run: walking 2.8 ms, with drawing and turning 7.0, six boars with drawing 7.3 in the first second, ready to walk 6.6 s, memory on a phone 218 and 229 MB, no growth in 30 minutes, five whole games in 8 to 26 minutes without a death.
 - Step 8: the large island has not been on a real phone yet. `?test=perf` there walks from the beach to the door and on into the meadow.
 - Step 8: room for strokes is 85% used on a phone, at the busiest place in the meadow. The next zone replaces meadow instead of adding to it, but look at that row first.
 - Step 8: how the three new patterns feel in the hand is untested. The tests only show that each can be answered in time without losing health.

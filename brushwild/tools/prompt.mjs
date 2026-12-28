@@ -187,8 +187,12 @@ async function running(browser) {
     for (let i = 0; i < 400 && !me.ready; i++) { core.frame(core.lastTime + 16); await new Promise((r) => { setTimeout(r); }); }
     core.lastTime = core.lastDrawn = 0; core.run(); core.get('fight').begin(me, { gentle: true });
   });
+  // It watches from before the words are sent: on a busy computer the change can be there before the next line of this check runs.
+  await page.evaluate(() => { const core = window.brushwild, widths = window.widths = []; setInterval(() => { const [from] = core.get('fight').timing().parry.perfect; if (widths.at(-1) !== from) widths.push(from); }, 10); });
+  await page.waitForFunction(() => window.widths.length === 1);
   await page.keyboard.press('t'); await page.locator('#dev textarea').fill('wider'); await page.keyboard.press('Enter'); await page.locator('[data-do=close]').click();
-  const seen = await page.evaluate(async () => { const core = window.brushwild, first = core.state.clock, widths = []; for (;;) { const [from] = core.get('fight').timing().parry.perfect; if (widths.at(-1) !== from) widths.push(from); if (widths.length > 1) return { widths, mode: core.state.mode, went: core.state.clock - first }; await new Promise((r) => { setTimeout(r, 10); }); } });
+  const first = await page.evaluate(() => window.brushwild.state.clock); await page.waitForFunction((first) => window.widths.length > 1 && window.brushwild.state.clock > first, first);
+  const seen = await page.evaluate((first) => ({ widths: window.widths, mode: window.brushwild.state.mode, went: window.brushwild.state.clock - first }), first);
   must(seen.mode === 'play' && seen.went > 0 && Math.abs(seen.widths[1] + 0.203) < 1e-9, 'the window changes while the game runs');
   must(/Changed tuning\.json/.test((await box(page)).line) || await page.waitForFunction(() => /Changed tuning/.test(document.querySelector('#dev-line').textContent)), 'and one line says so');
   await page.waitForFunction(() => window.heard.filter((one) => one.startsWith('judged')).length > 1 && window.brushwildDev.tape.t > 7, null, { timeout: 40000 });
