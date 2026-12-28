@@ -85,8 +85,8 @@ export default {
         plant.fruits.forEach((fruit, i) => { const id = `${plant.id}/${i}`; if (grown(id) >= 1) offer('fruit', fruit.x, fruit.z, hand.reach, { thing: { kind: 'food', of: plant.of }, id, y: fruit.y }); });
       }
       for (const { targets } of learned) targets?.(offer);
-      // In the pond and around it you can always drink, unless you look at something else you could touch, or at the open map.
-      if (!p.room && !shared.raised && !(best && looksAt(best)) && island.pondEdge(p.x, p.z) < drink.near) best = { what: 'water', ...island.poolAt(p.x, p.z) };
+      // In ponds and streams and around them you can always drink, unless you look at something else you could touch, or at the open map.
+      if (!p.room && !shared.raised && !(best && looksAt(best)) && island.fresh(p.x, p.z) < drink.near) best = { what: 'water', ...island.freshAt(p.x, p.z) };
       return best;
     };
 
@@ -98,7 +98,7 @@ export default {
 
     // From further away you first walk to the water's edge. In the water you drink where you stand.
     const toWater = () => {
-      const { long, edge } = rules().drink, spot = island.pondEdge(p.x, p.z) > edge + 0.12 ? shoreFrom(scene, core.tuning.body, p, edge) : null;
+      const { long, edge } = rules().drink, spot = island.fresh(p.x, p.z) > edge + 0.12 ? shoreFrom(scene, core.tuning.body, p, edge) : null;
       if (spot) begin('walk', 6, { slow: 0, spot }); else begin('drink', long);
     };
 
@@ -179,8 +179,8 @@ export default {
         did('picked', { thing: hands.left, from: 'palm' }); core.emit('changed');
       },
       drink(now, dt) {
-        const { cups, sips, water, edge } = rules().drink, pond = island.poolAt(p.x, p.z);
-        if (now.t < 0.95 && island.pondEdge(p.x, p.z) > edge - 0.5) approach(pond.x, pond.z, 99, dt); // looks at the water
+        const { cups, sips, water, edge } = rules().drink, pond = island.freshAt(p.x, p.z);
+        if (now.t < 0.95 && island.fresh(p.x, p.z) > edge - 0.5) approach(pond.x, pond.z, 99, dt); // looks at the water
         const n = now.step, next = n % 2 ? sips[n >> 1] : cups[n >> 1];
         if (next === undefined || now.t < next) return;
         now.step++;

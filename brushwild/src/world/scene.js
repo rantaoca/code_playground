@@ -41,6 +41,8 @@ export function makeScene(seed, spec, zones, quest = { floors: [], word: '' }) {
     if (Math.max(Math.abs(temple.local(x, z).u), Math.abs(temple.local(x, z).v)) < temple.foot + (rule.templeGap ?? 2)) return 0;
     { const { u, v } = temple.local(x, z), ahead = v - temple.porch.out; if (!rule.path && ahead > -1 && ahead < 8 && Math.abs(u) < 2.1 + ahead * 0.1) return 0; } // nothing hides what is carved in the door
     if (rule.tall && inView(x, z)) return 0;
+    const { grow } = areas.list[rule.zone].ground;
+    if (grow) { if (!(chance = grow(rule, x, z, chance))) return 0; } else if (areas.wet(x, z) < (rule.solid ? 1.4 : 0.35)) return 0; // no other zone's plants in a stream
     for (const totem of totems) if (totem.clear(x, z, rule)) return 0;
     if (rule.hides && island.toPond(x, z) < 0) return 0;
     if (rule.cliff !== undefined) chance *= rule.cliff ? smooth(0.3, 0.7, island.cliffAt(x, z)) : 1 - smooth(0.2, 0.5, island.cliffAt(x, z));
@@ -50,10 +52,12 @@ export function makeScene(seed, spec, zones, quest = { floors: [], word: '' }) {
   const make = (rule, h, x, z, given = {}) => {
     const r = (shift) => ((hash(h, shift) & 0xffff) / 0xffff);
     const size = given.size ?? mix(rule.size[0], rule.size[1], r(1));
-    const light = (r(3) - 0.5) * 2 * (rule.vary ?? 0.08), warm = (r(4) - 0.5) * (rule.vary ?? 0.08);
+    // tint: how much more light falls on a small plant here than on others.
+    const { tint } = areas.list[rule.zone].ground, light = (r(3) - 0.5) * 2 * (rule.vary ?? 0.08) + (tint ? tint(rule, x, z) : 0), warm = (r(4) - 0.5) * (rule.vary ?? 0.08);
+    const variant = given.variant ?? hash(h, 5) % (rule.variants ?? 1), yaw = given.yaw ?? (rule.facing === 'sun' ? -Math.atan2(sun.z, sun.x) : r(2) * Math.PI * 2), c = Math.cos(yaw), s = Math.sin(yaw);
     return {
-      kind: rule.kind, variant: given.variant ?? hash(h, 5) % (rule.variants ?? 1), rule,
-      x, z, y: (rule.tide ? TIDE : rule.floats ? island.poolAt(x, z).level : island.height(x, z)) - (rule.sink ?? 0) * size, yaw: given.yaw ?? r(2) * Math.PI * 2, size,
+      kind: rule.kind, variant, rule, posts: rule.posts?.[variant].map(([a, b, wide]) => ({ x: x + (c * a + s * b) * size, z: z + (c * b - s * a) * size, wide: wide * size })),
+      x, z, y: given.y ?? (rule.tide ? TIDE : rule.floats ? island.poolAt(x, z).level : island.height(x, z)) - (rule.sink ?? 0) * size, yaw, size,
       tint: [1 + light + warm, 1 + light, 1 + light - warm],
     };
   };
@@ -71,6 +75,11 @@ export function makeScene(seed, spec, zones, quest = { floors: [], word: '' }) {
     const at = place(piece.ahead, piece.across), rule = rules.find((r) => r.zone === k && r.kind === piece.kind);
     return { ...make(rule, hash(seed, 77, n + k * 1000), at.x, at.z, { ...piece, yaw: piece.yaw === undefined ? undefined : yaw + piece.yaw * side }), n, ...(piece.bears === undefined ? {} : { bears: piece.bears }) };
   }).filter((plant) => !plant.rule.solid || island.pathGap(plant.x, plant.z, 0.1) > plant.rule.solid * plant.size + 0.8));
+  // And those that belong to the shape of its land, such as stepping stones.
+  for (const { k, ground } of areas.list) for (const [n, piece] of (ground.placed?.(island) ?? []).entries()) {
+    const one = make(rules.find((r) => r.zone === k && r.kind === piece.kind), hash(seed, 79, n + k * 1000), piece.x, piece.z, piece), parts = one.posts ?? (one.rule.solid ? [{ x: one.x, z: one.z, wide: one.rule.solid * one.size }] : []);
+    if (parts.every((part) => island.pathGap(part.x, part.z) > part.wide + 0.8)) placed.push({ ...one, n: 1000 + n });
+  }
 
   // The plants in squares of 16 m, for the rules that pass a test. Lists are kept for a while. Whoever asks for something solid
   // or for shade looks at the big ones, and never has to work out a thousand tufts of grass.
@@ -134,7 +143,7 @@ export function makeScene(seed, spec, zones, quest = { floors: [], word: '' }) {
     const c = PLANT_CELL;
     for (let i = Math.floor((x - radius) / c); i <= (x + radius) / c; i++) for (let j = Math.floor((z - radius) / c); j <= (z + radius) / c; j++) {
       const list = bigIn(i, j);
-      for (let k = 0; k < list.length; k++) if (list[k].rule.solid) visit(list[k], list[k].rule.solid * list[k].size);
+      for (let k = 0; k < list.length; k++) { const one = list[k]; if (one.posts) for (const post of one.posts) visit(post, post.wide); else if (one.rule.solid) visit(one, one.rule.solid * one.size); }
     }
     for (const totem of totems) if (Math.abs(totem.x - x) < radius + 6 && Math.abs(totem.z - z) < radius + 6) for (const one of totem.solids) visit(one, one.wide);
   };

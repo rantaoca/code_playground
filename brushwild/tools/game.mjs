@@ -11,7 +11,7 @@ export const NOISE = /favicon|GPU stall|GL Driver|Automatic fallback to software
 
 export async function openGame(browser, server, query = '', device, options) {
   const quiet = ({ page }) => page.addInitScript(pageTools);
-  const game = await openPage(browser, `${server.url}/?${query}`, device, { before: quiet, ...options });
+  const game = await openPage(browser, `${server.url}/?${query}${process.env.ALSO ? `&also=${process.env.ALSO}` : ''}`, device, { before: quiet, ...options });
   await game.page.waitForFunction(() => /** @type {any} */ (window).brushwild?.ready, null, { timeout: 60000 });
   game.log.problems = () => game.log.errors.filter((e) => !NOISE.test(e));
   return game;
@@ -81,14 +81,14 @@ export const place = (page, view) => page.evaluate((v) => {
   if (v.knife !== undefined) { core.state.things.knife.taken = v.knife; core.state.hands.right = v.knife ? 'knife' : null; }
 }, view);
 
-// The busiest look at the meadow: of the places with the most plants around them, the one and the way with the most to draw.
+// The busiest look at a zone: of the places with the most plants around them, the one and the way with the most to draw.
 // Returns a view for place().
-export async function busiest(page, { places = 6 } = {}) {
-  const list = await page.evaluate((places) => {
-    const { scene } = /** @type {any} */ (window).brushwild.shared, { island } = scene, list = [];
-    for (let x = -360; x <= 360; x += 45) for (let z = -360; z <= 360; z += 45) if (island.zones.at(x, z) === 1 && island.inland(x, z) > 40 && island.pondEdge(x, z) > 4 && !island.cliffAt(x, z)) { let plants = 0; scene.near(x, z, 60, () => plants++); list.push({ x, z, plants }); }
+export async function busiest(page, { places = 6, zone = 'meadow' } = {}) {
+  const list = await page.evaluate(({ places, zone }) => {
+    const { scene } = /** @type {any} */ (window).brushwild.shared, { island } = scene, list = [], k = island.zones.list.findIndex(({ id }) => id === zone);
+    for (let x = -360; x <= 360; x += 45) for (let z = -360; z <= 360; z += 45) if (island.zones.at(x, z) === k && island.inland(x, z) > 40 && island.pondEdge(x, z) > 4 && !island.cliffAt(x, z)) { let plants = 0; scene.near(x, z, 60, () => plants++); list.push({ x, z, plants }); }
     return list.sort((a, b) => b.plants - a.plants).slice(0, places);
-  }, places);
+  }, { places, zone });
   let best = null;
   for (const at of list) {
     await place(page, { mode: 'play', knife: true, spot: [at, { x: 0, z: 0 }] }); await settle(page, { draw: false });

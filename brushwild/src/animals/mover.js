@@ -10,9 +10,11 @@ export function makeMover(scene) {
   // A place an animal likes to be, with room for its body. over says what it moves over: "land", "water" for one that swims as
   // well as it walks, or "air". It is a line in the animal's file, and at.over here.
   // zone: the number of the one it lives in and never leaves.
+  // Streams that reach up to its knees are no obstacle.
+  const deep = (x, z) => { const y = island.zones.water(x, z); return y > -100 && y - island.height(x, z) > 0.55; };
   const free = (x, z, room = 0.4, over = 'land', zone = -1) => {
     if (zone >= 0 && island.zones.several && island.zones.at(x, z) !== zone) return false;
-    if (island.inland(x, z) < (over === 'land' ? 6 : -18) || (over === 'land' && (island.pondEdge(x, z) < 0.6 + room || island.zones.water(x, z) > -100)) || (over !== 'air' && island.cliffAt(x, z) > 0.5)) return false;
+    if (island.inland(x, z) < (over === 'land' ? 6 : -18) || (over === 'land' && (island.pondEdge(x, z) < 0.6 + room || deep(x, z))) || (over !== 'air' && island.cliffAt(x, z) > 0.5)) return false;
     const { u, v } = temple.local(x, z);
     if (Math.max(Math.abs(u), Math.abs(v)) < temple.foot + 1 + room) return false;
     if (over === 'air') return true;
@@ -24,7 +26,7 @@ export function makeMover(scene) {
   const spot = (x, z, room = 0.8, over = 'land', zone = -1) => {
     for (let far = 0; far < 30; far += 1.2) for (let i = 0, n = Math.max(1, Math.round(far * 4)); i < n; i++) {
       const w = i / n * Math.PI * 2, px = x + Math.cos(w) * far, pz = z + Math.sin(w) * far;
-      if (free(px, pz, room, over, zone)) return { x: px, z: pz };
+      if (free(px, pz, room, over, zone) && (over !== 'land' || island.zones.wet(px, pz) > 0.3)) return { x: px, z: pz };
     }
     return { x, z };
   };

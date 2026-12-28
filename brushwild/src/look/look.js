@@ -136,7 +136,7 @@ export default {
       },
       frame(dt) {
         const { state } = core, { quality } = shared, u = painter.uniforms;
-        if (air.frame(dt, shared.scene, state.player)) readColours();
+        if (air.frame(dt, shared.scene, state.player, state.clock)) readColours();
         const wide = camera.aspect;
         // Upright phones see more up and down, wide screens more to the sides.
         const view = (wide < 1 ? 70 : 60 - Math.max(0, wide - 1.6) * 4) * state.settings.view;

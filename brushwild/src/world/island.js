@@ -116,10 +116,8 @@ export function makeIsland(seed, spec, specs = []) {
   // How far the edge of the nearest tide pool is, below 0 inside, 99 where there is none near.
   const tideEdge = (x, z) => { let least = 99; for (const one of shelves) if (Math.abs(x - one.x) < 28 && Math.abs(z - one.z) < 28) for (const pool of one.pools) { const dx = x - pool.x, dz = z - pool.z, d = Math.sqrt(dx * dx + dz * dz); least = Math.min(least, d - pool.radius * (1 + 0.3 * fine(x * 0.45 + 9, z * 0.45))); } return least; };
 
-  const zones = makeZones({ seed, half, start, out, right, side, place, yaw: Math.atan2(out.x, out.z), coast, ashore, inland, temple, pathGap, fine, patchNoise, hillNoise }, specs);
-
-  // The land before any pool is dug into it.
-  const rough = (x, z) => {
+  // The land without its zones, away from the temple.
+  const bare = (x, z) => {
     const way = wayOf(x, z), r = Math.sqrt(x * x + z * z), d = (read(shore, way) - r) / read(lean, way);
     if (d < -60) return -5;
     // Beach: under water, then a wet slope, then a low dune.
@@ -138,8 +136,16 @@ export function makeIsland(seed, spec, specs = []) {
       y = mix(y, d < 46 ? mix(wall, top, smooth(12, 40, d)) : mix(top, y, smooth(46, 84, d)), c);
     }
     const flat = shelfAt(x, z, d);
-    if (flat > 0) y = mix(y, 0.8 + 0.22 * fine(x * 0.4, z * 0.4) + 0.12 * fine(x * 1.3, z * 1.3), flat);
-    y = zones.height(x, z, y);
+    return flat > 0 ? mix(y, 0.8 + 0.22 * fine(x * 0.4, z * 0.4) + 0.12 * fine(x * 1.3, z * 1.3), flat) : y;
+  };
+  // Where a zone's totem stands. Its file says how far along the coast it is, and either how far from the water or how far from the middle.
+  const totemAt = ({ around, inland: far, out: r }) => { const w = angle + side * around, ux = Math.cos(w), uz = Math.sin(w); return r === undefined ? ashore(ux, uz, far) : { x: ux * r, z: uz * r }; };
+  const zones = makeZones({ seed, half, start, out, right, side, sun, place, yaw: Math.atan2(out.x, out.z), coast, ashore, inland, temple, pathGap, pondEdge, cliffAt, shelves, trails, fine, patchNoise, hillNoise, bare, totemAt }, specs);
+
+  // The land before any pool or stream is dug into it.
+  const rough = (x, z) => {
+    if (inland(x, z) < -60) return -5;
+    const y = zones.height(x, z, bare(x, z)), r = Math.sqrt(x * x + z * z);
     return r < 90 ? mix(temple.base, y, smooth(temple.foot + 8, 88, r)) : y;
   };
   spreadPonds();
@@ -155,9 +161,12 @@ export function makeIsland(seed, spec, specs = []) {
       y = mix(level + 0.32 + 0.02 * Math.max(0, p), y, smooth(2, 26, p));
       if (p < 2) y = mix(level - 1.1, y, smooth(-5, 2, p));
     }
+    y = zones.beyond(x, z, y);
     const tide = tideEdge(x, z);
     return tide < 0.5 ? mix(Math.min(y, TIDE) - 0.5, y, smooth(-1, 0.35, tide)) : y;
   };
+  // Water you can drink: metres to the edge of the nearest pond or stream, below 0 inside, and the middle of it there.
+  const fresh = (x, z) => Math.min(pondEdge(x, z), zones.wet(x, z)), freshAt = (x, z) => (zones.wet(x, z) < pondEdge(x, z) ? zones.nearest(x, z) : poolAt(x, z));
   // How high the water stands here, -100 where there is none.
   const waterAt = (x, z) => { const d = inland(x, z); return d < 12 && d > -9 && tideEdge(x, z) < 0 ? TIDE : d < 6 ? 0 : pondEdge(x, z) < 1 ? poolAt(x, z).level : zones.water(x, z); };
 
@@ -168,8 +177,9 @@ export function makeIsland(seed, spec, specs = []) {
     for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) {
       const x = i * STEP + (dice() - 0.5) * 9, z = j * STEP + (dice() - 0.5) * 9, d = inland(x, z), r = Math.hypot(x, z);
       if (d < 5 || r < temple.foot) continue;
-      dry.push({ x, z, far: true });
-      if (d > 36 && r > 100 && pathGap(x, z) > 9 && cliffAt(x, z) < 0.05 && Math.hypot(x - start.x, z - start.z) > 95) could.push({ x, z, helps: dice() * 5 });
+      const wet = zones.wet(x, z); // a stream is water too
+      if (wet > 60) dry.push({ x, z, far: true });
+      if (wet > large + 16 && d > 36 && r > 100 && pathGap(x, z) > 9 && cliffAt(x, z) < 0.05 && Math.hypot(x - start.x, z - start.z) > 95) could.push({ x, z, helps: dice() * 5 });
     }
     const covers = (a, b) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2 < reach * reach;
     for (const spot of could) for (const one of dry) if (covers(spot, one)) spot.helps++;
@@ -187,7 +197,7 @@ export function makeIsland(seed, spec, specs = []) {
   // Trails: every pond and every totem hangs on the nearest place that has a path already. So a path always leads somewhere.
   function layTrails() {
     const dice = rng(hash(seed, 8)), known = path.filter((_, i) => i > 18 && i % 6 === 0).map((p) => ({ ...p, gap: 0 })), wanted = pools.slice(1).map((pool) => ({ x: pool.x, z: pool.z, gap: pool.radius * 1.2 + 2.6 }));
-    for (const { data } of zones.list) if (data.totem) { const { around, inland: far } = data.totem, w = angle + side * around, at = ashore(Math.cos(w), Math.sin(w), far), l = Math.hypot(start.x - at.x, start.z - at.z); wanted.push({ x: at.x + (start.x - at.x) / l * 6, z: at.z + (start.z - at.z) / l * 6, gap: 0 }); } // to its front, which faces where you woke
+    for (const { data } of zones.list) if (data.totem) { const at = totemAt(data.totem), l = Math.hypot(start.x - at.x, start.z - at.z); wanted.push({ x: at.x + (start.x - at.x) / l * 6, z: at.z + (start.z - at.z) / l * 6, gap: 0 }); } // to its front, which faces where you woke
     // Around the temple, and around water.
     const around = (x, z) => {
       const r = Math.hypot(x, z), out = temple.foot + 24; if (r < out) { x *= out / r; z *= out / r; }
@@ -225,14 +235,14 @@ export function makeIsland(seed, spec, specs = []) {
 
   return {
     seed, spec, half, start, out, right, side, sun, pond, pools, shelves, zones, temple, path, trails, place, spot,
-    coast, ashore, beside, shoreline, inland, height, floor, normal, pondEdge, poolAt, waterAt, onRock, tideEdge, shelfAt, toPond, pathGap, cliffAt, patchNoise, fine,
+    coast, ashore, beside, shoreline, inland, height, floor, normal, pondEdge, poolAt, fresh, freshAt, waterAt, onRock, tideEdge, shelfAt, toPond, pathGap, cliffAt, totemAt, patchNoise, fine,
     yaw: Math.atan2(out.x, out.z), // looking inland from the start
     knife: { ...knifeAt, y: height(knifeAt.x, knifeAt.z), yaw: Math.atan2(-out.z, out.x) + 0.3 },
   };
 }
 
 // What lies near a place, in squares of this many metres, for what is asked for every stroke. at() gives a list, often an empty one.
-function makeGrid(cell) {
+export function makeGrid(cell) {
   const squares = new Map(), none = [], keyOf = (i, j) => (i + 512) * 1024 + j + 512;
   return {
     at: (x, z) => squares.get(keyOf(Math.floor(x / cell), Math.floor(z / cell))) ?? none,
@@ -289,7 +299,7 @@ function makeTemple(spec, turn) {
   return { porch, levels, step, base, wide, topHalf, stairHalf, foot, front, along, halfAt, roof, tall, shrineTall, local, world, stair, top };
 }
 
-function curve(points, pieces) {
+export function curve(points, pieces) {
   const list = [];
   const at = (i) => points[clamp(i, 0, points.length - 1)];
   for (let i = 0; i < points.length - 1; i++) {

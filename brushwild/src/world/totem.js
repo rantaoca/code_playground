@@ -1,6 +1,6 @@
 // The totems: one stone pillar of about 4 m in every zone that has one, in a spot you remember. The zone's file says where:
 //   "totem": { "around": how far along the coast from where you wake, in radians, away from the pond
-//              "inland": metres from the water, "gate": "arch" for a natural arch of rock over it, "own" for what the zone's
+//              "inland": metres from the water, or "out": metres from the middle of the island, "gate": "arch" for a natural arch of rock over it, "own" for what the zone's
 //              module has as its gate, or nothing }
 // src/quest/scenery.js cuts the letter and the notches into the side that faces you when you come from there.
 import { clamp, mix, mixColour, smooth } from '../lib/math.js';
@@ -56,8 +56,7 @@ export const frontAt = (y) => HALF(clamp(y / TALL)) + 0.012;
 export function totemsOf(island, zones, word = '') {
   const with_ = zones.filter((zone) => zone.totem), order = notches(island.seed, with_.length);
   return with_.map((zone, i) => {
-    const { around, inland, gate } = zone.totem, { out, right, start, side } = island, c = Math.cos(around), s = -side * Math.sin(around), ux = out.x * c + right.x * s, uz = out.z * c + right.z * s;
-    const { x, z } = island.ashore(ux, uz, inland), l = Math.hypot(start.x - x, start.z - z), face = { x: (start.x - x) / l, z: (start.z - z) / l }, across = { x: face.z, z: -face.x };
+    const { gate } = zone.totem, { start } = island, { x, z } = island.totemAt(zone.totem), l = Math.hypot(start.x - x, start.z - z), face = { x: (start.x - x) / l, z: (start.z - z) / l }, across = { x: face.z, z: -face.x };
     const y = Math.min(island.height(x, z), island.height(x + face.x * 0.5, z + face.z * 0.5)) - 0.05;
     const stands = gate === 'own' ? island.zones.list[zones.indexOf(zone)].code.gate : GATES[gate], legs = (stands?.feet ?? []).map((foot) => { const lx = x + across.x * foot.across + face.x * foot.ahead, lz = z + across.z * foot.across + face.z * foot.ahead; return { x: lx, z: lz, wide: foot.wide, y: island.height(lx, lz) }; });
     return {

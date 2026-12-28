@@ -44,6 +44,6 @@ export function makeStudio(seed, spec, zones, layers, quest) {
     stones: (name) => stonesOf(scene, quest, name),
     strokes: strokesPicture,
     // Plants of the given 16 m cells, as plain data without the rules they came from. size: "tall", "low", "small", or "plants" for all.
-    plants: (cells, size = 'plants') => cells.flatMap(([i, j]) => scene[`${size}In`](i, j).map(({ rule, ...plant }) => ({ ...plant, near: rule.near ?? 0 }))),
+    plants: (cells, size = 'plants') => cells.flatMap(([i, j]) => scene[`${size}In`](i, j).map(({ rule, posts, ...plant }) => ({ ...plant, near: rule.near ?? 0 }))),
   };
 }

@@ -6,13 +6,13 @@ import { judge } from './judge.js';
 const section = /** @type {HTMLElement} */ (document.getElementById('perf'));
 const AGAIN = '<button data-seconds="60">Run for 60 seconds</button><button data-seconds="1200">Run for 20 minutes</button>';
 
-// Along the path to the temple's door, a little way back, and then along the trails into the meadow, from one pond to the next.
-// The run turns round at the end. In 45 seconds you get about 235 m far.
+// Along the path to the temple's door, a little way back, and then along the trails, from one pond to the next. The run turns
+// round at the end. In 25 seconds you get about 130 m far.
 export function routeOn(island) {
   const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), { path, trails } = island, door = path.at(-1), out = [];
   let at = door, left = trails.slice(1), long = 0;
   while (long < 500 && left.length) {
-    const cost = (trail) => far(trail[0], at) + (island.zones.at(trail.at(-1).x, trail.at(-1).z) ? 0 : 100), [next] = left.sort((a, b) => cost(a) - cost(b)); // rather inland than along the shore
+    const cost = (trail) => far(trail[0], at) + [100, 0, -60][Math.min(2, island.zones.at(trail.at(-1).x, trail.at(-1).z))], [next] = left.sort((a, b) => cost(a) - cost(b)); // rather inland than along the shore, and best into a zone of its own
     if (out.length && far(next[0], at) > 30) break;
     // Along the path again to where the trail leaves it.
     if (!out.length) for (let i = path.length - 2; i > 0 && far(path[i], door) < far(next[0], door); i--) out.push(path[i]);
@@ -20,6 +20,16 @@ export function routeOn(island) {
     long += next.reduce((sum, p, i) => sum + (i ? far(p, next[i - 1]) : 0), 0);
   }
   return [...path, ...out, ...[...out].reverse(), ...[...path].reverse()];
+}
+
+// For the short run: the thickest part of any path in a zone of its own, such as the jungle, or null.
+export function thickestOn(scene) {
+  const { island } = scene; let best = null, most = 0;
+  for (const trail of island.trails) for (let i = 0; i < trail.length - 10; i++) {
+    if (![trail[i], trail[i + 10]].every(({ x, z }) => island.zones.at(x, z) > 1 && island.zones.weigh(x, z)[island.zones.at(x, z)] > 0.9)) continue;
+    let n = 0; scene.near(trail[i + 5].x, trail[i + 5].z, 30, ({ rule }) => { n += rule.tall ? 4 : 1; }); if (n > most) { most = n; best = trail.slice(i); }
+  }
+  return best;
 }
 
 export default {
@@ -35,7 +45,7 @@ export default {
       section.hidden = true;
       core.setMode('play');
       const { island } = shared.scene;
-      run = { seconds, t: 0, route: routeOn(island), next: 0, times: [], freeze: 0, splats: 0, memoryStart: 0, warm: 0, clock: 0, there: false, grass: island.place(44, -island.side * 2), boars: null };
+      run = { seconds, t: 0, route: routeOn(island), next: 0, times: [], freeze: 0, splats: 0, memoryStart: 0, warm: 0, clock: 0, there: false, grass: island.place(44, -island.side * 2), thick: seconds < 100 ? thickestOn(shared.scene) : null, boars: null };
       // They wait where the run ends, so they are made by then.
       if (seconds < 100) run.boars = herd(core, run.grass);
     };
@@ -73,7 +83,7 @@ export default {
       run.splats = Math.max(run.splats, shared.spark.activeSplats);
     });
     document.getElementById('title').hidden = true;
-    menu(`<h2>Speed test</h2><p>Walks by itself from the beach to the temple and into the meadow, then looks at the heaviest view. Leave the phone alone while it runs. Nothing is sent anywhere.</p><div class="row">${AGAIN.replace('<button', '<button class="main"')}</div>`);
+    menu(`<h2>Speed test</h2><p>Walks by itself up from the beach and through the thickest woods, then looks at the heaviest view. Leave the phone alone while it runs. Nothing is sent anywhere.</p><div class="row">${AGAIN.replace('<button', '<button class="main"')}</div>`);
 
     return {
       get running() { return Boolean(run); },
@@ -91,6 +101,8 @@ export default {
           p.yaw += dt * 0.42; input.x = input.z = 0;
           return;
         }
+        // Before that, a stretch of the thickest path elsewhere. Its land has to load first, and that isn't measured.
+        if (run.thick && run.t > run.seconds * 0.42) { const [from, to] = run.thick; Object.assign(p, { x: from.x, z: from.z, y: island.floor(from.x, from.z), yaw: Math.atan2(from.x - to.x, from.z - to.z) }); run.route = [...run.thick, ...[...run.thick].reverse()]; run.next = 1; run.thick = null; run.warm = run.clock = 0; }
         const goal = run.route[run.next % run.route.length], dx = goal.x - p.x, dz = goal.z - p.z;
         if (Math.hypot(dx, dz) < 2.5) run.next++;
         let turn = (Math.atan2(-dx, -dz) - p.yaw) % (Math.PI * 2);

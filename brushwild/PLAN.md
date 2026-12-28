@@ -53,6 +53,11 @@ Checked on December 26, 2026 in a cloud session in Auto mode. Run every command 
 
 ## Learned
 
+**Step 9, done and open** (this list goes when the step is finished)
+
+- Done: the jungle's land, plants, streams, waterfall and air. Not in `data/zones.json` yet: try it with `?also=jungle`.
+- Open: the deer, the three foods, the panther, the totem's surroundings and floor 2, saves from before.
+
 Kept short: what a later step needs and can't see at once in the code. How to add a zone, an animal, an attack pattern or a food is in `AGENTS.md`, with a guide for each.
 
 **Checking**

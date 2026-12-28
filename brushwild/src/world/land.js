@@ -33,7 +33,7 @@ export function landSource(scene, tiers) {
     tiers: tiers.map((t) => ({ ...t, keys: cellKeys(t.cell, (x, z, r) => island.inland(x, z) > -r - 6 && Math.hypot(x, z) > temple.wide * 0.6 - r) })),
     paint(brush, tier, { i, j, x: ox, z: oz }) {
       const { cell, stroke: size, cover, blades } = tiers[tier], width = size * 0.34, normal = { x: 0, y: 1, z: 0 };
-      const oy = island.height(ox, oz), random = brush.random;
+      const oy = island.height(ox, oz), random = brush.random, spot = /** @type {any} */ ({});
       spread(brush, cell, Math.round(cover * cell * cell / (size * width)), (px, pz) => {
         const x = i * cell + px, z = j * cell + pz, d = island.inland(x, z);
         if (d < -4.5) return;
@@ -50,8 +50,17 @@ export function landSource(scene, tiers) {
         const light = (n.x * island.sun.x + n.y * island.sun.y + n.z * island.sun.z) - island.sun.y;
         const paved = 1 - smooth(-3, 3.5, wall - temple.foot + fine * 2);
         const near = wall < temple.foot + 12 ? temple.local(x, z) : null, step = near ? (1 - smooth(2, 2.8, Math.abs(near.u) + fine * 0.6)) * (1 - smooth(temple.porch.out + 4, temple.porch.out + 7, near.v + fine)) * smooth(temple.porch.out - 2, temple.porch.out - 1, near.v) : 0; // bare ground before the door
+        // A zone may paint its own ground. at: the place, both in the world and in this piece, the way the ground faces (n), the stroke's
+        // size and direction, how tall its blades are, how much light and shade falls on it, and how much of it is paved.
+        const soil = zone.ground.soil, wet = zones.wet(x, z);
+        if (soil && d > 12) {
+          const l = slope < 0.004 ? Math.hypot(x, z) || 1 : 1, wob = (random() - 0.5) * 1.3, cw = Math.cos(wob), sw = Math.sin(wob), ax = slope < 0.004 ? -z / l : -n.z, az = slope < 0.004 ? x / l : n.x;
+          spot.x = x; spot.z = z; spot.X = x - ox; spot.Y = y - oy; spot.Z = z - oz; spot.n = n; spot.slope = slope; spot.size = size; spot.width = width; spot.long = size * (0.8 + 0.45 * random()); spot.blades = blades; spot.light = light; spot.dark = dark; spot.fine = fine; spot.paved = Math.max(paved, step);
+          spot.dx = ax * cw - az * sw; spot.dz = ax * sw + az * cw; spot.wet = Math.min(wet, p); spot.gap = gap;
+          if (soil(brush, spot, c)) return;
+        }
         const path = Math.max(d > 7 ? (1 - smooth(1.05, 1.9, gap + fine * 0.55)) : 0, paved, step);
-        const grass = smooth(19, 30, d + cliff * 14 + fine * 6 + broad * 5) * (1 - path) * smooth(0.1, 1.1, p + fine * 0.5) * grows;
+        const grass = smooth(19, 30, d + cliff * 14 + fine * 6 + broad * 5) * (1 - path) * smooth(0.1, 1.1, Math.min(p, wet) + fine * 0.5) * grows;
         const rocky = Math.max(smooth(0.22, 0.4, slope), cliff * (1 - smooth(5, 9, d + fine * 3)), stony * (1 - path), shelf ? 1 : 0);
 
         // Strokes on slopes and beaches run level, along the contour.
@@ -101,7 +110,7 @@ export function landSource(scene, tiers) {
           if (random() < 0.14) tone = mixColour(tone, c.sandShade, 0.55);
           else if (random() < 0.12 && d > 5) tone = mixColour(tone, c.shell, 0.6);
         }
-        if (p < 1.2) tone = mixColour(tone, c.earthShade, 0.55);
+        if (Math.min(p, wet) < 1.2) tone = mixColour(tone, c.earthShade, 0.55);
         if (p < 0.15) tone = mixColour(tone, mixColour(c.pond, c.pondDeep, 0.4), 0.85 * smooth(0.15, -0.35, p)); // under water, or dirt shows between its strokes
         tone = mixColour(tone, c.shadow, dark * 0.5);
         brush.colour(tone).shift(light * 0.55 + random.bell() * 0.02, random.bell() * 0.012);
@@ -118,14 +127,14 @@ export function landSource(scene, tiers) {
 
 // Woods far away: each tree is a few wide strokes, and a bush or rock is one. Nearer than `inner` the real plants take over.
 export function woodsSource(scene, tiers) {
-  const { island, paletteAt } = scene;
+  const { island, paletteAt } = scene, looks = Object.assign({}, FAR, ...island.zones.list.map((zone) => zone.code.far));
   return {
     name: 'woods',
     tiers: tiers.map((tier) => ({ ...tier, keys: cellKeys(tier.cell, (x, z, r) => island.inland(x, z) > -r) })),
     paint(brush, tier, { i, j, x: ox, z: oz }) {
       const { cell, tall } = tiers[tier], n = cell / PLANT_CELL, plants = tall ? scene.tallIn : scene.lowIn, oy = island.height(ox, oz), { random } = brush, { sun } = island, along = [island.right.x, 0, island.right.z];
       for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) for (const plant of plants(i * n + a, j * n + b)) {
-        const shape = FAR[plant.kind]; if (!shape) continue;
+        const shape = looks[plant.kind]; if (!shape || (shape.share && random() > shape.share)) continue; // of dense woods only a share is painted
         const c = paletteAt(plant.x, plant.z), k = plant.size, X = plant.x - ox, Y = plant.y - oy, Z = plant.z - oz, high = shape.high * k, wide = shape.wide * k;
         if (!tall) { // one stroke
           if (shape.stone) brush.colour(mixColour(c.rock, c.rockSun, random())); else brush.colour(mixColour(c.grassDeep, c.grass, random()));

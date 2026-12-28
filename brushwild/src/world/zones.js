@@ -4,9 +4,21 @@
 import { smooth } from '../lib/math.js';
 
 // A zone whose file says "code": true has a module, zones/<name>.js, for what data can't say. All parts of it are optional:
-//   ground({ land, zone }) -> { height(x, z, y), water(x, z), slow(x, z) }: the shape of its land from the height y it would
-//             have, the level of its streams or -100, and how fast you walk there, 1 for as usual
+//   ground({ land, zone }) -> what its land is like. All of these are optional:
+//     height(x, z, y)   the height it has where it would be y
+//     water(x, z)       how high the water of its pools of mud and the like stands, or -100
+//     slow(x, z)        how fast you walk there, 1 for as usual
+//     beyond            { height(x, z, y), water(x, z), wet(x, z), nearest(x, z) }: streams, which also run on through other
+//                       zones. wet says how many metres the nearest one is away, 99 for far. nearest is its middle there, as
+//                       { x, z, radius }. Its water can be drunk.
+//     grow(rule, x, z, chance) -> chance: where its plants grow, on top of what their rules say
+//     soil(brush, at, c) -> true if it has painted this stroke of ground itself. at is described in land.js, c is its palette
+//     gloom(x, z, clock)  0 to 1, how much mist and shade lies there, on top of the zone's air
+//     hidden(x, z)      0 to 1, how well leaves hide you there
+//     tint(rule, x, z)  how much lighter or darker than usual a plant is there, about -0.4 to 0.4
+//     placed(island) -> [{ kind, x, z, y, size, yaw, variant }]: single plants, once ponds and trails are known
 //   plants    { kind: function(random, layer, variant) }, like those in plants.js, which also has tools for them
+//   far       { kind: { high, wide, stem, stone, share } }: how its tall plants look as a few strokes far away, see FAR in land.js
 //   paint(scene, zone) -> [{ name, tiers, paint }]: other painted things, made like the sources in land.js. If paint() returns
 //             a place with flow: { way: [x, y, z] in metres, speed: rounds a second }, its strokes travel, as in a waterfall,
 //             in steam or in drifting ash
@@ -31,12 +43,14 @@ export function makeZones(land, specs) {
     zone.place = (ahead, across) => ({ x: mid.x * (far - ahead) + mid.z * across * side, z: mid.z * (far - ahead) - mid.x * across * side });
     // How much of the ground here is this zone's, 0 to 1. Its border winds, and is 2 × soft metres wide.
     zone.share = (x, z) => {
-      const r = Math.hypot(x, z), turn = Math.abs(Math.atan2(mid.x * z - mid.z * x, mid.x * x + mid.z * z));
-      return smooth(-soft, soft, Math.min((wide / 2 - turn) * r, inland(x, z) - from, r - least) + patchNoise(x * 0.04 + k * 31, z * 0.04) * soft);
+      const r = Math.sqrt(x * x + z * z), turn = Math.abs(Math.atan2(mid.x * z - mid.z * x, mid.x * x + mid.z * z));
+      let gap = Math.min((wide / 2 - turn) * r, r - least); if (gap < -2.1 * soft) return 0; // the noise below never adds more than that
+      gap = Math.min(gap, inland(x, z) - from); if (gap < -2.1 * soft) return 0; if (gap > 2.1 * soft) return 1;
+      return smooth(-soft, soft, gap + patchNoise(x * 0.04 + k * 31, z * 0.04) * soft);
     };
     return zone;
   });
-  const several = list.length > 1, grounds = list.map((zone) => zone.code.ground?.({ land, zone }) ?? NONE);
+  const several = list.length > 1, grounds = list.map((zone) => zone.ground = zone.code.ground?.({ land, zone }) ?? NONE), beyonds = grounds.map((ground) => ground.beyond).filter(Boolean);
 
   // The share of every zone at a place. A later zone lies over the ones before it. The list is used again by the next call.
   const shares = list.map(() => 1);
@@ -48,7 +62,7 @@ export function makeZones(land, specs) {
   };
   const mixed = (x, z, value) => { weigh(x, z); let sum = 0; for (let k = 0; k < list.length; k++) if (shares[k] > 0) sum += shares[k] * value(k); return sum; };
   const at = (x, z) => { if (!several) return 0; weigh(x, z); let best = 0; for (let k = 1; k < list.length; k++) if (shares[k] > shares[best]) best = k; return best; };
-  const has = (what) => list.some((zone) => zone.data[what] !== undefined), slows = has('slow') || grounds.some((ground) => ground.slow), thirsty = has('thirst'), shaped = grounds.some((ground) => ground.height), wet = grounds.some((ground) => ground.water);
+  const has = (what) => list.some((zone) => zone.data[what] !== undefined), slows = has('slow') || grounds.some((ground) => ground.slow), thirsty = has('thirst'), shaped = grounds.some((ground) => ground.height), wet = grounds.some((ground) => ground.water), gloomy = grounds.some((ground) => ground.gloom), hides = grounds.some((ground) => ground.hidden);
 
   return {
     list, several, weigh, at,
@@ -67,7 +81,14 @@ export function makeZones(land, specs) {
       return false;
     },
     height: (x, z, y) => (shaped ? mixed(x, z, (k) => grounds[k].height?.(x, z, y) ?? y) : y),
-    water: (x, z) => (wet ? grounds[at(x, z)].water?.(x, z) ?? -100 : -100),
+    water(x, z) { for (const one of beyonds) { const y = one.water(x, z); if (y > -100) return y; } return wet ? grounds[at(x, z)].water?.(x, z) ?? -100 : -100; },
+    // Streams: the height of the land with them cut into it, and how far the nearest one is.
+    beyond(x, z, y) { for (const one of beyonds) y = one.height(x, z, y); return y; },
+    wet(x, z) { let least = 99; for (const one of beyonds) least = Math.min(least, one.wet(x, z)); return least; },
+    // The middle of the nearest one, { x, z, radius }, for whoever wants to drink.
+    nearest(x, z) { let best = beyonds[0], least = 1e9; for (const one of beyonds) { const far = one.wet(x, z); if (far < least) { least = far; best = one; } } return best?.nearest(x, z) ?? null; },
+    gloom: (x, z, clock) => (gloomy ? mixed(x, z, (k) => grounds[k].gloom?.(x, z, clock) ?? 0) : 0),
+    hidden: (x, z) => (hides ? mixed(x, z, (k) => grounds[k].hidden?.(x, z) ?? 0) : 0),
     // How fast you walk, and how fast you get thirsty, 1 for as usual.
     slow: (x, z) => (slows ? mixed(x, z, (k) => (list[k].data.slow ?? 1) * (grounds[k].slow?.(x, z) ?? 1)) : 1),
     thirst: (x, z) => (thirsty ? mixed(x, z, (k) => list[k].data.thirst ?? 1) : 1),

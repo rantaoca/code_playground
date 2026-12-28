@@ -35,6 +35,7 @@ async function load(path) {
 
 async function begin() {
   const files = Object.fromEntries(await Promise.all(['tuning.json', 'data/zones.json', 'data/foods.json', 'data/things.json', 'data/quest.json', ...SHADERS].map(async (path) => [path, await load(path)])));
+  if (query.has('also')) files['data/zones.json'].push(query.get('also')); // a zone that isn't finished yet, for the tests
   await Promise.all(files['data/zones.json'].map(async (name) => {
     const zone = files[`data/zones/${name}.json`] = await load(`data/zones/${name}.json`), kinds = new Set((zone.animals ?? []).map(({ kind }) => `data/animals/${kind}.json`));
     await Promise.all([...kinds].map(async (path) => { files[path] = await load(path); }));

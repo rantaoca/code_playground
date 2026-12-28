@@ -48,6 +48,11 @@ void paint(int index, out Gsplat splat) {
   splat.scales *= place.w;
 
   int kind = int(more.w);
+  if (kind == 7) { // On a closed body, such as a trunk or a rock: what faces away from you is hidden anyway.
+    vec3 out_ = quatVec(splat.quaternion, vec3(0.0, 0.0, 1.0)), to = eye - world;
+    if (dot(out_, to) < -0.3 * length(to)) return;
+    kind = 4;
+  }
   if (kind == 1) {            // Plants: lean with the breeze, more the higher up they are.
     float gust = sin(clock * 0.9 + world.x * 0.11 + world.z * 0.07) * 0.6 + sin(clock * 2.1 + world.x * 0.6 - world.z * 0.4) * 0.4;
     float reachUp = more.z * tall * wind;
@@ -134,7 +139,8 @@ void paint(int index, out Gsplat splat) {
   alpha *= grown;
   if (alpha < 0.012) return;
 
-  float mist = kind == 5 ? 0.0 : 1.0 - exp(-far * far / (mistReach * mistReach));
+  float clear = mix(mistReach, max(mistReach, 380.0), smoothstep(18.0, 40.0, world.y)); // it lies low, so the temple's top stands above it
+  float mist = kind == 5 ? 0.0 : 1.0 - exp(-far * far / (clear * clear));
   vec3 colour = clamp(splat.rgba.rgb * tint.rgb, 0.0, 1.0);
   colour *= mix(vec3(1.0), vec3(0.56, 0.58, 0.76), shade);
   splat.rgba = vec4(mix(colour, mistColour, mist), alpha);

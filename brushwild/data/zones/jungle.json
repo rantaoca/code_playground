@@ -1,0 +1,75 @@
+{
+  "name": "Jungle",
+  "code": true,
+  "place": { "around": 1.42, "wide": 1.95, "inland": 52, "soft": 12 },
+  "palette": {
+    "grassSun": "#a9cc62", "grass": "#4f8f55", "grassDeep": "#2a6a5c", "grassCool": "#1f5554", "straw": "#8b8276", "earth": "#80705c", "earthShade": "#5f594c", "sand": "#7d8a58", "sandWarm": "#6fa355", "sandShade": "#4a8059", "shadowGreen": "#23635a",
+    "mossDeep": "#4a8059", "moss": "#6fa355", "mossSun": "#a9cc62", "glow": "#e6efa0",
+    "fernDeep": "#23635a", "fern": "#3f8f58", "fernSun": "#9ccb5b",
+    "litter": "#6d6a53", "litterSun": "#c0ae70", "petal": "#ec86b4",
+    "earthSun": "#c4ac84", "shadow": "#2c5c5c",
+    "rock": "#85938f", "rockSun": "#c9d2bd", "rockShade": "#566a7d", "rockDeep": "#3a5062",
+    "stone": "#aeb0a0", "stoneSun": "#e6e2cb", "joint": "#3f4d58",
+    "pebble": "#b7b9a4", "bed": "#7f9c8c", "bedDeep": "#3f7378",
+    "water": "#7cc7bd", "waterDeep": "#2b7a83", "waterSky": "#d3eee4",
+    "foam": "#fbfffb", "fall": "#dcf3ef", "fallShade": "#9ccfd2", "spray": "#f4fdf8",
+    "pond": "#6fb8ae", "pondDeep": "#2b7a83", "pondSky": "#d3eee4"
+  },
+  "air": { "mist": "#c3e2c4", "warm": "#e3efc0", "middle": "#b4ddc4", "zenith": "#6fb9ae", "mistReach": 118, "light": [0.9, 0.99, 0.9],
+    "gloom": { "mist": "#5d9087", "warm": "#7ba695", "middle": "#4f877f", "zenith": "#2f6a6c", "mistReach": 31, "light": [0.62, 0.78, 0.76] } },
+  "totem": { "around": 1.12, "out": 118 },
+  "shape": {
+    "hills": 0.55, "cove": 21, "tracks": 34, "thicket": 0.8, "lookout": { "apart": 42, "high": 46 },
+    "rock": { "ahead": -5, "back": 11, "half": 17, "curve": 0.016, "tall": 11 },
+    "fall": { "wide": 3.2, "speed": 0.42, "spray": 3.6 },
+    "pool": { "ahead": 2.5, "radius": 6.2, "deep": 0.85 },
+    "ledge": { "ahead": 4.5, "beside": 11, "half": 3.4, "tall": 0.42 },
+    "stream": { "half": 1.35, "deep": 0.42, "springs": 2 },
+    "clearing": { "apart": 34, "chance": 0.62, "size": [5.5, 8.5] },
+    "pieces": [
+      { "kind": "ruin", "a": 15, "b": 16.5, "variant": 3, "size": 1.15, "yaw": 0.5 },
+      { "kind": "ruin", "a": 1.5, "b": 17.5, "variant": 0, "size": 1, "yaw": 0 },
+      { "kind": "ruin", "a": 17, "b": -9, "variant": 1, "size": 1, "yaw": 1.1 },
+      { "kind": "mossrock", "a": -2.4, "b": 4.4, "variant": 2, "size": 1.1, "yaw": 0.4 },
+      { "kind": "mossrock", "a": -2.2, "b": -4.6, "variant": 0, "size": 1.3, "yaw": 2 },
+      { "kind": "mossrock", "a": 9.6, "b": 3.4, "variant": 1, "size": 0.8, "yaw": 1 },
+      { "kind": "treefern", "a": 0.5, "b": -8.6, "variant": 0, "size": 1.1, "yaw": 1 },
+      { "kind": "treefern", "a": 1.5, "b": 20.5, "variant": 1, "size": 1.2, "yaw": 2 },
+      { "kind": "mossrock", "a": -6.6, "b": 3.1, "variant": 0, "size": 1.2, "yaw": 2.4 },
+      { "kind": "mossrock", "a": -6.4, "b": -3.2, "variant": 2, "size": 1, "yaw": 0.9 },
+      { "kind": "bloom", "a": 8.8, "b": 6.4, "variant": 0, "size": 1, "yaw": 1 },
+      { "kind": "bloom", "a": 7.5, "b": -7.8, "variant": 1, "size": 1.05, "yaw": 0 }
+    ]
+  },
+  "drift": { "leaves": { "count": 8, "tall": 9, "speed": 0.075, "wind": 2.6 }, "specks": { "count": 22, "tall": 3.4, "speed": 0.035, "wind": 1.2 } },
+  "layers": {
+    "rock": [
+      { "stroke": 2.6, "cover": 2, "perStroke": 7, "reach": 240, "inner": 26, "bias": 0.6 },
+      { "stroke": 1.3, "cover": 1.5, "perStroke": 6, "reach": 70, "bias": 0.3 },
+      { "stroke": 0.55, "cover": 0.7, "perStroke": 5, "reach": 22, "bias": 0 }
+    ],
+    "pool": [
+      { "stroke": 2.4, "cover": 1.7, "perStroke": 6, "reach": 120, "bias": 0.6 },
+      { "stroke": 0.9, "cover": 1, "perStroke": 5, "reach": 40, "bias": 0.1 }
+    ],
+    "stream": [
+      { "stroke": 2.2, "cover": 1.3, "perStroke": 5, "reach": 160, "bias": 0.4 },
+      { "stroke": 0.9, "cover": 0.8, "perStroke": 4, "reach": 32, "bias": 0.05 },
+      { "stroke": 0.8, "cover": 0.4, "perStroke": 3, "reach": 26, "bias": -0.1, "flows": true }
+    ]
+  },
+  "plants": [
+    { "kind": "giant", "variants": 3, "spacing": 11.5, "chance": 0.95, "inland": [40, 900], "size": [0.82, 1.1], "vary": 0.08, "tall": true, "solid": 1.15, "shade": [6.5, 6], "pathGap": 4.4, "trackGap": 2.6, "open": [2.5, 99], "wet": 2.2, "templeGap": 9, "view": [5.4, 21] },
+    { "kind": "canopy", "variants": 3, "spacing": 6.2, "chance": 0.86, "inland": [40, 900], "size": [0.85, 1.25], "vary": 0.1, "tall": true, "solid": 0.4, "shade": [4, 5], "pathGap": 2.8, "trackGap": 1.5, "open": [1, 99], "wet": 1.2, "templeGap": 7, "view": [4, 15] },
+    { "kind": "treefern", "variants": 3, "spacing": 6.5, "chance": 0.5, "clump": 22, "inland": [40, 900], "size": [0.75, 1.25], "vary": 0.08, "solid": 0.25, "shade": [2.2, 3], "pathGap": 2.6, "trackGap": 1.5, "open": [0, 99], "wet": 0.7, "banks": 0.55 },
+    { "kind": "mossrock", "variants": 3, "spacing": 9, "chance": 0.42, "inland": [40, 900], "size": [0.45, 1.35], "vary": 0.06, "solid": 1, "shade": [1.2, 0.8], "pathGap": 2.4, "trackGap": 1.7, "open": [0.5, 99], "wet": 0.4, "banks": 0.6, "sink": 0.18 },
+    { "kind": "fallen", "variants": 2, "spacing": 23, "chance": 0.75, "inland": [40, 900], "size": [0.8, 1.1], "solid": 0.6, "posts": [[[-2.6, 0, 0.5], [-1.3, 0, 0.5], [0, 0, 0.5], [1.3, 0, 0.5], [2.6, 0, 0.45]], [[-1.7, 0, 0.42], [-0.6, 0, 0.42], [0.6, 0, 0.42], [1.7, 0, 0.4]]], "shade": [1.6, 0.8], "pathGap": 4, "trackGap": 2.6, "open": [0.5, 9], "wet": 2 },
+    { "kind": "ruin", "variants": 4, "spacing": 31, "chance": 0.7, "inland": [40, 900], "size": [0.85, 1.15], "vary": 0.04, "solid": 1.2, "posts": [[[0, 0, 0.72]], [[-2, 0, 0.5], [-1.2, 0, 0.5], [-0.4, 0, 0.5], [0.4, 0, 0.5], [1.2, 0, 0.5], [2, 0, 0.5]], [[-0.7, -0.7, 1.05], [0.7, -0.7, 1.05], [-0.7, 0.7, 1.05], [0.7, 0.7, 1.05]], [[-1.25, 0, 0.66], [1.25, 0, 0.66]]], "shade": [1.6, 1.6], "pathGap": 3.4, "trackGap": 2.4, "open": [0.3, 5], "wet": 2, "templeGap": 8 },
+    { "kind": "broadleaf", "variants": 3, "spacing": 2.3, "chance": 0.68, "clump": 13, "inland": [40, 900], "size": [0.75, 1.2], "vary": 0.1, "near": 56, "pathGap": 1.9, "trackGap": 1.35, "open": [0.6, 99], "wet": 0.3, "banks": 0.4 },
+    { "kind": "fern", "variants": 3, "spacing": 1.8, "chance": 0.68, "clump": 10, "inland": [40, 900], "size": [0.7, 1.35], "vary": 0.1, "near": 44, "pathGap": 1.5, "trackGap": 1.1, "open": [-0.4, 99], "wet": 0.25, "banks": 0.7 },
+    { "kind": "bloom", "variants": 3, "spacing": 4.2, "chance": 0.55, "clump": 17, "inland": [40, 900], "size": [0.75, 1.2], "vary": 0.05, "near": 58, "pathGap": 1.9, "trackGap": 1.4, "open": [0, 6], "wet": 0.4, "banks": 0.3 },
+    { "kind": "creeper", "variants": 3, "spacing": 1.8, "chance": 0.55, "clump": 9, "inland": [40, 900], "size": [0.8, 1.5], "vary": 0.05, "near": 24, "pathGap": 1.15, "trackGap": 0.8, "open": [-9, 5], "wet": 0.3 },
+    { "kind": "shaft", "variants": 2, "spacing": 8, "chance": 0.55, "inland": [40, 900], "size": [0.8, 1.3], "vary": 0.02, "path": true, "pathGap": 0, "trackGap": 0, "open": [-9, 3], "wet": -9, "templeGap": 12, "facing": "sun" },
+    { "kind": "step", "variants": 2, "spacing": 50, "chance": 0, "inland": [0, 1], "size": [0.9, 1.1], "vary": 0.05 }
+  ]
+}

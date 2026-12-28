@@ -37,7 +37,7 @@ export default {
           for (const plant of result) {
             for (const layer of templates.get(plant.kind + plant.variant)) {
               if (!layer.held) continue;
-              const reach = Math.min(layer.reach, plant.near || limit), copy = { ...plant, reach, inner: layer.inner ?? 0, sway: layer.sway ?? 0, bias: layer.bias ?? 0, kind: layer.still ? 'solid' : 'plant' };
+              const reach = Math.min(layer.reach, plant.near || limit), copy = { ...plant, reach, inner: layer.inner ?? 0, sway: layer.sway ?? 0, bias: layer.bias ?? 0, kind: layer.shut ? 'shut' : layer.still ? 'solid' : 'plant' };
               const at = CLOSE.findIndex((far) => reach <= far);
               if (at >= 0) close[at].push(layer.held, copy); else painter.addCopy(group, layer.held, copy);
             }

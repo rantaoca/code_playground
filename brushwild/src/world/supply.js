@@ -48,9 +48,14 @@ export function makeSupply({ files, seed: named, onError }) {
   };
   const deliver = (kind, thing, result) => { if (sink) sink[kind](thing, result); else arrived.push([kind, thing, result]); };
 
-  // Plant templates: painted once, shared by every copy.
-  const kinds = [], templates = new Set();
-  for (const zone of zones) for (const { kind, variants = 1, sway } of zone.plants) for (let v = 0; v < variants; v++) if (!kinds.some((k) => k.key === kind + v)) kinds.push({ key: kind + v, kind, v, sway });
+  // Plant templates: painted once, shared by every copy. Those that only grow in zones with a place of their own wait until you
+  // come near one, or until the first land is there: "late" has the numbers of these zones.
+  const kinds = [], templates = new Set(), LATE = 60;
+  for (const [k, zone] of zones.entries()) for (const { kind, variants = 1, sway } of zone.plants) for (let v = 0; v < variants; v++) if (!kinds.some((one) => one.key === kind + v)) kinds.unshift({ key: kind + v, kind, v, sway, late: k > 1 ? k : 0 });
+  const places = zones.map((_, k) => k).slice(2);
+  // Whether what grows in this square can be put there already. here: { x, z, half }
+  const ready = (here) => { here.zones ??= places.filter((k) => island.zones.touches(k, here.x - here.half, here.z - here.half, here.half * 2)); return !here.zones.length || !kinds.some(({ late }) => here.zones.includes(late)); };
+  let begun = false;
   const prints = zones.flatMap(({ animals = [] }) => animals.map(({ kind }) => [files[`data/animals/${kind}.json`]?.prints, 2])).filter(([name]) => name);
   for (const [kind, variants] of [...Object.entries(EXTRA), ...prints]) for (let v = 0; v < variants; v++) if (!kinds.some((k) => k.key === kind + v)) kinds.push({ key: kind + v, kind, v, sway: undefined });
 
@@ -95,7 +100,7 @@ export function makeSupply({ files, seed: named, onError }) {
   // Hands out work until every worker has enough.
   function more() {
     if (stopped) return;
-    while (kinds.length) {
+    while (kinds.length && (begun || !kinds.at(-1).late || !ready({ x: checked.x, z: checked.z, half: LATE }))) {
       const { key, kind, v, sway } = kinds[kinds.length - 1], keep = (list) => { templates.add(key); deliver('template', key, list); };
       if (kind.endsWith('.spz')) {
         const id = nextId++;
@@ -104,10 +109,10 @@ export function makeSupply({ files, seed: named, onError }) {
       } else if (!ask({ type: 'template', kind, variant: v }, keep)) break;
       kinds.pop();
     }
-    const templatesReady = !kinds.length && templates.size && [...waiting.values()].every((job) => job.item);
+    const templatesReady = kinds.every(({ late }) => late) && templates.size && [...waiting.values()].every((job) => job.item), may = (one) => !one.cells || (templatesReady && (!kinds.length || ready(one)));
     while (wanted.length) {
       let item = wanted[wanted.length - 1];
-      if (item.cells && !templatesReady) { item = wanted.findLast((w) => !w.cells); if (!item) break; }
+      if (!may(item)) { item = wanted.findLast(may); if (!item) break; }
       if (!ask(item.cells ? { type: 'plants', cells: item.cells, size: item.size } : { type: 'patch', source: item.source, tier: item.tier, key: item.key }, (result) => { if (asked.get(item.id) !== item) return; item.here = true; deliver('piece', item, result); }, item)) break;
       wanted.splice(wanted.indexOf(item), 1);
       asked.set(item.id, item);
@@ -123,14 +128,14 @@ export function makeSupply({ files, seed: named, onError }) {
     // How many pieces within so many metres, of layers that reach that far, are not there yet.
     missing: (x, z, far) => pieces(x, z, 1, null).filter((item) => !asked.get(item.id)?.here && Math.hypot((item.key?.x ?? item.x) - x, (item.key?.z ?? item.z) - z) < far && (item.spec?.reach ?? 1e4) > far).length,
     // Enough is there to walk around: only far pieces are missing.
-    get near() { return !kinds.length && wanted.length + waiting.size < 40; },
+    get near() { return (!kinds.length || (kinds.every(({ late }) => late) && ready({ x: checked.x, z: checked.z, half: LATE }))) && wanted.length + waiting.size < 40; },
     // Call it whenever you may have moved.
     feed({ x, z, room = null }, detail) {
       if (Math.hypot(x - checked.x, z - checked.z) > 2.5 || Math.abs(detail - checked.detail) > 0.06) { checked = { x, z, detail }; plan(x, z, detail, room); }
       more();
     },
     // The first land is there: from now on, short queues.
-    settle() { most = QUEUE; },
+    settle() { most = QUEUE; begun = true; },
     // Where everything goes: { template(key, layers), piece(item, result), drop(id) }. First what has arrived already.
     connect(to) { sink = to; for (const [kind, thing, result] of arrived.splice(0)) if (kind !== 'piece' || asked.get(thing.id) === thing) sink[kind](thing, result); },
     // There was no room for this piece: ask for it again once you have moved on.

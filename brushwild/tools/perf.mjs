@@ -1,10 +1,11 @@
 // Checks the phone budgets that a computer without a graphics card can check: work on the main thread with the processor
 // slowed 4 times, splats, memory, download and load time. It says nothing about real frame rates.
-// Options: --only load, walk, things, animals, fight, temple, across or memory, or speed for the first seven. Each takes about a minute or less, across three.
+// Options: --only load, walk, things, animals, fight, temple, across, memory or layers, or speed for the first seven. Each takes about a minute or less, across and layers three.
 import { across } from './across.mjs';
 import { COMPUTER, launch, PHONE, PHONE_SIDE } from './browser.mjs';
 import { stage } from './fight.mjs';
 import { busiest, INDOORS, openGame, place, placeIn, settle, startServer } from './game.mjs';
+import { mostLayers } from './layers.mjs';
 import { VIEWS } from './shots.mjs';
 
 const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
@@ -27,8 +28,8 @@ function pace() {
 }
 
 export async function perf({ options }) {
-  const SPEED = ['load', 'walk', 'things', 'animals', 'fight', 'temple', 'across'], only = (options.only ? String(options.only).split(',') : ['speed', 'memory']).flatMap((name) => (name === 'speed' ? SPEED : [name]));
-  for (const name of only) if (name !== 'memory' && !SPEED.includes(name)) throw new Error(`perf --only doesn't know ${name}. It takes speed, memory, ${SPEED.join(', ')}.`);
+  const SPEED = ['load', 'walk', 'things', 'animals', 'fight', 'temple', 'across'], only = (options.only ? String(options.only).split(',') : ['speed', 'memory', 'layers']).flatMap((name) => (name === 'speed' ? SPEED : [name]));
+  for (const name of only) if (!['memory', 'layers'].includes(name) && !SPEED.includes(name)) throw new Error(`perf --only doesn't know ${name}. It takes speed, memory, layers, ${SPEED.join(', ')}.`);
   const server = await startServer(), rows = [];
   let bad = 0;
   const row = (name, value, limit, text) => { const ok = limit === null || value <= limit; if (!ok) bad++; rows.push(`${ok ? 'ok  ' : 'OVER'}  ${name.padEnd(44)} ${text}`); console.log(rows.at(-1)); };
@@ -36,7 +37,7 @@ export async function perf({ options }) {
   const speed = () => console.log(`      This computer now: ${pace().toFixed(1)} ms for a fixed sum`);
   speed();
   // First, one after the other, so that nothing else takes processor time.
-  if (only.some((name) => name !== 'memory')) {
+  if (only.some((name) => SPEED.includes(name))) {
     const browser = await launch();
     try {
       if (only.includes('load')) {
@@ -242,8 +243,9 @@ export async function perf({ options }) {
           const { page, context } = await openGame(browser, server, `seed=perf&quality=${level}&test=quest`, device);
           await fewPixels(page);
           const counts = []; let most = 0, memory = null, held = 0;
-          for (const view of ['start', 'grass', 'temple', 'tide', 'busiest meadow', ...Object.keys(INDOORS)]) {
-            if (INDOORS[view]) await placeIn(page, INDOORS[view]); else { await page.evaluate(() => { /** @type {any} */ (window).brushwild.state.player.room = null; }); await place(page, VIEWS[view] ?? await busiest(page)); }
+          const zones = await page.evaluate(() => /** @type {any} */ (window).brushwild.files['data/zones.json'].slice(1));
+          for (const view of ['start', 'grass', 'temple', 'tide', ...zones.map((zone) => `busiest ${zone}`), ...Object.keys(INDOORS)]) {
+            if (INDOORS[view]) await placeIn(page, INDOORS[view]); else { await page.evaluate(() => { /** @type {any} */ (window).brushwild.state.player.room = null; }); await place(page, VIEWS[view] ?? await busiest(page, { zone: view.slice(8) })); }
             const { active } = await settle(page); // jumping somewhere is sudden, so let the strokes settle to the limit first
             counts.push(`${view} ${Math.round(active / 1000)}`); most = Math.max(most, active);
             held = await page.evaluate((held) => { const { painter } = /** @type {any} */ (window).brushwild.shared; return Math.max(held, painter.splatsHeld / painter.pages / 1024, 1 - painter.freeCopies.length / painter.maxCopies, painter.full ? 2 : 0); }, held);
@@ -257,6 +259,19 @@ export async function perf({ options }) {
           await context.close();
         }),
       ]);
+    } finally { await browser.close(); }
+  }
+  // Layers of paint: what the graphics chip has to work through, see layers.mjs. Shore and meadow ran well on a real phone, so
+  // no other zone may lie more than 15% above the heavier of them.
+  if (only.includes('layers')) {
+    const browser = await launch();
+    try {
+      const { page } = await openGame(browser, server, 'seed=perf&quality=3', PHONE), zones = await page.evaluate(() => /** @type {any} */ (window).brushwild.files['data/zones.json']);
+      let known = { mean: 0, worst: 0 };
+      for (const [k, zone] of zones.entries()) {
+        const most = await mostLayers(page, zone); if (k < 2) known = { mean: Math.max(known.mean, most.mean), worst: Math.max(known.worst, most.worst) };
+        row(`Layers of paint, ${zone}`, k < 2 ? 0 : Math.max(most.mean / known.mean, most.worst / known.worst), k < 2 ? null : 1.15, `${most.mean.toFixed(0)} on a pixel at its busiest places, ${most.worst.toFixed(0)} in the worst part of a picture`);
+      }
     } finally { await browser.close(); }
   }
   await server.close(); speed();
