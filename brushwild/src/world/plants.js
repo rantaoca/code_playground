@@ -4,6 +4,7 @@
 // Each function gets a variant's random numbers and `layer(perStroke, options)`, which starts a new layer of strokes.
 // Layers add up: the first is seen from far away, the later ones only close by. reach is in metres.
 import { hex, mix, mixColour } from '../lib/math.js';
+import { ARM, around, skinOf, square } from './bark.js';
 import { trunkOf } from './palm.js';
 
 const UP = [0, 1, 0];
@@ -67,18 +68,22 @@ export function bark(brush, random, at, radius, from, to, rings, per, up = false
   }
 }
 
+const wood = (light) => (light > 0 ? mixColour(C.bark, C.barkSun, Math.min(1, light)) : mixColour(C.bark, C.barkShade, Math.min(1, -light)));
+const skin = skinOf({ tone: wood, dark: C.barkShade, sun: C.barkSun, lit: [-0.6, 0.8] });
+
 function palm(random, layer, variant) {
   const trunk = trunkOf(variant), crown = trunk(1);
-  const far = layer(7, { reach: 1e4, sway: 0.011 }), mid = layer(4, { reach: 62, sway: 0.011 }), near = layer(4, { reach: 22, sway: 0.011 }), low = layer(7, { reach: 1e4, inner: 9, sway: 0.011 });
+  const far = layer(7, { reach: 1e4, sway: 0.011 }), mid = layer(4, { reach: 62, sway: 0.011 }), near = layer(4, { reach: 22, sway: 0.011 }), low = layer(7, { reach: 1e4, inner: 9, sway: 0.011 }), stem = layer(4, { reach: 22, inner: ARM.gone, sway: 0.011 }), arm = layer(1, { ...ARM.skin, sway: 0.011 }), line = layer(1, { ...ARM.line, sway: 0.011 });
   for (let i = 0; i < 7; i++) {
     const into = i < 3 ? low : far;
     const a = trunk(i / 7), b = trunk((i + 1) / 7), d = minus(b, a), m = trunk((i + 0.5) / 7), wide = mix(0.44, 0.24, i / 7);
     into.colour(mixColour(C.barkSun, C.bark, 0.35 + 0.3 * random()));
-    into.stroke(m[0] - 0.05, m[1], m[2] + 0.04, ...d, 0.6, 0, 0.8, 1.6, wide, 1.4);
+    into.stroke(m[0] - 0.05, m[1], m[2] + 0.04, ...d, ...square([0.6, 0, 0.8], d), 1.6, wide, 1.4);
     into.colour(C.barkShade);
-    into.stroke(m[0] + wide * 0.3, m[1], m[2] - 0.06, ...d, 0.8, 0, -0.5, 1.5, wide * 0.6, 1.1);
+    into.stroke(m[0] + wide * 0.3, m[1], m[2] - 0.06, ...d, ...square([0.8, 0, -0.5], d), 1.5, wide * 0.6, 1.1);
   }
-  bark(near, random, trunk, (t) => mix(0.215, 0.165, t / 0.44), 0, 0.44, 26, 6);
+  const thick = (t) => mix(0.215, 0.105, t / 0.44), rough = { to: 0.44, long: 0.4, wide: 0.07, cracks: 1, rings: 0.1 };
+  bark(stem, random, trunk, thick, 0, 0.44, 26, 6); skin(arm, line, around(arm, trunk, thick, rough), rough);
   for (let i = 0; i < 26; i++) { // Rings on the trunk.
     const m = trunk((i + random()) / 27), a = random() * 6.28, w = mix(0.2, 0.12, i / 26);
     near.colour(random() < 0.6 ? C.barkShade : C.barkSun).shift(near.random.bell() * 0.05);
@@ -95,14 +100,15 @@ function palm(random, layer, variant) {
 // A young palm no taller than you, so its coconuts hang within reach. The coconuts are solid things, drawn elsewhere
 // (data/foods.json says where they hang). Its fronds rise steeply, which leaves the view on them open.
 function lowpalm(random, layer, variant) {
-  const far = layer(6, { reach: 95, sway: 0.018 }), mid = layer(4, { reach: 42, sway: 0.018 }), near = layer(4, { reach: 14, sway: 0.018 }), low = layer(6, { reach: 95, inner: 7, sway: 0.018 });
+  const far = layer(6, { reach: 95, sway: 0.018 }), mid = layer(4, { reach: 42, sway: 0.018 }), near = layer(4, { reach: 14, sway: 0.018 }), low = layer(6, { reach: 95, inner: 7, sway: 0.018 }), stem = layer(4, { reach: 14, inner: ARM.gone, sway: 0.018 }), arm = layer(1, { ...ARM.skin, sway: 0.018 }), line = layer(1, { ...ARM.line, sway: 0.018 });
   const lean = [0.16, -0.12][variant], crown = [lean, 1.9, 0.04];
   for (let i = 0; i < 4; i++) {
     const t = (i + 0.5) / 4, x = lean * t * t, y = 1.82 * t, wide = mix(0.36, 0.2, t);
     low.colour(mixColour(C.barkSun, C.bark, 0.35 + 0.3 * random())).stroke(x - 0.03, y, 0.03, lean * t, 1, 0, 0.6, 0, 0.8, 0.6, wide, 1.4);
     low.colour(C.barkShade).stroke(x + wide * 0.3, y, -0.05, lean * t, 1, 0, 0.8, 0, -0.5, 0.5, wide * 0.6, 1.1);
   }
-  bark(near, random, (t) => [lean * t * t, 1.86 * t, 0], (t) => mix(0.17, 0.1, t), 0, 1, 17, 5);
+  const trunk = (t) => [lean * t * t, 1.86 * t, 0], thick = (t) => mix(0.17, 0.1, t), rough = { long: 0.3, wide: 0.06, cracks: 1, rings: 0.08 };
+  bark(stem, random, trunk, thick, 0, 1, 17, 5); skin(arm, line, around(arm, trunk, thick, rough), rough);
   for (let i = 0; i < 16; i++) { // the rough stumps of old fronds
     const t = (i + random()) / 17, a = i * 2.4, w = mix(0.17, 0.11, t);
     near.colour(random() < 0.55 ? C.barkShade : C.barkSun).stroke(lean * t * t + Math.cos(a) * w, 1.82 * t, Math.sin(a) * w, -Math.sin(a), 0.5, Math.cos(a), Math.cos(a), 0.2, Math.sin(a), 0.2, 0.07, 1.1);
@@ -124,16 +130,17 @@ export function clump(brush, random, cx, cy, cz, rx, ry, count, size, options = 
 
 function tree(random, layer, variant) {
   const tall = [7.2, 9.4, 6.2][variant], spread = [3.6, 3.9, 4.2][variant];
-  const far = layer(6, { reach: 1e4, sway: 0.006 }), mid = layer(4, { reach: 58, sway: 0.008 }), near = layer(3, { reach: 20, sway: 0.009 }), low = layer(6, { reach: 1e4, inner: 11, sway: 0.006 });
+  const far = layer(6, { reach: 1e4, sway: 0.006 }), mid = layer(4, { reach: 58, sway: 0.008 }), near = layer(3, { reach: 20, sway: 0.009 }), low = layer(6, { reach: 1e4, inner: 11, sway: 0.006 }), stem = layer(3, { reach: 20, inner: ARM.gone, sway: 0.006 }), arm = layer(1, { ...ARM.skin, sway: 0.006 }), line = layer(1, { ...ARM.line, sway: 0.006 });
   const bough = (from, to, wide, into = far) => {
     const d = minus(to, from), m = [0, 1, 2].map((i) => (from[i] + to[i]) / 2), long = Math.hypot(...d);
-    into.colour(mixColour(C.bark, C.barkSun, random() * 0.6)).stroke(m[0], m[1], m[2] + 0.03, ...d, 0.5, 0, 0.8, long * 1.15, wide, 1.4);
-    into.colour(C.barkShade).stroke(m[0] + wide * 0.32, m[1], m[2] - 0.03, ...d, 0.8, 0, -0.4, long * 1.1, wide * 0.55, 1.2);
+    into.colour(mixColour(C.bark, C.barkSun, random() * 0.6)).stroke(m[0], m[1], m[2] + 0.03, ...d, ...square([0.5, 0, 0.8], d), long * 1.15, wide, 1.4);
+    into.colour(C.barkShade).stroke(m[0] + wide * 0.32, m[1], m[2] - 0.03, ...d, ...square([0.8, 0, -0.4], d), long * 1.1, wide * 0.55, 1.2);
   };
   const fork = [0.3, tall * 0.42, 0.1];
   bough([0, -0.3, 0], [0.16, tall * 0.22, 0.02], 0.72, low);
   bough([0.16, tall * 0.2, 0.02], fork, 0.55, low);
-  bark(near, random, (t) => [mix(0, fork[0], t * t), tall * 0.44 * t - 0.1, fork[2] * t], (t) => mix(0.34, 0.25, t), 0, 1, 18, 9, true);
+  const trunk = (t) => [mix(0, fork[0], t * t), tall * 0.44 * t - 0.1, fork[2] * t], thick = (t) => mix(0.34, 0.25, t), rough = { long: 0.42, wide: 0.08 };
+  bark(stem, random, trunk, thick, 0, 1, 18, 9, true); skin(arm, line, around(arm, trunk, thick, rough), rough);
   const tops = variant === 1 ? 9 : 8;
   for (let i = 0; i < tops; i++) {
     const a = i * 2.39996 + 0.4, ring = i === 0 ? 0.15 : Math.sqrt(i / tops) * 1.02;

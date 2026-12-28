@@ -1,7 +1,8 @@
 // The jungle's three plants that bear food. The fruit on them is a solid thing: "grows" in data/foods.json says where it hangs,
 // in the metres used here, so what carries it must be at the same place on every plant of a kind.
 import { hex, mix, mixColour } from '../../lib/math.js';
-import { ARM, C, around, bark, cross, limb, minus, rope, shelf, skin, unit } from './jungle-plants.js';
+import { ARM, around } from '../bark.js';
+import { C, bark, cross, limb, minus, rope, shelf, skin, unit } from './jungle-plants.js';
 
 const P = Object.fromEntries(Object.entries({
   cactus: '#5b9f57', cactusSun: '#b3d873', cactusShade: '#2f6f5b', thorn: '#eef3c4', petal: '#fff4f8', blush: '#f2a5cc', pollen: '#f3e27a',

@@ -13,13 +13,15 @@ export async function player([place, hunts, quest = false]) {
   const random = Math.random, far = (a) => Math.hypot(a.x - p.x, a.z - p.z), turned = (a) => { const d = Math.atan2(-(a.x - p.x), -(a.z - p.z)) - p.yaw; return Math.atan2(Math.sin(d), Math.cos(d)); };
   const count = { ate: 0, drank: 0, baits: 0, fled: 0, beaten: 0, fallen: 0, fights: 0, found: 0, lured: 0, picked: 0 };
   // Where a person can walk. Animals keep off the cliffs, so their own rule would leave the tester stranded up there.
-  const { temple } = island, free = (x, z, room) => {
-    if (island.inland(x, z) < 3 || island.pondEdge(x, z) < 1) return false;
+  // It keeps its feet dry, except to fetch something that floats.
+  const { temple } = island, free = (x, z, room, wet = false) => {
+    if (!wet && (island.inland(x, z) < 3 || island.pondEdge(x, z) < 1)) return false;
     const { u, v } = temple.local(x, z);
     if (Math.max(Math.abs(u), Math.abs(v)) < temple.foot + 1) return false;
     let ok = true; shared.scene.solids(x, z, 3, (plant, wide) => { if (Math.hypot(plant.x - x, plant.z - z) < wide + Math.min(room, 0.45)) ok = false; });
     return ok;
   };
+  const wade = (x, z, room) => free(x, z, room, true);
   let goal = null, way = null, at = 0, stuck = 0, best = 1e9, busy = 0, answered = 0, waits = 0, lowest = 100, walks = 0, lazy = {}, aside = 0;
   for (const [event, name] of [['fallen', 'fallen'], ['found', 'found']]) c.on(event, () => count[name]++);
   c.on('did', ({ what }) => { if (what === 'ate') count.ate++; if (what === 'gulp') count.drank++; if (what === 'made') count.baits++; if (what === 'picked') count.picked++; if (what === 'munch') lazy.munch = 1; });
@@ -54,9 +56,9 @@ export async function player([place, hunts, quest = false]) {
   const straight = (x, z) => { const turn = turned({ x, z }); p.yaw += Math.max(-6 * steer.dt, Math.min(6 * steer.dt, turn * 9 * steer.dt)); input.x = 0; input.z = Math.abs(turn) < 0.7 ? 1 : 0; if ((stuck += steer.dt) > 9) { stuck = 0; walks++; aside = 0.6; p.yaw += (random() - 0.5) * 4; } };
   const freeIn = (name) => { const { y0 } = inside.byName.get(name); return (x, z, room) => { const { u, v } = inside.local(x, z); return inside.stand(u, v, y0, Math.min(room, 0.37))?.name === name; }; };
   // Goes to a place in any room, or outside. True once it is there and looks at it.
-  const travel = (room, x, z, near, id) => {
+  const travel = (room, x, z, near, id, wet = false) => {
     const here = p.room ?? 'out', from = chain.indexOf(here), to = chain.indexOf(room ?? 'out');
-    if (from === to) { set(`go ${id}`, { x, z }, near, { id, free: p.room ? freeIn(here) : free }); return walk(steer.dt); }
+    if (from === to) { set(`go ${id}`, { x, z }, near, { id, free: p.room ? freeIn(here) : wet ? wade : free }); return walk(steer.dt); }
     const next = chain[from + Math.sign(to - from)], porch = temple.porch.out, { u, v } = inside.local(p.x, p.z), at = (a, b) => inside.world(a, b);
     if (here === 'out') { // up to the door, then straight in
       const front = Math.max(temple.foot + 1.6, porch + 1.6);
@@ -80,7 +82,7 @@ export async function player([place, hunts, quest = false]) {
     const [one] = state.things.lying.filter(fits).sort((a, b) => far(a) - far(b));
     if (!one) return null;
     if (left) { press('drop'); return 'busy'; }
-    if (travel(one.room, one.x, one.z, 1.15, `thing ${one.id}`)) { look(one.y); if (things.near?.thing?.id === one.id) { press('touch'); tries = 0; } else if ((tries += steer.dt) > 4) { tries = 0; goal = null; aside = 0.5; p.yaw += (random() - 0.5) * 4; } }
+    if (travel(one.room, one.x, one.z, 1.15, `thing ${one.id}`, one.wet)) { look(one.y); if (things.near?.thing?.id === one.id) { press('touch'); tries = 0; } else if ((tries += steer.dt) > 4) { tries = 0; goal = null; aside = 0.5; p.yaw += (random() - 0.5) * 4; } }
     return 'busy';
   };
   const outdoors = () => { if (!p.room) return true; const q = inside.world(0, temple.porch.out + 6); travel(null, q.x, q.z, 1, 'outside'); return false; };

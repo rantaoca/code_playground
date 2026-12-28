@@ -55,7 +55,7 @@ void paint(int index, out Gsplat splat) {
     if (dot(out_, to) < (skin ? 0.03 : -0.3) * length(to)) return;
     kind = 4;
   }
-  if (kind == 1) {            // Plants: lean with the breeze, more the higher up they are.
+  if (kind == 1 || (skin && more.z > 0.0)) { // Plants: lean with the breeze, more the higher up they are.
     float gust = sin(clock * 0.9 + world.x * 0.11 + world.z * 0.07) * 0.6 + sin(clock * 2.1 + world.x * 0.6 - world.z * 0.4) * 0.4;
     float reachUp = more.z * tall * wind;
     world.xz += vec2(0.9, 0.45) * gust * reachUp;

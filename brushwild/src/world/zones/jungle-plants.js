@@ -2,6 +2,7 @@
 // which is what a phone's graphics chip pays for. So the wide, soft strokes of a plant go as you come near, and what takes over
 // is small and crisp. inner and reach of each layer are in metres. shut: it lies on a closed body, so its far side isn't drawn.
 import { hex, mix, mixColour } from '../../lib/math.js';
+import { ARM, around, skinOf } from '../bark.js';
 
 const UP = [0, 1, 0];
 export const C = Object.fromEntries(Object.entries({
@@ -57,34 +58,8 @@ export function bark(brush, random, at, radius, rings, per, { mossy = 0.25, from
   }
 }
 
-// At arm's length the strokes above are blurs as wide as your head. ARM is where they go, and a skin of small ones takes over,
-// with thin cracks and ridges. It covers the wood by itself, and each stroke is one splat, so there is no more paint on a pixel.
-export const ARM = { skin: { reach: 6, skin: true }, line: { reach: 5, skin: true, bias: -0.3 }, gone: 6.4 };
-// spots: { p, n, d, u, v } each, where a stroke lies, the way out of the wood, the way its grain runs, and its place on the surface.
-export function skin(brush, line, spots, { long = 0.42, wide = 0.12, mossy = 0.25, cracks = 0.8, dim = 0, tone = wood } = {}) {
-  const { random } = brush;
-  const at = random() * 9;
-  for (const { p, n, d, u, v } of spots) {
-    const patch = Math.sin(u * 2.3 + at) * 0.5 + Math.sin(v * 1.9 + u * 1.3 + at * 2) * 0.5, light = (n[0] * 0.55 + n[2] * 0.45) * 1.15 - dim + n[1] * 0.4 + patch * 0.12 + brush.random.bell() * 0.1, green = patch * 0.5 + 0.5 + random.bell() * 0.12 < mossy * (light > 0 ? 1.25 : 0.85);
-    const own = green ? mixColour(light > 0.1 ? C.moss : C.shade, light > 0.1 ? C.mossSun : C.moss, 0.15 + 0.6 * random()) : tone(light);
-    brush.colour(own).shift(brush.random.bell() * 0.035).stroke(...p, ...d.map((x) => x + random.bell() * 0.06), ...n, long * (1.1 + 0.3 * random()), wide * 0.6, 1.95);
-    if (random() > cracks) continue;
-    const dark = random() < 0.62, slip = [0, 1, 2].map((k) => p[k] + n[k] * 0.012 + d[k] * random.bell() * long * 0.4), way = d.map((x) => x + random.bell() * 0.12);
-    line.colour(green ? mixColour(own, dark ? C.ink : C.glow, dark ? 0.45 : 0.3) : mixColour(own, dark ? C.barkDeep : C.barkSun, dark ? 0.7 : 0.4)).stroke(...slip, ...way, ...n, long * (0.4 + 0.9 * random()), 0.004 + 0.007 * random(), 1.95);
-  }
-}
-// Spots all around a trunk. at and radius as for bark().
-export function around({ random }, at, radius, { from = 0, to = 1, long = 0.42, wide = 0.12 } = {}) {
-  const spots = [], tall = at(to)[1] - at(from)[1], rows = Math.ceil(tall / long / 0.78);
-  for (let i = 0; i < rows; i++) {
-    const t = mix(from, to, (i + 0.5) / rows), per = Math.max(5, Math.round(radius(t) * 6.283 / wide)), a = minus(at(Math.min(1, t + 0.03)), at(Math.max(0, t - 0.03))), d = unit(a);
-    for (let k = 0; k < per; k++) {
-      const w = (k + (i % 2) * 0.5 + random.bell() * 0.3) / per * 6.283, n = [Math.cos(w), 0, Math.sin(w)], q = t + random.bell() * 0.3 * (to - from) / rows, m = at(q), r = radius(q) * 0.97;
-      spots.push({ p: [m[0] + n[0] * r, m[1], m[2] + n[2] * r], n, d, u: w, v: m[1] });
-    }
-  }
-  return spots;
-}
+// The bark you see at arm's length (see ../bark.js), with moss on it.
+export const skin = skinOf({ tone: wood, dark: C.barkDeep, sun: C.barkSun, ink: C.ink, glow: C.glow, moss: (light, t) => mixColour(light > 0.1 ? C.moss : C.shade, light > 0.1 ? C.mossSun : C.moss, t) });
 
 // A rope of vine hanging between two heights, with leaves on it.
 export function rope(brush, random, x, z, top, low, leafy, thick = 0.07) {
