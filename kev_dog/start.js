@@ -15,6 +15,7 @@ export async function findCode(number, realFetch = (...args) => fetch(...args)) 
 
 async function startPullRequest(number) {
   const note = Object.assign(document.createElement('p'), { className: 'small', textContent: `Getting pull request ${number}…` });
+  note.style.margin = '12px 24px 0';
   document.body.prepend(note);
   try {
     const { version, folder } = await findCode(number);
