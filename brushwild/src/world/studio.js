@@ -32,7 +32,7 @@ export function makeStudio(seed, spec, zones, layers, quest) {
     template(kind, variant) {
       const random = rng(hash(hashText(kind), variant)), made = [];
       const layer = (perStroke, options) => {
-        const brush = new Brush(random, perStroke);
+        const brush = new Brush(options.skin ? rng(hash(hashText(kind), variant, made.length)) : random, perStroke); // dice of its own, so bark never changes the leaves painted after it
         made.push({ brush, options });
         return brush;
       };

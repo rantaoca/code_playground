@@ -20,7 +20,7 @@ test('every solid plant and rock says how wide it is painted, up to the height o
         super.splat(x, y, z, ax, ay, az, ...rest);
       }
     }
-    paint(rng(hash(7, variant)), (n) => new Ruler(rng(hash(8, variant)), n), variant);
+    paint(rng(hash(7, variant)), (n, { skin }) => new (skin ? Brush : Ruler)(rng(hash(8, variant)), n), variant); // the skin lies on the shape and adds nothing to it
     return list.sort((a, b) => a - b);
   };
   const known = new Map(); let n = 0;
