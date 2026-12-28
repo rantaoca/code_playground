@@ -32,7 +32,7 @@ export function flee(me, { you, mover, random, dt, tuning, health = 1, shy = fal
     if (!n || span(at.x - trail[n - 3], at.z - trail[n - 2]) > apart) print(state, at);
     // Cornered: you stand in its way, or there is no way.
     const dx = you.x - at.x, dz = you.z - at.z, close = span(dx, dz);
-    if (shy && close < 2.6 * Math.max(1, me.size) && now.t > 1.4 && (now.shut || Math.abs(turnTo(at.yaw, Math.atan2(-dx, -dz))) < 0.7) && !(state.kicked > 0)) { state.kicked = 8; say('cornered'); if (me.fighting) return true; }
+    if (shy && !you.animal && close < 2.6 * Math.max(1, me.size) && now.t > 1.4 && (now.shut || Math.abs(turnTo(at.yaw, Math.atan2(-dx, -dz))) < 0.7) && !(state.kicked > 0)) { state.kicked = 8; say('cornered'); if (me.fighting) return true; }
     state.kicked = Math.max(0, (state.kicked ?? 0) - dt);
     if (!now.to) { // looks for a place to hide, one try at a time, and runs away from you in the meantime
       if (!me.plan) {

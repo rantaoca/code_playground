@@ -210,10 +210,10 @@ export default {
       core.on('fight', ({ name }) => { if ((name === 'wound' && busy()) || (name === 'begin' && shared.doing?.what === 'walk')) stop(); }),
       // What you held lies where you fell.
       core.on('fallen', () => { stop(); p.effect = null; if (hands.left) lay(letGo(state), p, p.yaw, { mine: true }); core.emit('changed'); }),
-      // A beaten animal leaves its leather and meat.
+      // A beaten animal leaves its leather and meat, or what its file says. Nobody eats a panther.
       core.on('leaves', (me) => {
-        const from = { x: me.at.x, y: island.floor(me.at.x, me.at.z), z: me.at.z };
-        for (const [kind, way] of /** @type {[string, number][]} */ ([['leather', 0.9], ['meat', -0.9]])) if (!useless(kind)) lay({ kind, of: me.state.kind }, from, me.at.yaw + way);
+        const from = { x: me.at.x, y: island.floor(me.at.x, me.at.z), z: me.at.z }, { leaves = ['leather', 'meat'] } = files[`data/animals/${me.state.kind}.json`] ?? {};
+        for (const [kind, way] of /** @type {[string, number][]} */ ([['leather', 0.9], ['meat', -0.9]])) if (leaves.includes(kind) && !useless(kind)) lay({ kind, of: me.state.kind }, from, me.at.yaw + way);
         did('left');
       }),
     ];

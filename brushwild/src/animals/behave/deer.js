@@ -6,6 +6,7 @@
 //   heed      0 to 1, how much it has seen and heard of you so far
 //   wary      for so many seconds it takes less to alarm it
 import { clamp, mix, smooth, span, turnTo } from '../../lib/math.js';
+import { drinks, toWater, wander } from './ways.js';
 
 const SIGHT = 17, BEHIND = 11, FLIGHT = 7.5, LISTENS = [0.55, 1.3]; // metres, and seconds it looks at you before it runs: close by and further away
 
@@ -13,16 +14,6 @@ export default function deer(me, { you, mover, random, dt, scare }) {
   const { state, at } = me, { home, roam } = state, { zones } = mover.island;
   state.left -= dt; state.wary = Math.max(0, (state.wary ?? 0) - dt);
   const start = (doing, seconds) => { state.doing = doing; state.left = seconds; };
-  const wander = (x, z, reach, pace, good = null) => {
-    let best = null, most = -1e9;
-    for (let i = 0; i < 14; i++) {
-      const w = random() * Math.PI * 2, r = reach * Math.sqrt(random()), px = x + Math.cos(w) * r, pz = z + Math.sin(w) * r;
-      if (span(px - at.x, pz - at.z) < 2 || !mover.free(px, pz, 0.7)) continue;
-      const score = good ? good(px, pz) : 1; if (score > most) { best = { x: px, z: pz }; most = score; if (!good) break; }
-    }
-    if (best) me.go(best.x, best.z, pace);
-    return Boolean(best);
-  };
 
   // --- You ---
   const dx = you ? you.x - at.x : 0, dz = you ? you.z - at.z : 0, far = you ? span(dx, dz) : 1e9, asleep = state.doing === 'sleep', content = me.baited;
@@ -53,12 +44,7 @@ export default function deer(me, { you, mover, random, dt, scare }) {
     return;
   }
   if (state.doing === 'walk') { if (me.left < 0.6 || state.left < 0) { me.stop(); start('stand', 0.6 + random()); } return; }
-  if (state.doing === 'drinks') {
-    const at0 = state.water; if (!at0 || state.left < 0) { me.face(null); me.rig.rest(0.4); start('stand', 1.5); return; }
-    if (me.want) { if (me.left < 0.5) { me.stop(); me.face(Math.atan2(at.x - at0.x, at.z - at0.z)); state.left = 11; } return; }
-    if (!me.rig.act && state.left < 10) me.play('drink');
-    return;
-  }
+  if (state.doing === 'drinks') { if (!drinks(me)) start('stand', 1.5); return; }
   if (state.left > 0) return;
   if (['graze', 'sleep'].includes(state.doing)) me.rig.rest(0.4);
   // What next? It mostly eats.
@@ -67,18 +53,8 @@ export default function deer(me, { you, mover, random, dt, scare }) {
   else if (pick < 0.55) { me.play('look'); start('stand', 4); }
   else if (pick < 0.6) { me.play('shake'); start('stand', 2); }
   else if (pick < 0.66 && far > 25 && zones.hidden(at.x, at.z) > 0.3) { me.play('sleep'); start('sleep', 20 + random() * 25); }
-  else if (pick < 0.74 && water(me, mover, state, home, roam)) start('drinks', 30);
+  else if (pick < 0.74 && toWater(me, mover)) start('drinks', 30);
   // A few steps further, where the ground is open, or to where leaves hide it.
-  else if (wander(home.x, home.z, roam, random() < 0.2 ? 'trot' : 'walk', (x, z) => random() - (random() < 0.25 ? -1 : 1) * zones.hidden(x, z))) start('walk', 16);
+  else if (wander(me, mover, random, home.x, home.z, roam, random() < 0.2 ? 'trot' : 'walk', (x, z) => random() - (random() < 0.25 ? -1 : 1) * zones.hidden(x, z))) start('walk', 16);
   else start('stand', 1.5);
-}
-
-// Goes to the nearest stream, if there is one around its home.
-function water(me, mover, state, home, roam) {
-  const { at } = me, { zones } = mover.island, near = zones.nearest(at.x, at.z);
-  if (!near || span(near.x - home.x, near.z - home.z) > roam + 14) return false;
-  const dx = at.x - near.x, dz = at.z - near.z, l = span(dx, dz) || 1, r = near.radius + 0.75 * me.size, x = near.x + dx / l * r, z = near.z + dz / l * r;
-  if (!mover.free(x, z, 0.4)) return false;
-  state.water = { x: Math.round(near.x * 100) / 100, z: Math.round(near.z * 100) / 100 }; me.go(x, z, 'walk');
-  return true;
 }

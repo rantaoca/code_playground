@@ -9,6 +9,7 @@ const HOW = {
 const ARMED = { touch: 'Tap to use the knife.', keys: 'Click to use the knife.', pad: 'X to use the knife.' };
 const HAND = 'Double tap your left hand to use what it holds.';
 const THIRST = 'You’re getting thirsty. Drink at the pond.', HURT = 'You’re hurt. Only food heals you. Coconuts grow on palms.', SHY = 'It noticed you, and it’s faster than you. Follow its trail.';
+const POUNCED = 'The panther crept up on you. Rustling leaves give it away.', SPOTTED = 'You saw the panther in time, so it backed off.';
 const HALF = 50, CALM = 2; // of 100, and how many seconds after a fight
 
 export default {
@@ -30,7 +31,8 @@ export default {
       core.on('hand', () => { if (state.hands.left) { know('hand'); learned('hand'); } }),
       core.on('did', ({ what }) => { if (what === 'drink starts' || what === 'walk starts') learned('thirst'); if (what === 'ate') learned('hurt'); }),
       core.on('fight', ({ name }) => { if (name === 'begin' && now?.bar) until = 0; }),
-      core.on('fled', (me) => { if (Math.hypot(me.at.x - p.x, me.at.z - p.z) < 25) teach('shy', SHY, 7); }),
+      core.on('fled', (me) => { if (!me.state.flee?.by && Math.hypot(me.at.x - p.x, me.at.z - p.z) < 25) teach('shy', SHY, 7); }),
+      core.on('hunt', ({ what }) => { if (what === 'spotted') teach('panther', SPOTTED, 6); }), core.on('fight', ({ name }) => { if (name === 'ambush') teach('panther', POUNCED, 7); }),
     ];
     return {
       get says() { return now?.key ?? null; },

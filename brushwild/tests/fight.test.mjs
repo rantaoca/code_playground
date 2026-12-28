@@ -14,7 +14,7 @@ import { FULL, newMoves, slowed, stepMoves } from '../src/player/moves.js';
 import { makeWalker } from '../src/player/walk.js';
 
 const read = (path) => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'));
-const tuning = read('tuning.json'), boar = read('data/animals/boar.json'), KINDS = [boar, read('data/animals/deer.json')], ORDER = { parry: 0, dodge: 1 };
+const tuning = read('tuning.json'), boar = read('data/animals/boar.json'), KINDS = [boar, read('data/animals/deer.json'), read('data/animals/panther.json')], ORDER = { parry: 0, dodge: 1 };
 // The temple's animals so far, in the order of their floors.
 const made = new Map(), animal = (seed, kind = boar) => { const key = `${kind.name} ${seed}`; if (!made.has(key)) made.set(key, buildAnimal(kind, seed)); return made.get(key); };
 // An endless flat field without water or trees.

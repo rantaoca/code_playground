@@ -119,6 +119,10 @@ A new sound of nature, or weather, is not part of a zone yet.
 - **The sea turtle is found by its track** (`src/animals/behave/turtle.js`): a wide, slow line that begins near where you wake and ends where food grows. Its track is kept with it, in a few pieces. A save leaves its day out: after a reload it is back at its food.
 - **The deer is about reading, not chasing** (`src/animals/behave/deer.js`). It always does the same: it lifts its head, turns its ears to you, listens for about a second, then bounds off. Running and coming from the front alarm it from further away, standing still and leaves from less far. Stand still at a distance, and it calms down. One line tells you once that it's faster and leaves a trail.
 - **A deer has legs that leap:** `long` in a gait makes strides longer than legs reach, and only then feet let go of the ground (`plans/four-legged.js`). Antlers grow from numbers in its file (`antlers.js`), different for each one.
+- **The panther is tense but fair** (`src/animals/behave/panther.js`, numbers under `stalk` in `tuning.json`). It creeps from cover to cover, a little closer each time. Each move makes leaves rustle on its side and fly up where it is, or drift in from the edge of the picture, so you notice it with the sound off too. Birds and insects fall silent. Look at it for about a second, and it slinks away for some minutes. Otherwise it growls, and 3 s later the pounce lands: the only fight that begins with a strike, `"ambush"` in its file. The view turns to it by itself.
+- **Nothing hunts you while something else holds your attention** (`src/player/busy.js`, `settle()` in `animals.js`): fighting, reading, carving, eating, drinking, the map, the menu, indoors. Nor while your bait lies near, before you know how to fight, when you are nearly dead, for 25 s after waking or loading, or for 150 s after the last hunt.
+- **An animal that hunts another** lists its kind under `"hunts"`. Shy ones listen for it as they listen for you, and run from it by the same rules. It never catches one, so nobody sees an animal torn apart, and no deer of yours is missing. You see it only from afar, since it doesn't hunt within 24 m of you.
+- **Paws, shoulder blades and a long tail** make a body plan of their own, `plans/cat.js`, built on the four-legged one.
 - **A beaten animal loses its colour,** is a line drawing for a moment and dissolves. All of that takes 2 s, so nobody waits for what it leaves.
 
 ## How to add an animal
@@ -127,17 +131,19 @@ An animal is one data file, plus one module if its body or its day is new. `test
 
 1. **Copy `data/animals/boar.json`** to `data/animals/<kind>.json`, and list the kind under `animals` in its zone's file. Everything about it is in there: size, proportions, bones, flesh, coats, moods, moves, paces, bait and fights. `tests/beasts.test.mjs` says which moves and moods it needs.
 2. **`"behaves"`** names how it spends its day: a function in `src/animals/behave/`. `boar` suits any animal that wanders, notices you and trots off.
-3. **`"plan"`** names its body. `four-legged` does for most: leave out `hooves`, `mane`, `nose`, `jaw` or `tubes` if it has none, and give paws as flesh on the bones `frontHoof` and `backHoof`. Another body is one module in `src/animals/plans/`. The top of `src/animals/kinds.js` lists its parts: `Rig` (gaits and poses), `limbs`, `skin` (feathers, a shell, webbed feet), `coats` (patterns) and `show`.
+3. **`"plan"`** names its body. `four-legged` does for most: leave out `hooves`, `mane`, `nose`, `jaw` or `tubes` if it has none, and give paws as flesh on the bones `frontHoof` and `backHoof`. Another body is one module in `src/animals/plans/`. The top of `src/animals/kinds.js` lists its parts: `Rig` (gaits and poses), `limbs`, `flesh` (paws), `skin` (feathers, a shell, webbed feet), `coats` (patterns) and `show`.
 4. **A new plan or behaviour needs one line** in `src/animals/kinds.js`. Workers load it too, so it may not import three.js.
-5. **`"over"`** says what it moves over: `"land"`, `"water"` if it swims as well, or `"air"`. A behaviour can change `me.at.over`, and `me.at.up`, its height above the ground in metres. Below 0 it dives or burrows. `"prints"` names the plant template of its trail, with two variants, if hoof prints don't fit.
+5. **`"leaves"`** is what a beaten one leaves, if not both `["leather", "meat"]`.
+6. **`"over"`** says what it moves over: `"land"`, `"water"` if it swims as well, or `"air"`. A behaviour can change `me.at.over`, and `me.at.up`, its height above the ground in metres. Below 0 it dives or burrows. `"prints"` names the plant template of its trail, with two variants, if hoof prints don't fit.
    `"voice"` is how many semitones higher than a boar it sounds, and `"sheds"` which two colours of its coat hang in the air on its trail.
-6. **For a body that isn't soft:** `shell` in the file says which flesh is hard, `gaits` replaces the four-legged ones, `coat.step` paints finer and `coat.ways` wears a palette in several ways. `turtle.json` uses all of them.
-7. **Where it lives** stands in the zone's file: `den`, the number of a clearing the zone itself picks (`den(n)` in its code), or `ahead` and `across`, or `around` and `inland` for one further along the coast, or `shelf`, the number of a rocky shelf. A behaviour with a `settle(state, …)` prepares a new one, for example with a first track.
-8. **Check it:** `run.mjs test`, then `shots --only animals`, `perf --only animals`, and `?test=zoo&kind=<kind>` to look at it by hand.
+7. **For a body that isn't soft:** `shell` in the file says which flesh is hard, `gaits` replaces the four-legged ones, `coat.step` paints finer and `coat.ways` wears a palette in several ways. `turtle.json` uses all of them.
+8. **Where it lives** stands in the zone's file: `den`, the number of a clearing the zone itself picks (`den(n)` in its code), or `ahead` and `across`, or `around` and `inland` for one further along the coast, or `shelf`, the number of a rocky shelf. A behaviour with a `settle(state, …)` prepares a new one, for example with a first track.
+9. **Check it:** `run.mjs test`, then `shots --only animals`, `perf --only animals`, and `?test=zoo&kind=<kind>` to look at it by hand.
 
 **An attack pattern** is an entry under `fight.patterns` in the animal's file, counted in beats. `src/fight/score.js` explains each number, and `?test=rhythm` plays it. Each `move` must have `"attack": true`.
 
 - `from`: how many of its kind you must have won against before it is used. Leave it out for the pattern of the first fight. A new one shows up second in the next fight.
+- `ambush`, beside `patterns`, is how a fight begins if the animal jumps at you: `provoke('pounce')` in its behaviour.
 - Give each pattern an opening `pose` of its own, so players can tell which one is coming.
 - `past`: after a dodge the animal runs on past you for so many beats and comes back. The next beat needs about 3 beats of room.
 - `tests/fight.test.mjs` fights every pattern by itself, at every size, on a phone at 30 fps. `shots --only tricks` shows the poses.
@@ -207,7 +213,7 @@ An animal is one data file, plus one module if its body or its day is new. `test
 - **The bait leads, not the animal:** one bait calls one animal, and whoever is called keeps it until it has eaten, is attacked or can't get there. So two never crowd around one bait.
 - **Animals find their way before they set off** (`way.js`), a few cells in each step, so they never get stuck and the picture never waits.
 - **A shy kind (`"shy"` in its fight) always gets away without its bait,** 46 to 70 m far and never more than 105 m from where it was born, so it is never gone for good. It settles, and its trail stays for five minutes or until you find it. Cornered, it plays one pattern and is off again. With its bait it stays to the end. The toad and the lizard use the same.
-- **Every kind is a bit harder by tempo and staying power, not by harder hits.** `"steady"` in a fight says how much more it takes to stun it. A bot that is right 7 times of 10 loses 14% health to a boar and 19% to a deer.
+- **Every kind is a bit harder by tempo and staying power, not by harder hits.** `"steady"` in a fight says how much more it takes to stun it. A bot that is right 7 times of 10 loses 14% health to a boar, 19% to a deer and 22% to a panther.
 - **An animal on the run can't be hit** until it stops. It is a little faster than you, so there is a reason to follow the trail.
 - **Trails are kept with the animal,** as points, and painted from them (`trail.js`). They fade once you have found it.
 

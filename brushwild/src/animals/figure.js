@@ -20,6 +20,7 @@ export class AnimalFigure {
     this.blocks = [coat.data, coat.form].map((data) => Object.assign(new THREE.Data3DTexture(data, w, h, d), { format: THREE.RGBAFormat, type: THREE.UnsignedByteType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, unpackAlignment: 4, needsUpdate: true }));
     this.bones = new Float32Array(animal.bones.length * 12);
     const vec4 = (...v) => ({ value: new THREE.Vector4(...v) }), out = new THREE.Vector3(...(face?.faces ?? [0, 0, 1])), up = new THREE.Vector3(0, 1, 0).addScaledVector(out, -out.y).normalize(), colour = (c) => new THREE.Color(...c);
+    if (face?.tilt) up.addScaledVector(new THREE.Vector3().crossVectors(up, out), face.tilt).normalize(); // slanted eyes, higher at the outside
     this.uniforms = {
       bones: { value: this.bones }, eye: { value: new THREE.Vector3() }, sun: { value: new THREE.Vector3(0, 1, 0) }, size: { value: animal.traits.size }, smear: { value: new THREE.Vector3() }, smearAt: { value: new THREE.Vector3() },
       coat: { value: this.blocks[0] }, form: { value: this.blocks[1] }, coatFrom: { value: new THREE.Vector3(...coat.from).subScalar(coat.step / 2) }, coatScale: { value: new THREE.Vector3(1 / (w * coat.step), 1 / (h * coat.step), 1 / (d * coat.step)) },

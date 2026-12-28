@@ -20,9 +20,9 @@ export class Fight {
   // time is the core: freeze(), thaw() and setPace(). windows() gives the timing for the device in use right now.
   // free(x, z, room) says whether the animal can stand there, push(at) keeps it away from others.
   /** @param {any} parts */
-  constructor({ foe, you, kind, tuning, windows, random, time, tell = () => {}, free = () => true, push = () => {}, practice = false, only = null, gentle = false, flees = false, brief = false, won = 0 }) {
+  constructor({ foe, you, kind, tuning, windows, random, time, tell = () => {}, free = () => true, push = () => {}, practice = false, only = null, gentle = false, flees = false, brief = false, ambush = false, won = 0 }) {
     this.foe = foe; this.you = you; this.kind = kind; this.tuning = tuning; this.windows = windows; this.random = random; this.time = time; this.tell = tell; this.free = free; this.push = push;
-    this.practice = practice; this.only = only; this.gentle = gentle; this.flees = flees; this.brief = brief; this.won = practice ? 0 : won; this.played = [];
+    this.practice = practice; this.only = only; this.gentle = gentle; this.flees = flees; this.brief = brief; this.ambush = ambush; this.won = practice ? 0 : won; this.played = [];
     this.full = fullHealth(kind, foe.size);
     foe.state.health ??= this.full; foe.state.balance ??= 0;
     this.phase = 'rise'; this.since = 0; this.clock = null; this.score = null; this.grid = null; this.bpm = kind.fight.bpm;
@@ -44,7 +44,9 @@ export class Fight {
     const { foe, kind } = this;
     this.clock = clock;
     if (this.phase !== 'rise') { this.since = clock; return; } // your first blow has already made it run or give up
-    foe.mood('angry'); foe.play(kind.fight.rise.move, { seconds: kind.fight.rise.seconds });
+    foe.mood('angry');
+    if (this.ambush && kind.fight.ambush) { this.grid = { from: clock, beat: this.beat }; this.tell('ambush'); this.begin(clock, 'ambush'); return; } // it began with a jump
+    foe.play(kind.fight.rise.move, { seconds: kind.fight.rise.seconds });
     this.enter('rise');
   }
 
@@ -100,16 +102,20 @@ export class Fight {
     this.begin(nextBeat(this.grid, clock));
   }
 
-  begin(from) {
+  begin(from, name = this.pick(), pattern = this.kind.fight.patterns[name] ?? this.kind.fight.ambush) {
+    if (name !== 'ambush') this.played.unshift(name);
+    this.score = score(pattern, from, this.beat);
+    this.enter('pattern', name);
+    this.foe.play(this.score.pose, { seconds: Math.max(0.2, this.score.notes[0].winds - this.clock) });
+    this.winding = -1;
+  }
+
+  pick() {
     // It knows more patterns the more of its kind you have won against. A new one comes second, so a fight always begins with
     // something you may know. None comes three times in a row.
     const { patterns } = this.kind.fight, { won, played } = this, [last, before] = played, known = Object.keys(patterns).filter((name) => (patterns[name].from ?? 0) <= won), fresh = won && known.find((name) => patterns[name].from === won);
     const names = known.length < 2 ? known : known.filter((name) => name !== (played.length ? last === before && last : fresh)), pick = names[Math.floor(this.random() * names.length)], name = this.only ?? ((played.length === 1 && fresh) || pick);
-    played.unshift(name);
-    this.score = score(patterns[name], from, this.beat);
-    this.enter('pattern', name);
-    this.foe.play(this.score.pose, { seconds: Math.max(0.2, this.score.notes[0].winds - this.clock) });
-    this.winding = -1;
+    return name;
   }
 
   _pattern(dt, clock) {

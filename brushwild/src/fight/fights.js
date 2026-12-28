@@ -28,7 +28,7 @@ export default {
 
     const running = (me) => me.state.flee?.stage === 'run'; // it has broken off, and nothing holds it until it stops
 
-    // more: only (one pattern), gentle (nothing costs health), practice
+    // more: only (one pattern), gentle (nothing costs health), practice, ambush (it begins with a strike)
     const begin = (me, more = {}) => {
       if (!me.entry?.kind.fight || fight || fallen || p.room || !me.rig || me.state.lies !== undefined || running(me)) return null;
       foe = shared.foe = me; me.fighting = true; me.stand();
@@ -76,6 +76,7 @@ export default {
     };
     const undo = [core.on('strike', strike),
       core.on('provoke', (me) => { if (state.hands.right === 'knife') begin(me); }), // nobody attacks you before you can defend yourself
+      core.on('pounce', (me) => { if (state.hands.right === 'knife') begin(me, { ambush: true }); }), // out of the leaves
       core.on('cornered', (me) => { if (state.hands.right !== 'knife' || fight || fallen || p.room) return; me.stand(); if (!begin(me, { brief: true })) me.flee(); }), // one kick, and it is off again
       core.on('press', (action) => fight?.pressed(action)),
       core.on('skip', () => { fight?.endPractice(); state.settings.practised = true; core.emit('settings'); }),

@@ -101,6 +101,7 @@ export default {
     // Where an animal is: -1 left to 1 right.
     const where = (me) => (me ? -Math.sin(turnTo(state.player.yaw, Math.atan2(-(me.at.x - state.player.x), -(me.at.z - state.player.z)))) : 0);
     const said = {
+      ambush: (_, me) => play('roar', { side: where(me), pitch: voiceOf(me) + 3, loud: 0.8 }),
       rise: (_, me) => play('roar', { side: where(me), pitch: voiceOf(me), loud: 0.9 }),
       wind: (note, me) => play('growl', { side: where(me), pitch: voiceOf(me) + (note.ask === 'dodge' ? 3 : 0), loud: 0.7, wobble: 1 }),
       strike: ({ sound }, me) => { if (sound) play(sound, { side: where(me), pitch: voiceOf(me) - 5, loud: 1 }); },
@@ -139,6 +140,11 @@ export default {
       core.on('swing', () => play('swing', { wobble: 3 })), core.on('did', (one) => { if (handled[one.what]) handled[one.what](one); else if (INSTRUMENTS[one.what]) play(one.what, { loud: 0.9, wobble: 2 }); }), core.on('dodge', () => play('dodge', { loud: 0.7, wobble: 2 })), core.on('fallen', () => { drop(); play('fallen'); }),
       // One that notices you snorts, and then you hear it run.
       core.on('notice', (me) => play('snort', { loud: near(me.at, 32), side: where(me), pitch: voiceOf(me) + 3, wobble: 1 })), core.on('fled', (me) => { play('rustle', { loud: near(me.at, 30), side: where(me), pitch: -2 }); play('thud', { loud: 0.6 * near(me.at, 26), side: where(me), pitch: voiceOf(me) - 4 }); }),
+      // Something creeps closer: leaves rustle on its side, then it growls. Even far off you hear it.
+      core.on('hunt', ({ what, me }) => {
+        const side = where(me), loud = 0.35 + 0.65 * near(me.at, 26);
+        if (what === 'rustle') play('rustle', { loud, side, pitch: -1, wobble: 4 }); else if (what === 'growl') play('growl', { loud: 1, side, pitch: voiceOf(me) - 7 }); else if (what === 'spotted') play('growl', { loud: 0.7, side, pitch: voiceOf(me) + 1 });
+      }),
       core.on('mute', mute), core.on('mode', (mode) => { if (mode === 'play' && kept.ctx) wake(); }),
     ];
 
@@ -162,9 +168,9 @@ export default {
         const { island } = shared.scene, p = state.player, fight = core.get('fight')?.now;
         if (!loops.length && LOOPS.every((name) => buffers.has(name))) loops = LOOPS.map((name) => { const one = play(name, { loud: 0 }); if (one) one.source.loop = true; return one; }).filter(Boolean);
         if (loops.length) {
-          const inland = island.inland(p.x, p.z), hush = (fight ? 0.35 : 1) * (p.room ? (p.room === 'door' ? 0.5 : 0.12) : 1);
+          const inland = island.inland(p.x, p.z), hunted = core.get('animals')?.hunted, hush = (fight ? 0.35 : hunted ? 0.4 : 1) * (p.room ? (p.room === 'door' ? 0.5 : 0.12) : 1);
           loops[0].gain.gain.setTargetAtTime(hush * (0.05 + 0.5 * Math.exp(-Math.max(0, inland) / 32)), ctx.currentTime, 0.5);
-          loops[1].gain.gain.setTargetAtTime(hush * 0.34 * clamp((inland - 8) / 40), ctx.currentTime, 0.5);
+          loops[1].gain.gain.setTargetAtTime(hush * (hunted ? 0.3 : 1) * 0.34 * clamp((inland - 8) / 40), ctx.currentTime, 0.5);
           loops[2].gain.gain.setTargetAtTime(p.room ? 0.4 : 0, ctx.currentTime, 0.6);
         }
         // Steps fall with the stride. In the water they splash.
@@ -179,7 +185,7 @@ export default {
           const tired = core.get('animals')?.list.filter((me) => me.state.flee?.stage === 'spent' && me.far < 30).sort((a, b) => a.far - b.far)[0];
           if (tired) play('breath', { loud: 0.9 * near(tired.at, 30), side: where(tired), pitch: voiceOf(tired) - 5, wobble: 1 });
         }
-        if ((birds -= dt) < 0) { birds = 7 + Math.random() * 14; if (!fight && !p.room && island.inland(p.x, p.z) > 14) play('bird', { loud: 0.5 + 0.5 * Math.random(), side: Math.random() * 2 - 1, wobble: 6 }); }
+        if ((birds -= dt) < 0) { birds = 7 + Math.random() * 14; if (!fight && !p.room && !core.get('animals')?.hunted && island.inland(p.x, p.z) > 14) play('bird', { loud: 0.5 + 0.5 * Math.random(), side: Math.random() * 2 - 1, wobble: 6 }); }
 
         if (fight?.grid && !fight.over && Number.isFinite(core.frozen) && !['yield', 'beaten', 'flee'].includes(fight.phase)) plan(fight);
       },

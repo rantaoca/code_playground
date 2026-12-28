@@ -55,8 +55,8 @@ Checked on December 26, 2026 in a cloud session in Auto mode. Run every command 
 
 **Step 9, done and open** (this list goes when the step is finished)
 
-- Done: the jungle's land, plants, streams, waterfall and air. Not in `data/zones.json` yet: try it with `?also=jungle`. The deer: its body, day, getting away, trail, bait and fight. The three foods, their plants and effects.
-- Open: the panther, the totem's surroundings and floor 2, saves from before.
+- Done: the jungle's land, plants, streams, waterfall and air. Not in `data/zones.json` yet: try it with `?also=jungle`. The deer: its body, day, getting away, trail, bait and fight. The three foods, their plants and effects. The panther: its body, day, stalking, pounce and fight, and how it and the deer live together.
+- Open: the totem's surroundings and floor 2, saves from before, all pictures, speed and the length of the game.
 
 Kept short: what a later step needs and can't see at once in the code. How to add a zone, an animal, an attack pattern or a food is in `AGENTS.md`, with a guide for each.
 
@@ -170,6 +170,10 @@ Kept short: what a later step needs and can't see at once in the code. How to ad
 - Step 8: the carvings of the bait follow the list of floors in `data/quest.json`, and a test allows only floors whose animal lives in a finished zone. So nothing hints at an animal that doesn't exist yet.
 - Step 8: tide pools and the rocks with sea grapes were painted again, because they are looked at from standing height. The strokes for it came from what nobody sees: fine layers of far plants, and half-empty pages of far woods, foam and mist.
 - Step 8: `perf` also counts at a tide pool and at the busiest place in the meadow. The old three places had hidden that the version before ran out of room at that meadow view on a computer, and on a walk round the island on a phone.
+- Step 9, the panther: it rustles each time it creeps closer, growls, and the pounce lands about 3 s later, on five seeds 15 to 28 s after the first rustle. Whoever turns to the sound sees it in time, in all 10 tries, 8 to 15 m away. The pounce takes 20 health at most, like a boar's charge.
+- Step 9, the panther: a hunt that you saw coming ends with it slinking away, not with a fight. Looking is the answer, so a player who watches out never has to fight it.
+- Step 9: the panther hunts deer and never catches one. The deer hear it by the same rules as you. So no deer that you need is missing, and there is nothing cruel to see.
+- Step 9: a panther leaves leather but no meat, because the plan lists only leather for it and the temple never asks for its meat.
 
 ## The large island in numbers (step 8)
 

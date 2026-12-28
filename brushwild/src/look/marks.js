@@ -151,7 +151,17 @@ export default {
       const side = random() < 0.5 ? -1 : 1, k = boost(), across = 0.3 + 0.2 * random(), down = random() - 0.42, l = Math.hypot(across * width, down * height), x = side * across * width / l, y = down * height / l, long = (44 + 80 * random()) * k;
       add(DROP, width / 2 + side * across * width, height * (0.46 + down * 0.8), long, (1.3 + 1.6 * random()) * k, 0.26 + 0.12 * random(), { vx: x * 1500 * k, vy: y * 1500 * k, turn: Math.atan2(y, x), a: 0.9, alpha: 0.62, colour: random() < 0.7 ? WHITE : MIST });
     };
+    // Something creeps through the leaves: they fly up where it is. If you aren't looking there, some drift in from that side, so you
+    // notice it without any sound too.
+    const leaves = ({ at }, force = 1) => {
+      const { x, y, ahead, wide, inside } = project(at.x, (shared.scene?.island.floor(at.x, at.z) ?? 0) + 0.75, at.z), k = boost(), still = shared.stillness, near = clamp(1.25 - Math.hypot(ahead, wide) / 34, 0.35, 1) * force;
+      const leaf = (px, py, big, more) => add(DROP, px, py, big, big * (0.42 + 0.2 * random()), 0.9 + 0.5 * random(), { turn: random() * TAU, a: 0.8, b: 1, alpha: 0.95, colour: GRASS[Math.floor(random() * GRASS.length)], ...more, ...(still && { vx: 0, vy: 0, fall: 0 }) });
+      if (inside) { const big = clamp(0.1 * scale(ahead), 4, 15) * k; for (let i = 0; i < 8; i++) leaf(x + random.bell() * big * 4, y + random.bell() * big * 3, big * (0.7 + 0.6 * random()), { vx: random.bell() * 90 * k, vy: -(60 + 90 * random()) * k, fall: 190 * k }); return; }
+      const side = wide > 0 ? 1 : -1, from = side > 0 ? width - safe.right : safe.left;
+      for (let i = 0; i < 6; i++) leaf(from - side * (6 + 26 * random()) * k, height * (0.4 + 0.16 * random()), (7 + 6 * random()) * near * k, { vx: -side * (50 + 90 * random()) * k, vy: (random() - 0.75) * 70 * k, fall: 60 * k });
+    };
     const undo = [
+      core.on('hunt', ({ what, me }) => { if (what === 'rustle') leaves(me); else if (what === 'growl') leaves(me, 1.5); }),
       core.on('did', (one) => { if (!shared.stillness) did[one.what]?.(one.thing ? files['data/foods.json'][one.thing.of]?.colours ?? {} : {}, one); }),
       core.on('fight', ({ name, detail, foe }) => { if (name === 'begin') { its.me = foe; its.left = its.lost = foe.state.health / core.get('fight').now.full; its.balance = 0; } if (foe?.rig) seen[name]?.(detail, foe); }),
       core.on('swing', (attack) => { lastSwing = attack; }),

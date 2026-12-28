@@ -12,6 +12,7 @@ import { calmDown, flee, startFlee } from './flee.js';
 import { BEHAVE, PLANS, rigFor } from './kinds.js';
 import { makeLure } from './lure.js';
 import { makeMover } from './mover.js';
+import { busy } from '../player/busy.js';
 
 const SKIN = ['src/look/shaders/skin.vert.glsl', 'src/look/shaders/skin.frag.glsl'];
 const NEAR = [9, 26], GONE = 150, SHADES = 8; // metres where an animal gets coarser, and where it isn't drawn
@@ -25,7 +26,7 @@ export default {
     const { files, shared, state } = core, { scene, painter } = shared, { island } = scene, mover = makeMover(scene);
     const list = [], random = rng(hash(island.seed, 88)), models = shared.animalModels ??= new Map(), ground = (x, z) => island.floor(x, z);
     const sphere = new THREE.Sphere(), frustum = new THREE.Frustum(), view = new THREE.Matrix4(), eye = new THREE.Vector3(), shades = [];
-    let stopped = false, clock = state.clock, beat = 0;
+    let stopped = false, clock = state.clock, beat = 0, calm = -core.tuning.stalk.wakes;
     const kindOf = (name) => files[`data/animals/${name}.json`];
 
     // The seed's animal, made once and kept, since making one takes a worker about a fifth of a second.
@@ -73,21 +74,30 @@ export default {
         const { at, old, rig } = this;
         old.x = at.x; old.z = at.z; old.yaw = at.yaw; old.up = at.up;
         if (!rig) { if (this.asleep && this.state.lies !== undefined && (this.state.lies += dt) > core.tuning.animals.back) renew(this, this.state.born ?? this.state.home); return; }
-        if (this.state.lies !== undefined) this.lie(dt); else if (!this.fighting && this.behave && !this.flees(dt) && !lure.step(this, dt)) this.behave(this, { you: state.player?.room ? null : state.player, mover: this.mover, random, dt, provoke: () => core.emit('provoke', this), scare: (why) => { if (why) core.emit(why, this); else { this.flee(); core.emit('fled', this); } } });
+        if (this.state.lies !== undefined) this.lie(dt); else if (!this.fighting && this.behave && !this.flees(dt) && !lure.step(this, dt)) this.act(dt);
         if (!this.rig) return; // another one has just taken its place
         if (!this.led) { this.left = mover.step(at, dt, { want: this.want, face: this.facing }, this.paces, this.size); mover.push(at, this.size, list); }
         this.said = rig.step(dt); // 'hit' in the step an attack lands, 'done' in the one a move ends, otherwise null
         Object.assign(this.state, { x: at.x, z: at.z, yaw: at.yaw });
       }
 
+      // A step of its day. What a shy one listens for is you, or an animal that hunts its kind and is nearer.
+      act(dt) {
+        const you = state.player?.room ? null : state.player, hunter = this.entry.kind.fight?.shy ? hunterOf(this, you) : null, from = hunter ? { x: hunter.at.x, y: hunter.rig.y - 0.8, z: hunter.at.z, speed: hunter.at.speed, yaw: hunter.at.yaw } : you;
+        this.behave(this, {
+          you: from, mover: this.mover, random, dt, calm, herd: list, tuning: core.tuning, provoke: (how = 'provoke') => core.emit(how, this), say: (what) => core.emit('hunt', { what, me: this }),
+          scare: (why) => { if (why) { core.emit(why, this); return; } this.flee(); if (hunter) this.state.flee.by = hunter.state.id; core.emit('fled', this); },
+        });
+      }
+
       // How much of its health is left, from 0 to 1.
       get health() { return this.entry.kind.fight ? (this.state.health ?? 1e9) / fullHealth(this.entry.kind, this.size) : 1; }
       // Breaks off a fight and runs, see flee.js. baited: it won't run from a fight, for now.
       flee() { startFlee(this); }
-      flees(dt) { return flee(this, { you: state.player, mover: this.mover, random, dt, tuning: core.tuning, health: this.health, shy: Boolean(this.entry.kind.fight?.shy), say: (name) => core.emit(name, this) }); }
+      flees(dt) { const by = this.state.flee?.by, from = by && list.find((one) => one.state.id === by); return flee(this, { you: from ? { x: from.at.x, z: from.at.z, animal: true } : state.player, mover: this.mover, random, dt, tuning: core.tuning, health: this.health, shy: Boolean(this.entry.kind.fight?.shy), say: (name) => core.emit(name, this) }); }
       get baited() { return (this.state.baited ?? 0) > state.clock; }
       // A fight begins: it isn't hiding any more. A fight is over: the bait it came for is free again.
-      stand() { calmDown(this); }
+      stand() { calmDown(this); delete this.state.stalk; }
       done() { lure.release(this); }
 
       // Beaten: it lies there as a drawing for a moment. As soon as it begins to fade, its leather and meat are there. Much later
@@ -152,10 +162,23 @@ export default {
     // Another animal takes the place of a beaten one.
     const renew = (me, home) => {
       const { state: it } = me;
-      for (const key of ['lies', 'health', 'balance', 'spared', 'temper', 'gave', 'fled', 'baited', 'snubs', 'flee', 'trail', 'lure', 'heed', 'wary', 'kicked']) delete it[key];
+      for (const key of ['lies', 'health', 'balance', 'spared', 'temper', 'gave', 'fled', 'baited', 'snubs', 'flee', 'trail', 'lure', 'heed', 'wary', 'kicked', 'stalk', 'hunger', 'chased']) delete it[key];
       Object.assign(it, { seed: hash(it.seed, 7), doing: 'stand', left: 2, home: { x: home.x, z: home.z } });
       me.entry = null; me.place(home.x, home.z, random() * 6.28); me.rig = null; me.undress();
     };
+    // The nearest animal that hunts this kind and isn't busy, if it is nearer than you and near enough to matter.
+    const hunterOf = (me, you) => {
+      let best = null, near = Math.min(16, you ? span(you.x - me.at.x, you.z - me.at.z) : 1e9);
+      for (const one of list) if (one.rig && one.state.lies === undefined && !one.fighting && kindOf(one.state.kind).hunts?.includes(me.state.kind)) { const far = span(one.at.x - me.at.x, one.at.z - me.at.z); if (far < near) { near = far; best = one; } }
+      return best;
+    };
+    // For how many seconds nothing has held your attention. Below 0 you are safe: after waking or loading, and after one hunt has
+    // ended. Nothing hunts you before you know how to fight, nor while bait of yours lies near.
+    const settle = (dt) => {
+      const p = state.player, open = state.hands?.right === 'knife' && state.settings.practised && !busy(core) && !(state.things?.lying ?? []).some((one) => one.kind === 'bait' && span(one.x - p.x, one.z - p.z) < core.tuning.stalk.bait) && !list.some((me) => me.baited && me.far < core.tuning.stalk.bait);
+      calm = open || calm < 0 ? calm + dt : 0;
+    };
+    const undo = [core.on('wake', () => { calm = Math.min(calm, -core.tuning.stalk.wakes); }), core.on('mode', () => { calm = Math.min(calm, 0); }), core.on('hunt', ({ what }) => { if (what === 'hunted') calm = -core.tuning.stalk.apart; })];
     const lure = makeLure({ core, list, mover, random, renew });
 
     const add = ({ id = `guest-${list.length}`, kind = 'boar', seed = 1, x, z, yaw = 0, size, behave = false, ...more }) => {
@@ -182,10 +205,13 @@ export default {
       list, add, remove, mover, ground,
       // The zoo moves its animals itself, and can hold them still for a picture.
       hold: false, /** @type {number | null} */ blend: null,
+      // Whether something is after you. Then the birds and insects around you fall silent.
+      get hunted() { return list.some((me) => me.state.stalk?.prey === 'you'); },
       // How many are still being made.
       get pending() { return list.filter((me) => !me.asleep && (!me.dressed || me.dressed === 'soon')).length; },
       step(dt) {
         if (state.animals) lure.tick(dt);
+        if (state.player) settle(dt);
         for (const me of list) me.step(dt);
         // You can't walk through them.
         const p = state.player;
@@ -217,7 +243,7 @@ export default {
       file(path) {
         if (SKIN.includes(path)) for (const me of list) me.figure?.setShaders(files[SKIN[0]], files[SKIN[1]]);
       },
-      stop() { stopped = true; painter.uniforms.shadeCount.value = 0; for (const me of list) me.undress(); },
+      stop() { stopped = true; for (const run of undo) run(); painter.uniforms.shadeCount.value = 0; for (const me of list) me.undress(); },
     };
   },
 };

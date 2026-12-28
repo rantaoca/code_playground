@@ -30,6 +30,7 @@
   "animals": { "lies": 0.7, "fades": 0.6, "back": 60 },
   "bait": { "smells": 60, "arrives": 19, "wary": 5.5, "eats": 5, "stays": 60, "scorns": 14, "alone": 18, "from": [36, 50], "unseen": 30, "reach": 1.6 },
   "flee": { "far": 40, "tired": 0.86, "print": 1.5, "found": 8, "fades": 3, "shy": { "from": [46, 70], "home": 105, "least": 7.4, "keeps": 300 } },
+  "stalk": { "hungry": 150, "sees": 32, "loses": 38, "gives": 60, "alone": 24, "from": 15, "closer": 3.2, "told": 3, "leap": 7.4, "waits": [1.5, 3], "growls": 1.1, "view": 0.38, "seen": 1.1, "calm": 6, "grace": 3, "spares": 25, "wakes": 25, "apart": 150, "bait": 25 },
   "timing": { "parry": { "perfect": 130, "normal": 300 }, "dodge": { "perfect": 150, "normal": 360 }, "perfectAfter": 0.3, "normalAfter": 0.2, "touch": 1.2, "relaxed": 1.6 },
   "moves": { "swing": { "hit": 0.17, "length": 0.6 }, "guard": { "rest": 0.22 } },
   "fight": {
