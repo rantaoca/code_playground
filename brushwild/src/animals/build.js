@@ -5,11 +5,10 @@ import { mix } from '../lib/math.js';
 import { growAntlers } from './antlers.js';
 import { makeCoat, pickCoat } from './coat.js';
 import { PLANS } from './kinds.js';
-import { Flesh, KIND, Skin } from './skin.js';
+import { Flesh, KIND, Skin, MAX_BONES } from './skin.js';
 
 // How coarse each version is: up close, a little away, far away.
 const DETAIL = [{ fine: 0.6, most: 0.085, stretch: 0.9 }, { fine: 0.95, most: 0.13, stretch: 2 }, { fine: 1.35, most: 0.2, stretch: 5 }];
-const MAX_BONES = 40;
 
 // What makes this one different: how long and thick each part is, its size and its coat. Cheap, so anything can ask.
 export function describe(kind, seed) {

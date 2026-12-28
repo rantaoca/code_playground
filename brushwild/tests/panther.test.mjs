@@ -21,11 +21,13 @@ const start = (seed, n = 0) => {
   const hunt = [], clock = { t: 0 };
   core.on('hunt', ({ what, me: who }) => { if (who === me) hunt.push({ what, t: clock.t, far: span(me.at.x - p.x, me.at.z - p.z), x: me.at.x, z: me.at.z, yaw: p.yaw }); });
   const did = (what) => hunt.some((one) => one.what === what);
-  // Walks around on open ground, without ever looking back.
+  // Walks around on open ground. blind: walks for a while, then stands for a while, and always looks somewhere else than where
+  // the panther is, so it is never seen by chance.
   let goal = null, wait = 0;
-  const stroll = (pace = 0.45) => {
-    if ((wait -= STEP) < 0 || span(goal.x - p.x, goal.z - p.z) < 1) { wait = 9; for (let i = 0; i < 60; i++) { const w = i * 2.4 + clock.t, r = 6 + (i % 10), x = at.x + Math.cos(w) * r, z = at.z + Math.sin(w) * r; if (me.mover.free(x, z, 0.5) && zones.hidden(x, z) < 0.5) { goal = { x, z }; break; } } goal ??= at; }
-    look(Math.atan2(p.x - goal.x, p.z - goal.z)); g.input.z = pace;
+  const stroll = (pace = 0.45, blind = false) => {
+    const there = Math.atan2(p.x - me.at.x, p.z - me.at.z), elsewhere = (x, z) => !blind || Math.abs(off(Math.atan2(p.x - x, p.z - z), there)) > 1.3;
+    if ((wait -= STEP) < 0 || span(goal.x - p.x, goal.z - p.z) < 1 || !elsewhere(goal.x, goal.z)) { wait = 9; for (let i = 0; i < 60; i++) { const w = i * 2.4 + clock.t, r = 6 + (i % 10), x = at.x + Math.cos(w) * r, z = at.z + Math.sin(w) * r; if (me.mover.free(x, z, 0.5) && zones.hidden(x, z) < 0.5 && elsewhere(x, z)) { goal = { x, z }; break; } } goal ??= at; }
+    look(Math.atan2(p.x - goal.x, p.z - goal.z)); g.input.z = blind && clock.t % 8 > 4 ? 0 : pace;
   };
   const look = (yaw) => { p.yaw += Math.max(-0.03, Math.min(0.03, off(p.yaw, yaw))); };
   return { ...g, animals, me, hunt, did, clock, stroll, look, pass: (seconds, each) => g.run(seconds, () => { clock.t += STEP; return each?.(); }) };
@@ -36,7 +38,7 @@ test('someone who walks on without looking gets pounced on, but was warned over 
   const waits = [], notes = [];
   for (const seed of SEEDS) for (const n of [0, 1]) {
     const g = start(seed, n); ready(g); if (!g.me.state.stalk) continue;
-    const pounced = g.pass(70, () => { g.stroll(); return g.told.some(({ name }) => name === 'ambush'); }); if (!pounced) { notes.push(g.did('spotted') ? 'seen by chance' : 'gave up'); continue; }
+    const pounced = g.pass(70, () => { g.stroll(0.45, true); return g.told.some(({ name }) => name === 'ambush'); }); if (!pounced) { notes.push(g.did('spotted') ? 'seen by chance' : 'gave up'); continue; }
     const rustles = g.hunt.filter(({ what }) => what === 'rustle'), growl = g.hunt.find(({ what }) => what === 'growl'), now = g.clock.t, name = `panther ${seed}, ${n}`;
     assert.ok(rustles.length >= 6 && now - rustles[0].t > 7, `${name}: ${rustles.length} rustles, the first ${(now - rustles[0].t).toFixed(1)} s before`);
     assert.ok(rustles.every((one) => one.far < rules.loses) && rustles.at(-1).t > now - 9, 'the last one shortly before'); assert.ok(now - growl.t > 0.9);
@@ -45,7 +47,7 @@ test('someone who walks on without looking gets pounced on, but was warned over 
     assert.ok(lands - now > 1.9, `${name}: ${(lands - now).toFixed(2)} s to answer the pounce`); const harm = before - g.p.health; assert.ok(harm > 0 && harm < 29, `${name}: it costs ${harm.toFixed(0)}`); // a boar of that size takes up to 28.75
     waits.push(now - rustles[0].t);
   }
-  assert.ok(waits.length >= 6, `${waits.length} pounced: ${notes}`); t.diagnostic(`it pounces ${Math.min(...waits).toFixed(0)} to ${Math.max(...waits).toFixed(0)} s after the first rustle. Otherwise: ${notes.join(', ') || 'none'}`);
+  assert.ok(waits.length >= 8, `${waits.length} of 10 pounced: ${notes}`); t.diagnostic(`it pounces ${Math.min(...waits).toFixed(0)} to ${Math.max(...waits).toFixed(0)} s after the first rustle. Otherwise: ${notes.join(', ') || 'none'}`);
 });
 
 test('someone who turns to where it rustles sees it in time, and it slinks away', (t) => {

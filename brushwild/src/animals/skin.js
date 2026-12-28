@@ -9,6 +9,7 @@ import { smooth } from '../lib/math.js';
 import { rng } from '../lib/random.js';
 
 export const DISC = 24; // numbers per disc, in the order of push()
+export const MAX_BONES = 40; // the shader is made for this many, so all kinds of animals share one
 export const KIND = { coat: 0, face: 1, plain: 2, nose: 3, tuft: 4 }; // a tuft has the colours of the coat, but its own light
 
 const H = 0.0012, TETRA = [[1, -1, -1], [-1, -1, 1], [-1, 1, -1], [1, 1, 1]];

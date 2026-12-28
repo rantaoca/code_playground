@@ -132,7 +132,7 @@ function canopy(random, layer, variant) {
   }
   shelves.forEach(([x, y, z, r], i) => {
     if (i) limb(mid, random, fork, [x, y - r * 0.15, z], [0.17, 0.08], { sides: 1, dim: 1.15 });
-    shelf(far, random, x, y, z, r * 0.88, r * 0.34, 5, r * 0.84, { shell: 0.7, light: -0.04, alpha: 1.45 });
+    shelf(far, random, x, y, z, r * 0.88, r * 0.34, i ? 4 : 5, r * (i ? 0.93 : 0.84), { shell: 0.7, light: -0.04, alpha: 1.45 }); // 21 strokes, or 63 splats: hundreds of these trees are in sight, and up to 64 splats cost the same
     shelf(mid, random, x, y, z, r * 0.7, r * 0.26, 3, r * 0.6, { light: -0.22, alpha: 1.6 }); // what fills the middle once the wide ones are gone
     shelf(mid, random, x, y, z, r * 1.07, r * 0.46, 22, r * 0.28, { alpha: 1.6 });
   });

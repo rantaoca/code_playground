@@ -92,7 +92,7 @@ export class Painter {
 
   // room: the name of the room inside the temple that it belongs to.
   addGroup({ x, z, radius, reach = 1e4, margin = 0, room = null }) {
-    const group = { x, z, radius, reach, margin, room, copies: [], patches: [], y: 0, wide: 0 }; // wide: from (x, y, z) to the end of its furthest copy
+    const group = { x, z, radius, reach, margin, room, copies: [], patches: [], y: 0, wide: 0, sorted: 0, /** @type {number[] | null} */ full: null }; // wide: from (x, y, z) to the end of its furthest copy
     this.groups.add(group);
     return group;
   }
@@ -171,6 +171,12 @@ export class Painter {
   // Can this group be seen at all from where you are?
   shows(group) { return group.room ? this.view.rooms.has(group.room) : this.view.open; }
 
+  // The copies that show from furthest away come first. So whoever goes through them can stop at the first that is too far.
+  ordered(group) {
+    if (group.sorted !== group.copies.length && !group.full) { const data = this.copyData; group.copies.sort((a, b) => data[b * COPY_FLOATS + 6] - data[a * COPY_FLOATS + 6]); group.sorted = group.copies.length; }
+    return group.sorted === group.copies.length;
+  }
+
   // A wall is out of sight from anywhere behind the middle of the temple.
   hidden(id, x, z) {
     const f = this.copyFaces[id];
@@ -188,7 +194,9 @@ export class Painter {
       let every = 0;
       for (const group of this.groups) {
         if (group.room || this.view.inside || Math.hypot(group.x - x, group.z - z) - group.radius > group.reach * detail) continue;
+        const ordered = this.ordered(group), nearest = Math.hypot(group.x - x, group.y - y, group.z - z) - group.wide;
         for (const id of group.copies) {
+          if (data[id * COPY_FLOATS + 6] * detail < nearest) { if (ordered) break; continue; }
           if (this.hidden(id, x, z)) continue;
           const o = id * COPY_FLOATS, cx = data[o] - x, cz = data[o + 2] - z, r = this.copyRadius[id], reach = data[o + 6] * detail;
           const far = Math.sqrt(cx * cx + (data[o + 1] - y) ** 2 + cz * cz);
@@ -211,6 +219,7 @@ export class Painter {
   // world.js says which thick trunks stand here: { x, z, radius, top }. The shader leaves out what they hide.
   /** @param {number} x @param {number} z @returns {{ x: number, z: number, radius: number, top: number }[]} */
   trunksNear = (x, z) => [];
+  trunksAt = { x: 1e9, z: 0, inside: false }; // where you were when they were last looked for
 
   // Chooses what to draw. Only does the work after the camera moved or turned a little, or something loaded.
   choose(camera, detail, turning) {
@@ -221,7 +230,10 @@ export class Painter {
     const way = s.fx * fz - s.fz * fx, { view } = this;
     s.x = x; s.y = y; s.z = z; s.fx = fx; s.fy = fy; s.fz = fz; s.detail = detail;
     this.changed = false;
-    const trunks = view.inside ? [] : this.trunksNear(x, z); this.uniforms.trunks.value.forEach((one, i) => { const { x: tx = 0, z: tz = 0, radius = 0, top = 0 } = trunks[i] ?? {}; one.set(tx, tz, radius, top); });
+    if (view.inside !== this.trunksAt.inside || (x - this.trunksAt.x) ** 2 + (z - this.trunksAt.z) ** 2 > 0.1) { // the same ones as you turn
+      this.trunksAt = { x, z, inside: view.inside };
+      const trunks = view.inside ? [] : this.trunksNear(x, z); this.uniforms.trunks.value.forEach((one, i) => { const { x: tx = 0, z: tz = 0, radius = 0, top = 0 } = trunks[i] ?? {}; one.set(tx, tz, radius, top); });
+    }
 
     // The four sides of the view, each pointing inwards.
     const p = camera.projectionMatrix.elements, tx = 1 / p[0], ty = 1 / p[5], P = this.planes;
@@ -245,7 +257,9 @@ export class Painter {
       let out = false;
       for (let i = 0; i < 4 && !out; i++) out = gx * P[i * 3] + gy * P[i * 3 + 1] + gz * P[i * 3 + 2] < -group.wide - far3 * (S[i] + group.margin);
       if (out) continue;
+      const ordered = this.ordered(group), nearest = far3 - 2 * group.wide;
       for (const id of group.copies) {
+        if (data[id * COPY_FLOATS + 6] * detail < nearest) { if (ordered) break; continue; }
         const patch = this.copyPatch[id];
         if (patch.waiting > 0 || (!view.inside && this.hidden(id, x, z))) continue;
         const o = id * COPY_FLOATS, cx = data[o] - x, cy = data[o + 1] - y, cz = data[o + 2] - z, r = radii[id];

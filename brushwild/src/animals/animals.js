@@ -16,6 +16,7 @@ import { busy } from '../player/busy.js';
 
 const SKIN = ['src/look/shaders/skin.vert.glsl', 'src/look/shaders/skin.frag.glsl'];
 const NEAR = [9, 26], GONE = 150, SHADES = 8; // metres where an animal gets coarser, and where it isn't drawn
+const AWAY = 60; // metres from where one gets less of our time
 const SLEEPS = [180, 230]; // metres where one far away wakes up as you come, and where it falls asleep: then it has no bones, skin or coat in memory
 
 export default {
@@ -48,7 +49,7 @@ export default {
         this.at = { x: saved.x, z: saved.z, yaw: saved.yaw, speed: 0, turn: 0, up: 0, over, zone };
         this.mover = mover.of(this);
         this.old = { x: saved.x, z: saved.z, yaw: saved.yaw, up: 0 };
-        this.want = null; this.facing = null; this.left = 0; this.waited = 0; this.level = 0; this.seen = this.asleep = false; this.far = 1e9;
+        this.want = null; this.facing = null; this.left = 0; this.waited = this.due = 0; this.level = 0; this.seen = this.asleep = false; this.far = 1e9;
         /** @type {import('./rig.js').Rig | null} */ this.rig = null;
         /** @type {AnimalFigure | null} */ this.figure = null;
         this.entry = null; this.dressed = null; this.ground = over === 'land' ? ground : (x, z) => Math.max(island.floor(x, z), island.waterAt(x, z) - 0.25 * this.size); // the others swim
@@ -83,6 +84,10 @@ export default {
 
       // A step of its day. What a shy one listens for is you, or an animal that hunts its kind and is nearer.
       act(dt) {
+        // Far from you it thinks less often, about as often as the pictures come.
+        const me = state.player; this.due += dt;
+        if (me && span(me.x - this.at.x, me.z - this.at.z) > AWAY && this.due < 3.5 * dt) return;
+        dt = this.due; this.due = 0;
         const you = state.player?.room ? null : state.player, hunter = this.entry.kind.fight?.shy ? hunterOf(this, you) : null, from = hunter ? { x: hunter.at.x, y: hunter.rig.y - 0.8, z: hunter.at.z, speed: hunter.at.speed, yaw: hunter.at.yaw } : you;
         this.behave(this, {
           you: from, mover: this.mover, random, dt, calm, herd: list, tuning: core.tuning, provoke: (how = 'provoke') => core.emit(how, this), say: (what) => core.emit('hunt', { what, me: this }),
@@ -145,7 +150,7 @@ export default {
         figure.object.visible = this.seen;
         // Fewer updates for the ones further away or out of sight.
         const every = !this.seen ? 8 : far < 16 * size ? 1 : far < 40 ? 2 : 4;
-        if (turn % every && this.waited < 0.12) return;
+        if (turn % every && this.waited < (this.seen || far < AWAY ? 0.12 : 0.6)) return;
         if (!this.still) rig.update(Math.min(this.waited, 0.15), { x, z, yaw: old.yaw + turnTo(old.yaw, at.yaw) * blend, speed: at.speed, turn: at.turn, up: mix(old.up, at.up, blend) }, this.ground);
         this.waited = 0;
         if (!this.seen) return;

@@ -180,6 +180,8 @@ Kept short: what a later step needs and can't see at once in the code. How to ad
 - Step 9: walking away from a deer's fight ends it. It only trots after you (3.1 m/s), because it runs at 8.8 m/s, you at 5.2, and it is no hunter. Before, a weak tester who backed off fell twice in one game.
 - Step 9: trails keep off walls of rock and go around the falls. On island 3 one had led over the rock, on others some went through the pool. 64 islands have been checked since.
 - Step 9: an animal at the border of its zone slides along it. Before, a push could carry a boar a step into the jungle.
+- Step 9: the jungle made walking on the shore slower, with drawing by 1.2 ms on a processor slowed 4 times, over our goal in most runs. Found by measuring step 8 and step 9 in turns. Now it is 0.8 ms: animals share one shader program, choosing strokes takes half as long, and the far crowns of thin trees fit into one block of 64 strokes. The rest is the richer view.
+- Step 9: the test of the panther's pounce now uses a walker who really never looks at it, and expects 8 of 10 pounces instead of 6. Before, the walker often looked at it by chance, so the test passed by luck in about half of all cases. On 24 islands, 43 of 48 such walkers get pounced on.
 - Step 9: animals no longer walk up the wall of rock at the falls. They could, because only cliffs at the sea counted as steep.
 - Step 9: a deer that has lifted its head calms down when you go into the temple. Before, that was an error which stopped every animal on the island.
 - Step 9: the tester that plays whole games lures deer as the carving shows, and waits until an animal has a body. Without that, minutes of its fast clock went by in a tenth of a second. The limit of 30 minutes for each objective is the old one.

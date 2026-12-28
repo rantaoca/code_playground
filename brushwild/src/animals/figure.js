@@ -1,7 +1,7 @@
 // Draws one animal: hands its discs, bones, coat and face to the graphics card.
 import * as THREE from 'three';
 import { hex } from '../lib/math.js';
-import { DISC } from './skin.js';
+import { DISC, MAX_BONES } from './skin.js';
 
 const corners = new THREE.BufferAttribute(new Float32Array([-1, -1, 1, -1, 1, 1, -1, 1]), 2);
 const NAMES = ['place', 'facing', 'along', 'bend', 'paint', 'ends'];
@@ -28,7 +28,7 @@ export class AnimalFigure {
       eyeAt: vec4(...(face?.eye ?? [0, 0, 0]), face?.r ?? 0.001), eyeUp: vec4(up.x, up.y, up.z, 0), eyeOut: vec4(out.x, out.y, out.z, 0),
       lids: vec4(1, 0, 0, 0.6), brows: vec4(1.2, 0, 0.1, 0), gaze: vec4(0, 0, 0, 0), mouth: vec4(...(face?.mouth ?? [0, 0, 0, 0])), nose: vec4(...(face?.nose ?? [0, 0, 0, 1])),
     };
-    this.material = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: vertex, fragmentShader: fragment, side: THREE.DoubleSide, defines: { BONES: animal.bones.length }, uniforms: this.uniforms });
+    this.material = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: vertex, fragmentShader: fragment, side: THREE.DoubleSide, defines: { BONES: MAX_BONES }, uniforms: this.uniforms });
     this.object = new THREE.Mesh(this.geometries[0], this.material);
     this.object.frustumCulled = false; // whoever places the animal decides
     this.object.matrixAutoUpdate = false;

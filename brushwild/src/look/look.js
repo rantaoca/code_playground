@@ -75,8 +75,12 @@ export default {
       return new Promise((done) => {
         const look = () => {
           for (const material of left) { const { currentProgram } = /** @type {any} */ (renderer.properties.get(material)); if (!currentProgram || currentProgram.isReady()) left.delete(material); }
-          if (left.size) setTimeout(look, 10); else done(object);
+          if (left.size) setTimeout(look, 10); else upload();
         };
+        // What the graphics card would otherwise do in the picture that shows it first: ask for the shader's settings, and
+        // take its textures, one at a time.
+        const todo = []; object.traverse((/** @type {any} */ { material }) => { if (material?.uniforms) todo.push(() => { /** @type {any} */ (renderer.properties.get(material)).currentProgram?.getUniforms(); }, ...Object.values(material.uniforms).filter(({ value }) => value?.isData3DTexture).map(({ value }) => () => renderer.initTexture(value))); });
+        const upload = () => { const next = todo.shift(); if (!next) { done(object); return; } if (object.parent || !object.isMesh) next(); setTimeout(upload, 10); };
         setTimeout(look, 10);
       });
     };
