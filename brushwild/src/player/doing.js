@@ -39,7 +39,7 @@ const blow = (t) => (t < -0.3 ? 0.055 : t < -0.09 ? mix(0.055, 0.105, smooth(-0.
 export function makeDoing() {
   // What the hands should do now, and how the thing looks: cut open, its lid (0 to 1 on its way), a piece on the knife, gone.
   /** @type {any} */
-  const out = { left: null, right: null, knife: true, open: false, lid: 0, bite: 0, winds: 0, water: 0, ripple: 0, cups: false, both: true, gone: false, catches: false };
+  const out = { left: null, right: null, halves: 0, knife: true, opens: false, open: false, lid: 0, bite: 0, winds: 0, water: 0, ripple: 0, cups: false, both: true, gone: false, catches: false };
   /** @type {any[]} */ const hands = [{ at: vec(), turn: [0, 0, 0], tip: null, reach: 0, rate: 26, point: vec() }, { at: vec(), turn: [0, 0, 0], reach: 0 }];
   const work = vec(), spot = vec();
 
@@ -48,7 +48,7 @@ export function makeDoing() {
   // sheet: where the open map is, and tip: where on it the knife cuts now, { x, y, up }. wall: where it cuts into the door.
   return function doing(now, { thing, frame, food, tuning, lefty, target, sheet, tip, wall }) {
     const { spread, low, back } = frame, { t } = now, [right, left] = hands;
-    out.left = out.right = null; right.ahead = false; out.knife = true; out.open = false; out.lid = out.bite = out.winds = out.water = out.ripple = 0; out.cups = false; out.gone = out.catches = false;
+    out.left = out.right = null; right.ahead = false; out.knife = true; out.open = out.opens = false; out.lid = out.bite = out.winds = out.water = out.ripple = out.halves = 0; out.cups = false; out.gone = out.catches = false;
     right.tip = null; right.bent = left.bent = false; right.reach = 0; right.rate = 26;
     // In front of you, where both hands meet to work. Wide screens show less below, so there it is lower down.
     const wide = clamp((spread - 0.12) / 0.13);
@@ -60,9 +60,24 @@ export function makeDoing() {
 
     if (now.what === 'eat' && food) {
       const { moves } = food.eat, last = moves.at(-1)[1] + 0.25;
+      const torn = moves.find(([what]) => what === 'tear')?.[1];
+      if (torn) { // both hands pull it apart, then you eat one half after the other. The knife is at your belt meanwhile
+        const [, one, two] = moves.map(([, when]) => when), { long } = now, gone = smooth(0, 0.24, t) * (1 - smooth(long - 0.24, long, t));
+        out.knife = t < 0.24 || t > long - 0.24; out.open = t >= torn; out.opens = t >= torn - 0.1; out.halves = t < 0.24 || t > two + 0.12 ? 0 : 1; out.gone = t > one + 0.12;
+        const up = (when) => smooth(when - 0.42, when - 0.08, t) * (1 - smooth(when + 0.14, when + 0.4, t)), pull = smooth(torn - 0.28, torn - 0.04, t) * 0.35 + 0.65 * smooth(torn - 0.02, torn + 0.14, t), strain = Math.sin(t * 46) * 0.0022 * smooth(torn - 0.3, torn - 0.1, t) * (t < torn ? 1 : 0);
+        for (const hand of [left, right]) {
+          const side = hand === left ? -1 : 1, eats = up(hand === left ? one : two);
+          hand.at.set((side > 0 ? 0.017 + 0.035 * pull : -0.052) + 0.028 * pull * side + strain * side, work.y + 0.02 * pull, work.z);
+          hand.turn = [mix(0.3, 0.5, eats), -(0.25 - 0.3 * pull) * -side, (Math.PI - 0.12 - 0.35 * pull) * -side];
+          if (hand === left) { hand.at.lerp(spot.set(-0.034, -0.235, -0.27), eats); hand.at.y -= 0.34 * smooth(one + 0.2, one + 0.5, t); } else { hand.at.lerp(spot.set(0.034, -0.235, -0.27), eats); hand.at.y -= 0.36 * Math.max(1 - smooth(0.24, torn - 0.26, t), gone > 0 && t > two ? smooth(two + 0.3, long - 0.24, t) : 0); }
+          if (hand === right && out.knife) { hand.at.set(spread, low - 0.34 * gone, back); hand.turn = [0.42, 0.42, -1.18]; }
+        }
+        out.left = left; out.right = right;
+        return out;
+      }
       out.left = left; left.turn = [0.3, -0.25, Math.PI - 0.12]; left.at.copy(work);
       const cracked = moves.find(([what]) => what === 'split' || what === 'roll')?.[1] ?? 0;
-      out.open = Boolean(food.open) && t >= cracked;
+      out.open = Boolean(food.open) && t >= cracked; out.opens = Boolean(food.open) && t >= cracked - 0.14; // your fingers make room first
       out.lid = out.open && cracked ? clamp((t - cracked) / 0.45) : 0;
       // The move that is nearest in time decides.
       let i = 0;
@@ -94,7 +109,7 @@ export function makeDoing() {
     } else if (now.what === 'cut' && food) {
       const { chops, done } = tuning.cut;
       out.left = left; left.turn = [0.36, -0.25, Math.PI - 0.1]; left.at.copy(work);
-      out.open = Boolean(food.open) && t >= chops[0]; out.lid = out.open ? clamp((t - chops[0]) / 0.45) : 0;
+      out.open = Boolean(food.open) && t >= chops[0]; out.opens = Boolean(food.open) && t >= chops[0] - 0.14; out.lid = out.open ? clamp((t - chops[0]) / 0.45) : 0;
       let near = chops[0];
       for (const one of chops) if (Math.abs(t - one) < Math.abs(t - near) || (one > near && t > near + 0.13)) near = one;
       if (t < done + 0.12) { knock(blow(t - near) * 0.8 - (food.torn ? 0.012 : near > chops[0] ? 0.036 : 0.004), 0.06); left.at.y -= 0.01 * Math.max(0, 1 - Math.abs(t - near - 0.03) / 0.06); }

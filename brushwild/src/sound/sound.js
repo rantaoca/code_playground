@@ -109,7 +109,7 @@ export default {
       flee: (_, me) => { drop(); play('squeal', { side: where(me), pitch: voiceOf(me) + 2, loud: 1 }); },
       yield: (_, me) => { drop(); play('sigh', { side: where(me), pitch: voiceOf(me) }); },
       beaten: (_, me) => play('sigh', { side: where(me), pitch: voiceOf(me) - 3, loud: 0.8 }),
-      judged: ({ did, how }) => { if (did === 'parry' && how === 'perfect') play('clang', { wobble: 1 }); else if (did === 'parry' && how === 'normal') play('block', { wobble: 1 }); else if (did === 'dodge' && how === 'perfect') play('dodge', { loud: 1, pitch: 7 }); },
+      judged: ({ did, how, sharp }) => { if (sharp) play('sharp', { loud: 0.9 }); if (did === 'parry' && how === 'perfect') play('clang', { wobble: 1 }); else if (did === 'parry' && how === 'normal') play('block', { wobble: 1 }); else if (did === 'dodge' && how === 'perfect') play('dodge', { loud: 1, pitch: 7 }); },
       wound: ({ share }) => { if (share === 1) play('hurt'); },
       hit: ({ how }, me) => { if (how === 'glance') play('glance', { wobble: 3 }); else { play('hit', { wobble: 2, pitch: how === 'stun' ? -3 : 0 }); if (how !== 'mercy' && how !== 'beaten') play('snort', { side: where(me), pitch: voiceOf(me) + 5, loud: 0.7 }); } },
       end: (how) => { if (how !== 'fallen') drop(); },

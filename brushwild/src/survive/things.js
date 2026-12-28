@@ -82,7 +82,7 @@ export default {
           if (i >= 0 && Math.abs(turnTo(p.yaw, Math.atan2(p.x - plant.x, p.z - plant.z))) < whack.turn) offer('palm', plant.stem.x, plant.stem.z, whack.reach, { thing: { kind: 'food', of: plant.of }, id: `${plant.id}/${i}`, plant, y: p.y + core.tuning.body.eyes });
           continue;
         }
-        plant.fruits.forEach((fruit, i) => { const id = `${plant.id}/${i}`; if (grown(id) >= 1) offer('fruit', fruit.x, fruit.z, hand.reach, { thing: { kind: 'food', of: plant.of }, id, y: fruit.y }); });
+        plant.fruits.forEach((fruit, i) => { const id = `${plant.id}/${i}`; if (grown(id) >= 1) offer('fruit', fruit.x, fruit.z, hand.reach, { thing: { kind: 'food', of: plant.of }, id, y: fruit.y, plant, cut: book().foods[plant.of].grows.cut }); });
       }
       for (const { targets } of learned) targets?.(offer);
       // In ponds and streams and around them you can always drink, unless you look at something else you could touch, or at the open map.
@@ -110,6 +110,7 @@ export default {
         if (target.what === 'water') { toWater(); return; }
         if (target.act && !(target.takes && hands.left)) { target.act(); return; }
         if (hands.left) { say(`Hand full. Drop the ${nameOf(hands.left)} first.`); did('full'); return; }
+        if (target.cut) { if (armed()) begin('whack', rules().whack.long, { busy: true, slow: 0, id: target.id, plant: target.plant, fruit: { x: target.x, y: target.y, z: target.z }, target: { x: target.x, y: target.y, z: target.z } }); return; }
         if (target.what === 'palm') { if (armed()) begin('whack', rules().whack.long, { busy: true, slow: 0, id: target.id, plant: target.plant, target: { x: target.x, y: p.y + 1.36, z: target.z } }); return; }
         begin('pick', rules().hand.pick, { target });
       },
@@ -165,18 +166,19 @@ export default {
         now.made = true;
         if (cut(state)) { did('made', { thing: hands.left }); core.emit('changed'); }
       },
-      // Two blows against the trunk, and a coconut falls into your hand. Until then it still hangs there.
+      // Two blows against the trunk, and a coconut falls into your hand. Until then it still hangs there. Fruit that grows on its
+      // trunk ("cut" in its file) is cut off at its stalk instead.
       whack(now, dt) {
-        const { hits, caught } = rules().whack, { plant, id } = now, { stem } = plant, wide = 0.24 * plant.size, far = Math.max(0.01, span(p.x - stem.x, p.z - stem.z));
+        const { hits, caught } = rules().whack, { plant, id, fruit } = now, stem = fruit ?? plant.stem, wide = 0.24 * plant.size, far = Math.max(0.01, span(p.x - stem.x, p.z - stem.z));
         approach(stem.x, stem.z, wide + 0.78, dt);
         const front = 0.8 * wide / far, side = 0.6 * wide / far, dx = p.x - stem.x, dz = p.z - stem.z;
-        Object.assign(now.target, { x: stem.x + dx * front + dz * side, y: p.y + 1.42, z: stem.z + dz * front - dx * side });
+        if (fruit) Object.assign(now.target, { x: fruit.x, y: fruit.y + 0.16, z: fruit.z }); else Object.assign(now.target, { x: stem.x + dx * front + dz * side, y: p.y + 1.42, z: stem.z + dz * front - dx * side });
         while (now.step < hits.length && now.t >= hits[now.step]) { did('whack', { at: { ...now.target }, plant, n: now.step }); now.step++; }
         if (now.caught || now.t < caught) return;
         now.caught = true;
         if (grown(id) < 1 || !hold(state, { kind: 'food', of: plant.of })) return;
         things.picked[id] = Math.round(state.clock);
-        did('picked', { thing: hands.left, from: 'palm' }); core.emit('changed');
+        did('picked', { thing: hands.left, from: fruit ? 'fruit' : 'palm' }); core.emit('changed');
       },
       drink(now, dt) {
         const { cups, sips, water, edge } = rules().drink, pond = island.freshAt(p.x, p.z);

@@ -1,7 +1,7 @@
 // Builds the solid figure of a thing from its data file: a coconut, a hide, a heap of bait. Adding a thing needs no code.
 // A shape is a list of parts, in metres, with y up and the middle of the thing at 0. paint names one of its colours.
 //   { a, b, r: [ra, rb], paint, ... }      a limb, with the options of FigureShape.limb()
-//   { plate, face, r, paint }              a flat round face at a point, such as a cut
+//   { plate, face, r, wide, paint }        a flat round face at a point, such as a cut. wide makes it an oval, this wide across
 //   { ring, face, r, thick, pieces, paint } a ring around a point, from that many short limbs
 //   { hair, on: [across, up], long, wide } that many strands combed down over an egg of this size
 //   { heap, r, big, paint, skin }          that many cut pieces in a heap with this radius
@@ -9,6 +9,7 @@
 //   { ribbon: [points], side, wide, thick, paint: [one, other], stars } a wavy band, as wide as this along `side` in the middle and
 //                                          narrower at its ends, with a star at each of these shares of its way, on both faces
 //   { stem: [a, b], r, paint }             a thin stem from a to b
+//   { line: [points], round, r, paint }    a line painted on something that is round about an axis (0 for x, 1 for y), such as a rib
 //   { star, face, r, paint }               a star with five points, flat on a surface
 // A part with "bite": n is gone after the n-th bite (eat.moves in data/foods.json).
 import * as THREE from 'three';
@@ -30,7 +31,7 @@ export function addThing(shape, bone, parts, colours, fine = 1) {
   for (const part of parts) {
     if (part.plate) {
       const n = part.face ?? [0, 1, 0];
-      shape.disc(bone, ...part.plate, ...n, part.r, paint(part.paint), { along: Math.abs(n[0]) > 0.7 ? [0, 0, 1] : [1, 0, 0] });
+      shape.disc(bone, ...part.plate, ...n, part.r, paint(part.paint), { along: Math.abs(n[0]) > 0.7 ? [0, 0, 1] : [1, 0, 0], ...(part.wide ? { across: part.wide } : {}) });
     } else if (part.ring) {
       const n = new THREE.Vector3(...part.face).normalize(), u = new THREE.Vector3(Math.abs(n.x) > 0.7 ? 0 : 1, 0, Math.abs(n.x) > 0.7 ? 1 : 0).cross(n).normalize(), v = new THREE.Vector3().crossVectors(n, u), names = [part.paint].flat();
       const at = (i) => { const w = i / part.pieces * TAU; return part.ring.map((x, k) => x + (u.getComponent(k) * Math.cos(w) + v.getComponent(k) * Math.sin(w)) * part.r); };
@@ -45,7 +46,13 @@ export function addThing(shape, bone, parts, colours, fine = 1) {
         shape.strand(bone, at(u, w, lift * 0.5), at(h, w + (random() - 0.5) * 0.35, lift), thick, paint(names[i % names.length]), { up: [Math.cos(w), u, Math.sin(w)], pieces: fine < 1 ? 4 : 6 });
       }
     } else if (part.star && part.face) starOn(shape, bone, part.star, part.face, part.r, paint(part.paint));
-    else if (part.stem) shape.strand(bone, part.stem[0], part.stem[1], part.r, paint(part.paint), { up: [0, 0, 1], flat: 0.9, pieces: fine < 1 ? 7 : 16 });
+    else if (part.line) {
+      const { line, round, r } = part;
+      for (let i = 1; i < line.length; i++) {
+        const a = line[i - 1], d = minus(line[i], a), long = Math.hypot(...d), n = Math.max(1, Math.round(long / (r * 3.2) * Math.min(1, fine * 1.3)));
+        for (let k = 0; k < n; k++) { const at = a.map((x, j) => x + d[j] * (k + 0.5) / n), out = unit(at.map((x, j) => (j === round ? 0 : x))); shape.disc(bone, ...at, ...out, long / n * 0.62, paint(part.paint), { along: unit(d), across: r }); }
+      }
+    } else if (part.stem) shape.strand(bone, part.stem[0], part.stem[1], part.r, paint(part.paint), { up: [0, 0, 1], flat: 0.9, pieces: fine < 1 ? 7 : 16 });
     else if (part.beads) {
       const [glass, glow, shine] = part.paint.map(paint), d = minus(part.b, part.a);
       for (let i = 0; i < part.beads; i++) {

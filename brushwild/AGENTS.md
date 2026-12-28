@@ -144,10 +144,10 @@ An animal is one data file, plus one module if its body or its day is new. `test
 
 **A food** is an entry in `data/foods.json`, and `"food": "<name>"` on a plant rule in its zone's file. `grows.at` says where it hangs, in metres from the plant's foot. Only `palm` can bear it out of reach, with `"bears"`.
 
-- `shape`, `open` and `bait` are lists of parts, explained at the top of `src/survive/shapes.js`: limbs, plates, hair, beads, ribbons, stars. A part with `"bite": 2` is gone after the second bite. `grows.shape` is for what looks different while it grows, and `grows.flat` for what floats.
+- `shape`, `open` and `bait` are lists of parts, explained at the top of `src/survive/shapes.js`: limbs, plates, hair, beads, ribbons, stars. A part with `"bite": 2` is gone after the second bite. `grows.shape` is for what looks different while it grows, and `grows.flat` for what floats. `grows.turn` turns what lies in your hand so that it hangs right, and `grows.cut` needs the knife. `"level"` on the plant's rule keeps it off steep ground, or its fruit hangs out of reach.
 - `hold.way` is `cup`, `grip` or `hang` (from thumb and finger). `hold.open` is another grip for the `open` shape. `tests/hands.test.mjs` tells you by how many millimetres it misses your fingers.
-- `eat.moves` are the moments of eating. Known ones: `knock`, `split`, `scoop`, `sip`, `bite`, `pop`, `roll`, `chew`. A new one needs a movement in `doing.js` and an instrument of the same name. `bare`: no knife needed. `all`: nothing is left to throw away. `torn`: chopped into bait in your palm.
-- `effect`: `{ "word": "Wader", "wades": true }`, and `lasts` if it isn't 90 seconds. The word shows below the water bar. What it does is read from `state.player.effect` where it matters, such as `effect?.wades` in `walk.js`. `says` is the one line about it.
+- `eat.moves` are the moments of eating. Known ones: `knock`, `split`, `scoop`, `sip`, `bite`, `pop`, `roll`, `chew`, `tear` (both hands pull it in two). A new one needs a movement in `doing.js` and an instrument of the same name. `bare`: no knife needed. `all`: nothing is left to throw away. `torn`: chopped into bait in your palm.
+- `effect`: `{ "word": "Wader", "wades": true }`, and `lasts` if it isn't 90 seconds. The word shows below the water bar. What it does is read from `state.player.effect` where it matters: `wades` and `quick` (how much faster you run) in `walk.js`, `sharp` (how much wider every window is) in `src/fight/fights.js`, `sees` in `src/look/air.js`. `says` is the one line about it.
 
 ## Fights
 
@@ -180,6 +180,9 @@ An animal is one data file, plus one module if its body or its day is new. `test
 - **A dropped thing gets its resting place at once** (`src/survive/ground.js`), from the shape of the land. Nothing rolls, sinks or is simulated, so it lies in the same place after a reload.
 - **Only one effect at a time, and a food without one leaves it alone.** Star kelp heals most and dries you out, so it goes well before a fight at a pond, with Wader still running. An effect never adds up, ends when you die, and is saved.
 - **You feel an effect with every sense:** two notes and spray when it starts, spray at both sides while you run through water, one soft note when it ends.
+- **Quick is wind at the edges of the picture and a slightly wider view,** only while you run. **Sharp** draws a thin ring with a glint and rings like a glass, but only on an answer that wouldn't have counted, or not as perfect, without it. So you see it help, and a plain parry looks as always.
+- **The jungle's foods are opened in three ways:** flame fruit is split, a cacao pod is cut off its trunk with the knife and cracked, a night fig is torn in two with both hands while the knife is at your belt. Each half is eaten from the hand that holds it.
+- **The night fig tree is pale and blue-black** in a green forest, because the quest needs its fruit. One always stands near the jungle's totem. Its plants are in `src/world/zones/jungle-foods.js`.
 - **Shore foods grow where the tide leaves pools** (`"shelf"` and `"tide"` on a plant rule), about as many plants of each on every island, so a walk along the coast has a reason. They are pulled off by hand, so they work before you have the knife.
 - **A small star of light marks ripe food and dropped things,** never orange. Coconuts hang low, on young palms, so there is food before you have the knife.
 - **Tall palms give their coconuts to the knife,** with two blows against the trunk. The nut only leaves the palm when it lands in your hand, so breaking off never costs one. The trunk you stand at stays solid, while other plants close to your eyes fade.

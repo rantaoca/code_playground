@@ -22,7 +22,7 @@ const LESSON = {
 // Why a hit got through. Too late is only known a moment after it.
 const WHY = { early: 'Too early', late: 'Too late', wrong: 'Dodge that one' };
 // What the button says when you can touch something.
-const TOUCH = { knife: () => 'Pick up the knife', lying: (name) => `Pick up the ${name}`, fruit: (name) => `Pick the ${name}`, water: () => 'Drink', palm: (name) => `Knock down a ${name}` };
+const TOUCH = { knife: () => 'Pick up the knife', lying: (name) => `Pick up the ${name}`, fruit: (name) => `Pick the ${name}`, water: () => 'Drink', palm: (name) => `Knock down a ${name}`, cut: (name) => `Cut off the ${name}` };
 
 export default {
   name: 'ui',
@@ -128,7 +128,7 @@ export default {
         const { left } = state.hands, touch = shared.using === 'touch';
         if (open && performance.now() > open) open = 0;
         const works = state.mode === 'play' && shared.doing?.what === 'score' && !shared.doing.made, things = core.get('things'), near = state.mode === 'play' && !open && !shared.taking && (!shared.doing || works) ? things?.near : null;
-        const name = works ? showing ?? 'Copy the map' : near ? near.label ?? TOUCH[near.what](near.thing && near.what !== 'knife' ? things.nameOf(near.thing) : '') : null;
+        const name = works ? showing ?? 'Copy the map' : near ? near.label ?? TOUCH[near.cut ? 'cut' : near.what](near.thing && near.what !== 'knife' ? things.nameOf(near.thing) : '') : null;
         if (name !== showing) {
           showing = name; prompt.hidden = !name; prompt.classList.toggle('holds', Boolean(near?.holds || works)); prompt.classList.toggle('low', Boolean(shared.reads) && !near?.holds && !works);
           if (name) {

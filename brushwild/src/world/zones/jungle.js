@@ -5,6 +5,7 @@
 import { clamp, mix, mixColour, smooth } from '../../lib/math.js';
 import { hash, noise } from '../../lib/random.js';
 import { curve, makeGrid } from '../island.js';
+import { FOODS } from './jungle-foods.js';
 import { FAR, PLANTS } from './jungle-plants.js';
 import { paint } from './jungle-paint.js';
 
@@ -281,4 +282,4 @@ function ground({ land, zone }) {
   };
 }
 
-export default { ground, plants: PLANTS, far: FAR, paint };
+export default { ground, plants: { ...PLANTS, ...FOODS }, far: FAR, paint };

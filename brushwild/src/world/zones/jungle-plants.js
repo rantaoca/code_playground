@@ -13,14 +13,14 @@ export const C = Object.fromEntries(Object.entries({
   light: '#f6fbd2',
 }).map(([k, v]) => [k, hex(v)]));
 
-const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const minus = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const unit = (a) => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+export const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+export const minus = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+export const unit = (a) => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 // Lit from one side, blue in the shade. light: -1 to 1.
 const wood = (light) => (light > 0 ? mixColour(C.bark, C.barkSun, Math.min(1, light)) : mixColour(C.bark, C.barkDeep, Math.min(1, -light)));
 
 // A flat shelf of leaves: ink-dark and cool underneath, bright on top. Jungle crowns are stacks of these.
-function shelf(brush, random, cx, cy, cz, rx, ry, count, size, { alpha = 1.35, long = 1.6, shell = 0.8, light = 0 } = {}) {
+export function shelf(brush, random, cx, cy, cz, rx, ry, count, size, { alpha = 1.35, long = 1.6, shell = 0.8, light = 0 } = {}) {
   for (let i = 0; i < count; i++) {
     const y = 1 - 1.72 * ((i + 0.5) / count), r = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.39996 + random();
     const n = [Math.cos(a) * r, y, Math.sin(a) * r], k = shell + (1 - shell) * random(), high = y * 0.5 + 0.46 + light + brush.random.bell() * 0.24;
@@ -31,7 +31,7 @@ function shelf(brush, random, cx, cy, cz, rx, ry, count, size, { alpha = 1.35, l
 }
 
 // A round trunk or branch between two points, in a few wide strokes.
-function limb(brush, random, from, to, wide, { mossy = 0.25, alpha = 1.5, pieces = 1, sides = 3, dim = 0 } = {}) {
+export function limb(brush, random, from, to, wide, { mossy = 0.25, alpha = 1.5, pieces = 1, sides = 3, dim = 0 } = {}) {
   const d = minus(to, from), long = Math.hypot(...d) / pieces;
   for (let p = 0; p < pieces; p++) {
     const t = (p + 0.5) / pieces, m = [0, 1, 2].map((i) => mix(from[i], to[i], t)), w = Array.isArray(wide) ? mix(wide[0], wide[1], t) : wide;
@@ -45,7 +45,7 @@ function limb(brush, random, from, to, wide, { mossy = 0.25, alpha = 1.5, pieces
 
 // The same trunk as you see it close by: short strokes that lie on it all around, so its sides are sharp. at(t) is the middle of
 // the trunk and radius(t) half its width.
-function bark(brush, random, at, radius, rings, per, { mossy = 0.25, from = 0, to = 1, fine = 0 } = {}) {
+export function bark(brush, random, at, radius, rings, per, { mossy = 0.25, from = 0, to = 1, fine = 0 } = {}) {
   for (let i = 0; i < rings; i++) {
     const t = mix(from, to, (i + 0.5) / rings), high = (at(to)[1] - at(from)[1]) / rings, turn = random() * 6.283;
     for (let k = 0; k < per; k++) {
@@ -58,7 +58,7 @@ function bark(brush, random, at, radius, rings, per, { mossy = 0.25, from = 0, t
 }
 
 // A rope of vine hanging between two heights, with leaves on it.
-function rope(brush, random, x, z, top, low, leafy, thick = 0.07) {
+export function rope(brush, random, x, z, top, low, leafy, thick = 0.07) {
   const long = top - low, parts = Math.max(1, Math.round(long / 2.6)), lean = random.bell() * 0.35;
   const at = (t) => [x + lean * t * long * 0.12 + Math.sin(t * 3 + x) * 0.12, top - t * long, z + Math.cos(t * 2.4 + z) * 0.12];
   for (let i = 0; i < parts; i++) {

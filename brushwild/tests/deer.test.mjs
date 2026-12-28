@@ -6,7 +6,7 @@ import { makeScene } from '../src/world/scene.js';
 import { loadCode } from '../src/world/zones.js';
 import { files, life, read, scenes } from './life.mjs';
 
-const ZONES = ['shore', 'meadow', 'jungle'].map((id) => ({ id, ...read(`data/zones/${id}.json`) })), foods = { ...files['data/foods.json'] }; foods.nightfig ??= { ...foods.coconut, name: 'night fig' };
+const ZONES = ['shore', 'meadow', 'jungle'].map((id) => ({ id, ...read(`data/zones/${id}.json`) })), foods = files['data/foods.json'];
 await loadCode(ZONES);
 const SEEDS = ['1', '2', '3', 'bot', 'live'], span = Math.hypot;
 for (const seed of SEEDS) scenes.set(`deer ${seed}`, makeScene(hashText(seed), files['tuning.json'].island, ZONES, files['data/quest.json']));

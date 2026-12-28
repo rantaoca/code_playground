@@ -127,6 +127,12 @@ export default {
             if (facts.grows.lean) { const dx = x - plant.x, dz = z - plant.z, l = span(dx, dz) || 1; q.premultiply(own.setFromAxisAngle(v.set(-dz / l, 0, dx / l), facts.grows.lean)); } // it lies on the side of a rock
             v.set(0, -hangs, 0).applyQuaternion(q);
             at.set(x + v.x, y + hangs + v.y, z + v.z);
+            if (facts.grows.turn) q.multiply(own.setFromEuler(e.set(facts.grows.turn[0], facts.grows.turn[1], facts.grows.turn[2]))); // it lies in your hand, but hangs on its plant
+            const { doing } = shared;
+            if (doing?.what === 'whack' && doing.id === id && shared.palm) { // cut off, it drops into your hand
+              const { loose, caught } = core.tuning.survive.whack, t = clamp((doing.t - loose) / (caught - loose));
+              if (t > 0) { at.lerp(shared.palm, smooth(0.05, 0.95, t)); size += (1 - size) * t; }
+            }
             if (ripe >= 1 && one.d < SPARKLE) star(at.x + 0.05 - 0.1 * seed, at.y + 0.07, at.z, 1.1, 2.4, seed, 0);
           } else {
             const { lie } = facts; size = lie.size * (0.4 + 0.6 * (thing.left ?? 1)); // bait shrinks while it is eaten

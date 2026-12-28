@@ -44,6 +44,7 @@ export function makeScene(seed, spec, zones, quest = { floors: [], word: '' }) {
     const { grow } = areas.list[rule.zone].ground;
     if (grow) { if (!(chance = grow(rule, x, z, chance))) return 0; } else if (areas.wet(x, z) < (rule.solid ? 1.4 : 0.35)) return 0; // no other zone's plants in a stream
     for (const totem of totems) if (totem.clear(x, z, rule)) return 0;
+    if (rule.level) { const y = island.height(x, z); for (let i = 0; i < 6; i++) if (Math.abs(island.height(x + 1.4 * Math.cos(i * 1.05), z + 1.4 * Math.sin(i * 1.05)) - y) > rule.level) return 0; } // so that all its fruit is within reach
     if (rule.hides && island.toPond(x, z) < 0) return 0;
     if (rule.cliff !== undefined) chance *= rule.cliff ? smooth(0.3, 0.7, island.cliffAt(x, z)) : 1 - smooth(0.2, 0.5, island.cliffAt(x, z));
     return chance;

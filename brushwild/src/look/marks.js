@@ -9,7 +9,7 @@ import { FULL } from '../player/moves.js';
 
 const SHADER = 'src/look/shaders/marks.glsl', MOST = 96, FLOATS = 16;
 const RING = 0, BURST = 1, INKRING = 2, SLASH = 3, DROP = 4, BAR = 5, STAR = 6, WEDGE = 7, PUFF = 8;
-const ORANGE = hex('#ea580c'), INK = [0.11, 0.09, 0.14], WHITE = [1, 0.995, 0.97], MIST = [0.93, 0.95, 0.96], DUST = [0.9, 0.85, 0.76], BALANCE = hex('#5f74ad'), WATER = hex('#2f8fb8'), DRY = hex('#9a6b52'), SEA = hex('#9cd0d8'), GRASS = ['#8fbf4a', '#5d9440', '#c7cf6a'].map(hex), BARK = ['#dcc6a8', '#b59a84', '#7d6f7d'].map(hex);
+const ORANGE = hex('#ea580c'), INK = [0.11, 0.09, 0.14], WHITE = [1, 0.995, 0.97], MIST = [0.93, 0.95, 0.96], DUST = [0.9, 0.85, 0.76], BALANCE = hex('#5f74ad'), WATER = hex('#2f8fb8'), DRY = hex('#9a6b52'), SEA = hex('#9cd0d8'), SHARP = hex('#bfe6ff'), GRASS = ['#8fbf4a', '#5d9440', '#c7cf6a'].map(hex), BARK = ['#dcc6a8', '#b59a84', '#7d6f7d'].map(hex);
 
 export default {
   name: 'marks',
@@ -88,6 +88,11 @@ export default {
       },
       judged(entry, me) {
         const { how, did } = entry;
+        if (entry.sharp) { // it only counted because of what you ate: a thin ring with a glint on it
+          const k = boost(), x = width / 2, y = height * 0.5, r = Math.min(width, height) * 0.36;
+          add(INKRING, x, y, r * 2.4, r * 2.4, 0.55, { a: r * 0.82, b: r, c: 5 * k, colour: SHARP });
+          for (let i = 0; i < 3; i++) { const w = -0.9 + i * 2.1; add(STAR, x + Math.cos(w) * r * 0.9, y + Math.sin(w) * r * 0.9, (i ? 15 : 26) * k, (i ? 15 : 26) * k, 0.42 + 0.06 * i, { turn: 0.3 * i, colour: WHITE }); }
+        }
         if (did === 'dodge' && how === 'perfect') { // the wind of what just missed you
           const { yaw, dodge } = state.player, side = dodge && dodge.x * Math.cos(yaw) - dodge.z * Math.sin(yaw) > 0 ? -1 : 1, k = boost();
           for (let i = 0; i < 12; i++) { const long = (46 + 90 * random()) * k; add(DROP, (0.5 - side * (0.1 + 0.5 * random())) * width, height * (0.16 + 0.62 * (i + random()) / 12), long, (1.6 + 3 * random()) * k, 0.2 + 0.16 * random(), { vx: side * (900 + 900 * random()) * k, turn: side > 0 ? 0 : Math.PI, a: 0.9, colour: i % 4 ? WHITE : INK }); }
@@ -106,7 +111,7 @@ export default {
     };
     // Chips, juice and water from what your hands do. The colours are those of the food.
     const did = {
-      knock: (c) => chips(4, [c.husk, c.fibre], 190), split: (c) => { chips(8, [c.husk, c.fibre, c.dark], 300); chips(9, [c.milk, c.flesh], 260); }, scoop: (c) => chips(3, [c.flesh], 130), pop: (c) => chips(8, [c.glow, c.glass, c.shine], 230, 0.13), chew: (c) => chips(5, [c.ribbon, c.edge, c.gloss], 180), effect: () => { wades = 0; spray(1.4, 14); }, chop: (c) => chips(6, c.flesh ? [c.flesh, c.flesh, c.husk] : Object.values(c).slice(0, 3), 240),
+      knock: (c) => chips(4, [c.husk, c.fibre], 190), split: (c) => { chips(8, [c.husk, c.fibre, c.dark], 300); chips(9, [c.milk, c.flesh], 260); }, scoop: (c) => chips(3, [c.flesh], 130), tear: (c) => { chips(9, [c.flesh, c.glow, c.milk], 260); chips(4, [c.husk, c.fibre], 200); }, bite: (c) => chips(3, [c.flesh], 120), pop: (c) => chips(8, [c.glow, c.glass, c.shine], 230, 0.13), chew: (c) => chips(5, [c.ribbon, c.edge, c.gloss], 180), effect: () => { wades = 0; spray(1.4, 14); }, chop: (c) => chips(6, c.flesh ? [c.flesh, c.flesh, c.husk] : Object.values(c).slice(0, 3), 240),
       whack: (_, { at }) => { const { x, y, inside } = project(at.x, at.y, at.z); if (inside) splash(x, y, 13, BARK, 330, { x: 0.4, y: -0.8 }, 0.75); },
       // Dust along the foot of a heavy door that sinks into the ground.
       grind: (_, { gate }) => { if (gate.name === 'way') dusty = core.tuning.quest.door * 0.85; }, scrape: () => { const tip = shared.knifeTip; if (tip) { const at = project(tip.x, tip.y, tip.z); if (at.inside) splash(at.x, at.y, 4, [MIST, WHITE], 90, { x: 0, y: 1 }, 0.4); } },
@@ -139,6 +144,12 @@ export default {
         const side = i % 2 ? 1 : -1, r = (4 + 7 * random()) * k;
         add(DROP, width / 2 + side * width * (0.16 + 0.3 * random()), height - 4, r * 1.7, r * 0.8, 0.45 + 0.25 * random(), { vx: side * (60 + 190 * random()) * force * k, vy: -(260 + 330 * random()) * force * k, fall: 1250 * k, turn: -side * 1.1, a: 1.1, b: 1, colour: i % 3 ? WHITE : SEA });
       }
+    };
+    // The wind at the edges of the picture while you run faster than you can without help.
+    let gust = 0;
+    const wind = () => {
+      const side = random() < 0.5 ? -1 : 1, k = boost(), across = 0.3 + 0.2 * random(), down = random() - 0.42, l = Math.hypot(across * width, down * height), x = side * across * width / l, y = down * height / l, long = (44 + 80 * random()) * k;
+      add(DROP, width / 2 + side * across * width, height * (0.46 + down * 0.8), long, (1.3 + 1.6 * random()) * k, 0.26 + 0.12 * random(), { vx: x * 1500 * k, vy: y * 1500 * k, turn: Math.atan2(y, x), a: 0.9, alpha: 0.62, colour: random() < 0.7 ? WHITE : MIST });
     };
     const undo = [
       core.on('did', (one) => { if (!shared.stillness) did[one.what]?.(one.thing ? files['data/foods.json'][one.thing.of]?.colours ?? {} : {}, one); }),
@@ -260,6 +271,7 @@ export default {
         }
         bars(dt);
         const p = state.player;
+        if (playing && shared.rush > 0.3 && (gust -= flow) < 0) { gust = 0.032 / shared.rush; wind(); }
         if (!still && state.mode === 'play' && p.effect?.wades && p.depth > 0.25 && p.pace > 2.6 && Math.floor(p.stride * 0.9) !== wades) { wades = Math.floor(p.stride * 0.9); spray(0.6 + 0.4 * Math.min(1, p.depth), 9); }
         if (still && hurt > 0.8) hurt = 0.8;
         mesh.visible = core.drawing && n > 0 && (shared.plain !== undefined || core.ready);

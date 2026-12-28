@@ -261,9 +261,9 @@ export class Fight {
 
   // The best answer to a strike among the last parry and dodge, or null.
   answer({ note, at, here, before }) {
-    const { you } = this, w = this.windows();
-    if (here || before) { const off = you.dodgeAt - at, how = judge(w.dodge, off); if (how === 'perfect' || how === 'normal') return { did: 'dodge', how, off }; }
-    if (here && note.ask === 'parry') { const off = you.guardAt - at, how = judge(w.parry, off); if (how === 'perfect' || how === 'normal') return { did: 'parry', how, off }; }
+    const { you } = this, w = this.windows(), helped = (did, off, how) => Boolean(w.plain && judge(w.plain[did], off) !== how); // it only counted, or was only perfect, because of what you ate
+    if (here || before) { const off = you.dodgeAt - at, how = judge(w.dodge, off); if (how === 'perfect' || how === 'normal') return { did: 'dodge', how, off, sharp: helped('dodge', off, how) }; }
+    if (here && note.ask === 'parry') { const off = you.guardAt - at, how = judge(w.parry, off); if (how === 'perfect' || how === 'normal') return { did: 'parry', how, off, sharp: helped('parry', off, how) }; }
     return null;
   }
 
@@ -341,8 +341,8 @@ export class Fight {
   }
 
   // Remembers how each strike was answered: off in seconds, before the strike is negative.
-  judged(c, { did, how, off }) {
-    const entry = { ask: c.note.ask, did, how, off, ms: off === null ? null : Math.round(off * 1000) };
+  judged(c, { did, how, off, sharp = false }) {
+    const entry = { ask: c.note.ask, did, how, off, sharp, ms: off === null ? null : Math.round(off * 1000) };
     this.log.push(entry);
     if (this.log.length > 40) this.log.shift();
     this.tell('judged', entry);

@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { SparkRenderer } from '@sparkjsdev/spark';
 import { countGraphics } from '../memory.js';
+import { ease } from '../lib/math.js';
 import { noise } from '../lib/random.js';
 import { makeAir } from './air.js';
 import { Ink } from './figures.js';
@@ -122,6 +123,7 @@ export default {
     };
     resize();
 
+    let rush = 0;
     const count = { splats: 0, detail: 1, crowd: 1, asked: 0, askedCrowd: 1 };
     return {
       resize,
@@ -139,7 +141,9 @@ export default {
         if (air.frame(dt, shared.scene, state.player, state.clock)) readColours();
         const wide = camera.aspect;
         // Upright phones see more up and down, wide screens more to the sides.
-        const view = (wide < 1 ? 70 : 60 - Math.max(0, wide - 1.6) * 4) * state.settings.view;
+        // With the effect that makes you run faster, you also see a little more to the sides, and marks.js paints the wind.
+        rush = ease(rush, !shared.stillness && state.player.effect?.quick && state.player.pace > core.tuning.walk.run * 0.8 ? 1 : 0, 3.5, dt); shared.rush = rush < 0.004 ? 0 : rush;
+        const view = (wide < 1 ? 70 : 60 - Math.max(0, wide - 1.6) * 4) * state.settings.view * (1 + 0.07 * Math.round(shared.rush * 50) / 50);
         if (camera.fov !== view || camera.userData.aspect !== wide) { camera.fov = view; camera.userData.aspect = wide; camera.updateProjectionMatrix(); }
         camera.updateMatrixWorld();
 

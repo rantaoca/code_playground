@@ -77,6 +77,7 @@ function knifeShape(shape, bone) {
 // Where the right elbow is, seen from your eyes. The left one mirrors it. When the knife works on what you hold, the elbow is
 // tucked in and low, so that your sleeve leaves the picture by the shortest way.
 const ELBOW = new THREE.Vector3(0.27, -0.44, 0.02), TUCKED = new THREE.Vector3(0.28, -0.54, -0.12), AHEAD = new THREE.Vector3(0.33, -0.6, -0.38); // ahead: when it cuts into a wall
+const mirrored = ({ at = [0, 0, 0], turn = [0, 0, 0] }) => ({ at: [-at[0], at[1], at[2]], turn: [turn[0], -turn[1], -turn[2]] });
 const PARTS = 9; // bones of a held thing. As many as src/survive/show.js has, so both share one shader.
 const WATER = { skin: mixColour(SKIN, hex('#6fa9b0'), 0.42), pale: mixColour(SKIN, hex('#8ecdd6'), 0.74), deep: hex('#86c3cc'), sheen: hex('#d9f0f1'), light: hex('#ffffff') };
 
@@ -105,7 +106,7 @@ export default {
       // What goes with a bite has a bone of its own, from the fifth on.
       const bites = Math.max(0, ...(facts.shape ?? []).map((part) => part.bite ?? 0));
       [bites ? facts.shape.filter((part) => !part.bite) : facts.shape, facts.open, facts.lid, facts.bite, ...Array.from({ length: bites }, (_, i) => facts.shape.filter((part) => part.bite === i + 1))].forEach((parts, bone) => { if (parts) addThing(shape, bone, parts, facts.colours); });
-      const one = { figure: new Figure(shape, PARTS, shaders), held: placed(facts.hold), pose: facts.hold.thumb ? facts.hold : POSES.grip, way: facts.hold.way, bites, open: facts.hold.open ? { held: placed(facts.hold.open), pose: facts.hold.open } : null }; // some things are held in another way once they are open
+      const one = { figure: new Figure(shape, PARTS, shaders), held: placed(facts.hold), other: placed(mirrored(facts.hold)), pose: facts.hold.thumb ? facts.hold : POSES.grip, way: facts.hold.way, bites, open: facts.hold.open ? { held: placed(facts.hold.open), other: placed(mirrored(facts.hold.open)), pose: facts.hold.open } : null }; // some things are held in another way once they are open
       one.figure.sun.copy(figure.sun); one.figure.object.visible = false; figures.add(one.figure.object); made.set(key, one);
       return one;
     };
@@ -260,8 +261,8 @@ export default {
           const rate = hand === 1 && open > 0 && open < 1 && !fights ? 60 : fights ? (busy ? (swinging < hit - 0.09 ? 34 : 70) : 48) : works ? works.rate ?? 26 : arm.calm > 0.7 ? 1e3 : 6 + 36 * arm.calm, soon = 1 - Math.exp(-rate * dt);
           arm.at.lerp(arm.to, soon); arm.elbow.lerp(works?.tip ? (works.ahead ? AHEAD : TUCKED) : ELBOW, soon); arm.now.slerp(arm.turn, soon); arm.free += ((fights || works?.tip || works?.bent || (hand === 1 && flat) ? 1 : 0) - arm.free) * soon;
           root.multiplyMatrices(camera.matrixWorld, m.compose(arm.at, arm.now, one.setScalar(1)));
-          const opened = Boolean(hand === 1 && has?.open && act?.open && !now.made), cups = act?.cups && works && !(hand && has);
-          pose(hand, cups ? 'scoop' : hand === 1 && flat ? 'pinch' : hand === 1 && has && !act?.gone ? (opened ? has.open.pose : has.pose) : grips ? 'grip' : r > 0.05 || (guarding && hand === 1) || (hand === 1 && (now?.what === 'pick' || act?.catches)) ? 'reach' : 'rest', hand === 1 && heldFor < 0.3 ? 24 : 16, dt);
+          const opened = Boolean(hand === 1 && has?.open && act?.opens && !now.made), cups = act?.cups && works && !(hand && has);
+          pose(hand, cups ? 'scoop' : hand === 0 && act?.halves ? (act.open && has.open ? has.open : has).pose : hand === 1 && flat ? 'pinch' : hand === 1 && has && !act?.gone ? (opened ? has.open.pose : has.pose) : grips ? 'grip' : r > 0.05 || (guarding && hand === 1) || (hand === 1 && (now?.what === 'pick' || act?.catches)) ? 'reach' : 'rest', hand === 1 && heldFor < 0.3 ? 24 : 16, dt);
           if (hand === 0 && holds) knife.bones[0].multiplyMatrices(root, held);
           if (hand === 1) shared.palm = act?.catches ? (shared.palm ?? vec()).set(0, -0.06, -0.065).applyMatrix4(root) : null; // where something falls into it
           if (hand === 1 && has?.figure) {
@@ -277,12 +278,13 @@ export default {
             const cutOpen = act?.open && facts.open && !now.made;
             if (act?.winds && !cutOpen) m.scale(one.setScalar(1 - 0.5 * act.winds)); // what is wound up gets shorter
             if (!act?.gone) { bones[cutOpen ? 1 : 0].copy(m); for (let i = 0; i < has.bites; i++) if (!cutOpen && !(now?.what === 'eat' && now.step > i)) bones[4 + i].copy(m); }
-            if (cutOpen && act.lid < 1 && facts.lid) { // the lid flies off to the left
+            if (cutOpen && act.lid < 1 && facts.lid && !act.halves) { // the lid flies off to the left
               const t = act.lid; make(bones[2], -0.36 * t ** 1.35, 0.012 + 0.33 * t - 0.64 * t * t, 0.03 * t * t, 0.4 * t * t, 0, Math.PI + 2.2 * t ** 2.5); bones[2].premultiply(m);
             }
             has.figure.object.visible = shown > 0.02;
             (shared.leftHand ??= vec()).setFromMatrixPosition(m);
           }
+          if (hand === 0 && has?.figure && act?.halves) { const { bones } = has.figure; if (act.open) bones[2].multiplyMatrices(root, (has.open ?? has).other); else bones[2].copy(none); } // the other half of what you tore open
           if (hand === 0 && has && act?.bite) knife.bones[0].decompose(T, q, one), has.figure.bones[3].compose(T.add(E.set(0, 0.222, 0).applyQuaternion(q)), q, one.setScalar(1));
         }
         // The sheet stays in your fingers, wherever the hand is on its way.

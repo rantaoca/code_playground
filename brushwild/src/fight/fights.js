@@ -18,8 +18,8 @@ export default {
 
     // The windows for the device in your hands. from is the numbers they were made of, which may change while you play.
     const timing = () => {
-      const touch = shared.using === 'touch', { relaxed } = state.settings, key = `${touch}${relaxed}`, { timing: numbers } = core.tuning;
-      if (key !== known || from !== numbers) { known = key; from = numbers; widths = windows(numbers, { touch, relaxed }); }
+      const touch = shared.using === 'touch', { relaxed } = state.settings, sharp = p.effect?.sharp ?? 1, key = `${touch}${relaxed}${sharp}`, { timing: numbers } = core.tuning;
+      if (key !== known || from !== numbers) { known = key; from = numbers; widths = windows(numbers, { touch, relaxed, sharp }); }
       return widths;
     };
     const lane = shared.painter.uniforms.lane.value;
