@@ -11,12 +11,11 @@
   <script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js","three/addons/":"./vendor/three/addons/","@sparkjsdev/spark":"./vendor/spark/spark.module.min.js"}}</script>
   <link rel="modulepreload" href="vendor/three/three.module.min.js">
   <link rel="modulepreload" href="vendor/three/three.core.min.js">
+  <link rel="modulepreload" href="vendor/spark/wasm.js">
   <link rel="modulepreload" href="vendor/spark/spark.module.min.js">
   <link rel="modulepreload" href="vendor/three/addons/postprocessing/Pass.js">
   <!-- The code of the zones, so that it doesn't have to wait for their data. -->
   <link rel="modulepreload" href="src/world/zones/jungle.js">
-  <link rel="modulepreload" href="src/world/zones/jungle-plants.js">
-  <link rel="modulepreload" href="src/world/zones/jungle-paint.js">
 </head>
 <body>
   <canvas aria-hidden="true"></canvas>
@@ -72,6 +71,7 @@
   <section id="zoo" hidden></section>
   <section id="jump" hidden><select aria-label="Jump to a step of the quest"></select></section>
   <pre id="oops" hidden></pre>
+  <script type="module" src="src/early.js"></script>
   <script type="module" src="src/main.js"></script>
 </body>
 </html>

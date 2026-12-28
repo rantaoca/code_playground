@@ -6,9 +6,6 @@ import { clamp, mix, mixColour, smooth } from '../../lib/math.js';
 import { hash, noise } from '../../lib/random.js';
 import { curve, makeGrid } from '../island.js';
 import { underEdge } from '../land.js';
-import { FOODS } from './jungle-foods.js';
-import { FAR, PLANTS } from './jungle-plants.js';
-import { paint } from './jungle-paint.js';
 
 function ground({ land, zone }) {
   const { seed, fine, temple, inland, bare, pathGap, pondEdge, start } = land, { shape } = zone.data, { rock: R, pool: P, ledge: L, stream: S } = shape;
@@ -288,4 +285,5 @@ function ground({ land, zone }) {
   };
 }
 
-export default { ground, plants: { ...PLANTS, ...FOODS }, far: FAR, paint };
+const FAR = { giant: { high: 15.5, wide: 8.6, stem: true }, canopy: { high: 9.6, wide: 6.6, share: 0.5 }, treefern: { high: 3, wide: 2.6 }, mossrock: { high: 0.9, wide: 1.6, stone: true }, broadleaf: { high: 1, wide: 1.4 } };
+export default { ground, far: FAR, late: () => import('./jungle-late.js') };

@@ -89,7 +89,8 @@ export async function startDev({ port = 0, root = ROOT, tool = null, patience } 
   const prompt = makePrompt({ root, tool, patience, hold(yes) { held = yes; soon(); }, tell(status) { for (const [res, trusted] of listeners) if (trusted) res.write(`data: ${JSON.stringify({ status })}\n\n`); } });
 
   const page = (req, res) => {
-    const html = read('index.html').replace('<script type="module" src="src/main.js">', `<script src="/dev-client.js" data-key="${prompt.key}"></script>\n  <script type="module" src="/dev-page.js"></script>\n  <script type="module" src="src/main.js">`);
+    const early = versions.get('src/early.js'); // main.js imports its newest version, so the page has to begin with that one
+    const html = read('index.html').replace('src="src/early.js"', `src="src/early.js${early ? `?v=${early}` : ''}"`).replace('<script type="module" src="src/main.js">', `<script src="/dev-client.js" data-key="${prompt.key}"></script>\n  <script type="module" src="/dev-page.js"></script>\n  <script type="module" src="src/main.js">`);
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }).end(html);
   };
   // A web page elsewhere could give its own name the address 127.0.0.1 and so reach this server. The browser then sends that name.

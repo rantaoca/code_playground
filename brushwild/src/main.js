@@ -2,12 +2,13 @@
 // The libraries are most of the download and only modules.js needs them. So nothing here may import three.js or Spark: then
 // the workers can paint the first land while those are still on their way.
 import { Core, newState } from './core.js';
+import { early, FILES, load } from './early.js';
 import { countMemory } from './memory.js';
 import { Quality } from './quality.js';
 import { makeSaves } from './save.js';
 import { rescue } from './world/rescue.js';
 import { makeSupply, zonesOf } from './world/supply.js';
-import { loadCode } from './world/zones.js';
+import { loadGround } from './world/zones.js';
 
 const modules = import('./modules.js');
 modules.catch(() => {}); // begin() waits for it and reports what goes wrong
@@ -27,14 +28,11 @@ function showError(error, where = '') {
   oops.textContent = `Something broke${where ? ` in ${where}` : ''}. The last working version keeps running.\n${error?.message ?? error}`;
 }
 
-async function load(path) {
-  const answer = await fetch(new URL(`../${path}`, import.meta.url));
-  if (!answer.ok) throw new Error(`${path} could not be loaded (${answer.status})`);
-  return path.endsWith('.json') ? answer.json() : answer.text();
-}
+const breath = () => new Promise((done) => { const { port1, port2 } = new MessageChannel(); port1.onmessage = () => { port1.close(); done(null); }; port2.postMessage(0); });
 
 async function begin() {
-  const files = Object.fromEntries(await Promise.all(['tuning.json', 'data/zones.json', 'data/foods.json', 'data/things.json', 'data/quest.json', ...SHADERS].map(async (path) => [path, await load(path)])));
+  const get = async (paths) => Object.fromEntries(await Promise.all(paths.map(async (path) => [path, await load(path)])));
+  const shaders = get(SHADERS), files = await get(FILES); shaders.catch(() => {});
   // For the checks, on this computer only: also shows a zone that isn't finished yet.
   const local = ['localhost', '127.0.0.1'].includes(location.hostname), also = local && query.get('also');
   if (also && !files['data/zones.json'].includes(also)) files['data/zones.json'].push(also);
@@ -42,7 +40,7 @@ async function begin() {
     const zone = files[`data/zones/${name}.json`] = await load(`data/zones/${name}.json`), kinds = new Set((zone.animals ?? []).map(({ kind }) => `data/animals/${kind}.json`));
     await Promise.all([...kinds].map(async (path) => { files[path] = await load(path); }));
   }));
-  await loadCode(zonesOf(files));
+  await loadGround(zonesOf(files));
 
   // The local dev server can hand over the place you were in before the page reloaded.
   const kept = /** @type {any} */ (globalThis).brushwildPlace, saves = makeSaves(store), seed = query.get('seed') ?? saves.seed ?? store.get('seed') ?? String(Math.floor(Math.random() * 1e6));
@@ -64,7 +62,7 @@ async function begin() {
   if (query.has('quality')) { quality.level = Math.min(plan.levels.length, Math.max(1, Number(query.get('quality')))) - 1; quality.held = true; }
   quality.detail = Math.min(1, Math.sqrt(quality.now.splats / 300000));
   shared.detail = quality.detail;
-  shared.supply = makeSupply({ files, seed: state.seed, onError: showError });
+  shared.supply = makeSupply({ files, seed: state.seed, onError: showError, workers: early.workers });
   rescue(state, shared.supply.scene);
   shared.supply.feed(state.player?.x === undefined ? shared.supply.scene.island.start : state.player, Math.max(quality.detail, 0.8));
   shared.memory = () => countMemory({ gl: shared.renderer.getContext(), workers: core.get('world')?.workers ?? 0, sounds: core.get('sound')?.bytes ?? 0 });
@@ -85,7 +83,9 @@ async function begin() {
   motion.addEventListener('change', () => { shared.stillness = motion.matches; });
   core.on('settings', () => store.set('settings', state.settings));
 
-  for (const module of (await modules).default) core.use(module);
+  Object.assign(files, await shaders);
+  // Between two modules the page takes in what the workers have made, and hands out more: they never sit idle meanwhile.
+  for (const module of (await modules).default) { core.use(module); await breath(); }
   if (query.has('debug')) core.use((await import('./ui/debug.js')).default);
   if (shared.test === 'perf') core.use((await import('./ui/perf.js')).default);
   if (shared.test === 'zoo') core.use((await import('./ui/zoo.js')).default);

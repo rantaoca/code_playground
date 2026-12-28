@@ -13,16 +13,20 @@ import { strokesPicture } from './strokes.js';
 import { templeSource } from './temple.js';
 import { totemSource } from './totem.js';
 
+// What a zone paints itself.
+export const ownSources = (scene, zone) => Object.fromEntries((zone.code.paint?.(scene, zone) ?? []).map((source) => [source.name, source]));
+
 export function makeSources(scene, layers, quest) {
-  const own = scene.island.zones.list.flatMap((zone) => zone.code.paint?.(scene, zone) ?? []);
-  const list = [landSource(scene, layers.land), woodsSource(scene, layers.woods), seaSource(scene, layers.sea), foamSource(scene, layers.foam), pondSource(scene, layers.pond), cliffSource(scene, layers.cliff), shelfSource(scene, layers.shelf), tideSource(scene, layers.tide), mistSource(scene, layers.mist), templeSource(scene, layers.temple), totemSource(scene, layers.totem), ...own, ...(quest ? [chamberSource(scene, layers.chamber, quest)] : [])];
-  return Object.fromEntries(list.map((source) => [source.name, source]));
+  const list = [landSource(scene, layers.land), woodsSource(scene, layers.woods), seaSource(scene, layers.sea), foamSource(scene, layers.foam), pondSource(scene, layers.pond), cliffSource(scene, layers.cliff), shelfSource(scene, layers.shelf), tideSource(scene, layers.tide), mistSource(scene, layers.mist), templeSource(scene, layers.temple), totemSource(scene, layers.totem), ...(quest ? [chamberSource(scene, layers.chamber, quest)] : [])];
+  return Object.assign(Object.fromEntries(list.map((source) => [source.name, source])), ...scene.island.zones.list.map((zone) => ownSources(scene, zone)));
 }
 
 export function makeStudio(seed, spec, zones, layers, quest) {
   const scene = makeScene(seed, spec, zones, quest), sources = makeSources(scene, layers, quest), plants = Object.assign({}, PLANTS, ...scene.island.zones.list.map((zone) => zone.code.plants));
   return {
     scene, sources,
+    // The code of zone k has arrived in full.
+    add(k) { const zone = scene.island.zones.list[k]; Object.assign(plants, zone.code.plants); Object.assign(sources, ownSources(scene, zone)); },
     patch(name, tier, key) {
       const source = sources[name];
       const brush = new Brush(rng(hash(seed, hashText(name), tier, Math.imul(key.i + 4096, 8209) + key.j)), source.tiers[tier].perStroke);

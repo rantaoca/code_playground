@@ -381,4 +381,3 @@ function shaft(random, layer, variant) {
 }
 
 export const PLANTS = { giant, canopy, treefern, fern, broadleaf, bloom, creeper, mossrock, fallen, ruin, step, shaft };
-export const FAR = { giant: { high: 15.5, wide: 8.6, stem: true }, canopy: { high: 9.6, wide: 6.6, share: 0.5 }, treefern: { high: 3, wide: 2.6 }, mossrock: { high: 0.9, wide: 1.6, stone: true }, broadleaf: { high: 1, wide: 1.4 } };

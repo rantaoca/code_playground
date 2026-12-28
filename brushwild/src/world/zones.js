@@ -25,10 +25,14 @@ import { smooth } from '../lib/math.js';
 //             a place with flow: { way: [x, y, z] in metres, speed: rounds a second }, its strokes travel, as in a waterfall,
 //             in steam or in drifting ash
 //   gate      what stands around its totem, like ARCH in totem.js
+//   late      () => import('./<name>-late.js'): a module with its plants and paint(), which arrive only once you come near or the
+//             first land is there. So a new zone doesn't make the start slower
 const CODE = new Map();
-export const loadCode = (zones) => Promise.all(zones.filter(({ code, id }) => code === true && !CODE.has(id)).map(async ({ id }) => { CODE.set(id, (await import(`./zones/${id}.js`)).default); }));
+// The first gets what the shape of the island hangs on, the second everything.
+export const loadGround = (zones) => Promise.all(zones.filter(({ code }) => code === true).map(async ({ id }) => { if (!CODE.has(id)) CODE.set(id, { .../** @type {any} */ ((await import(`./zones/${id}.js`)).default), ...CODE.get(id) }); return CODE.get(id); }));
+export const loadCode = async (zones) => { for (const code of await loadGround(zones)) if (code.late) { const { plants, paint } = await code.late(); Object.assign(code, { plants, paint, late: null }); } };
 const NONE = {};
-const codeOf = ({ code, id }) => { if (code === true && !CODE.has(id)) throw new Error(`the code of zone ${id} isn't loaded, see loadCode()`); return (code === true ? CODE.get(id) : code) ?? NONE; }; // tests hand over the module itself
+const codeOf = ({ code, id }) => { if (code === true && !CODE.has(id)) throw new Error(`the code of zone ${id} isn't loaded, see loadGround()`); return (code === true ? CODE.get(id) : code) ?? NONE; }; // tests hand over the module itself
 
 const GAP = 16; // metres around the temple that belong to the first zone, for the path and the door
 
