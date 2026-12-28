@@ -66,6 +66,7 @@ test('no pool is alone, each is deep in the middle, and you can drink from its e
   }
   assert.ok(n > 60 && ok / n > 0.9, `${seed}: ${ok} of ${n} places to drink`);
   const dens = Array.from({ length: 6 }, (_, k) => ground.den(k)); assert.equal(new Set(dens).size, 6); for (const den of dens) assert.ok(ground.poolsNear(den.x, den.z, 26).length > 2, `${seed}: others close by`);
+  for (const { x, z } of dens.slice(1, 4)) assert.ok(Math.hypot(x, z) < 160, `${seed}: a toad ${Math.hypot(x, z).toFixed(0)} m from the temple`); // the quest needs three
 }));
 
 test('mud slows you and water too, but what makes you wade well makes up for both', () => {

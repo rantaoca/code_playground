@@ -77,8 +77,8 @@ export function makeLure({ core, list, mover, random, renew }) {
       if (lure.t > 1.5) { me.watch(null); next(me, 'creep', bait); }
     },
     creep(me, lure, bait, dt) {
-      const far = span(bait.x - me.at.x, bait.z - me.at.z), snout = 0.9 * me.size;
-      const left = far < snout + 0.05 ? 0 : follow(me, me.mover, lure.to ?? bait, { pace: 'walk' }, dt);
+      const far = span(bait.x - me.at.x, bait.z - me.at.z), snout = 0.9 * me.size, speed = me.paces.walk.speed < rules().creeps ? rules().creeps * Math.sqrt(me.size) : 0; // nobody waits for a slow walker
+      const left = far < snout + 0.05 ? 0 : follow(me, me.mover, lure.to ?? bait, { pace: 'walk', speed }, dt);
       if (left === 'none' || lure.t > 14) { release(me); return; }
       if (left !== null && (left < 0.35 || far < snout + 0.05)) next(me, 'eat', bait);
     },

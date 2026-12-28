@@ -136,7 +136,8 @@ function ground({ land, zone }) {
     return standing;
   };
 
-  // Good places to live: pools with others close by, far from each other. The first is on the way to the totem.
+  // Good places to live: pools with others close by. The first is on the way to the totem, the next three are the nearest ones to the
+  // temple's door, where the toads' meat goes, and the rest lie far from each other.
   let dens = null;
   const den = (n) => {
     if (!dens) {
@@ -144,6 +145,8 @@ function ground({ land, zone }) {
       for (let i = -m; i <= m; i++) for (let j = -m; j <= m; j++) { const at = poolIn(i, j); if (at && at.radius > 6 && Math.hypot(at.x, at.z) > temple.foot + 34 && poolsNear(at.x, at.z, 26).length > 2) all.push({ at, far: Math.hypot(at.x - totem.x, at.z - totem.z) }); }
       all.sort((a, b) => Math.abs(a.far - 44) - Math.abs(b.far - 44)); dens = all.splice(0, 1).map(({ at }) => at);
       const apart = (at) => Math.min(...dens.map((one) => Math.hypot(one.x - at.x, one.z - at.z)));
+      const fromDoor = ({ at }) => Math.hypot(at.x - temple.front.x * temple.foot, at.z - temple.front.z * temple.foot), near = [...all].sort((a, b) => fromDoor(a) - fromDoor(b));
+      for (const one of near) if (dens.length < 4 && apart(one.at) > 34) { dens.push(one.at); all.splice(all.indexOf(one), 1); }
       while (all.length && dens.length < 12) { all.sort((a, b) => apart(b.at) - apart(a.at)); dens.push(all.shift().at); }
     }
     return dens[n % Math.max(1, dens.length)] ?? mere;

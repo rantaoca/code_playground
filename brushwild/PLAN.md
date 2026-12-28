@@ -53,11 +53,6 @@ Checked on December 26, 2026 in a cloud session in Auto mode. Run every command 
 
 ## Learned
 
-**Step 10, done and open** (this list goes when the step is finished)
-
-- Done: a faster start; the marsh's land, plants, water, mud, mist, steps and rings; the giant toad with its day, dives, trail, bait and a fight that changes halfway; lotus root, mooncap and reed heart with their effects; the crane with its body, flight, day, warning, fight and the fish it steals from the toad. Try it with `?also=marsh`.
-- Open: the marsh's totem in the quest, floor 3, its carving and part; saves from steps 8 and 9; then the zone in `data/zones.json`, pictures and all checks.
-
 Kept short: what a later step needs and can't see at once in the code. How to add a zone, an animal, an attack pattern or a food is in `AGENTS.md`, with a guide for each.
 
 **Checking**
@@ -68,6 +63,7 @@ Kept short: what a later step needs and can't see at once in the code. How to ad
 - Old against new: measure two pairs, and a third only if they disagree. Measure only the rows a change can affect, and never the same code twice.
 - Between changes, run only the test files the change can break, and independent checks at the same time. Run everything once at the end. If something fails there, repeat that check and those the fix can affect.
 - `film` makes sheets of small pictures of anything that moves: `film eat,fight --size phone,side --every 0.15`, or `film play --minutes 8 --every 6` for a whole game with all its hints. The top of `tools/film.mjs` has the scenes and options. Look at whole movements this way: most faults with hands, maps and doors never showed in a single picture.
+- `bot --only quest` takes about 15 minutes since step 10. Run it alone: next to `shots` its taps ran out of time, and the five games counted minutes in which the computer only waited for land and animals.
 - `bot --only sizes` plays the whole game at three sizes in 20 seconds and measures every text and button: too small, cut off, under the notch, or lying over another one.
 - `shots` takes 11 minutes and no part of it more than 6. Take a part while you work, `--only card` after a change to the first screen, and `--only holes` after a change to how skin is made. Reduce `screenshot.png` to 256 colours with Pillow.
 - `test` takes under 2 minutes with 4 processors. It once took 8, most of it for nothing: animals in tests had a skin nobody saw, far animals were asked for their size at every step, and the land was looked at before the dice. `node --cpu-prof --cpu-prof-dir=<folder> tests/x.test.mjs` shows where a test spends its time.
@@ -96,14 +92,14 @@ Kept short: what a later step needs and can't see at once in the code. How to ad
 - `core.get('things')` also gives `lay()`, `plants`, `grown(id)`, `near` and `nameOf()`. `core.on('did', …)` hears every small moment. Eating moments (`moves` in the food's file) are heard by name, so `"bite"` needs an instrument called `bite`. A food's `effect` ends up in `state.player.effect`, and `did` says `effect` and `faded`.
 - Things are built once and copied for as many as can be seen at a time (`Copies`). Working out every copy by itself cost 0.5 s at the start.
 - To save something new: add it to `pack()` and `unpack()` in `src/save.js`, and call `core.emit('changed')` when it changes.
-- To add a sound: write it in `src/sound/instruments.js` and call `core.get('sound').play(name, { side, pitch, loud })`. All animals still share the boar's voice.
+- To add a sound: write it in `src/sound/instruments.js` and call `core.get('sound').play(name, { side, pitch, loud })`. Animals share the boar's voice, higher or lower (`voice`), and `says` in an animal's file gives a move a sound of its own, such as a croak or a crane's call.
 - All three sheets (leather, map in the hand, map on the altar) share one shape. Never change its `drawRange`: once, that made the map vanish from the hand.
 
 **Animals and fights**
 
 - `core.get('animals')` gives `list`, `add()` and `remove()`. Each animal has `go()`, `stop()`, `face()`, `watch()`, `mood()`, `play()` and `flee()`. `rig.point(bone, [x, y, z])` tells where a spot on its body is.
 - `core.get('fight').begin(animal, { only: 'a pattern', gentle: true, practice: false })` starts a fight, and `now.end('away')` breaks it off. `core.on('fight', ({ name, detail, foe }) => …)` hears all of it.
-- `fight.setTempo()` changes the tempo from the next beat. Which patterns an animal knows depends on how many of its kind you have won against (`state.won`, and `from` in the pattern). Choosing other patterns below half health isn't built.
+- `fight.setTempo()` changes the tempo from the next beat. Which patterns an animal knows depends on how many of its kind you have won against (`state.won`, and `from` in the pattern). `half` in a fight changes tempo and patterns once, below that share of its health.
 - In tall grass a small boar 5 m away is mostly hidden. In a fight the grass between you lies down, outside of fights it doesn't.
 
 **The temple**
@@ -217,6 +213,7 @@ Kept short: what a later step needs and can't see at once in the code. How to ad
 - Step 10: with three crosses the map takes 4.8 s to copy instead of 4.4. In the old time the knife fell 14 mm behind its line.
 - Step 10: a log with mooncaps could be walked through, because small plants that only show near you are never solid. A test found it.
 - Step 10: animals on land look for ditches half a step ahead too. A crane had walked into 0.8 m of water.
+- Step 10: three of the six toads live in the pools nearest to the temple's door. Before, five of them lay 130 to 400 m away, since homes were only chosen to be far apart, and most of the marsh's part was walking. A toad at its bait also creeps the last metres faster than it walks, so nobody stands and waits.
 - Step 10: `test` takes 1.6 minutes instead of 1.9, with all its checks, seeds and numbers. A test about one kind of animal lets the others sleep, as the game does with those far away.
 
 ## The jungle in numbers (step 9)

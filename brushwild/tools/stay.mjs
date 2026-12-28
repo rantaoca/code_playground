@@ -122,14 +122,14 @@ export async function player([place, hunts, quest = false]) {
     const { now: { id }, book } = Q, { left } = state.hands, [what, n] = id.split(' '), { spots } = inside;
     if (heard.at(-1) !== id) { heard.push(id); goal = null; }
     if (left && random() < steer.dt * 0.006) { press('drop'); return; } // clumsy
-    if (what === 'leather') { if (left?.kind === 'meat' && book.animals[left.of]) { press('drop'); return; } if (!fetch('leather')) hunt(); return; }
+    if (what === 'leather') { if (left?.kind === 'meat' && book.animals[left.of]) { press('drop'); return; } if (!fetch('leather')) hunt(book.floors[0].animal); return; } // the ? names it, and others can't be caught or leave none
     // In front of the door: it looks, copies the map for as long as that takes, and later cuts the letters into it.
     const toDoor = (far) => { const { door } = spots, q = inside.world(door.u, door.v + far); if (!travel(null, q.x, q.z, 0.7, 'before the door')) return false; p.yaw += turned(inside.world(door.u, door.v)) * Math.min(1, steer.dt * 8); return touch('door', door.y); };
     if (what === 'door') { toDoor(2.8); return; }
     if (what === 'copy') { if (toDoor(3)) input.hold('touch', true); return; }
     if (what === 'carve') { const got = fetch('map'); if (got === 'have') toDoor(2.6); return; }
     if (what === 'totems') {
-      const got = fetch('map'); if (got !== 'have') { if (!got) hunt(); return; }
+      const got = fetch('map'); if (got !== 'have') { if (!got) hunt(book.floors[0].animal); return; }
       const totem = totems.find((one) => !state.quest.letters.includes(one.notch));
       if (travel(null, totem.x + totem.face.x * 2, totem.z + totem.face.z * 2, 0.9, 'totem')) { p.yaw += turned(totem) * Math.min(1, steer.dt * 8); touch('totem', totem.y + 1.6); }
       return;
