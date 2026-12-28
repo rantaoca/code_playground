@@ -25,9 +25,12 @@ export function routeOn(island) {
 // For the short run: the thickest part of any path in zone k, such as the jungle, or null.
 export function thickestOn(scene, k) {
   const { island } = scene; let best = null, most = 0;
-  for (const trail of island.trails) for (let i = 0; i < trail.length - 10; i++) {
-    if (![trail[i], trail[i + 10]].every(({ x, z }) => island.zones.at(x, z) === k && island.zones.weigh(x, z)[k] > 0.9)) continue;
-    let n = 0; scene.near(trail[i + 5].x, trail[i + 5].z, 30, ({ rule }) => { n += rule.tall ? 4 : 1; }); if (n > most) { most = n; best = trail.slice(i); }
+  for (const least of [0.9, 0.5]) { // well inside the zone, or where few paths lead there, at least more in it than out
+    for (const trail of island.trails) for (let i = 0; i < trail.length - 10; i++) {
+      if (![trail[i], trail[i + 10]].every(({ x, z }) => island.zones.weigh(x, z)[k] > least)) continue;
+      let n = 0; scene.near(trail[i + 5].x, trail[i + 5].z, 30, ({ rule }) => { n += rule.tall ? 4 : 1; }); if (n > most) { most = n; best = trail.slice(i); }
+    }
+    if (best) break;
   }
   return best;
 }

@@ -187,6 +187,7 @@ export async function player([place, hunts, quest = false]) {
     } else if (left && left.kind !== 'food' && left.kind !== 'bait') { press('drop'); return; }
     if (food && (p.health < 84 || p.water < 25)) { press('use'); return; }
     if (p.water < 45) { // along the edge of the pond, wherever it can stand
+      if (shared.raised) { press('use'); return; } // with the map up there is no hand for the water
       if (goal?.kind !== 'water') { const pools = [...island.pools, ...island.zones.list.flatMap(({ ground }) => ground?.poolsNear?.(p.x, p.z, 60) ?? [])]; [pond] = pools.filter((one) => !bad.has(one)).sort((a, b) => far(a) - far(b)); pond ??= island.pond; const spots = []; for (let a = 0; a < 40; a++) for (let r = 3; r < 30; r += 0.5) { const x = pond.x + Math.cos(a / 40 * 6.283) * r, z = pond.z + Math.sin(a / 40 * 6.283) * r, e = island.fresh(x, z); if (e > 1.06 && e < 1.8 && free(x, z, 0.45) && !bad.has(`water ${a} ${pond.x}`)) { spots.push({ x, z, id: `water ${a} ${pond.x}` }); break; } } const spot = spots.sort((a, b) => far(a) - far(b))[0]; if (spot) set('water', spot, 0.8, { id: spot.id }); else if (pools.every((one) => bad.has(one))) bad.clear(); else bad.add(pond); return; }
       if (!walk(dt)) return;
       if (things.near?.what === 'water') press('touch'); else { p.yaw = Math.atan2(-(pond.x - p.x), -(pond.z - p.z)); input.z = 0.4; if ((waits += dt) > 4) { waits = 0; bad.add(goal.id); goal = null; } }
