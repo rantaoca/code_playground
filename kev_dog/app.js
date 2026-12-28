@@ -1,6 +1,6 @@
-import { REACTIONS, PROMPT, NOTHING, question, describe, rank, pick } from './dog.js';
+import { PROMPT, names, question, describe, react, pick } from './dog.js';
 import { makeFetch } from './download.js';
-import { log, explain, startReport, runChecks, watchReport, report } from './report.js';
+import { log, explain, startReport, runChecks, watchReport, watchGraphics, report } from './report.js';
 
 const $ = (id) => document.getElementById(id);
 const SAMPLES = ['I pet the dog', 'Sit!', 'I throw a stick', 'I put down a bowl of food', 'The doorbell rings', 'Bad dog!', 'I pick up my car keys', 'Who’s a good boy?'];
@@ -8,8 +8,19 @@ const SHOWN = 5;
 // Set while Kev loads. If it's still there on the next visit, the phone closed the page halfway.
 const LOADING = 'kev_dog.loading';
 
+// Ways to run Kev, from best to lightest. If the graphics chip gives up, the page reloads and tries the next one.
+const SETTINGS = [
+  { groups: 5, finalists: 2, memory: 'bucket' },
+  { groups: 10, finalists: 1, memory: 'simple' },
+];
+const SETTING = 'kev_dog.setting';
+const AGAIN = 'kev_dog.again'; // Set just before a reload, to go on by itself afterwards.
+
 let jev, loadSeconds;
-let prompt = PROMPT, favorites;
+let settingNumber = Number(localStorage.getItem(SETTING)) || 0;
+if (!SETTINGS[settingNumber]) settingNumber = 0;
+const setting = () => SETTINGS[settingNumber];
+let used = false; // Whether the library has started here. After a failure, it needs a fresh page.
 
 const MB = (bytes) => Math.round(bytes / 1e6);
 function el(tag, props, ...children) {
@@ -25,13 +36,27 @@ function warn(text) {
   $('warning').hidden = false;
 }
 
-async function wake() {
+// Remembers the next lighter setting, and says whether there is one.
+function goLighter() {
+  const more = settingNumber + 1 < SETTINGS.length;
+  localStorage.setItem(SETTING, more ? settingNumber + 1 : 0);
+  return more;
+}
+function restart(how) {
+  localStorage.setItem(AGAIN, how);
+  localStorage.removeItem(LOADING); // This reload isn't a crash.
+  location.reload();
+}
+
+async function wake(goOn = false) {
+  if (used) return restart('new');
   $('wake').disabled = true;
   $('warning').hidden = true;
   $('progress').hidden = false;
   $('loading').textContent = 'Starting…';
   $('report').hidden = true;
-  startReport();
+  if (!goOn) startReport();
+  log(`setting ${settingNumber + 1} of ${SETTINGS.length}: ${JSON.stringify(setting())}`);
   localStorage.setItem(LOADING, 'downloading');
   let step;
   const next = (name) => log(`step: ${step = name}`);
@@ -40,9 +65,15 @@ async function wake() {
   navigator.storage?.persist?.().catch(() => {}); // Asks the browser not to clear Kev when space runs low.
   const start = performance.now();
   try {
-    const [{ OpenJev }, { env }] = await Promise.all([import('open-jev'), import('@huggingface/transformers')]);
+    const [{ OpenJev }, { env, PreTrainedModel }] = await Promise.all([import('open-jev'), import('@huggingface/transformers')]);
     env.fetch = makeFetch({ log });
     env.useBrowserCache = false; // download.js keeps the files instead.
+    // open-jev has no option for this, so it's added on the way to the library.
+    const load = PreTrainedModel.from_pretrained;
+    PreTrainedModel.from_pretrained = function (id, options) {
+      const session_options = { executionProviders: [{ name: 'webgpu', storageBufferCacheMode: setting().memory }] };
+      return load.call(this, id, { ...options, session_options });
+    };
     next('downloading Kev');
     jev = await OpenJev.load({
       model: 'kev-0.6b',
@@ -51,13 +82,18 @@ async function wake() {
         $('progress').value = progress;
         if (progress === 1 && step === 'downloading Kev') {
           next('starting Kev');
+          used = true;
           localStorage.setItem(LOADING, 'starting');
         }
         $('loading').textContent = progress < 1 ? `${MB(loaded)} of ${MB(total)} MB` : 'Almost there. Jeff is stretching…';
       },
     });
-    next('asking Kev the first question');
-    favorites = await getFavorites();
+    next('asking Kev a tiny question');
+    await askKev('Sit!', names.slice(0, 2));
+    next('asking Kev a whole question');
+    await react(askKev, 'Hello.', setting());
+    next('ready');
+    localStorage.setItem(SETTING, settingNumber);
     loadSeconds = (performance.now() - start) / 1000;
     showStats(jev.runtime);
     log(`awake after ${loadSeconds.toFixed(1)}s`);
@@ -67,6 +103,8 @@ async function wake() {
   } catch (e) {
     console.error(e);
     log(`FAIL while ${step}: ${explain(e)}`);
+    await new Promise((done) => setTimeout(done, 300)); // Time for the reason to arrive.
+    if (used && goLighter()) return restart('next');
     warn(`Jeff didn’t wake up. It went wrong while ${step}: ${e?.message ?? e}${step === 'downloading Kev' ? '. Tap the button to carry on where it stopped.' : ''}`);
     $('wake').disabled = false;
     $('progress').hidden = true;
@@ -88,16 +126,11 @@ async function check() {
   $('copy').textContent = 'Copy report';
 }
 
-const askKev = async (message) => (await jev.decide(describe(message), [question(prompt)]))[0].probabilities;
-
-async function getFavorites() {
-  const found = [];
-  for (const message of NOTHING) found.push(await askKev(message));
-  return found;
-}
+const askKev = async (message, options) =>
+  (await jev.decide(describe(message), [question($('prompt').value.trim() || PROMPT, options)]))[0].probabilities;
 
 function showStats({ dtype }) {
-  $('stats').textContent = `Kev 0.6B (${dtype}) took ${loadSeconds.toFixed(1)} seconds to load. It chooses between ${Object.keys(REACTIONS).length} reactions.`;
+  $('stats').textContent = `Kev 0.6B (${dtype}) took ${loadSeconds.toFixed(1)} seconds to load. It chooses between ${names.length} reactions.`;
 }
 
 /* ---------- Chat ---------- */
@@ -122,20 +155,17 @@ async function send(message) {
   scrollTo({ top: document.body.scrollHeight });
   await new Promise((painted) => requestAnimationFrame(() => setTimeout(painted)));
   try {
-    const wanted = $('prompt').value.trim() || PROMPT;
-    if (wanted !== prompt) {
-      prompt = wanted;
-      favorites = null;
-    }
-    favorites ??= await getFavorites();
     const start = performance.now();
-    const ranked = rank(await askKev(message), favorites);
+    const ranked = await react(askKev, message, setting());
     const ms = performance.now() - start;
+    log(`reply in ${Math.round(ms)} ms`);
     const chosen = pick(ranked);
     reply.replaceChildren(el('p', { textContent: `Jeff ${chosen.reaction}.` }), chances(ranked, chosen, ms));
   } catch (e) {
     console.error(e);
-    reply.replaceChildren(el('p', { textContent: `Something went wrong. ${e.message}` }));
+    log(`FAIL while replying: ${explain(e)}`);
+    goLighter();
+    reply.replaceChildren(el('p', { textContent: 'Kev stopped working. Reload the page to wake Jeff up again.' }), el('p', { className: 'small', textContent: e?.message ?? String(e) }));
   }
   scrollTo({ top: document.body.scrollHeight });
   busy = false;
@@ -150,7 +180,7 @@ $('form').onsubmit = (e) => {
 };
 $('samples').append(...SAMPLES.map((text) => el('button', { type: 'button', textContent: text, onclick: () => send(text) })));
 $('prompt').value = PROMPT;
-$('wake').onclick = wake;
+$('wake').onclick = () => wake();
 
 watchReport((text) => { $('report-text').textContent = text; });
 $('copy').addEventListener('click', async () => {
@@ -166,19 +196,42 @@ $('check').addEventListener('click', () => {
   startReport();
   check();
 });
-const unfinished = localStorage.getItem(LOADING);
+watchGraphics();
+
+// The chip can need a moment after a crash.
+async function chipReady() {
+  for (let i = 0; i < 4; i++) {
+    if (await navigator.gpu?.requestAdapter().catch(() => null)) return true;
+    if (!navigator.gpu) break;
+    await new Promise((done) => setTimeout(done, 1000));
+  }
+  return false;
+}
+
+const unfinished = localStorage.getItem(LOADING), again = localStorage.getItem(AGAIN);
+localStorage.removeItem(LOADING);
+localStorage.removeItem(AGAIN);
+let goOn = again === 'next';
 if (unfinished) {
-  localStorage.removeItem(LOADING);
   $('report').hidden = false;
   log(`the page closed while ${unfinished}`);
-  warn(unfinished === 'downloading'
-    ? 'Last time, the page closed during the download. What arrived is kept, so you can carry on.'
-    : 'Last time, the page closed while Kev was starting. Your device probably ran out of memory. Closing other tabs and apps may help.');
+  if (unfinished === 'downloading') {
+    warn('Last time, the page closed during the download. What arrived is kept, so you can carry on.');
+  } else if (goLighter()) {
+    settingNumber++;
+    goOn = true;
+  } else {
+    warn('Your device closed the page each time Kev started, probably because it ran out of memory. Closing other tabs and apps may help.');
+  }
 }
 if (location.hostname.endsWith('.workers.dev')) {
-  warn('Kev can’t download on a preview link, because Hugging Face refuses requests from its address. Use the live site.');
+  warn('Kev can’t download on a preview link, because Hugging Face refuses requests from its address. Use the live page with ?pr= and the pull request’s number.');
 }
-if (!(await navigator.gpu?.requestAdapter().catch(() => null))) {
+if (!(await chipReady())) {
+  log('no graphics chip offered');
   $('wake').disabled = true;
-  warn('This browser can’t run Kev, because it can’t use your device’s graphics chip (WebGPU). On an iPhone, you need iOS 26 or later.');
+  $('report').hidden = false;
+  warn('This browser can’t use your device’s graphics chip (WebGPU), which Kev needs. On an iPhone, you need iOS 26 or later. If Kev just failed, close this tab and open the page again.');
+} else if (goOn || again === 'new') {
+  await wake(goOn);
 }

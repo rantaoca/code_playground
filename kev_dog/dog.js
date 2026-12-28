@@ -63,23 +63,91 @@ export const REACTIONS = {
 
 export const PROMPT = 'Which reaction by the dog fits best with what the owner just said or did?';
 
-export const question = (prompt) => ({ type: 'choice', instructions: prompt, options: Object.keys(REACTIONS), descriptions: REACTIONS });
+export const question = (prompt, options) => ({
+  type: 'choice',
+  instructions: prompt,
+  options,
+  descriptions: Object.fromEntries(options.map((o) => [o, REACTIONS[o]])),
+});
 
 export const describe = (message) => `Owner: ${message}`;
 
-// Kev has favorites that it gives to almost anything, so its answers to messages that say nothing are used to
-// tone them down. 0 leaves its chances alone, and 1 removes the favorites completely.
-export const NOTHING = ['Something happens.', 'Hello.', 'I look at the dog.'];
-const CORRECTION = 0.5;
+// Kev is asked in rounds, because one question with every reaction is too much for a phone's graphics chip.
+// The best of each group go to a final. Groups are mixed, so similar reactions meet in the final.
+export const names = Object.keys(REACTIONS);
+export const makeGroups = (count) => Array.from({ length: count }, (_, g) => names.filter((_, i) => i % count === g));
 
-// Every reaction with its corrected chance, likeliest first. `favorites` has Kev's chances for each of NOTHING.
-export function rank(chances, favorites) {
-  const scores = Object.entries(chances).map(([reaction, chance]) => {
-    const usual = Math.exp(favorites.reduce((sum, f) => sum + Math.log(f[reaction] + 1e-9), 0) / favorites.length);
-    return { reaction, chance: chance / usual ** CORRECTION };
-  });
-  const total = scores.reduce((sum, s) => sum + s.chance, 0);
-  return scores.map((s) => ({ ...s, chance: s.chance / total })).sort((a, b) => b.chance - a.chance);
+// Kev has favorites that it gives to almost anything. This is how likely each one is in its group when the message
+// says nothing ("Something happens.", "Hello." and "I look at the dog."), measured once with 5 groups. Measure it
+// again after changing the reactions, the prompt or the groups.
+export const USUAL = {
+  'wags his tail': 0.218,
+  'wiggles his whole body with joy': 0.151,
+  'licks your face': 0.0619,
+  'licks your hand': 0.0896,
+  'rolls over for a belly rub': 0.128,
+  'jumps up on you': 0.236,
+  'runs around in happy circles': 0.181,
+  'leans against you': 0.0501,
+  'rests his head on your lap': 0.143,
+  'bows down, ready to play': 0.0582,
+  'chases after it': 0.0371,
+  'brings it back and drops it at your feet': 0.0362,
+  'runs off with it and won’t give it back': 0.0124,
+  'brings you his favorite toy': 0.0861,
+  'chases his own tail': 0.0253,
+  'digs a hole': 0.00469,
+  'gobbles up the food': 0.00612,
+  'laps up some water': 0.00111,
+  'begs with big puppy eyes': 0.0288,
+  'drools': 0.00794,
+  'sits down': 0.0169,
+  'lies down': 0.00439,
+  'comes running to you': 0.636,
+  'stays very still': 0.0867,
+  'gives you his paw': 0.0817,
+  'spins around': 0.00587,
+  'lets go of it': 0.0224,
+  'walks along beside you': 0.0125,
+  'tilts his head, confused': 0.153,
+  'perks up his ears': 0.156,
+  'sniffs it carefully': 0.2,
+  'stares at you, waiting': 0.33,
+  'follows you': 0.0654,
+  'barks loudly': 0.129,
+  'growls': 0.0337,
+  'howls': 0.0108,
+  'runs to the door, barking': 0.0438,
+  'whimpers': 0.0444,
+  'hides under the table': 0.0812,
+  'backs away with his tail between his legs': 0.0338,
+  'hangs his head, looking guilty': 0.0256,
+  'trembles': 0.00571,
+  'yawns and stretches': 0.00393,
+  'curls up and falls asleep': 0.0139,
+  'lies down next to you': 0.136,
+  'ignores you': 0.0687,
+  'lets out a big sigh': 0.00467,
+  'scratches behind his ear': 0.00839,
+  'shakes the water off his fur': 0.0251,
+};
+
+const best = (scores) => Object.keys(scores).sort((a, b) => scores[b] - scores[a]);
+
+// Asks Kev, and gives every finalist's chance, likeliest first. `ask(message, options)` gives a chance for each option.
+export async function react(ask, message, { groups, finalists }) {
+  const first = {};
+  const final = [];
+  for (const group of makeGroups(groups)) {
+    const chances = await ask(message, group);
+    const fair = Object.fromEntries(group.map((r) => [r, chances[r] / USUAL[r] ** 0.5]));
+    Object.assign(first, chances);
+    final.push(...best(fair).slice(0, finalists));
+  }
+  const last = await ask(message, final);
+  const scores = Object.fromEntries(final.map((r) => [r, (last[r] * first[r] ** 0.25) / USUAL[r] ** 0.75]));
+  const total = final.reduce((sum, r) => sum + scores[r], 0);
+  return best(scores).map((reaction) => ({ reaction, chance: scores[reaction] / total }));
 }
 
 const CLOSE = 0.4;
