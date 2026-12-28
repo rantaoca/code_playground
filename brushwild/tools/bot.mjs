@@ -207,14 +207,17 @@ async function roam(page, name, minutes, say) {
       const turn = Math.atan2(-(x - p.x), -(z - p.z)) - p.yaw;
       p.yaw += Math.max(-3 * dt, Math.min(3 * dt, Math.atan2(Math.sin(turn), Math.cos(turn)) * 5 * dt));
       input.x = 0; input.z = 1;
-    } }) };
+    },
+    // It may walk into its first fight, and there time stands still until it does what the game asks for.
+    frame(_, __, now) { const waits = c.get('fight').now?.waiting; if (waits) input.press(waits.ask, now ?? c.lastTime, waits.ask === 'dodge' ? { x: 1, z: 0 } : null); } }) };
     c.use(steer);
   });
   const clock = () => page.evaluate(() => /** @type {any} */ (window).brushwild.state.clock);
   const start = await clock(), marks = [], homes = [];
-  let next = 0;
+  let next = 0, last = -1, moved = Date.now();
   for (;;) {
     const passed = (await clock() - start) / 60;
+    if (passed !== last) { last = passed; moved = Date.now(); } else if (Date.now() - moved > 30000) throw new Error(`${name}: the game has stood still for 30 s, at ${passed.toFixed(1)} min, in ${await page.evaluate(() => /** @type {any} */ (window).brushwild.state.mode)}`);
     if (passed >= next) {
       const { counted, parts } = await page.evaluate(() => { /** @type {any} */ (window).gc?.(); const m = /** @type {any} */ (window).brushwild.shared.memory(); return { counted: m.total, parts: m.parts }; });
       marks.push({ passed, counted });

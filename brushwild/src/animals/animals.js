@@ -170,7 +170,9 @@ export default {
         if (!this.wake()) return;
         const { figure, rig, at, old, size } = this, x = mix(old.x, at.x, blend), z = mix(old.z, at.z, blend), far = this.far = span(x - eye.x, z - eye.z);
         sphere.center.set(x, rig.y + rig.lifted + 0.6 * size, z); sphere.radius = 1.3 * size;
-        this.seen = far < GONE && !(rig.gone >= 1) && frustum.intersectsSphere(sphere);
+        // One that wakes nearer than others are drawn comes into sight little by little, so nobody sees it appear.
+        const near = this.entry.kind.sleeps?.[0], faint = near ? clamp((far / near - 0.8) / 0.16, 0, 1) : 0;
+        this.seen = far < GONE && !(rig.gone >= 1) && faint < 1 && frustum.intersectsSphere(sphere);
         figure.object.visible = this.seen;
         // Fewer updates for the ones further away or out of sight.
         const every = !this.seen ? 8 : far < 16 * size ? 1 : far < 40 || (this.flight && far < 90) ? 2 : 4;
@@ -183,6 +185,7 @@ export default {
         if (detail > (NEAR[this.level] ?? 1e9) * 1.08) this.level++; else if (this.level && detail < NEAR[this.level - 1] * 0.94) this.level--;
         figure.setLevel(this.level);
         figure.show(rig); PLANS[this.entry.kind.plan].show?.(figure, rig);
+        if (faint > rig.gone) u.gone.value = faint;
         u.eye.value.copy(eye);
         u.mist.value.set(mist.r, mist.g, mist.b, shared.plain ? 0 : 1 - Math.exp(-far * far / (reach * reach)));
       }
