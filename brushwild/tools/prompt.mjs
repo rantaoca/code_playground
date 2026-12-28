@@ -143,7 +143,7 @@ async function world(browser) {
     const facts = () => JSON.stringify([{ ...state, settings: 0 }, core.get('animals').list.map(({ at, rig, want, left }) => [at, want, left, rig && [rig.x, rig.z, rig.yaw, [...rig.pose], rig.mood]])], round);
     const things = core.get('things'), plant = things.plants.filter((one) => !one.high).sort((a, b) => Math.hypot(a.x - state.player.x, a.z - state.player.z) - Math.hypot(b.x - state.player.x, b.z - state.player.z))[0];
     Object.assign(state.player, { x: plant.x + 0.6, z: plant.z, yaw: Math.PI / 2, pitch: -0.4 });
-    // Workers make the animals near you in real time. One that arrives in the middle of the run would be there from the start in the replay.
+    // Workers make the animals near you in real time. One that wakes up far away in the middle of the run does so in the same picture again.
     for (let i = 0; i < 40 || core.get('animals').pending; i++) { if (i > 3000) throw new Error('the animals never came'); core.frame(core.lastTime + 16); await wait(5); }
     const says = [];
     let n = 0;
@@ -155,10 +155,11 @@ async function world(browser) {
     dev.goBack(); await wait(20); core.frame(core.lastTime + 5);
     const from = state.clock; let i = 0; while (dev.playing && i++ < 2000) core.frame(core.lastTime + 16.7);
     says.push(facts());
-    let k = 0; while (k < says[0].length && says[0][k] === says[1][k]) k++;
-    return { same: says[0] === says[1], end, from, now: state.clock, first: [says[0].slice(k - 120, k + 60), says[1].slice(k - 120, k + 60)], animals: core.get('animals').list.length, left: state.hands.left, lying: state.things.lying.length };
+    const differs = [], compare = (a, b, at) => { if (a && b && typeof a === 'object' && typeof b === 'object') { for (const key of new Set([...Object.keys(a), ...Object.keys(b)])) compare(a[key], b[key], `${at} ${key}`); } else if (a !== b) differs.push(`${at}: ${a}, again ${b}`); };
+    compare(JSON.parse(says[0]), JSON.parse(says[1]), '');
+    return { same: says[0] === says[1], end, from, now: state.clock, differs: [`${differs.length} differences`, ...differs.slice(0, 12)], animals: core.get('animals').list.length, left: state.hands.left, lying: state.things.lying.length };
   });
-  if (!got.same) console.log(`        ${got.first.join('\n        ')}`);
+  if (!got.same) console.log(`        ${got.differs.join('\n        ')}`);
   console.log(`        ${got.animals} animals, in the left hand: ${got.left?.kind ?? 'nothing'}`);
   must(got.same && got.end === got.now && got.end - got.from > 4.5 && got.animals > 0, 'on the whole island, 5 seconds of play end in the same place, with every animal in the same pose');
   // Pointing: an animal in tall grass counts, not the grass before it.
@@ -168,8 +169,9 @@ async function world(browser) {
     me.place(p.x + 4, p.z, 0); core.frame(core.lastTime + 1);
     found.animal = look(Math.atan2(-4, 0), Math.atan2(0.5 * me.size - 1.6, 4)); me.place(p.x + 40, p.z + 40, 0);
     const { island } = scene, { temple } = island, at = temple.world(0, 45), yaw = Math.atan2(temple.front.x, temple.front.z);
-    Object.assign(p, { ...at, y: island.floor(at.x, at.z) }); for (let i = 0; i < 60; i++) core.frame(core.lastTime + 16); // your eyes follow a moment later
-    found.sky = look(yaw, 1.2); found.temple = look(yaw, 0.15); found.ground = look(yaw, -1.2);
+    const stand = ({ x, z }) => { Object.assign(p, { x, z, y: island.floor(x, z) }); for (let i = 0; i < 60; i++) core.frame(core.lastTime + 16); }; // your eyes follow a moment later
+    stand(at); found.sky = look(yaw, 1.2); found.temple = look(yaw, 0.15);
+    stand(island.start); found.ground = look(yaw, -1.2); // where the ground is the shore's alone: closer to the temple the jungle mixes in
     return found;
   });
   console.log(`        pointing at: ${Object.entries(names).map(([what, one]) => `${what}: ${one?.name} [${one?.files}]`).join('; ')}`);

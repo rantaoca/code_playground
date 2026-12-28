@@ -1,7 +1,9 @@
 // Checks the phone budgets that a computer without a graphics card can check: work on the main thread with the processor
 // slowed 4 times, splats, memory, download and load time. It says nothing about real frame rates.
 // Options: --only load, walk, things, animals, fight, temple, across, memory or layers, or speed for the first seven. Each takes about a minute or less, across and layers three.
+// --only walk --against <commit> measures that version and this one in turns, and says what was added since.
 import { across } from './across.mjs';
+import { against } from './against.mjs';
 import { COMPUTER, launch, PHONE, PHONE_SIDE } from './browser.mjs';
 import { stage } from './fight.mjs';
 import { busiest, INDOORS, openGame, place, placeIn, settle, startServer } from './game.mjs';
@@ -9,7 +11,9 @@ import { mostLayers } from './layers.mjs';
 import { VIEWS } from './shots.mjs';
 
 const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
-const LIMITS = { work: 8, things: 0.5, splats: 500000, memory: 400e6, download: 10e6, load: 10000 };
+// work is without drawing calls, drawn with them. layers: on a pixel at a zone's busiest places, and in the worst part of a
+// picture. more: what one step may add to turning on the shore, see against.mjs. The user set drawn, layers and more.
+export const LIMITS = { work: 8, drawn: 12, more: 1, layers: { mean: 92, worst: 495 }, things: 0.5, splats: 500000, memory: 400e6, download: 10e6, load: 10000 };
 
 // The software renderer is slow per pixel. Our own work and the number of splats don't depend on the pixels.
 const fewPixels = (page) => page.evaluate(() => { const { quality } = /** @type {any} */ (window).brushwild.shared; quality.levels = quality.levels.map((l) => ({ ...l, scale: 0.12 })); });
@@ -30,6 +34,7 @@ function pace() {
 export async function perf({ options }) {
   const SPEED = ['load', 'walk', 'things', 'animals', 'fight', 'temple', 'across'], only = (options.only ? String(options.only).split(',') : ['speed', 'memory', 'layers']).flatMap((name) => (name === 'speed' ? SPEED : [name]));
   for (const name of only) if (!['memory', 'layers'].includes(name) && !SPEED.includes(name)) throw new Error(`perf --only doesn't know ${name}. It takes speed, memory, layers, ${SPEED.join(', ')}.`);
+  if (options.against) return against(String(options.against), only);
   const server = await startServer(), rows = [];
   let bad = 0;
   const row = (name, value, limit, text) => { const ok = limit === null || value <= limit; if (!ok) bad++; rows.push(`${ok ? 'ok  ' : 'OVER'}  ${name.padEnd(44)} ${text}`); console.log(rows.at(-1)); };
@@ -101,7 +106,7 @@ export async function perf({ options }) {
           for (let i = 0; i < 40; i++) { c.state.player.yaw += 0.02; c.frame(now += 16.7); list.push(c.work); await new Promise((r) => { setTimeout(r, 30); }); }
           return list.reduce((a, b) => a + b, 0) / list.length;
         });
-        row('  with drawing calls', calls, LIMITS.work, `${calls.toFixed(1)} ms on average, 40 frames while turning`);
+        row('  with drawing calls', calls, LIMITS.drawn, `${calls.toFixed(1)} ms on average, 40 frames while turning`);
 
         await draw.context.close();
       }
@@ -130,7 +135,7 @@ export async function perf({ options }) {
         });
         const { plain, drawn } = cost, text = ([without, withit]) => `${withit.toFixed(1)} ms with them, ${without.toFixed(1)} without`;
         row('Things, a trail and thirst add', plain[1] - plain[0], LIMITS.things, text(plain));
-        row('  with drawing calls', drawn[1], LIMITS.work, text(drawn));
+        row('  with drawing calls', drawn[1], LIMITS.drawn, text(drawn));
         await draw.context.close();
       }
 
@@ -163,7 +168,7 @@ export async function perf({ options }) {
           return { first, later: await watch(60, 30) };
         });
         const ms = ({ all, own }) => `${all.toFixed(1)} ms on average (${own.toFixed(1)} for the boars before drawing)`;
-        row('  and six boars near you in tall grass', Math.max(herd.first.all, herd.later.all), LIMITS.work, `${ms(herd.first)} in their first second, ${ms(herd.later)} ten seconds later. ${(discs / 1000).toFixed(1)}k discs`);
+        row('  and six boars near you in tall grass', Math.max(herd.first.all, herd.later.all), LIMITS.drawn, `${ms(herd.first)} in their first second, ${ms(herd.later)} ten seconds later. ${(discs / 1000).toFixed(1)}k discs`);
         await draw.context.close();
       }
 
@@ -197,7 +202,7 @@ export async function perf({ options }) {
           return { plain: mean(plain), drawn: mean(drawn), worst: Math.max(...drawn), frames: plain.length + drawn.length, strikes, sound: c.get('sound').running, sounds: c.shared.memory().parts.sounds };
         });
         row('A fight in tall grass', fight.plain, LIMITS.work, `${fight.plain.toFixed(1)} ms on average (${fight.frames} frames, ${fight.strikes} strikes, sound ${fight.sound ? 'on' : 'off'})`);
-        row('  with drawing calls', fight.drawn, LIMITS.work, `${fight.drawn.toFixed(1)} ms on average, worst ${fight.worst.toFixed(1)}`);
+        row('  with drawing calls', fight.drawn, LIMITS.drawn, `${fight.drawn.toFixed(1)} ms on average, worst ${fight.worst.toFixed(1)}`);
         if (fight.strikes < 4 || !fight.sound) { bad++; console.error('The fight did not run as it should.', fight); }
         if (duel.log.problems().length) { bad++; console.error(duel.log.problems()); }
         await duel.context.close();
@@ -223,7 +228,7 @@ export async function perf({ options }) {
           }, circles);
           await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
           row(name, cost.plain, LIMITS.work, `${cost.plain.toFixed(1)} ms on average${circles ? `, ${cost.walked.toFixed(0)} m walked` : ''}`);
-          row('  with drawing calls', cost.drawn, LIMITS.work, `${cost.drawn.toFixed(1)} ms on average, 40 frames`);
+          row('  with drawing calls', cost.drawn, LIMITS.drawn, `${cost.drawn.toFixed(1)} ms on average, 40 frames`);
           if (circles && cost.walked < 10) { bad++; console.error('It should have walked.'); }
         }
         if (log.problems().length) { bad++; console.error(log.problems()); }
@@ -261,16 +266,14 @@ export async function perf({ options }) {
       ]);
     } finally { await browser.close(); }
   }
-  // Layers of paint: what the graphics chip has to work through, see layers.mjs. Shore and meadow ran well on a real phone, so
-  // no other zone may lie more than 15% above the heavier of them.
+  // Layers of paint: what the graphics chip has to work through, see layers.mjs. A real phone ran well with what the limits allow.
   if (only.includes('layers')) {
     const browser = await launch();
     try {
       const { page } = await openGame(browser, server, 'seed=perf&quality=3', PHONE), zones = await page.evaluate(() => /** @type {any} */ (window).brushwild.files['data/zones.json']);
-      let known = { mean: 0, worst: 0 };
-      for (const [k, zone] of zones.entries()) {
-        const most = await mostLayers(page, zone); if (k < 2) known = { mean: Math.max(known.mean, most.mean), worst: Math.max(known.worst, most.worst) };
-        row(`Layers of paint, ${zone}`, k < 2 ? 0 : Math.max(most.mean / known.mean, most.worst / known.worst), k < 2 ? null : 1.15, `${most.mean.toFixed(0)} on a pixel at its busiest places, ${most.worst.toFixed(0)} in the worst part of a picture`);
+      for (const zone of zones) {
+        const most = await mostLayers(page, zone), { mean, worst } = LIMITS.layers;
+        row(`Layers of paint, ${zone}`, Math.max(Math.round(most.mean) / mean, Math.round(most.worst) / worst), 1, `${most.mean.toFixed(0)} on a pixel at its busiest places, ${most.worst.toFixed(0)} in the worst part of a picture`);
       }
     } finally { await browser.close(); }
   }

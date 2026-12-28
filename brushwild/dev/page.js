@@ -113,7 +113,7 @@ const restore = (shot, base) => {
   const { fight } = fightOf();
   if (fight) { fight.tuning = core.tuning; fight.kind = kindOf(fightOf().foe) ?? fight.kind; }
   for (const me of herd()) {
-    if (me.rig) me.rig.kind = kindOf(me);
+    if (me.rig) { const { act } = me.rig, { moves } = me.rig.kind = kindOf(me); if (act) act.move = moves[act.name] ?? act.move; } // not the movement it is in the middle of now
     if (seeds.has(me) && seeds.get(me) !== me.state.seed) me.entry = null; // another animal had taken its place
     if (me.state.trail) me.state.trail = [...me.state.trail]; // so it is painted anew
   }
@@ -130,6 +130,8 @@ const empty = () => ({ t: 0, off: 0, frames: [], shots: [] });
 let tape = empty(), older = null, events = [], held = new Set(), current = null, used = 0, feeding = false, playing = null, plain = null;
 
 const wrap = (input) => {
+  const animals = core.get('animals');
+  if (animals) animals.wakes ??= (me) => { if (playing && current) return Boolean(current.woke?.includes(me.state.id)); current?.woke.push(me.state.id); return true; };
   if (!input || input.taped) return;
   input.taped = true;
   const { press, hold, holding, takeTurn, step } = input;
@@ -152,7 +154,7 @@ const wrap = (input) => {
 // One picture and its steps, with your hands on the controls or, given, with those of the tape.
 const run = (now, given) => {
   wrap(core.get('input'));
-  current = given ?? { d: core.lastDrawn ? Math.min(100, Math.max(0, now - core.lastDrawn)) : 1000 / 60, x: 0, z: 0, turns: [], down: [...held], events: events.map((one) => (one.skip ? one : { ...one, time: one.time - now })) };
+  current = given ?? { d: core.lastDrawn ? Math.min(100, Math.max(0, now - core.lastDrawn)) : 1000 / 60, x: 0, z: 0, turns: [], woke: [], down: [...held], events: events.map((one) => (one.skip ? one : { ...one, time: one.time - now })) };
   used = 0;
   if (given) {
     const own = Object.getOwnPropertyDescriptor(core, 'now');

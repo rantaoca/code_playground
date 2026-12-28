@@ -112,12 +112,23 @@ test('strokes do not shrink too far while the count of splats is late', () => {
   assert.ok(lowest > 0.65 && counted < 280000, `fell to ${lowest.toFixed(2)}, ended with ${Math.round(counted)}`);
 });
 
-test('the speed test passes a smooth run and fails a stuttering one', () => {
+test('the speed test passes a run like the one on a real phone, fails a slow one, and says so if the screen is what is slow', () => {
   const run = { freeze: 40, memory: 2e8, memoryStart: 2e8, splats: 3e5, scale: 1, level: 3, seconds: 60, locked: false };
   assert.equal(judge({ ...run, times: Array(1000).fill(16.7) }).pass, true);
-  assert.equal(judge({ ...run, times: Array(1000).fill(33.3), locked: true }).pass, true);
+  const mixed = (n, usual, late, slow) => judge({ ...run, times: [...Array(n - late).fill(usual), ...Array(late).fill(slow)] });
+  // 59.2 fps on average and 45.2 in the slowest 5%, as the user measured.
+  const real = mixed(1000, 16.602, 50, 1000 / 45.25); assert.deepEqual([real.pass, real.rows[0][1], real.rows[1][1]], [true, '59.2 fps', '45.2 fps']);
+  // Just below either limit is a fail, and the text never rounds it up to the limit.
+  const under = mixed(1000, 1000 / 58.97, 0, 0); assert.deepEqual([under.pass, under.failed, under.rows[0][1]], [false, ['average fps'], '58.9 fps']);
+  const jerky = mixed(1000, 16.2, 50, 1000 / 39.9); assert.deepEqual([jerky.pass, jerky.failed], [false, ['slowest 5%']]);
+  assert.deepEqual(judge({ ...run, times: Array(1000).fill(33.3), locked: true }).failed, ['average fps', 'slowest 5%'], 'the game can only hold 30 itself');
+  // Low power mode shows 30 pictures a second whatever the game does.
+  const saving = judge({ ...run, times: Array(1000).fill(33.3), turn: 33.3 }); assert.deepEqual([saving.pass, saving.capped, saving.failed], [null, 30, []]);
+  assert.deepEqual(judge({ ...run, times: Array(1000).fill(33.3), turn: 33.3, memory: 5e8 }).pass, false);
+  assert.equal(judge({ ...run, times: Array(1000).fill(16.7), turn: 8.33 }).capped, 0);
   const slow = judge({ ...run, freeze: 240, times: [...Array(900).fill(16.7), ...Array(100).fill(50)] });
-  assert.deepEqual([slow.pass, slow.failed], [false, ['smooth', 'freeze']]);
+  assert.deepEqual([slow.pass, slow.failed], [false, ['average fps', 'slowest 5%', 'smooth', 'freeze']]);
+  assert.equal(judge({ ...run, times: [] }).pass, false);
 });
 
 test('a limb with radius 0 at one end narrows to a point, and no disc sticks out of it', () => {

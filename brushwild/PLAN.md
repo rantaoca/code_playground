@@ -53,16 +53,15 @@ Checked on December 26, 2026 in a cloud session in Auto mode. Run every command 
 
 ## Learned
 
-**Step 9, done and open** (this list goes when the step is finished)
-
-- Done: the whole zone, and it is in `data/zones.json`. The jungle's totem and letter, floor 2, its carving and part, saves from before, the quest played to its end.
-- Also done: `?test=quest` places, jungle pictures (`shots --only jungle,falls,…`) and `film deer,deerbait,deerfight,pounce`.
-- Open: the last run of every check (`shots`, `bot`, `live`, `prompt`, `perf`, 30 minutes), the card's picture, the numbers.
-
 Kept short: what a later step needs and can't see at once in the code. How to add a zone, an animal, an attack pattern or a food is in `AGENTS.md`, with a guide for each.
 
 **Checking**
 
+- Never wait for a fixed time. Run a check in the foreground if it takes under 2 minutes. Otherwise start it in the background, or look for its last line every 2 to 3 seconds and stop at once. About 80 minutes of step 9 went into pauses.
+- Every wait ends after about 1.5 times what the check usually takes. Then find out why, instead of waiting again.
+- Do something useful meanwhile, such as writing code or the plan's text. Only a speed measurement needs the computer to itself.
+- Old against new: measure two pairs, and a third only if they disagree. Measure only the rows a change can affect, and never the same code twice.
+- Between changes, run only the test files the change can break, and independent checks at the same time. Run everything once at the end. If something fails there, repeat that check and those the fix can affect.
 - `film` makes sheets of small pictures of anything that moves: `film eat,fight --size phone,side --every 0.15`, or `film play --minutes 8 --every 6` for a whole game with all its hints. The top of `tools/film.mjs` has the scenes and options. Look at whole movements this way: most faults with hands, maps and doors never showed in a single picture.
 - `bot --only sizes` plays the whole game at three sizes in 20 seconds and measures every text and button: too small, cut off, under the notch, or lying over another one.
 - `shots` takes 11 minutes and no part of it more than 6. Take a part while you work, `--only card` after a change to the first screen, and `--only holes` after a change to how skin is made. Reduce `screenshot.png` to 256 colours with Pillow.
@@ -115,7 +114,7 @@ Kept short: what a later step needs and can't see at once in the code. How to ad
 - Step 1: our own level of detail instead of Spark's, which this plan asks for. Strokes fade in by distance in the shader that places them (`src/look/shaders/paint.glsl`). Reasons: land arrives in pieces, plants share their splats and sway, and Spark needs a prepared tree for each model, which took about 1 second for 230,000 to 510,000 splats here. A small test with the same strokes did not show Spark's to be worse: both were steady (0.00% of the picture changed per 2 cm step with Spark's, 0.06% with ours). That test lost some strokes in the conversion, so it can't settle which looks better. Try Spark's again if ours is too slow on the real phone.
 - Step 1: the island is the same in light and dark mode. Only the menus follow the setting.
 - Step 1: the knife lies about 5 m ahead of where you wake, on the way inland, with a small glint so it can be found.
-- Step 1: the main thread is measured without drawing calls, on a walk, and again with them while turning. The budget of 8 ms applies to both averages. Single frames go over it while land loads.
+- Step 1: the main thread is measured without drawing calls, on a walk, and again with them while turning. The budget of 8 ms applied to both averages, until the user set 12 ms for the second one. Single frames go over it while land loads.
 - Step 1: the splat limit is held for the busiest direction around you, not only for what you see. So strokes don't come and go as you turn. A very fast half turn can still go over the starting level's 300,000 for a moment.
 - Step 2: three boars live on the shore. They stay near their home, watch you from 10 m, and walk away when you come closer than about 4 m.
 - Step 2: animals don't use the hands' way of drawing. Limbs with straight sides looked like a toy, so animals got a skin that is bent like the body under it.
@@ -180,12 +179,37 @@ Kept short: what a later step needs and can't see at once in the code. How to ad
 - Step 9: walking away from a deer's fight ends it. It only trots after you (3.1 m/s), because it runs at 8.8 m/s, you at 5.2, and it is no hunter. Before, a weak tester who backed off fell twice in one game.
 - Step 9: trails keep off walls of rock and go around the falls. On island 3 one had led over the rock, on others some went through the pool. 64 islands have been checked since.
 - Step 9: an animal at the border of its zone slides along it. Before, a push could carry a boar a step into the jungle.
-- Step 9: the jungle made walking on the shore slower, with drawing by 1.2 ms on a processor slowed 4 times, over our goal in most runs. Found by measuring step 8 and step 9 in turns. Now it is 0.8 ms: animals share one shader program, choosing strokes takes half as long, and the far crowns of thin trees fit into one block of 64 strokes. The rest is the richer view.
+- Step 9: the jungle made walking on the shore slower, with drawing by 1.2 ms on a processor slowed 4 times, over the 1 ms a step may add, found by measuring step 8 and step 9 in turns. Now it is 0.4 to 0.8 ms: animals share one shader program, choosing strokes takes half as long, and the far crowns of thin trees fit into one block of 64 strokes. The rest is the richer view.
+- Step 9: ready to walk took 0.7 s longer than in step 8, now 0.6 s and well under 7.5. The costs of trails and the distances to streams are worked out once instead of in every round, with the same islands as before (checked on 16). Food and things are made on the title screen. What is left is 0.3 MB more to load, for two animals, their shapes and three foods.
 - Step 9: the test of the panther's pounce now uses a walker who really never looks at it, and expects 8 of 10 pounces instead of 6. Before, the walker often looked at it by chance, so the test passed by luck in about half of all cases. On 24 islands, 43 of 48 such walkers get pounced on.
+- Step 9: a replay of the prompt box didn't always end the same, more often now that 20 animals live on the island. An animal that woke up far away in the middle got its body at another moment, and one in the middle of a move got the movement of what it did now. The tape notes when an animal wakes, and a move is found by its name again.
+- Step 9: `?test=perf` first measures how often the screen shows a picture with nothing to draw, for a second. If that is less than 57 times, it says “Can’t tell” instead of “Fail”, unless something else is over its budget. Its numbers are rounded against the game.
 - Step 9: animals no longer walk up the wall of rock at the falls. They could, because only cliffs at the sea counted as steep.
 - Step 9: a deer that has lifted its head calms down when you go into the temple. Before, that was an error which stopped every animal on the island.
 - Step 9: the tester that plays whole games lures deer as the carving shows, and waits until an animal has a body. Without that, minutes of its fast clock went by in a tenth of a second. The limit of 30 minutes for each objective is the old one.
 - Step 9: what lies wholly behind a thick trunk close to you isn't drawn. Standing in front of a giant was the heaviest picture of the zone, and most of it was never seen.
+
+## The jungle in numbers (step 9)
+
+Measured on December 28, 2026, in the headless browser. Before is step 8.
+
+| What | Limit | Before | Now |
+| --- | --- | --- | --- |
+| Ready to walk, 4G and processor slowed 4x | 10 s, goal 7.5 | 6.4 s | 7.0 s |
+| Walking without drawing, processor slowed 4x | 8 ms | 3.6 to 4.1 ms | 3.7 to 4.8 ms |
+| Turning on the shore, with drawing | 12 ms, and 1 ms more than before | 6.2 to 7.2 ms | 7.3 to 8.0 ms |
+| Six boars in tall grass, with drawing | 12 ms | 8.1 to 9.0 ms | 9.3 to 10.5 ms, this computer in a slow hour |
+| Splats on a phone, starting level | 300,000 | 263,000 | 264,000 |
+| Splats on a phone, upright and on its side | 500,000 | 287,000 and 418,000 | 330,000 and 421,000 |
+| Memory on a phone, upright and on its side | 400 MB, goal 300 | 218 and 234 MB | 235 and 250 MB |
+| Room for strokes, phone and computer | 100%, goal 90 | 85% and 60% | 89% and 69% |
+| Layers of paint, at the busiest places and in the worst part | 92 and 495 | meadow 92 and 495, shore 86 and 395 | jungle 90 and 367 |
+| Memory growth, minute 5 to 30 | 5% | 0.4% | 3.5%. At the same place after each of three walks through the jungle and back 170, 174 and 172 MB |
+| First download | 10 MB | 4.6 MB | 4.9 MB in 228 files |
+| The whole game, five islands, played by the tester | | 8 to 26 minutes | 22 to 38 minutes, 0 deaths |
+
+- **How long each way takes**, on five islands played by the tester, in minutes of game time: waking up to the first offering 4 to 7, from there to the second 2 to 7, the jungle's part up to reading floor 2 6 to 14 (9.4 on average, about as long as everything before it), and from there to the end 3 to 15. The long ones are islands where parts drop late.
+- **Turning on the shore with drawing calls** takes 0.9 ms more (7.2 to 8.0 and 6.2 to 7.3, in turns) than in step 8. That is spread over a dozen places: 0.4 ms for the richer view, 0.2 for the poses all four-legged animals got, the rest in small pieces.
 
 ## The large island in numbers (step 8)
 
@@ -214,7 +238,7 @@ Measured on December 27, 2026, in a headless browser without a graphics card. Be
 | Goal | Measured | Still open |
 | --- | --- | --- |
 | 1. Never crashes | 30 minutes of game time: 166 MB, 0.2% more than after minute 5. The island is painted again after losing the graphics card | Safari on a real phone |
-| 2. Smooth | See the budgets below, all kept. On an iPhone after step 7: 59.5 fps, 48.5 in the slowest 5%, longest freeze 35 ms | A slower phone |
+| 2. Smooth | See the budgets below, all kept. On an iPhone after step 7: 59.5 fps, 48.5 in the slowest 5%, longest freeze 35 ms. On the large island with the jungle: 59.2, 45.2 and 35 ms | A slower phone |
 | 3. Fair and quick to respond | Every press answered within 32 ms. The same touches give the same result at 30, 60 and 120 pictures a second (`tests/fight.test.mjs`) | How the timing feels |
 | 4. Never stuck | Five islands played through twice in a row, with random reloads all the way, all finished in 8 to 24 minutes. The two earlier rounds each stopped once because of a mistake in the tester, not in the game. Four testers alive for 20 minutes each with 42 reloads and 0 deaths | |
 | 5. Clear | Three whole games at three sizes, everything measured: smallest text 14 px, smallest button 46 px, nothing cut off, covered or under the notch, and that is a check now. Before: 12.5 px, and the hand's menu lay over other buttons on a phone on its side | Someone who has never seen the game |
@@ -235,19 +259,18 @@ Measured on December 27, 2026, in a headless browser without a graphics card. Be
 ## Problems left open
 
 - Checked again after step 8 by the lead, alone and in one run: walking 2.8 ms, with drawing and turning 7.0, six boars with drawing 7.3 in the first second, ready to walk 6.6 s, memory on a phone 218 and 229 MB, no growth in 30 minutes, five whole games in 8 to 26 minutes without a death.
-- Step 8: the large island has not been on a real phone yet. `?test=perf` there walks from the beach to the door and on into the meadow.
+- **Second test on a real phone, on the large island during step 9: pass.** The same iPhone in Chrome (390 × 667 at 3x, seed 801540), 60 seconds of `?test=perf`, which now also walks the jungle's thickest path and meets six boars: 59.2 fps on average, 45.2 in the slowest 5%, longest freeze 35 ms, 232 MB, at most 417,000 splats, sharpness 1.5, level 1. So the jungle's layers of paint are fine as they are. Don't add any either: the slowest 5% were at 48.5 before.
 - Step 8: room for strokes is 85% used on a phone, at the busiest place in the meadow. The next zone replaces meadow instead of adding to it, but look at that row first.
 - Step 8: how the three new patterns feel in the hand is untested. The tests only show that each can be answered in time without losing health.
 - Step 8: the meadow is a stand-in made of what exists, so far from the shore it repeats itself. From the beach the sea ends in a crisp line in front of the mist.
-- Two rows of `perf` sit right at our own limit of 8 ms: turning, and the first second with six boars near you, both with drawing calls. In a good hour they take 7.3 and 7.4 ms, in a slow one up to 9.5 and 11.6. On December 28 turning took 8.5 ms in a slow hour, when the version before took 8.9, and 6.5 to 7.4 ms in three calm runs. Measured in turns, step 5 took as long (8.3 to 11.6 and 8.0 to 12.4). Nearly half of it is Spark reading distances back from the graphics card, which goes through another process here. The plan's budget is without drawing, and there it is 3.2 ms at most.
 - Step 6: once, with about 16 pages running on this computer, a double tap on the left hand didn't open its menu in the tap test. More than 100 further double taps all worked, also with the page slowed 14 times, so the cause isn't known. The likeliest one is that the tester's two taps came more than 0.42 s apart. The test now measures that and says so.
 - Checked again after step 6, in turns with step 5 and three times each: walking 3.3 ms against 3.6, six boars with drawing 9.8 ms against 9.2 in the first second and 7.8 against 8.0 later. That is the same within the noise of this computer.
 - **First test on a real phone, after step 7: pass.** An iPhone in Chrome, which uses Safari's engine, 60 seconds of `?test=perf` on the small island: 59.5 fps on average, 48.5 in the slowest 5%, longest freeze 35 ms, 218 MB, at most 407,000 splats, sharpness 1.5. It climbed from level 3 to level 1, the best one.
-- Still open on a real phone: warmth, and memory over a longer time. It grew by 7% within those 60 seconds. New land loads in that time, so that says little, but the limit of 5% between minutes 5 and 30 has only been checked in a headless browser. The 20-minute button of `?test=perf` answers both.
+- In a power saving mode that shows 30 pictures a second, the game takes the screen's rate for its own slowness (`measureScreen()` in `src/quality.js` knows 60, 90 and 120 only). It then gives up sharpness and splats without need. On a 90 Hz screen it draws every second picture, so 45 a second, which is under the limit of 59. Neither has been tried on a real device.
+- Still open on a real phone: warmth, and memory over a longer time. It grew by 7% within those 60 seconds, and by 9% on the large island. New land loads in that time, so that says little, but the limit of 5% between minutes 5 and 30 has only been checked in a headless browser. The 20-minute button of `?test=perf` answers both.
 - Step 7: nobody has used the prompt box with the real tool. First check that it takes the options, that it refuses commands and edits outside the four places, and that it finds the conversation again. Your own settings for the tool count too: hooks in them run as always.
 - Step 7: the tool may change `src/`, and `run.mjs test` runs parts of `src/` in Node, outside the browser. So look at what it changed, for example with `git diff`, before you run the checks or publish it.
 - Step 7: a replay doesn't restore what is only for show, such as the pose of your hands or splashes. After a change that reloads the page, the recording is gone.
-- After step 7, `perf --only speed` showed two rows over 8 ms, both with drawing calls: things at 8.5 and the first second with six boars at 8.7. Measured in turns with step 6, three times each: things 6.4 ms against 6.4, boars 8.2 against 8.0 (step 6 itself once took 9.5). So step 7 isn't the cause, but the boars still sit right at the limit.
 
 ### Running without me
 
@@ -628,6 +651,10 @@ This should feel like a finished game, not a demo. When two goals clash, the hig
 | --- | --- |
 | Time per frame | 33 ms or less for 95% of frames, and never over 100 ms during play |
 | Work on the main thread, without drawing | 8 ms per frame on average, with the test processor slowed 4 times |
+| The same work with drawing calls, in every row of `perf` that has them, and with six boars | 12 ms on average. Set by the user on December 28, 2026 |
+| What one step may add to turning on the shore with drawing calls | 1 ms, measured in turns with the step before: `perf --only walk --against <commit>`. Set by the user on December 28, 2026 |
+| Layers of paint, in every zone | 92 on a pixel at its busiest places and 495 in the worst part of a picture, which is what the meadow has now. Set by the user on December 28, 2026 |
+| Pictures a second in `?test=perf` on a real phone | At least 59 on average and 40 in the slowest 5%. Set by the user on December 28, 2026 |
 | Splats drawn | Start at 300,000. Adjust between 150,000 and 500,000 |
 | Animals fully animated at once | 6. Animals further away move with fewer updates and fewer discs |
 | Drawing resolution | Between 0.75 and 1.5 times the screen’s CSS size |

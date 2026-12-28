@@ -100,10 +100,12 @@ function ground({ land, zone }) {
     };
     run(spot(P.ahead + 2, -P.radius * 0.8), level, 1);
     // Springs where the most jungle has no stream near.
-    const dry = [];
+    const dry = [], places = []; let done = 0; // gap: metres to the nearest stream so far, or to the coast or the falls
+    for (const key of way.keys()) { const x = ((key >> 10) - 512) * G, z = ((key & 1023) - 512) * G, d = inland(x, z); if (d >= 90 && x * x + z * z >= 8100) places.push({ x, z, gap: Math.min(d * 0.8, Math.hypot(aOf(x, z), bOf(x, z)) - 20), more: hash(seed, 67, key) & 15 }); }
     for (let n = 0, tries = 0; n < S.springs && tries < 10; tries++) {
+      for (; done < lists.length; done++) for (const at of places) { let least = 1e18; for (const p of lists[done]) { const dx = p.x - at.x, dz = p.z - at.z; least = Math.min(least, dx * dx + dz * dz); } at.gap = Math.min(at.gap, Math.sqrt(least)); }
       let best = null, most = 45;
-      for (const key of way.keys()) { const x = ((key >> 10) - 512) * G, z = ((key & 1023) - 512) * G, d = inland(x, z); if (d < 90 || Math.hypot(x, z) < 90 || dry.some((one) => Math.hypot(one.x - x, one.z - z) < 24)) continue; const gap = Math.min(gapTo(x, z).least, d * 0.8, Math.hypot(aOf(x, z), bOf(x, z)) - 20) + (hash(seed, 67, key) & 15); if (gap > most) { most = gap; best = { x, z }; } }
+      for (const at of places) if (at.gap + at.more > most && !dry.some((one) => Math.hypot(one.x - at.x, one.z - at.z) < 24)) { most = at.gap + at.more; best = { x: at.x, z: at.z }; }
       if (!best) break;
       if (run(best, base(best.x, best.z) - 0.35, 0.45)) n++; else dry.push(best);
     }

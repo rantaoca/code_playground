@@ -184,16 +184,26 @@ async function play(browser, server, name, { minutes, seed }) {
   await game.context.close();
 }
 
-// Keeps walking round the island at high speed while memory is watched. Land loads and unloads all the time.
+// Keeps walking at high speed while memory is watched: from where you wake through the jungle and back, three times, then once
+// round the island, and so on. Land loads and unloads all the time. Back at the start, memory must be what it was there before.
 async function roam(page, name, minutes, say) {
   await page.evaluate(() => {
     const c = /** @type {any} */ (window).brushwild, { island } = c.shared.scene, input = c.get('input'), p = c.state.player;
     let i = 0;
     c.speed = 8;
+    // Every place of one round, as an angle around the temple and a share of the way to the coast.
+    const angle = (at) => Math.atan2(at.z, at.x), { start } = island, jungle = island.zones.list.find(({ id }) => id === 'jungle'), from = angle(start), far = Math.atan2(Math.sin(angle(jungle.centre) - from), Math.cos(angle(jungle.centre) - from)), beyond = far + Math.sign(far) * 0.45, n = Math.ceil(Math.abs(beyond) / 0.2);
+    const way = [], home = Math.hypot(start.x, start.z) / island.coast(Math.cos(from), Math.sin(from)) - 0.03;
+    for (let times = 0; times < 3; times++) for (let k = 1; k <= 2 * n; k++) { const turn = (k <= n ? k : 2 * n - k) / n; way.push(turn ? [from + beyond * turn, 0.5 + 0.3 * ((k * 0.618) % 1)] : [from, home, true]); }
+    for (let k = 1; k < 18; k++) way.push([from + k * 0.35, 0.55 + 0.4 * ((k * 0.618) % 1)]);
+    way.push([from, home, true]);
+    /** @type {any} */ (window).roamed = { home: 0, jungle: 0, was: '' };
     const steer = { name: 'steer', order: 15, start: () => ({ step(dt) {
-      const a = i * 0.35, r = island.coast(Math.cos(a), Math.sin(a)) * (0.55 + 0.4 * ((i * 0.618) % 1)), x = Math.cos(a) * r, z = Math.sin(a) * r;
+      const [a, share, last] = way[i % way.length], r = island.coast(Math.cos(a), Math.sin(a)) * share, x = Math.cos(a) * r, z = Math.sin(a) * r, seen = /** @type {any} */ (window).roamed;
+      const zone = island.zones.list[island.zones.at(p.x, p.z)].id; if (zone !== seen.was) { if (zone === 'jungle') seen.jungle++; seen.was = zone; }
       steer.t = (steer.t ?? 0) + dt;
-      if (Math.hypot(x - p.x, z - p.z) < 6 || steer.t > 25) { i++; steer.t = 0; }
+      if (last && Math.hypot(x - p.x, z - p.z) < 6) { input.x = input.z = 0; seen.here = true; if (seen.go) { seen.home++; i++; steer.t = 0; seen.here = seen.go = false; } return; } // it waits here to be measured
+      if (Math.hypot(x - p.x, z - p.z) < 6 || (steer.t > 25 && !last)) { i++; steer.t = 0; }
       const turn = Math.atan2(-(x - p.x), -(z - p.z)) - p.yaw;
       p.yaw += Math.max(-3 * dt, Math.min(3 * dt, Math.atan2(Math.sin(turn), Math.cos(turn)) * 5 * dt));
       input.x = 0; input.z = 1;
@@ -201,7 +211,7 @@ async function roam(page, name, minutes, say) {
     c.use(steer);
   });
   const clock = () => page.evaluate(() => /** @type {any} */ (window).brushwild.state.clock);
-  const start = await clock(), marks = [];
+  const start = await clock(), marks = [], homes = [];
   let next = 0;
   for (;;) {
     const passed = (await clock() - start) / 60;
@@ -211,12 +221,22 @@ async function roam(page, name, minutes, say) {
       say(`${passed.toFixed(0)} min of game time: ${(counted / 1e6).toFixed(0)} MB (scripts ${(parts.scripts / 1e6).toFixed(0)}, pictures ${((parts.textures + parts.buffers + parts.targets) / 1e6).toFixed(0)})`);
       next += Math.max(1, minutes / 6);
     }
+    if (await page.evaluate(() => /** @type {any} */ (window).roamed.here && !(/** @type {any} */ (window).brushwild.get('world').pending))) {
+      const { counted, trips } = await page.evaluate(() => { const w = /** @type {any} */ (window); w.gc?.(); const { total } = w.brushwild.shared.memory(); w.roamed.go = true; return { counted: total, trips: w.roamed.jungle }; });
+      homes.push(counted); say(`${passed.toFixed(1)} min: back where you wake for the ${homes.length}. time, ${trips} times in the jungle so far: ${(counted / 1e6).toFixed(0)} MB`);
+      while (await page.evaluate(() => /** @type {any} */ (window).roamed.go)) await wait(50);
+    }
     if (passed >= minutes) break;
     await wait(500);
   }
   const settled = marks.find((m) => m.passed >= minutes / 6) ?? marks[0], growth = marks.at(-1).counted / settled.counted - 1;
   say(`memory grew ${(growth * 100).toFixed(1)}% after the first ${settled.passed.toFixed(0)} min`);
   if (growth > 0.05) throw new Error(`${name}: memory keeps growing`);
+  if (minutes >= 20) {
+    if (homes.length < minutes / 10) throw new Error(`${name}: it came back to the start only ${homes.length} times`);
+    const more = homes.at(-1) / homes[0] - 1; say(`at the same place, memory is ${(more * 100).toFixed(1)}% more than the first time back`);
+    if (more > 0.05) throw new Error(`${name}: memory doesn't come back down`);
+  }
 }
 
 // A whole fight with real presses, in real time. The bot sees what a player sees: the ring, the burst, the opening.

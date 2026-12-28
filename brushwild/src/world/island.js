@@ -211,14 +211,19 @@ export function makeIsland(seed, spec, specs = []) {
     const steep = ({ x, z }, dx, dz, long) => { for (let at = 0, y = rough(x, z); at < long; at += 3) { const q = Math.min(1, (at + 3) / long), next = rough(x + dx * q, z + dz * q); if (Math.abs(next - y) > 3.2) return true; y = next; } return false; };
     // Whether a trail to a pond would end in the narrow gap between it and another one.
     const between = (to, x, z) => to.gap > 0 && nearPools.at(x, z).some((pool) => Math.hypot(pool.x - to.x, pool.z - to.z) > 1 && Math.hypot(pool.x - x, pool.z - z) < pool.radius * 1.2 + 2);
+    // What a straight trail between two points costs, in metres. Every pair is asked for in each round, so it's worked out once.
+    const costs = new Map(wanted.map((to) => [to, []]));
+    const costOf = (to, from) => {
+      const dx = to.x - from.x, dz = to.z - from.z, long = Math.hypot(dx, dz), t = clamp(-(from.x * dx + from.z * dz) / (long * long)), close = Math.hypot(from.x + dx * t, from.z + dz * t);
+      if (from.gap && long - from.gap - to.gap < 4) return { cost: 1e9, long }; // right beside a pond, but the trail to that one may end on its other side
+      return { cost: long + Math.max(0, 74 - close) * 8 + [0.2, 0.4, 0.6, 0.8].reduce((sum, q) => sum + 30 * Math.max(0, 15 - inland(from.x + dx * q, from.z + dz * q)), 0), long, checked: false };
+    };
+    const check = (one, to, from) => { const dx = to.x - from.x, dz = to.z - from.z, { long } = one; one.checked = true; if (steep(from, dx, dz, long) || between(to, to.x - dx / long * to.gap, to.z - dz / long * to.gap)) one.cost += 300; };
     while (wanted.length) {
       let best = null, least = 1e9;
-      for (const to of wanted) for (const from of known) {
-        const dx = to.x - from.x, dz = to.z - from.z, long = Math.hypot(dx, dz), t = clamp(-(from.x * dx + from.z * dz) / (long * long)), close = Math.hypot(from.x + dx * t, from.z + dz * t);
-        let cost = long + Math.max(0, 74 - close) * 8 + [0.2, 0.4, 0.6, 0.8].reduce((sum, q) => sum + 30 * Math.max(0, 15 - inland(from.x + dx * q, from.z + dz * q)), 0);
-        if (from.gap && long - from.gap - to.gap < 4) continue; // right beside a pond, but the trail to that one may end on its other side
-        if (cost < least && (steep(from, dx, dz, long) || between(to, to.x - dx / long * to.gap, to.z - dz / long * to.gap))) cost += 300;
-        if (cost < least) { least = cost; best = { from, to, long }; }
+      for (const to of wanted) for (let n = 0; n < known.length; n++) {
+        const from = known[n], one = costs.get(to)[n] ??= costOf(to, from); if (one.cost < least && !one.checked) check(one, to, from);
+        if (one.cost < least) { least = one.cost; best = { from, to, long: one.long }; }
       }
       const { from, to, long } = best, ux = (to.x - from.x) / long, uz = (to.z - from.z) / long, a = from.gap, b = long - to.gap, points = [], bends = Math.max(2, Math.round((b - a) / 34)), sway = Math.min(9, long * 0.07);
       wanted.splice(wanted.indexOf(to), 1); known.push(to);

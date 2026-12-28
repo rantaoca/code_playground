@@ -126,7 +126,7 @@ export default {
         if (this.entry?.kind !== kindOf(this.state.kind)) { this.entry = model(this.state.kind, this.state.seed); this.rig = null; this.undress(); }
         const animal = this.entry?.animal;
         if (!animal) return false;
-        if (!this.rig) { this.rig = rigFor(animal, this.entry.kind, this.size); this.rig.place(this.at.x, this.at.z, this.at.yaw, this.ground); }
+        if (!this.rig) { if (live.wakes?.(this) === false) return false; this.rig = rigFor(animal, this.entry.kind, this.size); this.rig.place(this.at.x, this.at.z, this.at.yaw, this.ground); }
         if (!this.figure) {
           const figure = this.figure = new AnimalFigure(animal, { vertex: files[SKIN[0]], fragment: files[SKIN[1]] });
           figure.object.visible = false; this.dressed = 'soon';
@@ -206,8 +206,10 @@ export default {
       for (const id of Object.keys(state.animals)) if (!list.some((me) => me.state === state.animals[id])) delete state.animals[id];
     }
 
-    return {
+    /** @type {any} */ const live = {
       list, add, remove, mover, ground,
+      // The prompt box sets this, so that in a replay an animal wakes in the same picture as before, however long its body took.
+      wakes: null,
       // The zoo moves its animals itself, and can hold them still for a picture.
       hold: false, /** @type {number | null} */ blend: null,
       // Whether something is after you. Then the birds and insects around you fall silent.
@@ -250,5 +252,6 @@ export default {
       },
       stop() { stopped = true; for (const run of undo) run(); painter.uniforms.shadeCount.value = 0; for (const me of list) me.undress(); },
     };
+    return live;
   },
 };

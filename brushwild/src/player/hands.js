@@ -118,10 +118,9 @@ export default {
     lay(1, 0.0009, 0.036, 0.031, WATER.sheen); lay(2, 0.0012, 0.036, 0.031, WATER.deep);
     for (const [x, z, long, wide, turn, colour] of glints) lay(0, 0.0016, long, wide, colour, x, z, [Math.sin(turn), 0, Math.cos(turn)]);
     const water = new Figure(drops, PARTS, shaders); water.object.visible = false; figures.add(water.object);
-    // The things of this island are made now, so nothing stutters later.
+    // The things of this island are made on the title screen, one per picture, so nothing stutters later and nobody waits for them.
     const plan = core.get('things');
     const soon = [...new Set(plan?.plants.map((plant) => plant.of))].flatMap((of) => [{ kind: 'food', of }, { kind: 'bait', of }]).concat(plan ? Object.keys(book().things).filter((kind) => kind !== 'bait').map((kind) => ({ kind, of: '' })) : []);
-    for (const thing of soon) figureOf(thing, about(thing, book()));
     const doing = makeDoing(), middle = vec(), target = vec(), rest = { spread: 0, low: 0, back: 0 }, inverse = new THREE.Matrix4();
     const sheet = new THREE.Matrix4(), fit = new THREE.Matrix4(), unpinch = PINCH.clone().invert(), tip = { x: 0, y: 0, up: 1 };
     let holding = null, heldFor = 0, open = 0;
@@ -195,6 +194,7 @@ export default {
         if (path === 'data/foods.json' || path === 'data/things.json') core.use(core.modules.get('hands').module);
       },
       frame(dt, blend) {
+        if (core.ready && soon.length) { const thing = soon.shift(); figureOf(thing, about(thing, book())); }
         const p = state.player, { taking } = shared, holds = state.hands.right === 'knife', still = shared.stillness;
         shown += ((state.mode === 'title' ? 0 : 1) - shown) * (1 - Math.exp(-5 * dt));
         figure.object.visible = shown > 0.02;

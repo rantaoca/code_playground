@@ -27,13 +27,13 @@ export default {
       figure.sun.set(sun.x, sun.y + 0.25, sun.z).normalize(); figures.add(figure.object);
       return figure;
     };
-    // One figure for each kind of thing. Those of this island are made now, so nothing stutters later.
+    // One figure for each kind of thing. Those of this island are made on the title screen, one per picture, so nothing stutters
+    // later and nobody waits for them.
     const kinds = new Map(), figureOf = (thing) => { const key = about(thing, book) === book.things[thing.kind] ? thing.kind : `${thing.kind}/${thing.of}`; if (!kinds.has(key)) kinds.set(key, make(thing)); return kinds.get(key); };
-    for (const of of new Set(live.plants.map((plant) => plant.of))) for (const kind of ['food', 'bait']) figureOf({ kind, of }).count = 0;
+    const soon = [...new Set(live.plants.map((plant) => plant.of))].flatMap((of) => ['food', 'bait'].map((kind) => ({ kind, of }))).concat(Object.keys(book.things).filter((kind) => kind !== 'bait' && !flat(kind)).map((kind) => ({ kind, of: '' })));
     // What looks different while it grows, such as a ribbon that floats.
     const growing = new Map();
     for (const of of new Set(live.plants.map((plant) => plant.of))) if (book.foods[of].grows.shape) { const figure = new Copies(addThing(new FigureShape(), 0, book.foods[of].grows.shape, book.foods[of].colours, 0.55).repeat(MOST), MOST, shaders); figure.sun.set(sun.x, sun.y + 0.25, sun.z).normalize(); figures.add(figure.object); figure.count = 0; growing.set(of, figure); }
-    for (const kind of Object.keys(book.things)) if (kind !== 'bait' && !flat(kind)) figureOf({ kind, of: '' }).count = 0;
 
     const high = new Map();
     for (const { of } of live.plants.filter((plant) => plant.high)) if (!high.has(of)) {
@@ -96,6 +96,7 @@ export default {
       get discs() { let n = 0; for (const figure of drawn()) n += figure.discs; return n; },
       frame(dt) {
         if ((wait -= dt) <= 0) { wait = 0.2; choose(); }
+        if (core.ready && soon.length) figureOf(soon.shift());
         lit = 0; shake(dt);
         for (const figure of drawn()) figure.next = 0;
         const sheets = core.get('map'); let laid = 0;

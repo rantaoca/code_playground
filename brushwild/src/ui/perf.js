@@ -45,18 +45,19 @@ export default {
       section.hidden = true;
       core.setMode('play');
       const { island } = shared.scene;
-      run = { seconds, t: 0, route: routeOn(island), next: 0, times: [], freeze: 0, splats: 0, memoryStart: 0, warm: 0, clock: 0, there: false, grass: island.place(44, -island.side * 2), thick: seconds < 100 ? thickestOn(shared.scene) : null, boars: null };
+      run = { seconds, t: 0, route: routeOn(island), next: 0, times: [], turns: [], turn: 1000 / 60, drew: core.drawing, freeze: 0, splats: 0, memoryStart: 0, warm: 0, clock: 0, there: false, grass: island.place(44, -island.side * 2), thick: seconds < 100 ? thickestOn(shared.scene) : null, boars: null };
       // They wait where the run ends, so they are made by then.
       if (seconds < 100) run.boars = herd(core, run.grass);
     };
 
     const finish = () => {
       const { quality } = shared, result = judge({ ...run, memory: shared.memory().total, scale: quality.now.scale, level: quality.level + 1, locked: quality.locked });
-      const text = [`Brushwild speed test: ${result.pass ? 'PASS' : `FAIL (${result.failed.join(', ')})`}`, ...result.rows.map(([k, v]) => `${k}: ${v}`),
+      const { pass, failed, capped } = result, limit = `This screen shows at most ${capped} pictures a second. A power saving mode does that, for example.`;
+      const text = [`Brushwild speed test: ${pass ? 'PASS' : pass === null ? `NOT JUDGED (the screen shows at most ${capped} fps)` : `FAIL (${failed.join(', ')})`}`, ...result.rows.map(([k, v]) => `${k}: ${v}`),
         `Screen: ${innerWidth}x${innerHeight} at ${devicePixelRatio}x`, `Seed: ${state.seed}`, navigator.userAgent].join('\n');
       core.setMode('title');
       document.getElementById('title').hidden = true;
-      menu(`<h2>Speed test</h2><strong>${result.pass ? 'Pass' : 'Fail'}</strong><p>${result.pass ? 'Inside every budget.' : `Over budget: ${result.failed.join(', ')}.`}</p>
+      menu(`<h2>Speed test</h2><strong>${pass ? 'Pass' : pass === null ? 'Can’t tell' : 'Fail'}</strong><p>${pass ? 'Inside every budget.' : pass === null ? `${limit} Turn it off and run the test again. Everything else is inside its budget.` : `Over budget: ${failed.join(', ')}.${capped ? ` ${limit}` : ''}`}</p>
         <dl>${result.rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl><div class="row"><button class="main" id="copy">Copy the result</button>${AGAIN}</div>`);
       document.getElementById('copy').onclick = async (event) => {
         const button = /** @type {HTMLButtonElement} */ (event.target);
@@ -74,7 +75,14 @@ export default {
     const click = (event) => { const seconds = Number(/** @type {HTMLElement} */ (event.target).dataset?.seconds); if (seconds && core.ready) begin(seconds); };
     section.addEventListener('click', click);
     const off = core.on('beat', (ms) => {
-      if (!run || (run.warm += ms) < 2500) return; // Skip the start, while things settle.
+      if (!run) return;
+      // First, how often the screen shows a picture when there is nothing to draw.
+      if (run.turns.length < 50) {
+        run.turns.push(ms); core.drawing = run.drew && run.turns.length === 50;
+        if (run.turns.length === 50) run.turn = [...run.turns].sort((a, b) => a - b)[12];
+        return;
+      }
+      if ((run.warm += ms) < 2500) return; // Skip the start, while things settle.
       run.clock += ms;
       if (run.clock < shared.quality.target * 0.8) return;
       if (run.times.length < 80000) run.times.push(run.clock); // 20 minutes at 60 fps
@@ -111,7 +119,7 @@ export default {
         input.x = 0; input.z = Math.max(0.2, Math.cos(turn));
       },
       frame() { if (run && run.t >= run.seconds) finish(); },
-      stop() { run?.boars?.remove(); section.removeEventListener('click', click); off(); section.hidden = true; },
+      stop() { if (run?.turns.length < 50) core.drawing = run.drew; run?.boars?.remove(); section.removeEventListener('click', click); off(); section.hidden = true; },
     };
   },
 };
