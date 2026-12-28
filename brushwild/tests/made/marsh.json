@@ -1,0 +1,17 @@
+{
+  "name": "Test marsh",
+  "code": true,
+  "place": { "around": 2.4, "wide": 1.1, "inland": 30, "soft": 8 },
+  "palette": { "grass": "#7f8f6a", "grassSun": "#a9ad78", "grassDeep": "#4e6a55", "earth": "#8b7a6a", "earthShade": "#5f5560", "pond": "#7e9a86", "pondDeep": "#3c5a56" },
+  "air": { "mist": "#cfd3c4", "middle": "#a9b7ae", "zenith": "#7d95a0", "mistReach": 90, "light": [0.9, 0.95, 0.88] },
+  "cover": { "grass": 0.5 },
+  "slow": 0.8, "thirst": 1.6,
+  "pools": [{ "ahead": 6, "across": -11, "radius": 5 }],
+  "totem": { "around": 2.4, "inland": 52, "gate": "own" },
+  "placed": [{ "kind": "cane", "ahead": 0, "across": 9, "size": 1.2, "yaw": 0.4 }],
+  "animals": [{ "kind": "boar", "ahead": 2, "across": 4, "roam": 8 }],
+  "plants": [
+    { "kind": "cane", "variants": 2, "spacing": 3, "chance": 0.6, "clump": 12, "inland": [20, 400], "size": [0.8, 1.3], "vary": 0.1, "tall": true, "hides": true },
+    { "kind": "reed", "variants": 2, "spacing": 1.2, "chance": 0.6, "inland": [10, 400], "pond": [-1.5, 1.5], "size": [0.7, 1.2], "near": 60, "path": true }
+  ]
+}

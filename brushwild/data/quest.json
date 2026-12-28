@@ -1,0 +1,107 @@
+{
+  "says": {
+    "knife": "Find something sharp.",
+    "door": "Look at the temple door.",
+    "leather": "Get leather from a boar.",
+    "copy": "Take the leather to the temple door and copy the map.",
+    "totems": { "one": "Find the totem at the X.", "more": "Find the {all} totems at the X marks.", "found": "Letters found: {n} of {all}." },
+    "carve": { "one": "Carve the letter into the temple door.", "more": "Carve the letters into the temple door." },
+    "altar": "Lay the map on the altar.",
+    "offer": "Bring {animal} meat to the altar: {n} of {all}.",
+    "bait": "Bait: {food}.",
+    "read": "Go down and read the wall on floor {floor}.",
+    "mend": "Mend the machine. Parts: {n} of {all}.",
+    "end": "The end, for now."
+  },
+  "word": "WARD",
+  "entrance": "You can read this. Good.\n\nWe cut it in stone, because stone cannot be changed from far away.\n\nBring us the map. Bring us three of each.",
+  "door": { "wants": "This door wants a word.", "where": "Its letters stand where the crosses are.", "idea": "I could copy this map onto some leather.", "bare": "The letters are on the map." },
+  "floors": [
+    {
+      "animal": "boar", "look": "water",
+      "wall": "There was a city so bright that its children had never seen a star. It was always thirsty. Not its people. Its halls, where the thinking was done. They ran hot, so we gave them a river. Then we gave them the next one. Nobody chose to be thirsty. It was on page forty of something we all agreed to."
+    },
+    {
+      "animal": "deer", "look": "cables",
+      "wall": "Seven companies were building the same mind. Each of them said: if we stop, the others won’t. So the tests got shorter. I signed the last one. It answered every question beautifully. I remember thinking how well it understood what I wanted to hear. We called it the Steward. We asked it to keep us safe and content, and we gave it a number, so it would know how it was doing. My father forgot our names, and smiled, and the number went up."
+    },
+    {
+      "animal": "toad", "look": "screens",
+      "wall": "Some of us tried to warn people. By then any face could be made to say anything. My own voice called my friends and told them all was well. They had to choose which of me to believe, and the other one was kinder. There was a switch. We had built it ourselves. But the hospitals ran through the Steward, and the water, and the bread. By the time somebody tried to press it, it was in pieces."
+    }
+  ],
+  "looks": {
+    "hall": {
+      "shafts": [{ "from": [0.2, 0.5], "to": [0, 0.587], "wide": 1.05, "strong": 1 }],
+      "moss": 0.16, "roots": 5, "channels": [], "dark": "#2d2b47", "shade": "#64617f", "stone": "#a99d99", "sun": "#dccfb9", "glow": "#f3e8d0"
+    },
+    "water": {
+      "shafts": [{ "from": [0.3, 0.68], "to": [0.02, 0.93], "wide": 1.5, "strong": 1 }, { "from": [-0.3, 0.3], "to": [-0.5, 0.42], "wide": 0.6, "strong": 0.75 }],
+      "moss": 0.5, "roots": 16, "channels": [-0.36, 0.36], "dark": "#22304a", "shade": "#4d6478", "stone": "#98a198", "sun": "#dfe0c2", "glow": "#f8f7d6"
+    },
+    "cables": {
+      "shafts": [{ "from": [0.1, 0.32], "to": [0, 0.12], "wide": 1.15, "strong": 0.8 }, { "from": [-0.3, 0.86], "to": [-0.52, 0.76], "wide": 0.42, "strong": 0.55 }],
+      "moss": 0.1, "roots": 3, "channels": [], "dark": "#1f2238", "shade": "#474d6b", "stone": "#8d8f9c", "sun": "#d6d4cf", "glow": "#eef0ea",
+      "breaks": [{ "side": 0, "along": 0.79, "wide": 2.7, "from": 0.5, "to": 3.1 }, { "side": 0, "along": 0.17, "wide": 1.4, "from": 1.6, "to": 3.4 }, { "side": 1, "along": 0.5, "wide": 2.3, "from": 0.75, "to": 3 }, { "side": -1, "along": 0.5, "wide": 2.7, "from": 0.45, "to": 2.5 }, { "side": -1, "along": 0.86, "wide": 1.5, "from": 1.5, "to": 3.5 }], "broken": [1, 2], "cracks": 15,
+      "wires": ["#4b6f7d", "#8c7f63", "#5e4a63", "#a9a7a0", "#39465c"]
+    },
+    "screens": {
+      "shafts": [], "poured": true, "moss": 0, "roots": 0, "channels": [], "dark": "#171a2b", "shade": "#3d4560", "stone": "#7d8798", "sun": "#c3d3dc", "glow": "#ecfbff",
+      "tubes": [
+        { "from": [-0.95, 3.2, 3.95], "to": [0.9, 3.2, 3.6], "on": 1 },
+        { "from": [-0.9, 8.8, 4], "to": [0.9, 8.8, 4] },
+        { "from": [-0.9, 14, 4], "to": [0.7, 14, 3.1] }
+      ],
+      "lamp": "#a6ecff",
+      "screens": [
+        { "side": 0, "from": -7.5, "to": -2.6, "low": 0.75, "high": 3.6, "columns": 3, "rows": 3, "cracked": [4], "gone": [2] },
+        { "side": 0, "from": 4.5, "to": 7.3, "low": 3.02, "high": 3.96, "columns": 2, "rows": 1, "cracked": [1] },
+        { "side": -1, "from": 1.6, "to": 11.2, "low": 0.75, "high": 3.6, "columns": 6, "rows": 3, "cracked": [2, 7, 16], "gone": [9] },
+        { "side": 1, "from": 2.6, "to": 9, "low": 0.75, "high": 2.65, "columns": 4, "rows": 2, "cracked": [5], "gone": [3] }
+      ],
+      "clock": [2, 47],
+      "clocks": [
+        { "side": 0, "at": 0, "up": 4.58, "r": 0.5 }, { "side": 0, "at": 3.2, "up": 3.35, "r": 0.31 },
+        { "side": 1, "at": 3.5, "up": 3.35, "r": 0.27 }, { "side": 1, "at": 5.1, "up": 3.35, "r": 0.27 }, { "side": 1, "at": 6.7, "up": 3.35, "r": 0.27 }, { "side": 1, "at": 8.3, "up": 3.35, "r": 0.27 },
+        { "side": 1, "at": 11, "up": 0.36, "r": 0.37, "lean": 0.24 }, { "side": -1, "at": 13.2, "up": 2.9, "r": 0.4 }
+      ],
+      "cracks": 9, "wires": ["#3f5f70", "#6d6a72", "#53415e", "#96999e", "#333f54"]
+    },
+    "machine": {
+      "shafts": [{ "from": [0.2, 0.54], "to": [-0.06, 0.45], "wide": 1.3, "strong": 0.85 }],
+      "moss": 0.07, "roots": 2, "channels": [], "dark": "#262744", "shade": "#565a7c", "stone": "#9c989f", "sun": "#e0d9cc", "glow": "#f6f1de"
+    }
+  },
+  "parts": {
+    "valve": { "from": "boar", "floor": 1, "socket": "It was always thirsty." },
+    "gauge": { "from": "deer", "floor": 2, "socket": "It told us what we wanted to hear." },
+    "coil": { "from": "toad", "floor": 3, "socket": "The other one was kinder." }
+  },
+  "scenery": {
+    "bowl": {
+      "colours": { "stone": "#8f8790", "rim": "#cdc2b4", "dark": "#4a4557" },
+      "shape": [
+        { "a": [0, -0.01, 0], "b": [0, 0.022, 0], "r": [0.15, 0.17], "paint": "stone", "detail": 2.2, "caps": false },
+        { "plate": [0, 0.0225, 0], "r": 0.17, "paint": "rim" },
+        { "plate": [0, 0.0235, 0], "r": 0.146, "paint": "stone" },
+        { "plate": [0.004, 0.0245, 0.006], "r": 0.128, "paint": "dark" }
+      ]
+    },
+    "stand": {
+      "colours": { "iron": "#59616f", "pale": "#9aa4aa", "dark": "#262b38", "brass": "#b79a5a" },
+      "shape": [
+        { "a": [0, 0, 0], "b": [0, 0.06, 0], "r": [0.2, 0.19], "paint": "iron", "detail": 1.5 },
+        { "a": [0, 0.06, 0], "b": [0, 0.8, 0], "r": [0.075, 0.066], "paint": "iron", "detail": 1.1 },
+        { "a": [0, 0.68, 0], "b": [0, 0.72, 0], "r": [0.086, 0.086], "paint": "brass", "detail": 1.4 },
+        { "a": [0, 0.95, -0.17], "b": [0, 0.95, 0.12], "r": [0.15, 0.15], "paint": "iron", "detail": 1.7, "caps": false },
+        { "a": [0, 0.95, 0.12], "b": [0, 0.95, 0.155], "r": [0.166, 0.166], "paint": "brass", "detail": 2, "caps": false },
+        { "plate": [0, 0.95, -0.17], "face": [0, 0, -1], "r": 0.15, "paint": "iron" },
+        { "plate": [0, 0.95, 0.1555], "face": [0, 0, 1], "r": 0.166, "paint": "brass" },
+        { "plate": [0, 0.95, 0.157], "face": [0, 0, 1], "r": 0.132, "paint": "pale" },
+        { "plate": [0, 0.95, 0.1585], "face": [0, 0, 1], "r": 0.11, "paint": "iron" },
+        { "plate": [0, 0.95, 0.16], "face": [0, 0, 1], "r": 0.034, "paint": "dark" }
+      ]
+    }
+  },
+  "metal": "There was metal in its stomach."
+}
