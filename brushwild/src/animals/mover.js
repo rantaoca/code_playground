@@ -95,7 +95,8 @@ export function makeMover(scene) {
       });
       for (const other of others) {
         if (other.at === at) continue;
-        const r = 0.45 * (size + other.size), dx = at.x - other.at.x, dz = at.z - other.at.z, d = span(dx, dz);
+        const dx = at.x - other.at.x, dz = at.z - other.at.z; if (dx > 9 || dx < -9 || dz > 9 || dz < -9) continue; // most are far away
+        const r = 0.45 * (size + other.size), d = span(dx, dz);
         if (d < r && d > 1e-4) { at.x += dx / d * (r - d) * 0.1; at.z += dz / d * (r - d) * 0.1; }
       }
     },

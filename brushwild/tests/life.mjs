@@ -28,7 +28,7 @@ export function life(seed = 'life', state = newState(seed), more = {}, { herd = 
   Object.assign(shared, { scene: island(seed), using: 'keys', stillness: false }); rescue(state, shared.scene);
   if (herd) Object.assign(shared, { painter: { uniforms: { lane: { value: {} }, shadeCount: { value: 0 } } }, figures: new THREE.Scene(), prepare: async () => {} });
   core.use({ name: 'world', order: 1, start: () => ({
-    ask({ kind, seed: one }, done) { const key = `${kind.name}/${one}`; if (!made.has(key)) made.set(key, buildAnimal(kind, one)); done(made.get(key)); return true; },
+    ask({ kind, seed: one }, done) { const key = `${kind.name}/${one}`; if (!made.has(key)) made.set(key, buildAnimal(kind, one, { drawn: false })); done(made.get(key)); return true; },
   }) });
   core.use({ name: 'input', order: 10, start: () => input }); core.use(player); core.use(things); if (story) core.use(quest);
   if (story && !herd) { shared.painter = { uniforms: { lane: { value: {} } } }; core.use({ name: 'animals', order: 35, start: () => ({ list: [], mover: null }) }); core.use(fight); } // falling and waking

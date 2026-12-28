@@ -70,7 +70,8 @@ export function makeScene(seed, spec, zones, quest = { floors: [], word: '' }) {
     spot.x = (i + 0.15 + 0.7 * ((h & 0xffff) / 0xffff)) * s; spot.z = (j + 0.15 + 0.7 * ((h >>> 16) / 0xffff)) * s;
     return spot;
   };
-  const grows = (rule, { h, x, z }) => { const chance = allowed(rule, x, z); return chance > 0 && (hash(h, 9) & 0xffff) / 0xffff < chance; };
+  // The dice come first: looking at the place only ever lowers the chance, or raises it to rule.banks beside a stream.
+  const grows = (rule, { h, x, z }) => { const dice = (hash(h, 9) & 0xffff) / 0xffff; return dice < Math.max(rule.chance, rule.banks ?? 0) && dice < allowed(rule, x, z); };
   // The ones a zone's file puts at a fixed place, but none on a trail.
   const placed = areas.list.flatMap(({ k, data, place, yaw }) => (data.placed ?? []).map((piece, n) => {
     const at = place(piece.ahead, piece.across), rule = rules.find((r) => r.zone === k && r.kind === piece.kind);

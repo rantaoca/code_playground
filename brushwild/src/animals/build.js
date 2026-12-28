@@ -5,7 +5,10 @@ import { mix } from '../lib/math.js';
 import { growAntlers } from './antlers.js';
 import { makeCoat, pickCoat } from './coat.js';
 import { PLANS } from './kinds.js';
-import { Flesh, KIND, Skin, MAX_BONES } from './skin.js';
+import { DISC, Flesh, KIND, MAX_BONES, Skin } from './skin.js';
+
+// Stands in for the coat of a body that isn't drawn.
+const BARE = { size: [1, 1, 1], step: 1, from: [0, 0, 0], soft: [1, 1, 1], data: new Uint8Array(4), form: new Uint8Array(4) };
 
 // How coarse each version is: up close, a little away, far away.
 const DETAIL = [{ fine: 0.6, most: 0.085, stretch: 0.9 }, { fine: 0.95, most: 0.13, stretch: 2 }, { fine: 1.35, most: 0.2, stretch: 5 }];
@@ -42,7 +45,8 @@ function shaper(kind, traits, plan) {
 /** @typedef {[string, (p: number[]) => number[]][]} Sides */
 const both = /** @type {Sides} */ ([['R', (p) => p], ['L', ([x, y, z]) => [-x, y, z]]]), one = /** @type {Sides} */ ([['', (p) => p]]);
 
-export function buildAnimal(kind, seed) {
+// drawn: false leaves out the skin and the coat, which nearly all of the time goes into. The rules never look at them.
+export function buildAnimal(kind, seed, { drawn = true } = {}) {
   const plan = PLANS[kind.plan];
   if (!plan) throw new Error(`${kind.name}: no body plan is called ${kind.plan}`);
   const traits = describe(kind, seed), shape = shaper(kind, traits, plan), random = rng(hash(hashText(kind.name), seed, 3));
@@ -103,6 +107,7 @@ export function buildAnimal(kind, seed) {
 
   const tubes = [...(kind.tubes ?? []), ...(kind.antlers ? growAntlers(kind.antlers, traits, rng(hash(hashText(kind.name), seed, 13))) : [])];
   const discs = DETAIL.map(({ fine, most, stretch }, level) => {
+    if (!drawn) return new Float32Array(DISC);
     const skin = new Skin(hash(seed, 11, level));
     // In the fold between leg and body, skin that lies on neither would stick out as a flap when the leg moves.
     const fits = (x, y, z, n, size) => level === 2 || !n || !roots.some((b) => body.one(b, x, y, z) < 0.06) || inner.some((part) => part.holds(body, x, y, z, n, size));
@@ -142,5 +147,5 @@ export function buildAnimal(kind, seed) {
     return { eye: p, faces: [out[3], out[4], out[5]], r: r * shape.thick(kind.eyes.part ?? 'head'), mouth: [a[2], a[1], b[2], b[1]], nose: nose ? [...nose.b, nose.r[0]] : [0, 0, 0, 1], tilt: kind.eyes.tilt ?? 0 };
   })();
 
-  return { name: kind.name, seed, traits, bones, legs, discs, face, coat: makeCoat(plan, traits, { kind, discs: discs[0], bones, index, legs, face, body: calm, skin: all.length > body.blobs.length ? new Flesh(all) : body, shell, shape }), tall: Math.max(...bones.map((b) => b.at[1])) };
+  return { name: kind.name, seed, traits, bones, legs, discs, face, coat: !drawn ? BARE : makeCoat(plan, traits, { kind, discs: discs[0], bones, index, legs, face, body: calm, skin: all.length > body.blobs.length ? new Flesh(all) : body, shell, shape }), tall: Math.max(...bones.map((b) => b.at[1])) };
 }

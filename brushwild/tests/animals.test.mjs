@@ -51,6 +51,11 @@ for (const kind of kinds) {
     assert.ok(a.discs[0].length > a.discs[1].length * 1.7 && a.discs[1].length > a.discs[2].length * 1.7, 'further away it takes far fewer discs');
   });
 
+  // The tests of rules, trails and fights use bodies without skin and coat (tests/life.mjs), which are 30 times quicker to make.
+  test(`${kind.name}: a body that isn't drawn has the very same bones, face and traits`, () => {
+    for (let seed = 1; seed <= 20; seed++) { const { discs, coat, ...whole } = animal(kind, seed), { discs: none, coat: bare, ...rest } = buildAnimal(kind, seed, { drawn: false }); assert.deepEqual(rest, whole); assert.ok(discs[0].length > none[0].length && coat.data.length > bare.data.length); }
+  });
+
   test(`${kind.name}: 20 seeds make 20 clearly different animals`, () => {
     const list = Array.from({ length: 20 }, (_, i) => glance(kind, i + 1));
     let coat = 1e9, shape = 1e9;

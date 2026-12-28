@@ -22,13 +22,16 @@ const OUTLINE = (() => {
   return points;
 })();
 
+// Each of its sides: where it begins, how far it goes, and that squared.
+const SIDES = Float64Array.from(OUTLINE.flatMap(([bx, by], i) => { const [ax, ay] = OUTLINE.at(i - 1), dx = bx - ax, dy = by - ay; return [ax, ay, dx, dy, dx * dx + dy * dy, by]; }));
+
 // How far a point is inside the torn edge, in metres. Below 0 it is off the sheet.
 export function insideHide(x, y) {
   let least = 1e9, odd = false;
-  for (let i = 0, j = OUTLINE.length - 1; i < OUTLINE.length; j = i++) {
-    const [ax, ay] = OUTLINE[j], [bx, by] = OUTLINE[i], dx = bx - ax, dy = by - ay, t = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)), ex = x - ax - dx * t, ey = y - ay - dy * t;
-    least = Math.min(least, ex * ex + ey * ey);
-    if ((ay > y) !== (by > y) && x < (bx - ax) * (y - ay) / (by - ay) + ax) odd = !odd;
+  for (let i = 0; i < SIDES.length; i += 6) {
+    const px = x - SIDES[i], py = y - SIDES[i + 1], dx = SIDES[i + 2], dy = SIDES[i + 3], along = (px * dx + py * dy) / SIDES[i + 4], t = along > 1 ? 1 : along > 0 ? along : 0, ex = px - dx * t, ey = py - dy * t, d = ex * ex + ey * ey;
+    if (d < least) least = d;
+    if ((py < 0) !== (SIDES[i + 5] > y) && px < dx * py / dy) odd = !odd;
   }
   return Math.sqrt(least) * (odd ? 1 : -1);
 }

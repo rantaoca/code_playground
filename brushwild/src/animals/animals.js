@@ -224,7 +224,7 @@ export default {
         const p = state.player;
         if (p && state.mode === 'play') for (const me of list) {
           // Its body is a line from rump to snout.
-          if (!me.rig || me.state.lies !== undefined) continue;
+          if (!me.rig || Math.abs(me.at.x - p.x) > 9 || Math.abs(me.at.z - p.z) > 9 || me.state.lies !== undefined) continue;
           const r = 0.3 * me.size + 0.3, sin = Math.sin(me.at.yaw), cos = Math.cos(me.at.yaw), along = clamp((me.at.x - p.x) * sin + (me.at.z - p.z) * cos, -0.42 * me.size, 0.62 * me.size), dx = p.x - me.at.x + sin * along, dz = p.z - me.at.z + cos * along, d = span(dx, dz);
           if (d < r && d > 1e-4) { p.x += dx / d * (r - d) * 0.3; p.z += dz / d * (r - d) * 0.3; }
         }
