@@ -190,7 +190,7 @@ Kept short: what a later step needs and can't see at once in the code. How to ad
 - Step 9: animals no longer walk up the wall of rock at the falls. They could, because only cliffs at the sea counted as steep.
 - Step 9: a deer that has lifted its head calms down when you go into the temple. Before, that was an error which stopped every animal on the island.
 - Step 9: the tester that plays whole games lures deer as the carving shows, and waits until an animal has a body. Without that, minutes of its fast clock went by in a tenth of a second. The limit of 30 minutes for each objective is the old one.
-- Step 9: trunks get a skin of small strokes within 5 m, for giants with their roots, thin trees, tree ferns, cacao and flame fruit. The wide strokes go where it comes, so there is no more paint on a pixel.
+- Step 9: trunks get a skin of small strokes within 5 m, for giants with their roots, thin trees, tree ferns, cacao and flame fruit. The wide strokes go where it comes, so there is no more paint on a pixel: 91 in the jungle, as before. A first version had 93, because both lay on top of each other between 3 and 6 m, and because the bark used the same dice as the leaves, which made every crown a little fuller. Now it has dice of its own.
 - Step 9: food keeps clear of everything solid, as wide as that is painted. Before, about a third of the jungle's food plants, a fifth of the sea grapes and 9% of the palms with coconuts touched something, up to a cacao tree inside a giant's roots. They now stand a few metres further on, with the same ids, so older saves still fit. Four foods got slightly better odds, so there are as many plants as before.
 - Step 9: `test` had grown from 3 minutes to 8 and takes under 2 again, with every check, seed and number it had. Animals in tests have no skin (`drawn: false` in `src/animals/build.js`), and a test compares their bones with those of real ones.
 - Step 9: what lies wholly behind a thick trunk close to you isn't drawn. Standing in front of a giant was the heaviest picture of the zone, and most of it was never seen.
@@ -201,18 +201,18 @@ Measured on December 28, 2026, in the headless browser. Before is step 8.
 
 | What | Limit | Before | Now |
 | --- | --- | --- | --- |
-| Ready to walk, 4G and processor slowed 4x | 10 s, goal 7.5 | 6.7 and 7.0 s | 7.2 and 7.5 s, in turns. Alone 7.3 and once 7.6, in a calm hour 7.0 |
+| Ready to walk, 4G and processor slowed 4x | 10 s, goal 7.5 | 6.7 and 7.0 s | 7.2 and 7.5 s, in turns. Alone 7.1 to 7.3 and once 7.6, in a calm hour 7.0 |
 | Walking without drawing, processor slowed 4x | 8 ms | 3.6 to 4.1 ms | 3.7 to 4.8 ms |
 | Turning on the shore, with drawing | 12 ms, and 1 ms more than before | 6.2 to 7.2 ms | 7.3 to 8.0 ms |
 | Six boars in tall grass, with drawing | 12 ms | 7.3 ms, in a slow hour 8.1 to 9.0 | 9.6 ms, in a slow hour 9.3 to 10.5 |
 | Splats on a phone, starting level | 300,000 | 263,000 | 259,000 |
-| Splats on a phone, upright and on its side | 500,000 | 287,000 and 418,000 | 336,000 and 395,000 |
-| Memory on a phone, upright and on its side | 400 MB, goal 300 | 218 and 234 MB | 235 and 246 MB |
-| Room for strokes, phone and computer | 100%, goal 90 | 85% and 60% | 86% and 69% |
-| Layers of paint, at the busiest places and in the worst part | 92 and 495 | meadow 95 and 446 on the island of then | meadow 90 and 476, shore 85 and 383, jungle 91 and 354 |
+| Splats on a phone, upright and on its side | 500,000 | 287,000 and 418,000 | 336,000 and 410,000 |
+| Memory on a phone, upright and on its side | 400 MB, goal 300 | 218 and 234 MB | 236 and 249 MB |
+| Room for strokes, phone and computer | 100%, goal 90 | 85% and 60% | 87% and 69% |
+| Layers of paint, at the busiest places and in the worst part | 92 and 495 | meadow 95 and 446 on the island of then | meadow 90 and 476, shore 86 and 386, jungle 91 and 362 |
 | Memory growth, minute 5 to 30 | 5% | 0.4% | 3.6%. At the same place after each of three walks through the jungle and back 173, 174 and 175 MB |
 | First download | 10 MB | 4.6 MB | 4.9 MB in 228 files |
-| The whole game, five islands, played by the tester | | 8 to 26 minutes | 19 to 44 minutes in 14 games, 27 in the middle, 3 deaths in all |
+| The whole game, five islands, played by the tester | | 8 to 26 minutes | 19 to 44 minutes in 14 games, 27 in the middle, 3 deaths in all. Once more at the end of the step: 16 to 41, 1 death |
 
 - **How long each way takes**, in 14 games on five islands played by the tester, in minutes of game time: waking up to the first offering 3 to 10, from there to the second 2 to 6, the jungle's part up to reading floor 2 6 to 10 (7.6 on average, less than the 9.8 for everything before it), and from there to the end 3 to 26. The long ones are islands where parts drop late. The longest of the five needs 14 boars for its part, which happens on about 1 in 230 islands, and spends 25 minutes on that last way.
 - **Turning on the shore with drawing calls** takes 0.9 ms more (7.2 to 8.0 and 6.2 to 7.3, in turns) than in step 8. That is spread over a dozen places: 0.4 ms for the richer view, 0.2 for the poses all four-legged animals got, the rest in small pieces.
@@ -266,6 +266,7 @@ Measured on December 27, 2026, in a headless browser without a graphics card. Be
 
 - Checked again after step 8 by the lead, alone and in one run: walking 2.8 ms, with drawing and turning 7.0, six boars with drawing 7.3 in the first second, ready to walk 6.6 s, memory on a phone 218 and 229 MB, no growth in 30 minutes, five whole games in 8 to 26 minutes without a death.
 - **Second test on a real phone, on the large island during step 9: pass.** The same iPhone in Chrome (390 × 667 at 3x, seed 801540), 60 seconds of `?test=perf`, which now also walks the jungle's thickest path and meets six boars: 59.2 fps on average, 45.2 in the slowest 5%, longest freeze 35 ms, 232 MB, at most 417,000 splats, sharpness 1.5, level 1. So the jungle's layers of paint are fine as they are. Don't add any either: the slowest 5% were at 48.5 before.
+- Step 9: only the trunk of a giant is solid. You can walk through its roots, and in the middle of one the picture is all bark. From 4 to 6 m away, where wide strokes give way to small ones, a trunk is softer than closer by.
 - Step 8: room for strokes is 85% used on a phone, at the busiest place in the meadow. The next zone replaces meadow instead of adding to it, but look at that row first.
 - Step 8: how the three new patterns feel in the hand is untested. The tests only show that each can be answered in time without losing health.
 - Step 8: the meadow is a stand-in made of what exists, so far from the shore it repeats itself. From the beach the sea ends in a crisp line in front of the mist.
