@@ -17,8 +17,10 @@ Kev 0.6B is an open copy of TypeSafe's Jev, built on Qwen3 0.6B. It can't write.
 - **When it fails, the page tests each part itself** (`report.js`): the network, storage, the graphics chip and memory. It writes a report with a Copy button, because phones can't show us a log. The log is kept as it goes, so it survives the phone closing the page. Nothing is sent anywhere.
 - **It needs a graphics chip the browser can use (WebGPU).** The browser's slower mode lacks an operation this copy of Kev uses. The page checks before downloading.
 - **It notices when the phone gave up.** Safari reloads a page that uses too much memory. A note in the browser from before loading shows that this happened.
-- **Each reaction comes with a hint about when a dog would do it.** On 24 messages not used for tuning, Kev's first choice made sense for 18, up from 13 without hints. It makes each answer about twice as slow.
-- **Kev's favorites are toned down.** It gives some reactions, such as wiggling with joy, to almost anything. Its answers to three messages that say nothing show which.
+- **Each reaction comes with a hint about when a dog would do it.** On 24 messages not used for tuning, Kev's first choice made sense for 18, up from 13 without hints.
+- **Kev is asked in rounds:** 5 groups of about 10 reactions, then a final between the best 2 of each. One question with all 49 (about 700 tokens) made an iPhone take the graphics chip away after 5 seconds. Rounds do as well: 36 of 49 test messages, the same as all at once.
+- **If the graphics chip gives up, the page reloads and tries a lighter setting by itself.** The library can't recover without a reload. The setting that works is remembered. The library's memory setting `disabled` fails, and `lazyRelease` used more memory than the default.
+- **Kev's favorites are toned down.** It gives some reactions, such as wiggling with joy, to almost anything. `USUAL` in `dog.js` has its answers to three messages that say nothing. They're stored, so the phone doesn't have to ask again.
 - **No memory.** With earlier messages included, Kev repeated what the dog had just done: 1 of 12 choices made sense. The best of four other ways to write the history got 4 of 6.
 - **Jeff picks by chance between close choices,** so he isn't the same every time. In the same tests, this made no more mistakes.
 - **The prompt can be changed on the page,** because trying things out is the point.

@@ -27,6 +27,18 @@ export function startReport() {
 }
 export const explain = (e) => `${e?.name ?? 'Error'}: ${e?.message ?? e}${e?.cause ? ` (${e.cause})` : ''}`;
 
+// Writes down why the browser takes the graphics chip away, which the library doesn't say.
+export function watchGraphics() {
+  if (typeof GPUAdapter === 'undefined') return;
+  const real = GPUAdapter.prototype.requestDevice;
+  GPUAdapter.prototype.requestDevice = async function (...args) {
+    const device = await real.apply(this, args);
+    device.lost.then(({ reason, message }) => reason !== 'destroyed' && log(`graphics chip lost: ${reason} ${message}`));
+    device.addEventListener('uncapturederror', ({ error }) => log(`graphics error: ${explain(error).slice(0, 300)}`));
+    return device;
+  };
+}
+
 async function check(name, run, seconds = 20) {
   const from = performance.now();
   let timer;
