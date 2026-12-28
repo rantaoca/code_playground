@@ -142,7 +142,7 @@ void paint(int index, out Gsplat splat) {
   grown *= smoothstep(0.0, 1.0, painted * 1.3 - far * 0.0025 - rank * 0.25);
   // Things right in front of your eyes thin out, so they never cover the view.
   if (kind == 1) grown *= distance(place.xz, shook.xy) < 0.05 ? 1.0 : smoothstep(mix(0.45, 0.9, lane.w), mix(1.9, 2.8, lane.w), far);
-  if (skin) grown *= smoothstep(0.15, 0.4, far); else if (kind == 4 || kind == 6) grown *= smoothstep(0.35, 1.5, far + max(0.0, eye.y - 0.35 - world.y) * 1.4); // what lies lower doesn't
+  if (skin) grown *= smoothstep(0.4, 0.8, far); else if (kind == 4 || kind == 6) grown *= smoothstep(0.35, 1.5, far + max(0.0, eye.y - 0.35 - world.y) * 1.4); // what lies lower doesn't
   grown *= thin;
   alpha *= grown;
   if (alpha < 0.012) return;
