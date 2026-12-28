@@ -1,5 +1,5 @@
 import { PROMPT, names, question, describe, react, pick } from './dog.js';
-import { makeFetch } from './download.js';
+import { MODEL_URL, makeDownloader, free } from './download.js';
 import { log, explain, startReport, runChecks, watchReport, watchGraphics, report } from './report.js';
 
 const $ = (id) => document.getElementById(id);
@@ -66,28 +66,35 @@ async function wake(goOn = false) {
   const start = performance.now();
   try {
     const [{ OpenJev }, { env, PreTrainedModel }] = await Promise.all([import('open-jev'), import('@huggingface/transformers')]);
-    env.fetch = makeFetch({ log });
+    const { getWeights, fetchKept } = makeDownloader({ log });
+    env.fetch = fetchKept;
     env.useBrowserCache = false; // download.js keeps the files instead.
-    // open-jev has no option for this, so it's added on the way to the library.
+    next('downloading Kev');
+    const chip = await navigator.gpu.requestAdapter();
+    const dtype = chip?.features.has('shader-f16') ? 'q4f16' : 'q4';
+    for (const file of ['config.json', 'tokenizer_config.json', 'tokenizer.json', `onnx/model_${dtype}.onnx`]) await fetchKept(MODEL_URL + file);
+    const weights = await getWeights(`onnx/model_${dtype}.onnx_data`, (loaded, total) => {
+      $('progress').value = loaded / total;
+      $('loading').textContent = loaded < total ? `${MB(loaded)} of ${MB(total)} MB` : 'Almost there. Jeff is stretching…';
+    });
+    next('starting Kev');
+    used = true;
+    localStorage.setItem(LOADING, 'starting');
+    // open-jev has no option for these, so they're added on the way to the library.
     const load = PreTrainedModel.from_pretrained;
     PreTrainedModel.from_pretrained = function (id, options) {
-      const session_options = { executionProviders: [{ name: 'webgpu', storageBufferCacheMode: setting().memory }] };
-      return load.call(this, id, { ...options, session_options });
+      const session_options = {
+        executionProviders: [{ name: 'webgpu', storageBufferCacheMode: setting().memory }],
+        externalData: [{ path: `model_${dtype}.onnx_data`, data: weights }],
+      };
+      return load.call(this, id, { ...options, session_options, use_external_data_format: false });
     };
-    next('downloading Kev');
     jev = await OpenJev.load({
       model: 'kev-0.6b',
       device: 'webgpu', // This copy of Kev doesn't run on the main processor in a browser.
-      onProgress({ progress, loaded, total }) {
-        $('progress').value = progress;
-        if (progress === 1 && step === 'downloading Kev') {
-          next('starting Kev');
-          used = true;
-          localStorage.setItem(LOADING, 'starting');
-        }
-        $('loading').textContent = progress < 1 ? `${MB(loaded)} of ${MB(total)} MB` : 'Almost there. Jeff is stretching…';
-      },
+      dtype,
     });
+    free(weights); // The graphics chip has its own copy now.
     next('asking Kev a tiny question');
     await askKev('Sit!', names.slice(0, 2));
     next('asking Kev a whole question');
@@ -126,8 +133,12 @@ async function check() {
   $('copy').textContent = 'Copy report';
 }
 
-const askKev = async (message, options) =>
-  (await jev.decide(describe(message), [question($('prompt').value.trim() || PROMPT, options)]))[0].probabilities;
+async function askKev(message, options) {
+  const from = performance.now();
+  const [{ probabilities }] = await jev.decide(describe(message), [question($('prompt').value.trim() || PROMPT, options)]);
+  log(`  asked about ${options.length} reactions: ${Math.round(performance.now() - from)} ms`);
+  return probabilities;
+}
 
 function showStats({ dtype }) {
   $('stats').textContent = `Kev 0.6B (${dtype}) took ${loadSeconds.toFixed(1)} seconds to load. It chooses between ${names.length} reactions.`;
@@ -153,6 +164,8 @@ async function send(message) {
   const reply = el('div', { className: 'jeff' }, el('p', { className: 'thinking', textContent: '…' }));
   $('log').append(el('p', { className: 'you', textContent: message }), reply);
   scrollTo({ top: document.body.scrollHeight });
+  log(`message of ${message.length} letters`); // Not the message itself: the report may be shared.
+  localStorage.setItem(LOADING, 'replying');
   await new Promise((painted) => requestAnimationFrame(() => setTimeout(painted)));
   try {
     const start = performance.now();
@@ -168,6 +181,7 @@ async function send(message) {
     reply.replaceChildren(el('p', { textContent: 'Kev stopped working. Reload the page to wake Jeff up again.' }), el('p', { className: 'small', textContent: e?.message ?? String(e) }));
   }
   scrollTo({ top: document.body.scrollHeight });
+  localStorage.removeItem(LOADING);
   busy = false;
 }
 
@@ -221,7 +235,7 @@ if (unfinished) {
     settingNumber++;
     goOn = true;
   } else {
-    warn('Your device closed the page each time Kev started, probably because it ran out of memory. Closing other tabs and apps may help.');
+    warn('Your device closed the page each time, probably because it ran out of memory. Closing other tabs and apps may help.');
   }
 }
 if (location.hostname.endsWith('.workers.dev')) {

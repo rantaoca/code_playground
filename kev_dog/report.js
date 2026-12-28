@@ -21,8 +21,9 @@ export function log(line) {
   } catch { /* A full store shouldn't stop anything. */ }
   onChange(text);
 }
+// Earlier tries stay in the report, so testing again can't wipe out what went wrong.
 export function startReport() {
-  text = '';
+  if (text) log('----------');
   log(`${new Date().toISOString()} ${location.host}`);
 }
 export const explain = (e) => `${e?.name ?? 'Error'}: ${e?.message ?? e}${e?.cause ? ` (${e.cause})` : ''}`;
