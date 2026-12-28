@@ -215,7 +215,7 @@ export async function player([place, hunts, quest = false]) {
     if (goal?.kind === 'hunt') goal = null;
     }
     if (!left) {
-      const palms = []; for (const plant of things.plants) if (['coconut', 'cacao', 'nightfig'].includes(plant.of) && !plant.high) plant.fruits.forEach((fruit, i) => { const id = `${plant.id}/${i}`; if (things.grown(id) >= 1 && !bad.has(id)) palms.push({ x: fruit.x, z: fruit.z, id }); });
+      const palms = []; for (const plant of things.plants) if (['coconut', 'cacao', 'nightfig', 'lotusroot', 'mooncap'].includes(plant.of) && !plant.high) plant.fruits.forEach((fruit, i) => { const id = `${plant.id}/${i}`; if (things.grown(id) >= 1 && !bad.has(id)) palms.push({ x: fruit.x, z: fruit.z, id }); });
       const lying = state.things.lying.filter((one) => one.kind === 'food' && !bad.has(one.id)), [spot] = [...palms, ...lying].sort((a, b) => far(a) - far(b));
       if (goal?.kind === 'food' && !palms.some((one) => one.id === goal.id) && !lying.some((one) => one.id === goal.id)) goal = null;
       if (!spot) { bad.clear(); return; }

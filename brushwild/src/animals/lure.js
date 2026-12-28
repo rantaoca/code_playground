@@ -32,7 +32,7 @@ export function makeLure({ core, list, mover, random, renew }) {
   const call = (me, bait, stage = 'smell') => {
     if (me.state.flee) calmDown(me); // it had run away and waited there
     bait.by = me.state.id; me.state.lure = { id: bait.id, stage, t: 0 };
-    forget(me); me.stop(); me.face(null); me.watch(null);
+    forget(me); me.stop(); me.face(null); me.watch(null); me.low = null; // it no longer hides under water
   };
   // The places are chosen so that nobody sees the animal appear.
   const wanderIn = (bait) => {

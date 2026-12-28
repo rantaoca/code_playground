@@ -8,7 +8,7 @@ const key = (i, j) => (i + 512) * 1024 + j + 512;
 export class Way {
   // free(x, z, room) says where it can stand. It must be true at the end, but not at the start: it may stand in a tight spot.
   constructor(free, from, to, { room = 0.45, most = 6000 } = {}) {
-    this.free = free; this.from = { x: from.x, z: from.z }; this.to = { x: to.x, z: to.z }; this.room = room; this.most = most;
+    this.free = free; this.from = { x: from.x, z: from.z }; this.to = { x: to.x, z: to.z }; this.room = room; this.most = most; this.cuts = 1.3;
     /** @type {{ x: number, z: number }[] | null} */ this.points = null;
     this.done = false; this.long = 0; this.next = 0;
     const i = Math.round((from.x - to.x) / CELL), j = Math.round((from.z - to.z) / CELL);
@@ -85,7 +85,7 @@ export class Way {
   // The next point to walk to from here, and whether it goes on from there.
   ahead(at) {
     const { points } = this;
-    while (this.next < points.length - 1 && span(points[this.next].x - at.x, points[this.next].z - at.z) < 1.3) this.next++;
+    while (this.next < points.length - 1 && span(points[this.next].x - at.x, points[this.next].z - at.z) < this.cuts) this.next++;
     return points[Math.min(this.next, points.length - 1)];
   }
 
@@ -103,16 +103,16 @@ export class Way {
 // Walks an animal along a way that is still being found. Says how far there is to go, 'none' if there is no way, or
 // null while it thinks. pace is the name of one, or how fast in m/s. Call it in every step.
 export function follow(me, mover, to, { pace = 'trot', speed = 0, room = 0.45 * Math.min(1, me.size) } = {}, dt = 1 / 120) {
-  if (!me.way || span(me.way.to.x - to.x, me.way.to.z - to.z) > 0.3) { me.way = new Way(mover.free, me.at, to, { room }); me.stuck = 0; }
+  if (!me.way || span(me.way.to.x - to.x, me.way.to.z - to.z) > 0.3) { me.way = new Way(mover.free, me.at, to, { room }); me.stuck = 0; if (me.tight) me.way.cuts = 0.4; }
   const { way, at } = me;
   if (!way.done && !way.work()) return null;
   if (!way.points) return 'none';
   const left = way.left(at), point = way.ahead(at);
-  me.go(point.x, point.z, pace, { speed, on: !way.last });
-  // Pushed off its way, or held up by another animal: look for a new one from here.
+  me.go(point.x, point.z, pace, { speed, on: !way.last, tight: me.tight });
+  // Pushed off its way, or held up by another animal or a log: look for a new one from here, and cut no corners on it.
   if (left > (me.least ?? 1e9) - 0.3) me.stuck = (me.stuck ?? 0) + dt; else { me.least = left; me.stuck = 0; }
-  if (me.stuck > 2.5) { me.way = null; me.least = undefined; }
+  if (me.stuck > 2.5) { me.way = null; me.least = undefined; me.tight = true; }
   return left;
 }
 
-export const forget = (me) => { me.way = null; me.least = undefined; me.stuck = 0; };
+export const forget = (me) => { me.way = null; me.least = undefined; me.stuck = 0; me.tight = false; };

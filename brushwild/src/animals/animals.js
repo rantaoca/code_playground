@@ -68,7 +68,7 @@ export default {
       get paces() { return this.entry.kind.paces; }
 
       // Walks, trots or runs there. blind goes straight on without looking.
-      go(x, z, pace = 'walk', { blind = false, speed = 0 } = {}) { this.want = { x, z, pace, blind, speed }; this.facing = null; this.left = span(x - this.at.x, z - this.at.z); }
+      go(x, z, pace = 'walk', { blind = false, speed = 0, tight = false } = {}) { this.want = { x, z, pace, blind, speed, tight }; this.facing = null; this.left = span(x - this.at.x, z - this.at.z); }
       stop() { this.want = null; }
       face(yaw) { this.facing = yaw; }
       watch(point) { if (this.rig) this.rig.watch = point || null; }

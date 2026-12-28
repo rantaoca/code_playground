@@ -214,6 +214,8 @@ Kept short: what a later step needs and can't see at once in the code. How to ad
 - Step 10: a log with mooncaps could be walked through, because small plants that only show near you are never solid. A test found it.
 - Step 10: animals on land look for ditches half a step ahead too. A crane had walked into 0.8 m of water.
 - Step 10: three of the six toads live in the pools nearest to the temple's door. Before, five of them lay 130 to 400 m away, since homes were only chosen to be far apart, and most of the marsh's part was walking. A toad at its bait also creeps the last metres faster than it walks, so nobody stands and waits.
+- Step 10: an animal that ran against a thin log could stay there until its flight timed out, because it only looked further ahead than the log is wide. Once held up it now looks closer and cuts no corners. A toad called by its bait also stops hiding at once. Tests found both when the toads moved closer to the temple.
+- Step 10, the tester: it lowers the map before it drinks, hunts the animal the `?` names, and eats what grows in the marsh too. Before, it ran back to the jungle for figs, or after cranes for their leather.
 - Step 10: `test` takes 1.6 minutes instead of 1.9, with all its checks, seeds and numbers. A test about one kind of animal lets the others sleep, as the game does with those far away.
 
 ## The jungle in numbers (step 9)
