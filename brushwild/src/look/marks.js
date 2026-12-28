@@ -9,7 +9,7 @@ import { FULL } from '../player/moves.js';
 
 const SHADER = 'src/look/shaders/marks.glsl', MOST = 96, FLOATS = 16;
 const RING = 0, BURST = 1, INKRING = 2, SLASH = 3, DROP = 4, BAR = 5, STAR = 6, WEDGE = 7, PUFF = 8;
-const ORANGE = hex('#ea580c'), INK = [0.11, 0.09, 0.14], WHITE = [1, 0.995, 0.97], MIST = [0.93, 0.95, 0.96], DUST = [0.9, 0.85, 0.76], BALANCE = hex('#5f74ad'), WATER = hex('#2f8fb8'), DRY = hex('#9a6b52'), SEA = hex('#9cd0d8'), SHARP = hex('#bfe6ff'), GRASS = ['#8fbf4a', '#5d9440', '#c7cf6a'].map(hex), BARK = ['#dcc6a8', '#b59a84', '#7d6f7d'].map(hex);
+const ORANGE = hex('#ea580c'), INK = [0.11, 0.09, 0.14], WHITE = [1, 0.995, 0.97], MIST = [0.93, 0.95, 0.96], DUST = [0.9, 0.85, 0.76], BALANCE = hex('#5f74ad'), WATER = hex('#2f8fb8'), DRY = hex('#9a6b52'), SEA = hex('#9cd0d8'), MUD = ['#4c465e', '#6f6679', '#8d8396'].map((one) => hex(one)), SHARP = hex('#bfe6ff'), GRASS = ['#8fbf4a', '#5d9440', '#c7cf6a'].map(hex), BARK = ['#dcc6a8', '#b59a84', '#7d6f7d'].map(hex);
 
 export default {
   name: 'marks',
@@ -118,6 +118,8 @@ export default {
       cup: () => drops(7, 1), gulp: () => drops(3, 0.45),
       dropped: (_, { thing }) => { if (!thing.wet) return; const at = project(thing.x, thing.y, thing.z); if (at.inside) splash(at.x, at.y, 8, [WHITE, SEA], 170, { x: 0, y: -1 }, 0.8); },
     };
+    // Drops that your steps throw up, at the lower edge of the picture.
+    const kick = ({ side, speed, depth, mud }) => { if (state.player.room || (mud < 0.4 && depth < 0.12) || shared.stillness) return; const wet = depth > 0.12, x = width * (0.5 + side * 0.17); splash(x, height + 6, wet ? 5 : 4, wet ? [WHITE, SEA] : MUD, (wet ? 210 : 150) * Math.min(1.3, 0.4 + speed / 4), { x: side * 0.35, y: -1 }, wet ? 0.7 : 0.62); };
     // Clouds of dust that roll out along the foot of the door, and trickle from the stone above it.
     const dust = () => {
       dustWait = 0.03;
@@ -162,6 +164,7 @@ export default {
     };
     const undo = [
       core.on('hunt', ({ what, me }) => { if (what === 'rustle') leaves(me); else if (what === 'growl') leaves(me, 1.5); }),
+      core.on('footfall', kick),
       core.on('did', (one) => { if (!shared.stillness) did[one.what]?.(one.thing ? files['data/foods.json'][one.thing.of]?.colours ?? {} : {}, one); }),
       core.on('fight', ({ name, detail, foe }) => { if (name === 'begin') { its.me = foe; its.left = its.lost = foe.state.health / core.get('fight').now.full; its.balance = 0; } if (foe?.rig) seen[name]?.(detail, foe); }),
       core.on('swing', (attack) => { lastSwing = attack; }),

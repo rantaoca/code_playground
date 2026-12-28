@@ -4,7 +4,7 @@
 import { makeWorkers } from '../early.js';
 import { hashText } from '../lib/random.js';
 import { PLANT_CELL } from './island.js';
-import { EXTRA } from './plants.js';
+import { EXTRA, LATER } from './plants.js';
 import { makeScene } from './scene.js';
 import { makeSources, ownSources } from './studio.js';
 import { loadCode } from './zones.js';
@@ -75,6 +75,9 @@ export function makeSupply({ files, seed: named, onError, workers: made = makeWo
   let begun = false;
   const prints = zones.flatMap(({ animals = [] }) => animals.map(({ kind }) => [files[`data/animals/${kind}.json`]?.prints, 2])).filter(([name]) => name);
   for (const [kind, variants] of [...Object.entries(EXTRA), ...prints]) for (let v = 0; v < variants; v++) if (!kinds.some((k) => k.key === kind + v)) kinds.push({ key: kind + v, kind, v, sway: undefined });
+
+  for (const [kind, variants] of Object.entries(LATER)) for (let v = 0; v < variants; v++) kinds.unshift({ key: kind + v, kind, v, sway: undefined, late: -1 }); // no zone's
+  got.add(-1);
 
   const asked = new Map(); // id -> piece, for all that are here or on their way
   /** @type {any} */ let checked = { x: 1e9, z: 1e9, half: LATE, detail: 0, room: null }; let wanted = [];

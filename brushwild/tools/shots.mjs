@@ -37,6 +37,18 @@ export const VIEWS = {
   falls: { mode: 'play', spot: 'falls', pitch: 0.05, knife: true },
   owl: { mode: 'play', spot: 'gloom', knife: true, owl: true },
   gloom: { mode: 'play', spot: 'gloom', knife: true, owl: false },
+  ...(process.env.ALSO === 'marsh' ? {
+    marshedge: { mode: 'play', spot: 'edge of the marsh', knife: true },
+    marshtree: { mode: 'play', spot: 'marsh tree', pitch: 0.06, knife: true },
+    marshbank: { mode: 'play', spot: 'marsh bank', pitch: -0.06, knife: true },
+    marshpool: { mode: 'play', spot: 'marsh pool', pitch: -0.08, knife: true },
+    marshmud: { mode: 'play', spot: 'marsh mud', pitch: -0.1, knife: true },
+    marshreeds: { mode: 'play', spot: 'marsh reeds', knife: true },
+    marshbeds: { mode: 'play', spot: 'marsh beds', knife: true },
+    marshtotem: { mode: 'play', spot: 'marsh totem', pitch: 0.12, knife: true },
+    marshisland: { mode: 'play', spot: 'marsh island', pitch: 0.1, knife: true },
+    marshhome: { mode: 'play', spot: 'marsh home', pitch: 0.04, knife: true },
+  } : {}),
 };
 
 // Every view on an upright phone, and the ones that differ most at the other sizes.

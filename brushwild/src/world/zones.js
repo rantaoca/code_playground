@@ -14,6 +14,7 @@ import { smooth } from '../lib/math.js';
 //     grow(rule, x, z, chance) -> chance: where its plants grow, on top of what their rules say
 //     soil(brush, at, c) -> true if it has painted this stroke of ground itself. at is described in land.js, c is its palette
 //     gloom(x, z, clock)  0 to 1, how much mist and shade lies there, on top of the zone's air
+//     mud(x, z)         0 to 1, how deep your feet sink in: how a step sounds and looks. slow() says what it does to your pace
 //     hidden(x, z)      0 to 1, how well leaves hide you there
 //     tint(rule, x, z)  how much lighter or darker than usual a plant is there, about -0.4 to 0.4
 //     blocks            [{ x, z, radius }]: round places that trails go around, such as a wall of rock with its pool. Only there
@@ -29,7 +30,7 @@ import { smooth } from '../lib/math.js';
 //             first land is there. So a new zone doesn't make the start slower
 const CODE = new Map();
 // The first gets what the shape of the island hangs on, the second everything.
-export const loadGround = (zones) => Promise.all(zones.filter(({ code }) => code === true).map(async ({ id }) => { if (!CODE.has(id)) CODE.set(id, { .../** @type {any} */ ((await import(`./zones/${id}.js`)).default), ...CODE.get(id) }); return CODE.get(id); }));
+export const loadGround = (zones) => Promise.all(zones.filter(({ code }) => code === true).map(async ({ id }) => { if (!CODE.has(id)) { const { default: code } = await import(`./zones/${id}.js`); if (!CODE.has(id)) CODE.set(id, { .../** @type {any} */ (code) }); } return CODE.get(id); /* one object for good, also when it is asked for twice at once */ }));
 export const loadCode = async (zones) => { for (const code of await loadGround(zones)) if (code.late) { const { plants, paint } = await code.late(); Object.assign(code, { plants, paint, late: null }); } };
 const NONE = {};
 const codeOf = ({ code, id }) => { if (code === true && !CODE.has(id)) throw new Error(`the code of zone ${id} isn't loaded, see loadGround()`); return (code === true ? CODE.get(id) : code) ?? NONE; }; // tests hand over the module itself
@@ -68,7 +69,7 @@ export function makeZones(land, specs) {
   };
   const mixed = (x, z, value) => { weigh(x, z); let sum = 0; for (let k = 0; k < list.length; k++) if (shares[k] > 0) sum += shares[k] * value(k); return sum; };
   const at = (x, z) => { if (!several) return 0; weigh(x, z); let best = 0; for (let k = 1; k < list.length; k++) if (shares[k] > shares[best]) best = k; return best; };
-  const has = (what) => list.some((zone) => zone.data[what] !== undefined), slows = has('slow') || grounds.some((ground) => ground.slow), thirsty = has('thirst'), shaped = grounds.some((ground) => ground.height), wet = grounds.some((ground) => ground.water), gloomy = grounds.some((ground) => ground.gloom), hides = grounds.some((ground) => ground.hidden);
+  const has = (what) => list.some((zone) => zone.data[what] !== undefined), slows = has('slow') || grounds.some((ground) => ground.slow), thirsty = has('thirst'), shaped = grounds.some((ground) => ground.height), wet = grounds.some((ground) => ground.water), muddy = grounds.some((ground) => ground.mud), gloomy = grounds.some((ground) => ground.gloom), hides = grounds.some((ground) => ground.hidden);
 
   return {
     list, several, weigh, at, blocks: grounds.flatMap((ground) => ground.blocks ?? []),
@@ -95,6 +96,7 @@ export function makeZones(land, specs) {
     nearest(x, z) { let best = beyonds[0], least = 1e9; for (const one of beyonds) { const far = one.wet(x, z); if (far < least) { least = far; best = one; } } return best?.nearest(x, z) ?? null; },
     gloom: (x, z, clock) => (gloomy ? mixed(x, z, (k) => grounds[k].gloom?.(x, z, clock) ?? 0) : 0),
     hidden: (x, z) => (hides ? mixed(x, z, (k) => grounds[k].hidden?.(x, z) ?? 0) : 0),
+    mud: (x, z) => (muddy ? mixed(x, z, (k) => grounds[k].mud?.(x, z) ?? 0) : 0),
     // How fast you walk, and how fast you get thirsty, 1 for as usual.
     slow: (x, z) => (slows ? mixed(x, z, (k) => (list[k].data.slow ?? 1) * (grounds[k].slow?.(x, z) ?? 1)) : 1),
     thirst: (x, z) => (thirsty ? mixed(x, z, (k) => list[k].data.thirst ?? 1) : 1),

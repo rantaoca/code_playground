@@ -6,9 +6,9 @@
 import * as THREE from 'three';
 import { dyno, SplatGenerator } from '@sparkjsdev/spark';
 
-const PAGE = 1024, WIDTH = 2048, BLOCK = 64, COPY_FLOATS = 16;
+const PAGE = 256, WIDTH = 2048, BLOCK = 64, COPY_FLOATS = 16, ROW = WIDTH / PAGE, EACH = PAGE / BLOCK; // most patches are small, so small pages waste little
 const AGAIN = Math.cos(4 * Math.PI / 180); // choose again after turning this far, about half of what is chosen beyond the edges
-const KIND = { still: 0, plant: 1, water: 2, foam: 3, solid: 4, inner: 5, flow: 6, shut: 7, skin: 8 };
+const KIND = { still: 0, plant: 1, water: 2, foam: 3, solid: 4, inner: 5, flow: 6, shut: 7, skin: 8, mirror: 9, twin: 10, ripple: 11 };
 
 export class Painter {
   constructor(renderer, { capacity, drawn, copies }) {
@@ -26,7 +26,7 @@ export class Painter {
     this.groups = new Set();
     this.uploads = [];
     this.changed = true;
-    this.dirtyCopies = [Infinity, -1];
+    this.dirtyRows = new Set(); // 256 copies to a row
     this.seen = { x: 1e9, y: 0, z: 0, fx: 0, fy: 0, fz: 0, detail: 0 };
     this.around = { x: 1e9, z: 0, detail: 0, groups: 0, wait: 0, most: 1, ways: new Float64Array(24).fill(1) };
     this.planes = new Float32Array(12);
@@ -53,6 +53,7 @@ export class Painter {
 
     this.uniforms = {
       strokes: { value: this.strokes }, blocks: { value: this.blocks }, copies: { value: this.copies },
+      skyWarm: { value: new THREE.Color() }, skyMiddle: { value: new THREE.Color() }, skyZenith: { value: new THREE.Color() },
       eye: { value: new THREE.Vector3() }, mistColour: { value: new THREE.Color() }, detail: { value: 1 }, clock: { value: 0 },
       wind: { value: 1 }, mistReach: { value: 260 }, painted: { value: 0 }, farPlants: { value: 1 },
       shades: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, shadeCount: { value: 0 }, lane: { value: new THREE.Vector4() }, shook: { value: new THREE.Vector4() },
@@ -77,7 +78,7 @@ export class Painter {
   addPatch({ words, count, perStroke, radius }) {
     const need = Math.ceil(count / PAGE);
     if (need > this.freePages.length) return null;
-    const patch = { count, perStroke, radius, pages: this.freePages.splice(this.freePages.length - need, need), waiting: need, users: 0 };
+    const patch = { count, perStroke, radius, pages: this.freePages.splice(this.freePages.length - need, need).reverse(), waiting: need, users: 0 }; // counting up, so that neighbours can be sent together
     for (let i = 0; i < need; i++) this.uploads.push({ patch, page: patch.pages[i], words, from: i * PAGE * 4 });
     this.splatsHeld += need * PAGE;
     return patch;
@@ -85,7 +86,7 @@ export class Painter {
 
   removePatch(patch) {
     this.uploads = this.uploads.filter((u) => u.patch !== patch);
-    this.freePages.push(...patch.pages);
+    this.freePages.push(...patch.pages.reverse());
     this.splatsHeld -= patch.pages.length * PAGE;
     patch.pages = [];
   }
@@ -107,8 +108,7 @@ export class Painter {
     if (!group.copies.length) group.y = y;
     group.wide = Math.max(group.wide, Math.hypot(x - group.x, y - group.y, z - group.z) + patch.radius * size);
     group.copies.push(id);
-    this.dirtyCopies[0] = Math.min(this.dirtyCopies[0], id);
-    this.dirtyCopies[1] = Math.max(this.dirtyCopies[1], id);
+    this.dirtyRows.add(id >> 8);
     this.changed = true;
   }
 
@@ -118,7 +118,7 @@ export class Painter {
     group.full ??= group.copies.map((id) => this.copyData[id * COPY_FLOATS + 6]);
     group.copies.forEach((id, i) => {
       this.copyData[id * COPY_FLOATS + 6] = group.full[i] * share;
-      this.dirtyCopies[0] = Math.min(this.dirtyCopies[0], id); this.dirtyCopies[1] = Math.max(this.dirtyCopies[1], id);
+      this.dirtyRows.add(id >> 8);
     });
   }
 
@@ -143,18 +143,19 @@ export class Painter {
     renderer.state.unbindTexture();
   }
 
-  upload(pages) {
-    const gl = /** @type {WebGL2RenderingContext} */ (this.renderer.getContext());
-    for (let i = 0; i < pages && this.uploads.length; i++) {
-      const { patch, page, words, from } = this.uploads.shift();
-      const splats = Math.min(PAGE, (words.length - from) / 4);
-      this.write(this.strokes, (page % 2) * PAGE, page >> 1, splats, 1, gl.RGBA_INTEGER, gl.UNSIGNED_INT, words, from);
-      if (--patch.waiting === 0) this.changed = true;
+  // Sends what is waiting, at most so many splats. Pages next to each other go together, a whole row at most.
+  upload(splats) {
+    const gl = /** @type {WebGL2RenderingContext} */ (this.renderer.getContext()), { uploads } = this; let done = 0;
+    for (let sent = 0; sent < splats && done < uploads.length;) {
+      const { patch, page, words, from } = uploads[done]; let n = 1;
+      for (let next = uploads[done + n]; next?.patch === patch && next.page === page + n && (page + n) % ROW; next = uploads[done + n]) n++;
+      this.write(this.strokes, (page % ROW) * PAGE, Math.floor(page / ROW), Math.min(n * PAGE, (words.length - from) / 4), 1, gl.RGBA_INTEGER, gl.UNSIGNED_INT, words, from);
+      done += n; sent += n * PAGE; patch.waiting -= n; if (patch.waiting === 0) this.changed = true;
     }
-    if (this.dirtyCopies[1] >= 0) {
-      const first = this.dirtyCopies[0] >> 8, last = this.dirtyCopies[1] >> 8;
-      this.write(this.copies, 0, first, 1024, last - first + 1, gl.RGBA, gl.FLOAT, this.copyData, first * 1024 * 4);
-      this.dirtyCopies[0] = Infinity; this.dirtyCopies[1] = -1;
+    uploads.splice(0, done);
+    if (this.dirtyRows.size) {
+      const rows = [...this.dirtyRows].sort((a, b) => a - b); this.dirtyRows.clear();
+      for (let i = 0, n = 1; i < rows.length; i += n, n = 1) { while (rows[i + n] === rows[i] + n) n++; this.write(this.copies, 0, rows[i], 1024, n, gl.RGBA, gl.FLOAT, this.copyData, rows[i] * 1024 * 4); }
     }
   }
 
@@ -273,7 +274,7 @@ export class Painter {
         const blocks = Math.ceil(patch.count * share / BLOCK);
         if (n + blocks > this.maxBlocks) { this.full++; break; }
         for (let b = 0; b < blocks; b++, n++) {
-          chosen[n * 2] = patch.pages[b >> 4] * PAGE + (b & 15) * BLOCK;
+          chosen[n * 2] = patch.pages[Math.floor(b / EACH)] * PAGE + (b % EACH) * BLOCK;
           chosen[n * 2 + 1] = id | (b << 16);
         }
       }

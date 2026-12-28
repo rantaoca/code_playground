@@ -17,6 +17,7 @@ export default {
     const plants = new Map(), looked = { x: 1e9, z: 0, detail: 0 }; // id of a piece -> what its plants show only close by, and where you were when that was last looked at
     shared.scene = scene;
     // "hides": radius and height of a trunk that nothing shows through.
+    let settled = false;
     painter.trunksAt.x = 1e9; painter.trunksNear = (x, z) => { const list = []; scene.near(x, z, 8, ({ rule, x: px, z: pz, y, size }) => { const far = Math.hypot(px - x, pz - z); if (rule.hides && far < 8) list.push({ far, x: px, z: pz, radius: rule.hides[0] * size, top: y + rule.hides[1] * size }); }, scene.tallIn); return list.sort((a, b) => a.far - b.far); };
 
     const addPatch = (result) => {
@@ -42,6 +43,7 @@ export default {
               const reach = Math.min(layer.reach, plant.near || limit), copy = { ...plant, reach, inner: layer.inner ?? 0, sway: layer.sway ?? 0, bias: layer.bias ?? 0, kind: layer.skin ? 'skin' : layer.shut ? 'shut' : layer.still ? 'solid' : 'plant' };
               const at = CLOSE.findIndex((far) => reach <= far);
               if (at >= 0) close[at].push(layer.held, copy); else painter.addCopy(group, layer.held, copy);
+              if (layer.twin && plant.twin !== undefined) painter.addCopy(group, layer.held, { ...copy, reach: 95, inner: 0, bias: 0, sway: plant.twin, kind: 'twin' });
             }
           }
           plants.set(item.id, close.flatMap((list, i) => (list.length ? [{ x: item.x, z: item.z, half: item.half, reach: CLOSE[i], list, group: null }] : []))); looked.x = 1e9;
@@ -54,7 +56,7 @@ export default {
         group.patches.push(patch);
         painter.addCopy(group, patch, {
           ...result.at, reach: spec.reach, inner: result.at.inner ?? spec.inner ?? 0, bias: spec.bias ?? 0, tint: result.at.motion ?? result.at.flow?.way ?? [1, 1, 1], sway: result.at.flow?.speed ?? 0,
-          kind: item.key.space ? 'inner' : result.at.flow ? 'flow' : spec.foam ? 'foam' : spec.sea ? 'water' : 'still',
+          kind: item.key.space ? 'inner' : result.at.flow ? 'flow' : spec.foam ? 'foam' : spec.sea ? 'water' : spec.mirror ? 'mirror' : 'still',
         });
       },
       drop(id) {
@@ -87,7 +89,7 @@ export default {
       frame() {
         supply.feed(state.player ?? island.start, Math.max(shared.detail ?? 1, 0.8));
         closeBy(state.player ?? island.start, shared.detail ?? 1);
-        if (!core.ready && supply.near) { core.ready = true; supply.settle(); }
+        if (!settled && supply.near) { core.ready = settled = true; supply.settle(); } // also when the land is made anew after an edit
       },
       stop() {
         supply.stop();

@@ -11,7 +11,7 @@ export async function across(browser, server, { row, few, seed = 'perf', stops =
   await few(page); await page.evaluate(() => { const c = /** @type {any} */ (window).brushwild; c.shared.stillness = true; c.shared.figures.visible = false; c.state.awake = true; c.setMode('play'); });
   await page.addStyleTag({ content: 'body > :not(canvas) { visibility: hidden !important; } body > :not(canvas) * { visibility: hidden !important; }' });
   await settle(page);
-  const memory = () => page.evaluate(() => { /** @type {any} */ (window).gc?.(); const c = /** @type {any} */ (window).brushwild, { painter, renderer, animalModels } = c.shared; return { ...c.shared.memory(), held: painter.splatsHeld / painter.pages / 1024, copies: painter.maxCopies - painter.freeCopies.length, full: painter.full, textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries, models: animalModels.size }; });
+  const memory = () => page.evaluate(() => { /** @type {any} */ (window).gc?.(); const c = /** @type {any} */ (window).brushwild, { painter, renderer, animalModels } = c.shared; return { ...c.shared.memory(), held: 1 - painter.freePages.length / painter.pages, copies: painter.maxCopies - painter.freeCopies.length, full: painter.full, textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries, models: animalModels.size }; });
   const all = [], changes = []; let missing = 0, held = 0;
   // From where you wake to the far coast, 60 m beside the middle, and back on the other side.
   const run = async (way, t0, t1, hurry) => {

@@ -1,7 +1,7 @@
 // Plays the sounds. It starts only after the first touch or key, as browsers demand, and the game never waits for it.
 // What must land on a beat is planned a little ahead on the clock of the sound card, which never stutters. That clock is
 // tied to the game's: a freeze or slow motion drops what was planned and plans it again.
-import { clamp, mix, TAU, turnTo } from '../lib/math.js';
+import { clamp, mix, turnTo } from '../lib/math.js';
 import { INSTRUMENTS, LOOPS, RATE } from './instruments.js';
 import { tune } from './tune.js';
 
@@ -13,7 +13,7 @@ export default {
   after: ['world', 'fight'],
   start(core) {
     const { state, shared } = core, kept = shared.sound ??= { ctx: null, buffers: new Map(), asked: new Set(), out: null, loud: null }, { buffers, asked } = kept;
-    let planned = [], stepAt = -1, grid = null, offset = null, loops = [], stride = 0, wet = false, birds = 6, quiet = 0, stopped = false;
+    let planned = [], stepAt = -1, grid = null, offset = null, loops = [], wet = false, birds = 6, quiet = 0, stopped = false;
 
     // --- Making them, a handful at a time, in a worker that has nothing else to do ---
     const ALL = Object.keys(INSTRUMENTS), AT_ONCE = 8; // each order costs the main thread something, however small it is
@@ -137,6 +137,8 @@ export default {
     const mute = () => { state.settings.sound = !state.settings.sound; core.emit('settings'); if (state.settings.sound) { wake(); } };
     const undo = [
       core.on('fight', ({ name, detail, foe }) => said[name]?.(detail, foe)), core.on('pace', () => { drop(); offset = null; }),
+      // Steps splash in water, and mud sucks at your feet.
+      core.on('footfall', ({ side, speed, depth, mud }) => { const wet = depth > 0.1, deep = !wet && mud > 0.4; play(state.player.room ? 'tap' : wet ? 'splash' : deep ? 'suck' : 'step', { loud: clamp(speed / (deep ? 2.6 : 5)) * (deep ? 1 : 0.8), wobble: 4, side: side * 0.15 }); }),
       core.on('swing', () => play('swing', { wobble: 3 })), core.on('did', (one) => { if (handled[one.what]) handled[one.what](one); else if (INSTRUMENTS[one.what]) play(one.what, { loud: 0.9, wobble: 2 }); }), core.on('dodge', () => play('dodge', { loud: 0.7, wobble: 2 })), core.on('fallen', () => { drop(); play('fallen'); }),
       // One that notices you snorts, and then you hear it run.
       core.on('notice', (me) => play('snort', { loud: near(me.at, 32), side: where(me), pitch: voiceOf(me) + 3, wobble: 1 })), core.on('fled', (me) => { play('rustle', { loud: near(me.at, 30), side: where(me), pitch: -2 }); play('thud', { loud: 0.6 * near(me.at, 26), side: where(me), pitch: voiceOf(me) - 4 }); }),
@@ -173,9 +175,6 @@ export default {
           loops[1].gain.gain.setTargetAtTime(hush * (hunted ? 0.3 : 1) * 0.34 * clamp((inland - 8) / 40), ctx.currentTime, 0.5);
           loops[2].gain.gain.setTargetAtTime(p.room ? 0.4 : 0, ctx.currentTime, 0.6);
         }
-        // Steps fall with the stride. In the water they splash.
-        const step = Math.floor(p.stride * 2.05 / (TAU / 2));
-        if (step !== stride) { stride = step; if (p.speed > 0.5 && !p.dodge) play(p.room ? 'tap' : p.depth > 0.1 ? 'splash' : 'step', { loud: clamp(p.speed / 5) * 0.8, wobble: 4, side: step % 2 ? 0.15 : -0.15 }); }
         if ((p.depth > 0.4) !== wet) { wet = p.depth > 0.4; if (wet) play('splash', { loud: 1 }); }
         // The drier you get, the heavier you breathe. An animal that ran from you is out of breath too, so you can hear it.
         const parched = clamp(1 - (p.water ?? 100) / core.tuning.survive.thirst.dry);

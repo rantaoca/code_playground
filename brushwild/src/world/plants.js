@@ -15,7 +15,7 @@ export const C = Object.fromEntries(Object.entries({
   rock: '#b1a69f', rockSun: '#e9dfcf', rockShade: '#7a778f', rockDeep: '#5f6080', moss: '#8fa566',
   wood: '#cbb9a6', woodSun: '#ece0cd', woodShade: '#928799',
   straw: '#e6d596', white: '#fffaf0', cream: '#fbeecb', pink: '#e8879f', rose: '#c9587c', lilac: '#a99ad6', blue: '#7fa2dd', yellow: '#f2d15c',
-  shell: '#fff3e6', shellPink: '#eec3bb', star: '#cf7f86', pebble: '#a9a1a6', wetSand: '#cfb294', sandDeep: '#a98f86', sandLit: '#fbf0da',
+  shell: '#fff3e6', shellPink: '#eec3bb', star: '#cf7f86', pebble: '#a9a1a6', wetSand: '#cfb294', sandDeep: '#a98f86', sandLit: '#fbf0da', foam: '#f2f7f2', sky: '#b7c9d6', silt: '#857a85', siltDark: '#5f5769',
 }).map(([k, v]) => [k, hex(v)]));
 
 // A point on a frond: it rises from the crown, arches over and hangs down.
@@ -413,7 +413,24 @@ function drift(random, layer) {
   }
 }
 
-// Templates no zone asks for by name: { kind: how many variants }.
-export const EXTRA = { prints: 2, drift: 3 };
+// What moves on water and mud, at 1 m across: see ../look/ripples.js. A ring is broken here and there, as if by a brush that runs dry.
+function ring(random, layer, variant) {
+  const near = layer(3, { bias: -0.7, from: 0.16 });
+  for (const [r, wide, n] of [[0.5, 0.03, 11], [0.36, 0.018, 8]]) for (let i = 0; i < n; i++) {
+    const a = (i + 0.3 * random()) / n * 6.283 + variant; if (random() < 0.18) continue;
+    near.colour(i % 4 ? C.foam : C.sky).shift(near.random.bell() * 0.02).stroke(Math.cos(a) * r, 0, Math.sin(a) * r, -Math.sin(a), 0, Math.cos(a), 0, 1, 0, 6.283 * r / n * 0.95, wide * (0.7 + 0.6 * random()), 1.6, 0.01);
+  }
+}
+function silt(random, layer) {
+  const near = layer(4, { bias: -0.4, from: 0.4 });
+  for (let i = 0; i < 10; i++) { const a = i * 2.39996, r = 0.44 * Math.sqrt((i + 0.4) / 10); near.colour(i % 3 ? C.silt : C.siltDark).shift(near.random.bell() * 0.03).dab(Math.cos(a) * r, 0, Math.sin(a) * r, 0, 1, 0, 0.24 + 0.16 * random(), 1.6, 1.5); }
+}
+function bubbles(random, layer) {
+  const near = layer(1, { bias: -0.8, from: 0.8 });
+  for (let i = 0; i < 9; i++) { const a = random() * 6.283, r = 0.42 * Math.sqrt(random()), size = 0.05 + 0.07 * random(), x = Math.cos(a) * r, z = Math.sin(a) * r; near.colour(C.siltDark).dab(x, 0, z, 0, 1, 0, size * 1.25, 1.8); near.colour(C.foam).dab(x, 0.012, z, 0, 1, 0, size, 1.8); near.colour(C.sky).dab(x + size * 0.12, 0.018, z, 0, 1, 0, size * 0.6, 1.8); }
+}
 
-export const PLANTS = { palm, lowpalm, tree, bush, rock, log, grass, tallgrass, flower, leafy, reed, lily, shells, graperock, kelp, prints, haul, drift };
+// Templates no zone asks for by name: { kind: how many variants }. Those in LATER wait until the first land is there.
+export const EXTRA = { prints: 2, drift: 3 }, LATER = { ring: 2, silt: 2, bubbles: 2 };
+
+export const PLANTS = { palm, lowpalm, tree, bush, rock, log, grass, tallgrass, flower, leafy, reed, lily, shells, graperock, kelp, prints, haul, drift, ring, silt, bubbles };

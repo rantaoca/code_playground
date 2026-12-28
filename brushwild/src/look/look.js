@@ -93,6 +93,7 @@ export default {
       const { mist: m, warm, zenith, middle } = air.air, { uniforms } = sky.material;
       mist.fromArray(m); painter.uniforms.mistColour.value.fromArray(m);
       uniforms.warm.value.fromArray(warm); uniforms.zenith.value.fromArray(zenith); uniforms.middle.value.fromArray(middle);
+      painter.uniforms.skyWarm.value.fromArray(warm); painter.uniforms.skyMiddle.value.fromArray(middle); painter.uniforms.skyZenith.value.fromArray(zenith);
     };
     const air = makeAir(core); shared.air = air.air; // player.js sets how far you see, since it also makes the mist at sea
     readColours();
@@ -157,7 +158,7 @@ export default {
         const crowd = painter.crowd(camera, shared.detail || 1), level = Math.abs(camera.matrixWorld.elements[9]) < 0.3;
         if (spark.sorting && !count.asked) { count.asked = shared.detail; count.askedCrowd = crowd; }
         shared.detail = quality.fit(count.splats * count.crowd, quality.held ? 10 : dt, count.detail, level && !painter.view.inside);
-        painter.upload(device.phone ? 24 : 64);
+        painter.upload(device.phone ? 24000 : 64000);
         const { turning = 0 } = shared;
         const chose = painter.choose(camera, shared.detail, turning);
         u.eye.value.setFromMatrixPosition(camera.matrixWorld);

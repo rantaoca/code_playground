@@ -1,6 +1,6 @@
 // Runs once per splat before each sort: works out where splat `index` is and how it looks right now.
 // Everything here depends only on fixed data, the camera's position and the time, so nothing can re-scatter.
-uniform highp usampler2D strokes;   // every splat in memory, 16 bytes each, 1024 to a page
+uniform highp usampler2D strokes;   // every splat in memory, 16 bytes each
 uniform highp usampler2D blocks;    // what to draw: 64 splats per entry
 uniform highp sampler2D copies;     // where each patch or plant stands, 4 texels each
 uniform vec3 eye;
@@ -15,6 +15,7 @@ uniform vec3 frame[4];               // the doorway of the temple as you see it:
 uniform vec4 hollow;                 // the passage behind the doorway: its way out (x, z), how far out it ends, and its top. 0 in w: it isn't open
 uniform vec4 trunks[3];              // thick trunks close by: where (x, z), the radius nothing shows through, and how high up
 uniform float owl;                   // 0 to 1: how well you see in the dark, inside the temple
+uniform vec3 skyWarm, skyMiddle, skyZenith; // the colours of the sky, for still water
 uniform int through;                 // 0: no doorway in sight, 1: you look in from outside, 2: you look out from inside, 3: you stand in it
 
 // Splats are drawn from far to near. This moves one splat back in that order: washes go under the strokes on top of them.
@@ -49,8 +50,8 @@ void paint(int index, out Gsplat splat) {
   splat.quaternion = quatQuat(vec4(0.0, halfTurn.y, 0.0, halfTurn.x), splat.quaternion);
   splat.scales *= place.w;
 
-  int kind = int(more.w); bool skin = kind == 8; // made to be seen at arm's length
-  if (kind >= 7) { // On a closed body, such as a trunk or a rock: what faces away from you is hidden anyway.
+  int kind = int(more.w); bool skin = kind == 8, twin = kind == 10; // skin: made to be seen at arm's length. twin: its image in still water
+  if (kind == 7 || kind == 8) { // On a closed body, such as a trunk or a rock: what faces away from you is hidden anyway.
     vec3 out_ = quatVec(splat.quaternion, vec3(0.0, 0.0, 1.0)), to = eye - world;
     if (dot(out_, to) < (skin ? 0.03 : -0.3) * length(to)) return;
     kind = 4;
@@ -72,6 +73,15 @@ void paint(int index, out Gsplat splat) {
     float t = fract(float(local / each) * 0.618034 + clock * more.z * wind);
     world += tint.xyz * (t - 0.5);
     alpha *= smoothstep(0.0, 0.25, t) * smoothstep(0.0, 0.25, 1.0 - t);
+    tint.rgb = vec3(1.0);
+  } else if (twin) {          // Upside down below the water, whose height is in more.z. What faces up is hidden from below.
+    if (dot(quatVec(splat.quaternion, vec3(0.0, 0.0, 1.0)), vec3(eye.x, 2.0 * more.z - eye.y, eye.z) - world) < 0.0 || world.y < more.z + 0.05) return;
+    world.y = 2.0 * more.z - world.y;
+    splat.quaternion.xz = -splat.quaternion.xz;
+  } else if (kind == 11) {    // Rings, bubbles and mud: grow from tint.z to their full size, and fade. tint.x says when it began, tint.y how long it lasts.
+    float t = (clock - tint.x) / tint.y, now; if (t <= 0.0 || t >= 1.0) return;
+    now = mix(tint.z, 1.0, 1.0 - (1.0 - t) * (1.0 - t));
+    world.xz = place.xz + c.xz * now; splat.scales *= vec3(mix(now, 1.0, 0.35)); alpha *= smoothstep(0.0, 0.12, t) * (1.0 - t * t);
     tint.rgb = vec3(1.0);
   }
 
@@ -132,7 +142,7 @@ void paint(int index, out Gsplat splat) {
   float grown = clamp((reach - far) / (0.32 * reach) * 1.3 - rank, 0.0, 0.3) / 0.3;
   grown *= grown * (3.0 - 2.0 * grown);
   // Plants and sea in the distance are always there, but at low quality they use fewer strokes, each a little larger.
-  if (turn.z > 9000.0 && kind != 0 && detail < 0.8) {
+  if (turn.z > 9000.0 && kind != 0 && kind != 9 && detail < 0.8) {
     float keep = mix(1.0, max(detail * 1.25, 0.3), smoothstep(25.0, 80.0, far)), order = fract(float(local / each) * 0.618034);
     grown *= smoothstep(0.0, 0.12, keep * 1.12 - order);
     splat.scales *= inversesqrt(max(keep, 0.4));
@@ -152,8 +162,15 @@ void paint(int index, out Gsplat splat) {
   vec3 colour = clamp(splat.rgba.rgb * tint.rgb, 0.0, 1.0);
   colour *= mix(vec3(1.0), vec3(0.56, 0.58, 0.76), shade);
   if (kind == 5) colour = mix(colour, sqrt(colour) * 0.95, owl);
+  if (kind == 9) { // Still water shows the sky, more of it the flatter you look at it. Its strokes lie across your view.
+    float down = clamp((eye.y - world.y) / far, 0.0, 1.0), high = asin(down), way = atan(world.x - eye.x, world.z - eye.z) * 0.5;
+    splat.quaternion = quatQuat(vec4(0.0, sin(way), 0.0, cos(way)), vec4(-0.70710678, 0.0, 0.0, 0.70710678));
+    colour = mix(colour, mix(mix(skyWarm, skyMiddle, smoothstep(0.03, 0.34, high)), skyZenith, smoothstep(0.26, 1.15, high)), 0.25 + 0.68 * pow(1.0 - down, 4.0));
+  }
   splat.rgba = vec4(mix(colour, mistColour, mist), alpha);
   sortBias = tint.a;
+  // The image of a tree is seen on the water, so it is drawn right after the water there: under the banks, over the washes.
+  if (twin) { float down = eye.y - more.z; if (down < 0.05) return; sortBias = far * down / (eye.y - world.y) - far + 0.6; splat.rgba.rgb = mix(splat.rgba.rgb, skyMiddle, 0.34); splat.rgba.a *= 0.3 + 0.62 * pow(1.0 - clamp((eye.y - world.y) / far, 0.0, 1.0), 2.0); }
   // A splat has one depth, that of its middle. So land in front of an animal would rise over its feet. Land goes back
   // along the line of sight by its own size, and grows to match, which looks the same but lies behind what stands on it.
   if (kind == 0) {

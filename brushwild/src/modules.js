@@ -5,6 +5,7 @@ import fight from './fight/fights.js';
 import input from './input/input.js';
 import look from './look/look.js';
 import marks from './look/marks.js';
+import ripples from './look/ripples.js';
 import hands from './player/hands.js';
 import player from './player/player.js';
 import map from './quest/map.js';
@@ -19,4 +20,4 @@ import teach from './ui/teach.js';
 import ui from './ui/ui.js';
 import world from './world/world.js';
 
-export default [look, input, world, player, things, quest, hands, map, scenery, show, animals, trail, fight, marks, sound, ui, ask, teach, save];
+export default [look, input, world, player, things, quest, hands, map, scenery, show, animals, trail, ripples, fight, marks, sound, ui, ask, teach, save];

@@ -18,7 +18,7 @@ export default {
     if (p.room && !scene.inside.has(p.room)) p.room = null;
     p.y = p.room ? scene.inside.floorAt(p.room, p.x, p.z) : Math.max(p.y, island.floor(p.x, p.z)); // a save doesn't know how high the land is
     const old = { x: p.x, y: p.y, z: p.z }, turn = { x: 0, y: 0 }, idle = { x: 0, z: 0 }, wish = { x: 0, z: 0 };
-    let turned = p.turned ?? 0, rise = 1, lastYaw = p.yaw, kneel = 0, lockYaw = 0, lockPitch = 0, manual = 9, shake = 0, shook = 0, swift = 0, whirl = 1;
+    let turned = p.turned ?? 0, rise = 1, lastYaw = p.yaw, kneel = 0, lockYaw = 0, lockPitch = 0, manual = 9, shake = 0, shook = 0, swift = 0, whirl = 1, foot = 0, sunk = 0;
 
     // In a fight your view gently follows the animal, unless you are looking around yourself.
     const follow = (dt) => {
@@ -64,6 +64,8 @@ export default {
         wish.x = down ? 0 : give.x * slow; wish.z = down ? 0 : give.z * slow;
         walker.step(p, dt, wish, dodge ? { x: dodge.x ?? give.x, z: dodge.z ?? give.z } : null);
         follow(dt);
+        const step = Math.floor(p.stride * 2.05 / Math.PI); // a foot comes down
+        if (step !== foot) { foot = step; if (p.speed > 0.5 && !p.dodge) core.emit('footfall', { x: p.x, z: p.z, side: step % 2 ? 1 : -1, speed: p.speed, depth: p.depth, mud: p.room ? 0 : shared.scene.island.zones.mud(p.x, p.z) }); }
         if (dodge) core.emit('dodge');
         if ((p.turned ?? 0) !== turned) { turned = p.turned; old.x = p.x; old.y = p.y; old.z = p.z; }
         if (rise < 1) rise = Math.min(1, rise + dt / 2.1);
@@ -86,7 +88,8 @@ export default {
         // Down on one knee to drink, unless you stand in the water.
         const { doing } = shared, low = doing?.what === 'drink' ? smooth(0, 0.7, doing.t) * (1 - smooth(doing.long - 0.6, doing.long, doing.t)) * (1 - smooth(0.15, 0.85, p.depth)) : 0;
         kneel = ease(kneel, low, 14, dt);
-        camera.position.y -= down * 0.9 + floored + kneel * 0.86;
+        sunk = ease(sunk, p.room || p.depth > 0.1 ? 0 : 0.12 * shared.scene.island.zones.mud(p.x, p.z), 6, dt); // you sink in a little where it is muddy
+        camera.position.y -= sunk + down * 0.9 + floored + kneel * 0.86;
         shake *= Math.exp(-8 * dt); shook += dt;
         const jx = shake * Math.sin(shook * 71) * 0.028, jy = shake * Math.sin(shook * 57 + 1) * 0.022;
         camera.rotation.set(p.pitch - lockPitch * back + (1 - up) * 0.28 - kneel * (0.42 + p.pitch * 0.8) + jx, p.yaw - lockYaw * back + jy, (1 - up) * 0.12 + down * 0.5 + jy * 1.4 + floored * 0.12, 'YXZ');

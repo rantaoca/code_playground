@@ -253,7 +253,7 @@ export async function perf({ options }) {
             if (INDOORS[view]) await placeIn(page, INDOORS[view]); else { await page.evaluate(() => { /** @type {any} */ (window).brushwild.state.player.room = null; }); await place(page, VIEWS[view] ?? await busiest(page, { zone: view.slice(8) })); }
             const { active } = await settle(page); // jumping somewhere is sudden, so let the strokes settle to the limit first
             counts.push(`${view} ${Math.round(active / 1000)}`); most = Math.max(most, active);
-            held = await page.evaluate((held) => { const { painter } = /** @type {any} */ (window).brushwild.shared; return Math.max(held, painter.splatsHeld / painter.pages / 1024, 1 - painter.freeCopies.length / painter.maxCopies, painter.full ? 2 : 0); }, held);
+            held = await page.evaluate((held) => { const { painter } = /** @type {any} */ (window).brushwild.shared; return Math.max(held, 1 - painter.freePages.length / painter.pages, 1 - painter.freeCopies.length / painter.maxCopies, painter.full ? 2 : 0); }, held);
             const now = await page.evaluate(() => { /** @type {any} */ (window).gc?.(); return /** @type {any} */ (window).brushwild.shared.memory(); });
             if (!memory || now.total > memory.total) memory = now;
           }

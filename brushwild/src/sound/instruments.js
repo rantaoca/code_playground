@@ -6,6 +6,7 @@ import { rng } from '../lib/random.js';
 export const RATE = 32000;
 
 const make = (seconds, at) => { const n = Math.round(seconds * RATE), out = new Float32Array(n); for (let i = 0; i < n; i++) out[i] = at(i / RATE, i); return out; };
+const smoothly = (t) => { const k = clamp(t); return k * k * (3 - 2 * k); };
 const fall = (t, half) => Math.pow(0.5, t / half);
 // A swept filter that lets through what lies around a frequency. kind 0 is low, 1 is the band, 2 is high.
 const filter = (kind = 0) => { let low = 0, band = 0; return (x, hertz, sharp = 0.7) => { const f = 2 * Math.sin(Math.PI * Math.min(hertz, RATE / 7) / RATE), high = x - low - band / sharp; band += f * high; low += f * band; return kind === 0 ? low : kind === 1 ? band : high; }; };
@@ -78,6 +79,8 @@ export const INSTRUMENTS = {
   glance: metal([[1350, 1, 0.5], [2790, 0.6, 0.35], [760, 0.6, 0.5]], 0.03, 0.5, 0.16, 0.4),
   hurt: () => { const random = rng(17), low = filter(), tone = slide(190, 48, 0.035); return finish(make(0.5, (t) => Math.tanh((tone(t) * fall(t, 0.09) * 1.4 + low(random() * 2 - 1, 900) * fall(t, 0.05) * 2) * 1.4)), 0.95); },
   step: () => { const random = rng(18), band = filter(1); return finish(make(0.16, (t) => band(random() * 2 - 1, 1500 + 1300 * t / 0.16, 0.8) * (fall(Math.abs(t - 0.02), 0.012) + 0.6 * fall(Math.abs(t - 0.075), 0.016))), 0.3, 0.006); },
+  // A foot goes into mud, and comes out again.
+  suck: () => { const random = rng(191), low = filter(), band = filter(1), pop = slide(240, 520, 0.02); return finish(make(0.42, (t) => low(random() * 2 - 1, 700) * fall(t, 0.03) * 1.4 + band(random() * 2 - 1, 380 + 1500 * smoothly((t - 0.12) / 0.2), 3.5) * Math.min(1, Math.max(0, t - 0.1) / 0.05) * fall(Math.max(0, t - 0.24), 0.03) * 0.9 + (t > 0.27 ? pop(t - 0.27) * fall(t - 0.27, 0.016) * 0.5 : 0)), 0.34, 0.006); },
   splash: () => { const random = rng(19), band = filter(1); return finish(make(0.4, (t) => band(random() * 2 - 1, 700 + 900 * Math.sin(t * 60) ** 2, 1.4) * Math.min(1, t / 0.03) * fall(t, 0.08)), 0.35, 0.006); },
   fallen: () => finish(make(2.4, (t) => [146.8, 174.6, 220].reduce((x, hertz, i) => x + Math.sin(TAU * hertz * (1 - 0.03 * t) * t) * fall(Math.max(0, t - i * 0.18), 0.5) * Math.min(1, Math.max(0, t - i * 0.18) / 0.02), 0) / 3), 0.5, 0.01, 0.3),
   // Eating, drinking and what you hold. A move in data/foods.json is heard by its name.

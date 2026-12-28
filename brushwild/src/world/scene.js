@@ -58,8 +58,8 @@ export function makeScene(seed, spec, zones, quest = { floors: [], word: '' }) {
     const variant = given.variant ?? hash(h, 5) % (rule.variants ?? 1), yaw = given.yaw ?? (rule.facing === 'sun' ? -Math.atan2(sun.z, sun.x) : r(2) * Math.PI * 2), c = Math.cos(yaw), s = Math.sin(yaw);
     return {
       kind: rule.kind, variant, rule, posts: rule.posts?.[variant].map(([a, b, wide]) => ({ x: x + (c * a + s * b) * size, z: z + (c * b - s * a) * size, wide: wide * size })),
-      x, z, y: given.y ?? (rule.tide ? TIDE : rule.floats ? island.poolAt(x, z).level : island.height(x, z)) - (rule.sink ?? 0) * size, yaw, size,
-      tint: [1 + light + warm, 1 + light, 1 + light - warm],
+      x, z, y: given.y ?? (rule.tide ? TIDE : rule.floats ? areas.list[rule.zone].ground.afloat?.() ?? island.poolAt(x, z).level : island.height(x, z)) - (rule.sink ?? 0) * size, yaw, size,
+      tint: [1 + light + warm, 1 + light, 1 + light - warm], twin: rule.twin ? areas.list[rule.zone].ground.mirrors?.(x, z, rule.twin) : undefined, // how high the still water is that shows it upside down
     };
   };
 

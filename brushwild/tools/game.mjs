@@ -62,11 +62,11 @@ export const place = (page, view) => page.evaluate((v) => {
   // Places that lie somewhere else on every island: where you stand, and what you look at.
   const away = (a, m) => { const l = Math.hypot(a.x, a.z); return { x: a.x * (1 + m / l), z: a.z * (1 + m / l) }; }, near = (list, a) => [...list].sort((q, r) => Math.hypot(q.x - a.x, q.z - a.z) - Math.hypot(r.x - a.x, r.z - a.z))[0];
   const meadow = (one) => island.zones.at(one.x, one.z) === 1;
-  const jungle = island.zones.list.find(({ id }) => id === 'jungle'), g = jungle?.ground;
+  const jungle = island.zones.list.find(({ id }) => id === 'jungle'), g = jungle?.ground, marsh = island.zones.list.find(({ id }) => id === 'marsh'), m = marsh?.ground;
   // Whether no trunk stands in the first 18 m towards the temple.
   const open = (x, z) => { const l = Math.hypot(x, z); for (let r = 1; r < 18; r++) { const a = x * (1 - r / l), b = z * (1 - r / l); let hit = false; core.shared.scene.solids(a, b, 3, (one, wide) => { if (Math.hypot(one.x - a, one.z - b) < wide + 0.6) hit = true; }); if (hit) return false; } return true; };
-  // The first place in the jungle where something is so, and the way from there along which it stays so.
-  const find = (is) => { for (let i = 0; i < 20000; i++) { const w = i * 2.39996, r = 1.4 * Math.sqrt(i), x = jungle.centre.x + Math.cos(w) * r, z = jungle.centre.z + Math.sin(w) * r; if (jungle.share(x, z) > 0.98 && is(x, z)) return { x, z }; } throw new Error('no such place in the jungle'); };
+  // The first place in a zone where something is so, and the way from there along which it stays so.
+  const find = (is, zone = jungle) => { for (let i = 0; i < 60000; i++) { const w = i * 2.39996, r = 0.8 * Math.sqrt(i), x = zone.centre.x + Math.cos(w) * r, z = zone.centre.z + Math.sin(w) * r; if (zone.share(x, z) > 0.98 && is(x, z)) return { x, z }; } throw new Error('no such place there'); };
   const along = (p, much) => { let best = 0, most = -1e9; for (let i = 0; i < 24; i++) { const w = i / 24 * 6.283; let sum = 0; for (let r = 2; r < 14; r += 2) sum += much(p.x + Math.sin(w) * r, p.z + Math.cos(w) * r); if (sum > most) { most = sum; best = w; } } return { x: p.x + Math.sin(best) * 9, z: p.z + Math.cos(best) * 9 }; };
   const spots = {
     'tide pool': () => [away(island.shelves[0], -12), island.shelves[0]],
@@ -84,6 +84,18 @@ export const place = (page, view) => page.evaluate((v) => {
       'gloom': () => { const p = find((x, z) => g.gloom(x, z, 0) > 0.98 && g.trackGap(x, z) < 0.5); return [p, along(p, (x, z) => -g.trackGap(x, z))]; },
       'falls': () => [g.spot(16, 3), g.spot(-4, 1)],
       'edge of the jungle': () => { const c = jungle.centre, l = Math.hypot(c.x, c.z); let r = l; while (r < 420 && jungle.share(c.x / l * r, c.z / l * r) > 0.02) r += 3; return [{ x: c.x / l * r, z: c.z / l * r }, c]; },
+    } : {}),
+    ...(marsh ? {
+      'marsh tree': () => { const one = m.stilts().list.find((one) => island.pathGap(one.x, one.z) < 1) ?? m.stilts().list[0], c = Math.cos(one.yaw), s = Math.sin(one.yaw); return [{ x: one.x - c * 13, z: one.z - s * 13 }, one]; },
+      'marsh bank': () => { const p = find((x, z) => m.spot(x, z).edge < -1 && island.pathGap(x, z) < 0.9, marsh); return [p, along(p, (x, z) => -island.pathGap(x, z))]; },
+      'marsh pool': () => { const p = find((x, z) => m.spot(x, z).edge > 1 && m.spot(x, z).edge < 1.6 && m.spot(x, z).pool?.radius > 9 && m.bed(x, z) < 0.05, marsh); return [p, m.spot(p.x, p.z).pool]; },
+      'marsh mud': () => { const p = find((x, z) => m.muddy(x, z) > 0.9 && m.spot(x, z).edge > 4 && m.bed(x, z) < 0.1, marsh); return [p, along(p, (x, z) => m.muddy(x, z) - m.bed(x, z))]; },
+      'marsh reeds': () => { const p = find((x, z) => m.hidden(x, z) > 0.98 && m.hidden(x + 4, z) > 0.9 && m.hidden(x, z + 4) > 0.9, marsh); return [p, along(p, m.hidden)]; },
+      'marsh beds': () => { const p = find((x, z) => m.bed(x, z) < 0.03 && m.bed(x + 11, z) > 0.8 && m.spot(x, z).edge > 1, marsh); return [p, { x: p.x + 9, z: p.z }]; },
+      'marsh totem': () => { const d = m.door(), c = Math.cos(d), s = Math.sin(d); return [{ x: m.totem.x + c * 27, z: m.totem.z + s * 27 }, m.totem]; },
+      'marsh island': () => { const d = m.door(), c = Math.cos(d), s = Math.sin(d); return [{ x: m.totem.x + c * 9, z: m.totem.z + s * 9 }, m.totem]; },
+      'edge of the marsh': () => { const c = marsh.centre, l = Math.hypot(c.x, c.z); let r = l; while (r > 60 && marsh.share(c.x / l * r, c.z / l * r) > 0.02) r -= 3; return [{ x: c.x / l * r, z: c.z / l * r }, c]; },
+      'marsh home': () => { const p = find((x, z) => island.pathGap(x, z) < 1.2 && m.bed(x, z) < 0.05 && open(x, z), marsh); return [p, { x: 0, z: 0 }]; }, // towards the temple
     } : {}),
   };
   const [stand, to] = v.spot ? (typeof v.spot === 'string' ? spots[v.spot]() : v.spot) : [];
