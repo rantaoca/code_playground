@@ -37,9 +37,9 @@ export function makeMover(scene) {
     // The same for one animal, which knows what it moves over and where it may go. Behaviours get this one.
     of: (me) => ({ island, free: (x, z, room) => free(x, z, room, me.at.over, me.at.zone), spot: (x, z, room) => spot(x, z, room, me.at.over, me.at.zone) }),
     // Where an animal from a zone's file lives: "ahead" and "across" like a plant, "around" and "inland" like a totem, or
-    // "shelf": the number of a rocky shelf with tide pools.
-    home({ ahead = 0, across = 0, around, inland = 30, shelf }, zone) {
-      const at = shelf !== undefined ? island.shelves[shelf % island.shelves.length] : around !== undefined ? island.beside(around, inland) : zone.place(ahead, across);
+    // "shelf": the number of a rocky shelf with tide pools, or "den": the number of a place the zone itself has chosen.
+    home({ ahead = 0, across = 0, around, inland = 30, shelf, den }, zone) {
+      const at = den !== undefined && zone.ground.den ? zone.ground.den(den) : shelf !== undefined ? island.shelves[shelf % island.shelves.length] : around !== undefined ? island.beside(around, inland) : zone.place(ahead, across);
       return spot(at.x, at.z, 0.8, 'land', zone.k);
     },
 

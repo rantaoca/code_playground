@@ -131,12 +131,14 @@ export default {
     let sighs = 1, pants = 1;
 
     // Small animals squeak, big ones rumble.
-    const voiceOf = (me) => -10 * Math.log2(me?.size ?? 1);
+    const voiceOf = (me) => (me?.entry?.kind.voice ?? 0) - 10 * Math.log2(me?.size ?? 1); // "voice" in its file: how many semitones higher than a boar
 
     const mute = () => { state.settings.sound = !state.settings.sound; core.emit('settings'); if (state.settings.sound) { wake(); } };
     const undo = [
       core.on('fight', ({ name, detail, foe }) => said[name]?.(detail, foe)), core.on('pace', () => { drop(); offset = null; }),
       core.on('swing', () => play('swing', { wobble: 3 })), core.on('did', (one) => { if (handled[one.what]) handled[one.what](one); else if (INSTRUMENTS[one.what]) play(one.what, { loud: 0.9, wobble: 2 }); }), core.on('dodge', () => play('dodge', { loud: 0.7, wobble: 2 })), core.on('fallen', () => { drop(); play('fallen'); }),
+      // One that notices you snorts, and then you hear it run.
+      core.on('notice', (me) => play('snort', { loud: near(me.at, 32), side: where(me), pitch: voiceOf(me) + 3, wobble: 1 })), core.on('fled', (me) => { play('rustle', { loud: near(me.at, 30), side: where(me), pitch: -2 }); play('thud', { loud: 0.6 * near(me.at, 26), side: where(me), pitch: voiceOf(me) - 4 }); }),
       core.on('mute', mute), core.on('mode', (mode) => { if (mode === 'play' && kept.ctx) wake(); }),
     ];
 

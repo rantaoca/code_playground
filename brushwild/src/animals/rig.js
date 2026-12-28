@@ -91,7 +91,7 @@ export class Rig {
     act.t += dt;
     const { move, hit, strike, after, seconds } = act;
     if (move.attack) {
-      act.u = act.t < hit - strike ? act.t / (hit - strike) : act.t < hit - 1e-9 ? 1 + (act.t - hit + strike) / strike : 2 + (act.t - hit) / after;
+      act.u = act.t < hit - strike ? act.t / (hit - strike) : act.t < hit - 1e-9 ? 1 + (act.t - hit + strike) / strike : 2 + Math.max(0, act.t - hit) / after;
       if (act.u >= 2 && !act.struck) { act.struck = true; return 'hit'; }
       if (act.u >= 3) { this.rest(0.12); return 'done'; }
     } else {

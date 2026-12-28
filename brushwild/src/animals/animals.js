@@ -73,7 +73,7 @@ export default {
         const { at, old, rig } = this;
         old.x = at.x; old.z = at.z; old.yaw = at.yaw; old.up = at.up;
         if (!rig) { if (this.asleep && this.state.lies !== undefined && (this.state.lies += dt) > core.tuning.animals.back) renew(this, this.state.born ?? this.state.home); return; }
-        if (this.state.lies !== undefined) this.lie(dt); else if (!this.fighting && this.behave && !this.flees(dt) && !lure.step(this, dt)) this.behave(this, { you: state.player?.room ? null : state.player, mover: this.mover, random, dt, provoke: () => core.emit('provoke', this) });
+        if (this.state.lies !== undefined) this.lie(dt); else if (!this.fighting && this.behave && !this.flees(dt) && !lure.step(this, dt)) this.behave(this, { you: state.player?.room ? null : state.player, mover: this.mover, random, dt, provoke: () => core.emit('provoke', this), scare: (why) => { if (why) core.emit(why, this); else { this.flee(); core.emit('fled', this); } } });
         if (!this.rig) return; // another one has just taken its place
         if (!this.led) { this.left = mover.step(at, dt, { want: this.want, face: this.facing }, this.paces, this.size); mover.push(at, this.size, list); }
         this.said = rig.step(dt); // 'hit' in the step an attack lands, 'done' in the one a move ends, otherwise null
@@ -84,7 +84,7 @@ export default {
       get health() { return this.entry.kind.fight ? (this.state.health ?? 1e9) / fullHealth(this.entry.kind, this.size) : 1; }
       // Breaks off a fight and runs, see flee.js. baited: it won't run from a fight, for now.
       flee() { startFlee(this); }
-      flees(dt) { return flee(this, { you: state.player, mover: this.mover, random, dt, tuning: core.tuning, health: this.health, say: (name) => core.emit(name, this) }); }
+      flees(dt) { return flee(this, { you: state.player, mover: this.mover, random, dt, tuning: core.tuning, health: this.health, shy: Boolean(this.entry.kind.fight?.shy), say: (name) => core.emit(name, this) }); }
       get baited() { return (this.state.baited ?? 0) > state.clock; }
       // A fight begins: it isn't hiding any more. A fight is over: the bait it came for is free again.
       stand() { calmDown(this); }
@@ -152,7 +152,7 @@ export default {
     // Another animal takes the place of a beaten one.
     const renew = (me, home) => {
       const { state: it } = me;
-      for (const key of ['lies', 'health', 'balance', 'spared', 'temper', 'gave', 'fled', 'baited', 'snubs', 'flee', 'trail', 'lure']) delete it[key];
+      for (const key of ['lies', 'health', 'balance', 'spared', 'temper', 'gave', 'fled', 'baited', 'snubs', 'flee', 'trail', 'lure', 'heed', 'wary', 'kicked']) delete it[key];
       Object.assign(it, { seed: hash(it.seed, 7), doing: 'stand', left: 2, home: { x: home.x, z: home.z } });
       me.entry = null; me.place(home.x, home.z, random() * 6.28); me.rig = null; me.undress();
     };

@@ -41,6 +41,13 @@
       { "kind": "bloom", "a": 7.5, "b": -7.8, "variant": 1, "size": 1.05, "yaw": 0 }
     ]
   },
+  "animals": [
+    { "kind": "deer", "den": 0, "roam": 11 },
+    { "kind": "deer", "den": 1, "roam": 13 },
+    { "kind": "deer", "den": 2, "roam": 13 },
+    { "kind": "deer", "den": 3, "roam": 13 },
+    { "kind": "deer", "den": 4, "roam": 13 }
+  ],
   "drift": { "leaves": { "count": 8, "tall": 9, "speed": 0.075, "wind": 2.6 }, "specks": { "count": 22, "tall": 3.4, "speed": 0.035, "wind": 1.2 } },
   "layers": {
     "rock": [

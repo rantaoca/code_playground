@@ -35,8 +35,8 @@ export default {
       const kind = me.entry.kind, others = list;
       fight = new Fight({
         foe: me, you: p, kind, tuning: core.tuning, windows: timing, random, time: core, tell,
-        free: me.mover.free, push: (at) => mover.push(at, me.size, others), practice: !state.settings.practised && !shared.test,
-        flees: Boolean(kind.fight.flees) && !me.state.fled && !me.baited && !shared.test, won: state.won[me.state.kind] ?? 0, ...more,
+        free: me.mover.free, push: (at) => mover.push(at, me.size, others), practice: !state.settings.practised && !shared.test && !more.brief,
+        flees: Boolean(kind.fight.flees) && (kind.fight.shy || !me.state.fled) && !me.baited && !shared.test, won: state.won[me.state.kind] ?? 0, ...more,
       });
       tell('begin', fight);
       return fight;
@@ -76,6 +76,7 @@ export default {
     };
     const undo = [core.on('strike', strike),
       core.on('provoke', (me) => { if (state.hands.right === 'knife') begin(me); }), // nobody attacks you before you can defend yourself
+      core.on('cornered', (me) => { if (state.hands.right !== 'knife' || fight || fallen || p.room) return; me.stand(); if (!begin(me, { brief: true })) me.flee(); }), // one kick, and it is off again
       core.on('press', (action) => fight?.pressed(action)),
       core.on('skip', () => { fight?.endPractice(); state.settings.practised = true; core.emit('settings'); }),
       core.on('fight', ({ name }) => { if (name === 'practised') { state.settings.practised = true; core.emit('settings'); } })];

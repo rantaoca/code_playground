@@ -1,6 +1,7 @@
 // Every body plan and every way to spend the day. An animal's file names them: "plan" and "behaves". A new one is a module of its
 // own and a line here. Workers load this file too, so nothing in it may import three.js.
 import boar from './behave/boar.js';
+import deer from './behave/deer.js';
 import turtle from './behave/turtle.js';
 import fourLegged from './plans/four-legged.js';
 import shelled from './plans/shelled.js';
@@ -16,7 +17,8 @@ import shelled from './plans/shelled.js';
 //   show    (figure, rig) => with every new pose, if its figure needs more than bones and a face
 export const PLANS = { 'four-legged': fourLegged, shelled };
 
-// (me, { you, mover, random, dt, provoke }), in every step while it isn't fighting, fleeing or following bait.
-export const BEHAVE = { boar, turtle };
+// (me, { you, mover, random, dt, provoke, scare }), in every step while it isn't fighting, fleeing or following bait. provoke()
+// makes it attack you, scare() makes it run, and scare('notice') tells everyone that it has noticed you.
+export const BEHAVE = { boar, deer, turtle };
 
 export const rigFor = (animal, kind, size) => new PLANS[kind.plan].Rig(animal, kind, size);

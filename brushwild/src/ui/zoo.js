@@ -7,14 +7,15 @@ const section = /** @type {HTMLElement} */ (document.getElementById('zoo'));
 const SIZES = [0.7, 1, 1.5], LANES = [-1.75, -0.2, 1.75], PLAIN = 0xe9efe4;
 const MOODS = ['calm', 'alert', 'angry', 'stunned', 'friendly'];
 
-// The loop. go is a pace, play a move from the animal's file.
-const SHOW = [
-  { name: 'Idle', time: 3.2 }, { name: 'Look around', play: 'look', time: 3.8 }, { name: 'Sniff', play: 'sniff', time: 3.2 }, { name: 'Shake', play: 'shake', time: 1.3 },
+// The loop. go is a pace, play a move from the animal's file. Each kind shows those that it has.
+const ALL = [
+  { name: 'Idle', time: 3.2 }, { name: 'Look around', play: 'look', time: 3.8 }, { name: 'Sniff', play: 'sniff', time: 3.2 }, { name: 'Eat', play: 'eat', time: 4 }, { name: 'Drink', play: 'drink', time: 3 }, { name: 'Sleep', play: 'sleep', time: 4 }, { name: 'Shake', play: 'shake', time: 1.3 },
   { name: 'Walk', go: 'walk', time: 4 }, { name: 'Turn', turn: true, time: 2.6 }, { name: 'Trot', go: 'trot', time: 3 }, { name: 'Turn', turn: true, time: 2.6 },
   { name: 'Run', go: 'run', time: 2.4 }, { name: 'Turn', turn: true, time: 2.6 }, { name: 'Notice', play: 'notice', time: 2 }, { name: 'Greet', play: 'greet', time: 1.9 },
   { name: 'Tusk swipe', play: 'swipe', how: { hit: 0.95, strike: 0.13, after: 0.75 }, mood: 'angry', time: 1.9 }, { name: 'Swipe, parried', play: 'swipe', how: { hit: 0.95, strike: 0.13, after: 0.75 }, mood: 'angry', parried: 0.95, time: 2.4 },
   { name: 'Hook from the other side', play: 'hook', how: { hit: 0.95, strike: 0.13, after: 0.75 }, mood: 'angry', time: 1.9 }, { name: 'Stomp', play: 'stomp', how: { hit: 1.3, strike: 0.43, after: 0.8 }, mood: 'angry', time: 2.4 },
   { name: 'Charge', play: 'charge', how: { hit: 2.25, strike: 0.95, after: 0.7 }, mood: 'angry', dash: 1.3, time: 3.6 }, { name: 'Turn', turn: true, time: 2.6 },
+  { name: 'Antlers', play: 'sweep', how: { hit: 0.95, strike: 0.17, after: 0.75 }, mood: 'angry', time: 1.9 }, { name: 'Kick', play: 'kick', how: { hit: 1.1, strike: 0.21, after: 0.7 }, mood: 'angry', time: 2.1 }, { name: 'Leap', play: 'leap', how: { hit: 1.4, strike: 0.67, after: 0.6 }, mood: 'angry', dash: 0.75, time: 2.8 },
   { name: 'Roar', play: 'roar', mood: 'angry', time: 1.7 }, { name: 'Ready to strike', play: 'brace', mood: 'angry', time: 1.6 }, { name: 'Ready for two tusks', play: 'sway', mood: 'angry', time: 1.6 }, { name: 'Ready to stomp', play: 'stamp', mood: 'angry', time: 1.6 }, { name: 'Ready to run there and back', play: 'prance', mood: 'angry', time: 1.7 }, { name: 'Out of breath', play: 'pant', mood: 'tired', time: 2.4 },
   { name: 'Hurt', play: 'hurt', mood: 'angry', time: 1.1 }, { name: 'Stunned', play: 'stunned', time: 3 }, { name: 'Gives up', play: 'yield', time: 2.8 }, { name: 'Beaten', play: 'beaten', time: 3.2 },
 ];
@@ -53,12 +54,13 @@ export default {
     state.things.knife.taken = true; state.hands.right = 'knife'; // out of sight, like the hands
 
     const clear = () => { for (const me of mine.splice(0)) animals.remove(me); };
-    const asked = new URLSearchParams(location.search).get('kind'), kind = asked && core.files[`data/animals/${asked}.json`] ? asked : 'boar';
+    const asked = new URLSearchParams(location.search).get('kind'), kinds = Object.keys(core.files).map((name) => /^data\/animals\/(.+)\.json$/.exec(name)?.[1]).filter(Boolean);
+    let kind = asked && kinds.includes(asked) ? asked : 'boar', shown = ALL;
     const bring = (seed, ahead, right, yaw, size, one = kind) => { const me = animals.add({ kind: one, seed, ...spot(ahead, right), yaw: field.yaw + yaw, size }); mine.push(me); return me; };
 
-    const label = () => (view === 'three' ? SHOW[part].name : view === 'twenty' ? 'Twenty of them' : MOODS[part % MOODS.length][0].toUpperCase() + MOODS[part % MOODS.length].slice(1));
+    const label = () => (view === 'three' ? shown[part].name : view === 'twenty' ? 'Twenty of them' : MOODS[part % MOODS.length][0].toUpperCase() + MOODS[part % MOODS.length].slice(1));
     const begin = () => {
-      const now = SHOW[part];
+      const now = shown[part];
       t = 0;
       section.querySelector('strong').textContent = label();
       if (view === 'faces') { mine[0]?.rig?.rest(); mine[0]?.mood(MOODS[part % MOODS.length]); if (MOODS[part % MOODS.length] === 'stunned') mine[0]?.play('stunned'); return; }
@@ -76,7 +78,7 @@ export default {
       });
     };
     const tick = (dt) => {
-      const now = SHOW[part], before = t;
+      const now = shown[part], before = t;
       t += dt;
       if (view === 'faces' && t > 2.6) { part = (part + 1) % MOODS.length; begin(); }
       if (view !== 'three') return;
@@ -86,10 +88,12 @@ export default {
         if (past(now.dash)) { const { x, z, yaw } = me.at; me.go(x - Math.sin(yaw) * 60, z - Math.cos(yaw) * 60, 'run', { blind: true, speed: 7.5 }); }
         if (now.dash && past(now.how.hit + 0.05)) { me.stop(); me.play('brake'); }
       }
-      if (t >= now.time) { part = (part + 1) % SHOW.length; begin(); }
+      if (t >= now.time) { part = (part + 1) % shown.length; begin(); }
     };
 
     const show = (name) => {
+      const file = core.files[`data/animals/${kind}.json`];
+      shown = ALL.filter(({ play, go }) => (!play || file.moves[play]) && (!go || file.paces[go]));
       view = name; part = 0; ready = false; held = false; animals.hold = false;
       clear();
       const upright = innerWidth < innerHeight;
@@ -98,7 +102,7 @@ export default {
       if (name === 'faces') { bring(6, 0, 0, 0, 1); wide = 0.62; tall = 0.62; from.yaw = 0.5; from.pitch = 0.08; }
       from.zoom = 1;
       for (const button of section.querySelectorAll('button[data-view]')) button.classList.toggle('on', /** @type {HTMLElement} */ (button).dataset.view === name);
-      section.querySelector('strong').textContent = '';
+      section.querySelector('strong').textContent = ''; section.querySelector('[data-kind]').textContent = file.name;
     };
 
     // The camera circles a point in the middle of them.
@@ -135,11 +139,12 @@ export default {
     });
     for (const name of ['pointerup', 'pointercancel']) listen(window, name, (e) => touches.delete(e.pointerId));
     listen(pad, 'wheel', (e) => { from.zoom = clamp(from.zoom * Math.exp(e.deltaY * 0.001), 0.25, 2); });
-    const move = (by) => { const n = view === 'three' ? SHOW.length : MOODS.length; part = (part + by + n) % n; if (view === 'three') { part = clamp(part, 0, n - 1); mine.forEach((me, i) => { me.place(...Object.values(spot(0, LANES[i])), field.yaw); }); way = 1; } begin(); };
+    const move = (by) => { const n = view === 'three' ? shown.length : MOODS.length; part = (part + by + n) % n; if (view === 'three') { part = clamp(part, 0, n - 1); mine.forEach((me, i) => { me.place(...Object.values(spot(0, LANES[i])), field.yaw); }); way = 1; } begin(); };
     listen(section, 'click', (e) => {
       const button = /** @type {HTMLElement} */ (e.target).closest('button');
       if (!button) return;
       if (button.dataset.view) show(button.dataset.view);
+      if (button.dataset.kind) { kind = kinds[(kinds.indexOf(kind) + 1) % kinds.length]; show(view); }
       if (button.dataset.by && ready) move(Number(button.dataset.by));
       if (button.dataset.plain) { shared.plain = shared.plain ? null : PLAIN; button.textContent = shared.plain ? 'On the island' : 'Plain background'; }
     });
@@ -147,12 +152,12 @@ export default {
     document.getElementById('title').hidden = true;
     section.hidden = false;
     section.innerHTML = `<a class="home" href="./">← Brushwild</a><div class="bar"><div class="step"><button data-by="-1" aria-label="Previous">◀</button><strong role="status"></strong><button data-by="1" aria-label="Next">▶</button></div>
-      <div class="row"><button data-view="three">Three sizes</button><button data-view="twenty">Twenty</button><button data-view="faces">Faces</button><button data-plain="1">Plain background</button></div></div>`;
+      <div class="row"><button data-view="three">Three sizes</button><button data-view="twenty">Twenty</button><button data-view="faces">Faces</button><button data-plain="1">Plain background</button><button data-kind="1" aria-label="Next animal"></button></div></div>`;
     show('three');
 
     return {
       get ready() { return mine.length > 0 && mine.every((me) => me.ready); },
-      field, spot, from, focus, show, SHOW,
+      field, spot, from, focus, show,
       // Takes the field somewhere else, given in metres from where you wake.
       move(ahead, across) { Object.assign(field, island.place(ahead, across * island.side)); Object.assign(state.player, { ...spot(0, 6), y: ground(field.x, field.z) }); },
       // For pictures. Puts these animals on the field and holds them still: { kind, seed, ahead, right, yaw, size, mood, play, how,

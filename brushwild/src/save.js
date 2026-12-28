@@ -16,7 +16,7 @@ const isNumber = (x) => typeof x === 'number' && Number.isFinite(x), isObject = 
 const number = (x, low, high, otherwise) => (isNumber(x) ? clamp(x, low, high) : otherwise);
 const FAR = 2000, place = (one) => isObject(one) && isNumber(one.x) && isNumber(one.z) && Math.abs(one.x) < FAR && Math.abs(one.z) < FAR;
 
-const ANIMAL = ['id', 'kind', 'seed', 'x', 'z', 'yaw', 'home', 'born', 'roam', 'health', 'balance', 'temper', 'spared', 'lies', 'gave', 'fled', 'flee', 'trail', 'baited', 'snubs'];
+const ANIMAL = ['id', 'kind', 'seed', 'x', 'z', 'yaw', 'home', 'born', 'roam', 'health', 'balance', 'temper', 'spared', 'lies', 'gave', 'fled', 'flee', 'trail', 'age', 'baited', 'snubs'];
 const LYING = ['id', 'kind', 'of', 'yaw', 'x', 'z', 'room', 'mine', 'left', 'out'];
 const some = (one, names) => Object.fromEntries(names.filter((name) => one[name] !== undefined).map((name) => [name, isNumber(one[name]) ? round(one[name]) : one[name]]));
 
@@ -88,7 +88,7 @@ export function unpack(data, state, files) {
       if (isObject(me.flee) && trail && place(me.flee.from ?? me.home)) {
         one.trail = trail;
         one.flee = me.flee.stage === 'spent' && trail.length ? { stage: 'spent', t: 0, yaw: number(me.flee.yaw, -1e4, 1e4, 0) } : { stage: 'run', t: number(me.flee.t, 0, 40, 0), from: at(me.flee.from ?? me.home) };
-      }
+      } else if (trail && files[`data/animals/${me.kind}.json`].fight?.shy) { one.trail = trail; one.age = number(me.age, 0, 1e4, 0); } // where a shy one has settled
     }
   }
   if (isObject(tally)) for (const name in state.tally) state.tally[name] = number(tally[name], 0, 1e6, 0);

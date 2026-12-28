@@ -17,6 +17,7 @@ export default {
       for (const layer of layers) if (layer.held) painter.addCopy(group, layer.held, { ...place, reach: layer.reach, sway: layer.sway ?? 0, kind: layer.still ? 'solid' : 'plant' });
       return true;
     };
+    // sheds: which two colours of its coat it leaves hanging in the air, or null for a track without any.
     const grow = (one, trail, colours, prints, size, sheds) => {
       while (one.n * 3 < trail.length) {
         const i = one.n, x = trail[i * 3], z = trail[i * 3 + 1];
@@ -24,7 +25,7 @@ export default {
         const yaw = trail[i * 3 + 2], place = { x, y: island.floor(x, z), z, yaw, size };
         one.group ??= painter.addGroup({ x, z, radius: 4, reach: 62 });
         one.group.radius = Math.max(one.group.radius, span(x - one.group.x, z - one.group.z) + 3);
-        if (!put(one.group, `${prints}${i % 2}`, place) || (sheds && i % 2 && !put(one.group, `drift${i % 3}`, { ...place, yaw: yaw + i * 2.4, tint: colours[i % 4 === 1 ? 0 : 2] }))) return;
+        if (!put(one.group, `${prints}${i % 2}`, place) || (sheds && i % 2 && !put(one.group, `drift${i % 3}`, { ...place, yaw: yaw + i * 2.4, tint: colours[sheds[i % 4 === 1 ? 0 : 1]] }))) return;
         one.n++;
       }
     };
@@ -41,13 +42,13 @@ export default {
         wait = 0.15;
         const now = new Set();
         for (const me of list) {
-          const { trail, tracks } = me.state, coat = me.entry?.animal?.traits.coat, p = core.state.player;
+          const { trail, tracks } = me.state, kind = files[`data/animals/${me.state.kind}.json`], coat = me.entry?.animal?.traits.coat, p = core.state.player;
           for (const one of tracks ?? (trail ? [trail] : [])) {
             // Tracks stay while the animal sleeps far away, but only those near you are painted.
             if (tracks ? span(one[0] - p.x, one[1] - p.z) > 90 : !coat) continue;
             now.add(one);
             if (!shown.has(one)) shown.set(one, { group: null, n: 0 });
-            grow(shown.get(one), one, coat?.colours, files[`data/animals/${me.state.kind}.json`].prints ?? 'prints', tracks ? me.size : 1, !tracks);
+            grow(shown.get(one), one, coat?.colours, kind.prints ?? 'prints', tracks ? me.size : 1, tracks ? null : kind.sheds ?? [0, 2]);
           }
         }
         // Found: it fades away.

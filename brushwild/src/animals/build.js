@@ -2,6 +2,7 @@
 // Pure maths, so a worker makes the animals and the tests can check them. The same seed always gives the same animal.
 import { hash, hashText, rng } from '../lib/random.js';
 import { mix } from '../lib/math.js';
+import { growAntlers } from './antlers.js';
 import { makeCoat, pickCoat } from './coat.js';
 import { PLANS } from './kinds.js';
 import { Flesh, KIND, Skin } from './skin.js';
@@ -97,6 +98,7 @@ export function buildAnimal(kind, seed) {
     return { a, b, r: kind.nose.r.map((r) => r * shape.thick(part)) };
   })();
 
+  const tubes = [...(kind.tubes ?? []), ...(kind.antlers ? growAntlers(kind.antlers, traits, rng(hash(hashText(kind.name), seed, 13))) : [])];
   const discs = DETAIL.map(({ fine, most, stretch }, level) => {
     const skin = new Skin(hash(seed, 11, level));
     // In the fold between leg and body, skin that lies on neither would stick out as a flap when the leg moves.
@@ -107,7 +109,7 @@ export function buildAnimal(kind, seed) {
     if (shell) skin.cover(new Flesh(hard.filter((b) => b.drawn)), { fine, most, least: 0.02, look: () => ({ kind: KIND.coat, colour: 0 }) });
     if (jaw) skin.cover(jaw, { fine, most, least: 0.02, look: (q, b, n) => (n[1] > 0.55 ? { kind: KIND.plain, colour: 7 } : { kind: KIND.tuft, colour: 0 }), smears });
     const tube = (points, options) => skin.tube(points, { stretch, ...options });
-    for (const { bone: name, bones: names, part, pair, points, r, up = [0, 1, 0], flat, colour = 0, coat, inside, fine: slim = 1 } of kind.tubes ?? []) for (const [side, turn] of pair ? both : one) {
+    for (const { bone: name, bones: names, part, pair, points, r, up = [0, 1, 0], flat, colour = 0, coat, inside, fine: slim = 1 } of tubes) for (const [side, turn] of pair ? both : one) {
       const root = turn(points[0]), own = (i) => index.get(names ? (index.has(names[i]) ? names[i] : names[i] + side) : name + (index.has(name + side) ? side : ''));
       const facing = turn([up[0], up[1], -up[2]]);
       tube(points.map((p, i) => ({ p: shape.at(part, turn(p), root), r: r[i] * shape.thick(part), bone: own(i) })), {

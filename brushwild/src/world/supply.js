@@ -128,7 +128,7 @@ export function makeSupply({ files, seed: named, onError }) {
     // How many pieces within so many metres, of layers that reach that far, are not there yet.
     missing: (x, z, far) => pieces(x, z, 1, null).filter((item) => !asked.get(item.id)?.here && Math.hypot((item.key?.x ?? item.x) - x, (item.key?.z ?? item.z) - z) < far && (item.spec?.reach ?? 1e4) > far).length,
     // Enough is there to walk around: only far pieces are missing.
-    get near() { return (!kinds.length || (kinds.every(({ late }) => late) && ready({ x: checked.x, z: checked.z, half: LATE }))) && wanted.length + waiting.size < 40; },
+    get near() { return (!kinds.length || (kinds.every(({ late }) => late) && ready({ x: checked.x, z: checked.z, half: LATE }))) && wanted.length + waiting.size < 40 + (kinds.length ? wanted.filter((one) => one.cells && !ready(one)).length : 0); },
     // Call it whenever you may have moved.
     feed({ x, z, room = null }, detail) {
       if (Math.hypot(x - checked.x, z - checked.z) > 2.5 || Math.abs(detail - checked.detail) > 0.06) { checked = { x, z, detail }; plan(x, z, detail, room); }

@@ -191,6 +191,19 @@ function ground({ land, zone }) {
     return false;
   };
 
+  // Good places to live: clearings far from each other. The first one is on the way to the totem.
+  let dens = null;
+  const den = (n) => {
+    if (!dens) {
+      const all = [], m = Math.ceil(land.half / G), room = (at) => [0, 1, 2, 3, 4, 5].every((i) => zone.share(at.x + Math.cos(i * 1.047) * 14, at.z + Math.sin(i * 1.047) * 14) > 0.95);
+      for (let i = -m; i <= m; i++) for (let j = -m; j <= m; j++) { const at = clearingIn(i, j); if (at && Math.hypot(at.x, at.z) > temple.foot + 45 && beyond.wet(at.x, at.z) > 1 && room(at)) all.push({ at, far: Math.hypot(at.x - totem.x, at.z - totem.z) }); }
+      all.sort((a, b) => Math.abs(a.far - 40) - Math.abs(b.far - 40)); dens = all.splice(0, 1).map(({ at }) => at);
+      const apart = (at) => Math.min(...dens.map((one) => Math.hypot(one.x - at.x, one.z - at.z)));
+      while (all.length && dens.length < 12) { all.sort((a, b) => apart(b.at) - apart(a.at)); dens.push(all.shift().at); }
+    }
+    return dens[n % Math.max(1, dens.length)] ?? middle;
+  };
+
   const grow = (rule, x, z, chance) => {
     const up = rise(x, z); if (up > 0.02 && up < 0.97) return 0;
     const wet = beyond.wet(x, z); if (wet < (rule.wet ?? 0.5)) return 0;
@@ -261,7 +274,7 @@ function ground({ land, zone }) {
   };
 
   return {
-    height, beyond, grow, placed, soil, gloom, hidden: thick,
+    height, beyond, grow, placed, soil, gloom, den, hidden: thick,
     slow: (x, z) => mix(1, shape.thicket, thick(x, z)),
     // For what is painted here, for its animals and for the tests.
     shape, spot, aOf, bOf, front, rough, rise, brook, poolEdge, poolAt, level, topY, floorY, streams, toStream, slabGap, face, beside, middle, totem, openGap, trackGap, clearingIn, lit, near, tint: (rule, x, z) => (rule.near ? lit(x, z) - 0.42 : 0),

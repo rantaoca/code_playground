@@ -14,8 +14,9 @@ import { FULL, newMoves, slowed, stepMoves } from '../src/player/moves.js';
 import { makeWalker } from '../src/player/walk.js';
 
 const read = (path) => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'));
-const tuning = read('tuning.json'), boar = read('data/animals/boar.json'), ORDER = { parry: 0, dodge: 1 };
-const made = new Map(), animal = (seed) => { if (!made.has(seed)) made.set(seed, buildAnimal(boar, seed)); return made.get(seed); };
+const tuning = read('tuning.json'), boar = read('data/animals/boar.json'), KINDS = [boar, read('data/animals/deer.json')], ORDER = { parry: 0, dodge: 1 };
+// The temple's animals so far, in the order of their floors.
+const made = new Map(), animal = (seed, kind = boar) => { const key = `${kind.name} ${seed}`; if (!made.has(key)) made.set(key, buildAnimal(kind, seed)); return made.get(key); };
 // An endless flat field without water or trees.
 const field = { island: { floor: () => 0, inland: () => 99, pondEdge: () => 99, waterAt: () => -100, zones: { slow: () => 1, thirst: () => 1, water: () => -100 }, cliffAt: () => 0, pond: { level: -9 }, temple: { foot: 1, local: () => ({ u: 99, v: 99 }) }, coast: () => 999 }, solids() {} };
 
@@ -24,7 +25,7 @@ const field = { island: { floor: () => 0, inland: () => 99, pondEdge: () => 99, 
 function arena({ fps = 60, size = 1, seed = 3, bpm = null, touch = false, relaxed = false, kind = boar, only = null, ...options } = {}) {
   const errors = [], core = new Core({ files: { 'tuning.json': tuning }, state: newState('x'), onError: (e) => errors.push(e) }), presses = new Presses(core), told = [], strikes = [];
   const p = core.state.player = { x: 0, z: 0, y: 0, yaw: 0, pitch: 0, vx: 0, vz: 0, vy: 0, dodge: null, depth: 0, speed: 0, stride: 0, veil: 0, ...newMoves() };
-  const walker = makeWalker(field, () => tuning), mover = makeMover(field), rig = rigFor(animal(seed), kind, size), wish = { x: 0, z: 0 }, w = windows(tuning.timing, { touch, relaxed }), ground = () => 0;
+  const walker = makeWalker(field, () => tuning), mover = makeMover(field), rig = rigFor(animal(seed, kind), kind, size), wish = { x: 0, z: 0 }, w = windows(tuning.timing, { touch, relaxed }), ground = () => 0;
   const foe = {
     at: { x: 0, z: -4, yaw: Math.PI, speed: 0, turn: 0 }, size, state: {}, want: null, said: null, led: false, rig, hits: [],
     go(x, z, pace, more = {}) { this.want = { x, z, pace, ...more }; }, stop() { this.want = null; }, face() {}, watch(point) { rig.watch = point; }, mood(name) { rig.mood = name; }, play(name, how) { rig.play(name, how); this.playing = name; },
@@ -161,8 +162,8 @@ test('every strike lands on its beat at 70 and at 140 beats per minute, in the r
 });
 
 test('it arrives exactly when it strikes, at every size and tempo, also when you walk', () => {
-  for (const bpm of [70, 140]) for (const size of [0.7, 1, 1.5]) for (const way of [0, 1, -1]) {
-    const a = arena({ bpm, size, gentle: true }), { fight } = a;
+  for (const kind of KINDS) for (const bpm of [70, 140]) for (const size of [0.7, 1, 1.5]) for (const way of [0, 1, -1]) {
+    const a = arena({ kind, bpm, size, gentle: true }), { fight } = a;
     let seen = 0;
     while (seen < 4) {
       a.wish.x = way * 0.6;
@@ -175,32 +176,32 @@ test('it arrives exactly when it strikes, at every size and tempo, also when you
   }
 });
 
-// Every pattern of the boar, with the smallest and the largest one, on a phone at 30 pictures a second, whichever way you dodge.
-test('every pattern can be answered without losing health, and each strike arrives on its beat', () => {
-  const names = Object.keys(boar.fight.patterns), poses = new Set(Object.values(boar.fight.patterns).map(({ pose }) => pose)); assert.ok(names.length >= 4); assert.equal(poses.size, names.length, 'each opens with a pose of its own');
+// Every pattern of every animal of the temple, with the smallest and the largest one, on a phone at 30 pictures a second, whichever way you dodge.
+for (const kind of KINDS) test(`${kind.name}: every pattern can be answered without losing health, and each strike arrives on its beat`, () => {
+  const names = Object.keys(kind.fight.patterns), poses = new Set(Object.values(kind.fight.patterns).map(({ pose }) => pose)); assert.ok(names.length >= 4); assert.equal(poses.size, names.length, 'each opens with a pose of its own');
   for (const only of names) {
     let furthest = 0, least = 9;
     for (const size of [0.7, 1, 1.5]) for (const touch of [true, false]) for (const [x, z] of [[1, 0], [-1, 0], [0, -1]]) for (const off of [-110, 0, 40]) {
-      const a = arena({ only, size, touch, fps: touch ? 30 : 60, won: 9 }), { fight, p } = a, done = new Set(), what = `${only}, size ${size}, ${touch ? 'touch' : 'keys'}, dodging ${x},${z}, ${off} ms`; let played = 0;
+      const a = arena({ kind, only, size, touch, fps: touch ? 30 : 60, won: 9 }), { fight, p } = a, done = new Set(), what = `${only}, size ${size}, ${touch ? 'touch' : 'keys'}, dodging ${x},${z}, ${off} ms`; let played = 0;
       a.until(() => {
         const { note } = fight; if (note && !done.has(note) && note.lands - a.core.state.clock < 0.3) { done.add(note); a.press(note.ask, a.moment(note) + off, { more: { x, z } }); }
         played = a.told.filter((one) => one.name === 'open').length; a.foe.state.balance = 0; return played >= 2 || Boolean(fight.over);
       }, 60);
-      if (off === 0) assert.equal(p.health, FULL, `${what}: ${JSON.stringify(fight.log)}`); assert.ok(fight.log.length >= 2 * boar.fight.patterns[only].beats.length && fight.log.every(({ how }) => ['perfect', 'normal', 'away'].includes(how)), `${what}: ${JSON.stringify(fight.log.map(({ how, off: ms }) => [how, ms]))}`);
+      if (off === 0) assert.equal(p.health, FULL, `${what}: ${JSON.stringify(fight.log)}`); assert.ok(fight.log.length >= 2 * kind.fight.patterns[only].beats.length && fight.log.every(({ how }) => ['perfect', 'normal', 'away'].includes(how)), `${what}: ${JSON.stringify(fight.log.map(({ how, off: ms }) => [how, ms]))}`);
       for (const { lands, clock } of a.strikes) { assert.ok(Math.abs(clock - lands) < STEP + 1e-6); assert.ok(a.foe.hits.some((t) => Math.abs(t - clock) < STEP * 1.01), `${what}: the body strikes in the same step`); }
       const warned = a.told.filter((one) => one.name === 'warn'); for (const one of warned) least = Math.min(least, one.detail.lands - one.clock);
       furthest = Math.max(furthest, Math.hypot(p.x, p.z));
     }
     assert.ok(least > 0.6, `${only}: warned only ${least.toFixed(2)} s before`);
     // Standing still, all of it arrives.
-    for (const size of [0.7, 1, 1.5]) { const a = arena({ only, size, gentle: true, won: 9 }), { length } = boar.fight.patterns[only].beats; let seen = 0; while (seen < 2 * length) { a.until(() => a.strikes.length > seen, 40); assert.ok(a.fight.reaches(a.strikes[seen]), `${only}, size ${size}: strike ${seen + 1} ends ${a.fight.far.toFixed(2)} m from you`); seen++; } }
+    for (const size of [0.7, 1, 1.5]) { const a = arena({ kind, only, size, gentle: true, won: 9 }), { length } = kind.fight.patterns[only].beats; let seen = 0; while (seen < 2 * length) { a.until(() => a.strikes.length > seen, 40); assert.ok(a.fight.reaches(a.strikes[seen]), `${only}, size ${size}: strike ${seen + 1} ends ${a.fight.far.toFixed(2)} m from you`); seen++; } }
     console.log(`# ${only}: warned at least ${least.toFixed(2)} s before a strike`);
   }
 });
 
-test('the first boar has one pattern, each win may add one, and a new one shows soon', () => {
-  const { patterns } = boar.fight, seen = (won, n = 6, seed = 1) => { const fight = new Fight({ foe: { size: 1, state: {}, at: {}, play() {}, stop() {} }, you: {}, kind: boar, tuning, windows: () => ({}), random: rng(seed), time: {}, won }), list = []; fight.clock = 0; for (let i = 0; i < n; i++) { fight.begin(0); list.push(fight.played[0]); } return list; };
-  assert.deepEqual([...new Set(seen(0, 20))], ['tusk and charge']);
+for (const kind of KINDS) test(`${kind.name}: the first one has one pattern, each win may add one, and a new one shows soon`, () => {
+  const { patterns } = kind.fight, seen = (won, n = 6, seed = 1) => { const fight = new Fight({ foe: { size: 1, state: {}, at: {}, play() {}, stop() {} }, you: {}, kind, tuning, windows: () => ({}), random: rng(seed), time: {}, won }), list = []; fight.clock = 0; for (let i = 0; i < n; i++) { fight.begin(0); list.push(fight.played[0]); } return list; };
+  assert.deepEqual([...new Set(seen(0, 20))], [Object.keys(patterns)[0]]);
   for (const [name, { from = 0 }] of Object.entries(patterns)) { if (!from) continue; assert.ok(!seen(from - 1, 60).includes(name), `${name} not yet`); assert.equal(seen(from)[1], name, `${name} is the second one of its first fight`); }
   const all = seen(9, 400); assert.equal(new Set(all).size, Object.keys(patterns).length); assert.ok(!all.some((one, i) => one === all[i - 1] && one === all[i - 2]), 'never three times in a row');
   for (const name of Object.keys(patterns)) assert.ok(all.filter((one) => one === name).length > 60, name);
@@ -263,26 +264,33 @@ function play(a, { skill = 1, hits = true, spares = false, miss = rng(9) }) {
   return { over: fight.over, health: p.health, left: a.foe.state.health, seconds: a.core.state.clock, patterns: a.told.filter((t) => t.name === 'pattern').length };
 }
 
-test('someone who answers well wins, someone who only attacks loses, against small and large boars', () => {
+for (const kind of KINDS) test(`${kind.name}: someone who answers well wins, someone who only attacks loses, against small and large ones`, () => {
   for (const won of [0, 9]) for (const size of [0.7, 1, 1.5]) {
-    const good = play(arena({ size, won }), {}), learner = [1, 2, 3, 4, 5].map((n) => play(arena({ size, seed: 3, won }), { skill: 0.6, miss: rng(n) })), idle = play(arena({ size, won }), { skill: 0, hits: false });
+    const good = play(arena({ kind, size, won }), {}), learner = [1, 2, 3, 4, 5].map((n) => play(arena({ kind, size, seed: 3, won }), { skill: 0.6, miss: rng(n) })), idle = play(arena({ kind, size, won }), { skill: 0, hits: false });
     assert.equal(good.over, 'beaten'); assert.ok(good.health > 80 && good.patterns <= 4, JSON.stringify(good));
     assert.ok(learner.filter((l) => l.over === 'beaten').length >= 4, `most who get 6 of 10 right win: ${learner.map((l) => `${l.over} with ${l.health.toFixed(0)}`)}`);
     assert.equal(idle.over, 'fallen');
     // Attacks as fast as it can, walks up to it, and never answers.
-    const a = arena({ size, won });
+    const a = arena({ kind, size, won });
     let next = 0;
     a.run(240, () => { a.wish.z = a.fight.far > 1.6 + 0.4 * size ? 1 : 0; if (a.now >= next) { next = a.now + 90; a.press('attack'); } });
     assert.equal(a.fight.over, 'fallen', `only attacking, size ${size}`);
     assert.ok(a.foe.state.health > a.fight.full * 0.2, `and not by a hair: ${a.foe.state.health.toFixed(1)} of ${a.fight.full.toFixed(1)} left`);
-    console.log(`# size ${size}, ${won ? 'all patterns' : 'the first boar'}: answering well wins in ${good.seconds.toFixed(0)} s and ${good.patterns} patterns with ${good.health.toFixed(0)} health. 6 of 10 right: ${learner.map((l) => l.health.toFixed(0)).join(', ')} left. Only attacking loses in ${a.core.state.clock.toFixed(0)} s, with ${(a.foe.state.health / a.fight.full * 100).toFixed(0)}% of the boar left.`);
+    console.log(`# ${kind.name}, size ${size}, ${won ? 'all patterns' : 'the first one'}: answering well wins in ${good.seconds.toFixed(0)} s and ${good.patterns} patterns with ${good.health.toFixed(0)} health. 6 of 10 right: ${learner.map((l) => l.health.toFixed(0)).join(', ')} left. Only attacking loses in ${a.core.state.clock.toFixed(0)} s, with ${(a.foe.state.health / a.fight.full * 100).toFixed(0)}% of it left.`);
   }
 });
 
-test('attacking in any rhythm loses, with or without a parry pressed in between', () => {
+// The same player, a little better than the one above, against every animal of the temple, with all of its patterns.
+test('a player of steady skill finds the animal of each floor harder than the one before', () => {
+  const hard = KINDS.map((kind) => { const all = []; for (const size of [0.8, 1, 1.2]) for (let n = 1; n <= 12; n++) all.push(play(arena({ kind, size, seed: 3, won: 9 }), { skill: 0.7, miss: rng(n) })); const mean = (what) => all.reduce((sum, one) => sum + what(one), 0) / all.length; return { name: kind.name, lost: mean(({ health }) => 100 - Math.max(0, health)), wins: mean(({ over }) => over === 'beaten'), seconds: mean(({ seconds }) => seconds) }; });
+  console.log(`# 7 of 10 right: ${hard.map(({ name, lost, wins, seconds }) => `${name} takes ${lost.toFixed(0)}% health and ${seconds.toFixed(0)} s, and is beaten in ${(wins * 100).toFixed(0)}% of the fights`).join('. ')}.`);
+  for (let i = 1; i < hard.length; i++) { assert.ok(hard[i].lost > hard[i - 1].lost * 1.1, `${hard[i].name}: ${JSON.stringify(hard)}`); assert.ok(hard[i].wins > 0.6, `${hard[i].name} can be won: ${JSON.stringify(hard)}`); }
+});
+
+for (const kind of KINDS) test(`${kind.name}: attacking in any rhythm loses, with or without a parry pressed in between`, () => {
   const left = {};
   for (const won of [0, 9]) for (const size of [0.7, 1, 1.5]) for (const every of [90, 200, 330, 500, 620, 800, 1000, 1500]) for (const cut of [false, true]) {
-    const a = arena({ size, won });
+    const a = arena({ kind, size, won });
     let next = 0, n = 0;
     a.p.x = 0; a.p.z = -4 + 1.75 + 0.5 * size; // it starts with a hit, as in the game
     a.run(240, () => { a.wish.z = a.fight.far > 1.6 + 0.4 * size ? 1 : 0; if (a.now >= next) { next = a.now + every / (cut ? 2 : 1); a.press(cut && n++ % 2 && !a.fight.note?.warned ? 'parry' : 'attack'); } });
@@ -292,7 +300,7 @@ test('attacking in any rhythm loses, with or without a parry pressed in between'
   }
   const [worst, share] = Object.entries(left).sort((x, y) => x[1] - y[1])[0];
   assert.ok(share > 0.2, `${worst}: ${Object.entries(left).filter(([, s]) => s <= 0.2).map(([name, s]) => `${name} ${s.toFixed(2)}`).join('; ')}`);
-  console.log(`# attacking in 96 ways loses, with at least ${(share * 100).toFixed(0)}% of the boar left (${worst})`);
+  console.log(`# attacking in 96 ways loses, with at least ${(share * 100).toFixed(0)}% of the ${kind.name} left (${worst})`);
 });
 
 test('hits at the wrong time do half damage and leave you open, hits on a stunned animal do triple', () => {

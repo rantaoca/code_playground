@@ -1,6 +1,6 @@
 // You on a real island with a knife, without a screen, for the tests. With { herd: true } its animals live there too, and
 // they fight. With { story: true } the quest runs as well.
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import animals from '../src/animals/animals.js';
 import { buildAnimal } from '../src/animals/build.js';
@@ -15,7 +15,7 @@ import { makeScene } from '../src/world/scene.js';
 
 export const text = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'), read = (path) => JSON.parse(text(path));
 const ZONES = read('data/zones.json').map((id) => `data/zones/${id}.json`);
-const JSONS = ['tuning.json', 'data/zones.json', ...ZONES, 'data/foods.json', 'data/things.json', 'data/quest.json', 'data/animals/boar.json', 'data/animals/turtle.json'], SKIN = ['src/look/shaders/skin.vert.glsl', 'src/look/shaders/skin.frag.glsl'];
+const JSONS = ['tuning.json', 'data/zones.json', ...ZONES, 'data/foods.json', 'data/things.json', 'data/quest.json', ...readdirSync(new URL('../data/animals/', import.meta.url)).map((name) => `data/animals/${name}`)], SKIN = ['src/look/shaders/skin.vert.glsl', 'src/look/shaders/skin.frag.glsl'];
 export const files = { ...Object.fromEntries(JSONS.map((path) => [path, read(path)])), ...Object.fromEntries(SKIN.map((path) => [path, text(path)])) };
 export const scenes = new Map();
 const made = new Map();

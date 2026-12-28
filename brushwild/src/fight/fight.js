@@ -20,9 +20,9 @@ export class Fight {
   // time is the core: freeze(), thaw() and setPace(). windows() gives the timing for the device in use right now.
   // free(x, z, room) says whether the animal can stand there, push(at) keeps it away from others.
   /** @param {any} parts */
-  constructor({ foe, you, kind, tuning, windows, random, time, tell = () => {}, free = () => true, push = () => {}, practice = false, only = null, gentle = false, flees = false, won = 0 }) {
+  constructor({ foe, you, kind, tuning, windows, random, time, tell = () => {}, free = () => true, push = () => {}, practice = false, only = null, gentle = false, flees = false, brief = false, won = 0 }) {
     this.foe = foe; this.you = you; this.kind = kind; this.tuning = tuning; this.windows = windows; this.random = random; this.time = time; this.tell = tell; this.free = free; this.push = push;
-    this.practice = practice; this.only = only; this.gentle = gentle; this.flees = flees; this.won = practice ? 0 : won; this.played = [];
+    this.practice = practice; this.only = only; this.gentle = gentle; this.flees = flees; this.brief = brief; this.won = practice ? 0 : won; this.played = [];
     this.full = fullHealth(kind, foe.size);
     foe.state.health ??= this.full; foe.state.balance ??= 0;
     this.phase = 'rise'; this.since = 0; this.clock = null; this.score = null; this.grid = null; this.bpm = kind.fight.bpm;
@@ -175,6 +175,7 @@ export class Fight {
 
   // The opening is over: it jumps back and circles again.
   shut() {
+    if (this.brief) { this.flee(); return; } // it only wanted to get past you
     if (this.practice && this.done.parry && this.done.dodge && this.done.hits) this.endPractice(true);
     this.foe.play('shake'); this.enter('shut');
   }
@@ -210,7 +211,7 @@ export class Fight {
   _yield(dt, clock, t) {
     const { foe } = this;
     this.face(dt, 2); this.slide(dt, t < 0.5 ? 0 : this.far < 9 ? -1.5 * Math.sqrt(foe.size) : 0, 4);
-    if (t < 1.5 || (this.far < 7 && t < 9 && !this.blocked)) return;
+    if (t < 1.5 || (this.far < 7 && t < (this.blocked ? 5 : 9))) return;
     this.end('spared');
   }
 
@@ -297,7 +298,7 @@ export class Fight {
   tip(more) {
     const { state, size } = this.foe;
     if (['stun', 'yield', 'beaten', 'flee'].includes(this.phase)) return;
-    state.balance = Math.min(100, state.balance + more / Math.max(1, Math.sqrt(size)));
+    state.balance = Math.min(100, state.balance + more / Math.max(1, Math.sqrt(size)) / (this.kind.fight.steady ?? 1));
     if (state.balance >= 100) this.stun();
   }
 
@@ -363,8 +364,8 @@ export class Fight {
     }
     if (how === 'open') { this.left--; this.tip(knife.tip); }
     if (how !== 'glance') this.done.hits++;
-    // Without bait it breaks off once, however hard the blow was.
-    if (this.flees && left < this.full * this.kind.fight.flees) { state.health = Math.max(left, yields + 1); this.said(how, harm); this.flee(); return how; }
+    // Without bait it breaks off, however hard the blow was.
+    if (this.flees && (this.brief || left < this.full * this.kind.fight.flees)) { state.health = Math.max(left, yields + 1); this.said(how, harm); this.flee(); return how; }
     // The last blow is always a choice: first it gives up.
     state.health = Math.max(left, Math.min(state.health, yields * 0.5));
     if (left <= yields) { this.said('mercy', harm); this.yield(); return 'mercy'; }
