@@ -32,7 +32,7 @@ test('coconuts grow on every island, near where you wake, and the same ones for 
     }
     // Some of the tall palms carry a cluster under their crown, far out of reach. The rest are bare.
     let palms = 0, bearing = 0; const { x0, x1, z0, z1 } = { x0: -512, x1: 512, z0: -512, z1: 512 };
-    for (let x = x0; x < x1; x += 16) for (let z = z0; z < z1; z += 16) for (const plant of scene.plantsIn(Math.floor(x / 16), Math.floor(z / 16))) if (plant.kind === 'palm') { palms++; if (all.some((one) => one.high && one.x === plant.x && one.z === plant.z)) bearing++; }
+    for (let x = x0; x < x1; x += 16) for (let z = z0; z < z1; z += 16) for (const plant of scene.tallIn(Math.floor(x / 16), Math.floor(z / 16))) if (plant.kind === 'palm') { palms++; if (all.some((one) => one.high && one.x === plant.x && one.z === plant.z)) bearing++; }
     assert.equal(bearing, all.length - plants.length); assert.ok(bearing / palms > 0.3 && bearing / palms < 0.6, `${bearing} of ${palms} tall palms`);
     for (const one of all.filter((plant) => plant.high)) for (const fruit of one.fruits) assert.ok(fruit.y - one.y > 4, `${one.id} hangs ${fruit.y - one.y} m high`);
   }

@@ -14,7 +14,7 @@ const off = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
 // You, about 20 m from a hungry panther, on open ground. what is told of the hunt is in told, with the time and how far it was.
 const start = (seed, n = 0) => {
-  const g = life(`panther ${seed}`, undefined, {}, { herd: true }), { core, p, go, scene } = g, animals = core.get('animals'), me = animals.list.filter((one) => one.state.kind === 'panther')[n], { zones } = scene.island;
+  const g = life(`panther ${seed}`, undefined, {}, { herd: 'panther deer' }), { core, p, go, scene } = g, animals = core.get('animals'), me = animals.list.filter((one) => one.state.kind === 'panther')[n], { zones } = scene.island;
   let at = null;
   for (let i = 0; i < 900 && !at; i++) { const w = i * 2.4, r = 18 + (i % 90) * 0.08, x = me.at.x + Math.cos(w) * r, z = me.at.z + Math.sin(w) * r; if (me.mover.free(x, z, 0.5) && zones.hidden(x, z) < (i > 400 ? 0.6 : 0.25)) at = { x, z }; }
   go(at.x, at.z); me.state.hunger = 1; Object.assign(me.state, { doing: 'stand', left: 60 });

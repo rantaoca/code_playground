@@ -14,7 +14,7 @@ const ZONES = ['shore', 'meadow', 'jungle', 'marsh'].map((id) => ({ id, ...read(
 await loadCode(ZONES);
 const SEEDS = ['1', '2', '3', 'bot', 'live'], span = Math.hypot, kind = read('data/animals/crane.json'), crane = buildAnimal(kind, 7), STEP = 1 / 120, flat = () => 0;
 for (const seed of SEEDS) scenes.set(`crane ${seed}`, makeScene(hashText(seed), files['tuning.json'].island, ZONES, files['data/quest.json']));
-const start = (seed) => { const g = life(`crane ${seed}`, undefined, {}, { herd: true }), animals = g.core.get('animals'), { island } = g.scene; return { ...g, animals, island, cranes: animals.list.filter((me) => me.state.kind === 'crane'), toads: animals.list.filter((me) => me.state.kind === 'toad'), depth: (x, z) => island.waterAt(x, z) - island.floor(x, z) }; };
+const start = (seed) => { const g = life(`crane ${seed}`, undefined, {}, { herd: 'crane toad' }), animals = g.core.get('animals'), { island } = g.scene; return { ...g, animals, island, cranes: animals.list.filter((me) => me.state.kind === 'crane'), toads: animals.list.filter((me) => me.state.kind === 'toad'), depth: (x, z) => island.waterAt(x, z) - island.floor(x, z) }; };
 const beside = (g, me, far, from = 0) => { for (let i = 0; i < 400; i++) { const w = from + i * 2.4, r = far + i * 0.02, x = me.at.x + Math.cos(w) * r, z = me.at.z + Math.sin(w) * r; if (me.mover.free(x, z, 0.5) && g.depth(x, z) < 0.15) return { x, z }; } throw new Error('nowhere to stand'); };
 // Turns you to a place and walks there, around what is in the way.
 const walker = ({ p, input }) => { let left = 0, side = 1, tries = 0, last = { x: p.x, z: p.z }, n = 0; return (x, z, pace = 1) => {

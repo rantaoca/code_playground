@@ -15,7 +15,7 @@ export async function player([place, hunts, quest = false]) {
   // Where a person can walk. Animals keep off the cliffs, so their own rule would leave the tester stranded up there.
   // It keeps its feet dry, except to fetch something that floats.
   const { temple } = island, free = (x, z, room, wet = false) => {
-    if (!wet && (island.inland(x, z) < 3 || island.pondEdge(x, z) < 1)) return false;
+    if (!wet && (island.inland(x, z) < 3 || island.pondEdge(x, z) < 1 || island.zones.water(x, z) - island.height(x, z) > 0.45)) return false;
     const { u, v } = temple.local(x, z);
     if (Math.max(Math.abs(u), Math.abs(v)) < temple.foot + 1) return false;
     let ok = true; shared.scene.solids(x, z, 3, (plant, wide) => { if (Math.hypot(plant.x - x, plant.z - z) < wide + Math.min(room, 0.45)) ok = false; });
@@ -95,8 +95,10 @@ export async function player([place, hunts, quest = false]) {
     if (lazy.laid > state.clock) { goal = null; return; }
     if (left?.kind === 'bait' && left.of === of) {
       if (!prey) return;
-      if (goal?.kind === 'go near prey' && Math.hypot(goal.x - prey.at.x, goal.z - prey.at.z) > 6) goal = null;
-      if (far(prey.at) < 21 || travel(null, prey.at.x, prey.at.z, 21, 'near prey')) { press('drop'); lazy.laid = state.clock + 60; lazy.greeted = false; goal = null; }
+      // Near enough, and where it can be laid down: one that lives in a pool gets it on firm ground close by.
+      if (lazy.spot && (bad.has(lazy.spot.id) || Math.hypot(lazy.spot.of.x - prey.at.x, lazy.spot.of.z - prey.at.z) > 8)) lazy.spot = goal = null;
+      if (!lazy.spot) { const { x, z } = prey.at, dry = []; for (let r = 11; r < 24; r += 1.5) for (let k = 0; k < 24; k++) { const a = { x: x + Math.cos(k / 24 * 6.283) * r, z: z + Math.sin(k / 24 * 6.283) * r }; if (free(a.x, a.z, 0.45) && island.zones.mud(a.x, a.z) < 0.3 && !bad.has(`near prey ${a.x.toFixed()} ${a.z.toFixed()}`)) dry.push({ ...a, id: `near prey ${a.x.toFixed()} ${a.z.toFixed()}`, of: { x, z } }); } [lazy.spot] = dry.sort((a, b) => far(a) - far(b)); if (!lazy.spot) { bad.clear(); return; } }
+      if (travel(null, lazy.spot.x, lazy.spot.z, 1.2, lazy.spot.id)) { press('drop'); lazy.spot = null; lazy.laid = state.clock + 60; lazy.greeted = false; goal = null; }
       return;
     }
     if (left?.kind === 'food' && left.of === of) { press('bait'); return; }
@@ -185,7 +187,7 @@ export async function player([place, hunts, quest = false]) {
     } else if (left && left.kind !== 'food' && left.kind !== 'bait') { press('drop'); return; }
     if (food && (p.health < 84 || p.water < 25)) { press('use'); return; }
     if (p.water < 45) { // along the edge of the pond, wherever it can stand
-      if (goal?.kind !== 'water') { [pond] = island.pools.filter((one) => !bad.has(one)).sort((a, b) => far(a) - far(b)); pond ??= island.pond; const spots = []; for (let a = 0; a < 40; a++) for (let r = 3; r < 30; r += 0.5) { const x = pond.x + Math.cos(a / 40 * 6.283) * r, z = pond.z + Math.sin(a / 40 * 6.283) * r, e = island.pondEdge(x, z); if (e > 1.06 && e < 1.8 && free(x, z, 0.45) && !bad.has(`water ${a} ${pond.x}`)) { spots.push({ x, z, id: `water ${a} ${pond.x}` }); break; } } const spot = spots.sort((a, b) => far(a) - far(b))[0]; if (spot) set('water', spot, 0.8, { id: spot.id }); else if (island.pools.every((one) => bad.has(one))) bad.clear(); else bad.add(pond); return; }
+      if (goal?.kind !== 'water') { const pools = [...island.pools, ...island.zones.list.flatMap(({ ground }) => ground?.poolsNear?.(p.x, p.z, 60) ?? [])]; [pond] = pools.filter((one) => !bad.has(one)).sort((a, b) => far(a) - far(b)); pond ??= island.pond; const spots = []; for (let a = 0; a < 40; a++) for (let r = 3; r < 30; r += 0.5) { const x = pond.x + Math.cos(a / 40 * 6.283) * r, z = pond.z + Math.sin(a / 40 * 6.283) * r, e = island.fresh(x, z); if (e > 1.06 && e < 1.8 && free(x, z, 0.45) && !bad.has(`water ${a} ${pond.x}`)) { spots.push({ x, z, id: `water ${a} ${pond.x}` }); break; } } const spot = spots.sort((a, b) => far(a) - far(b))[0]; if (spot) set('water', spot, 0.8, { id: spot.id }); else if (pools.every((one) => bad.has(one))) bad.clear(); else bad.add(pond); return; }
       if (!walk(dt)) return;
       if (things.near?.what === 'water') press('touch'); else { p.yaw = Math.atan2(-(pond.x - p.x), -(pond.z - p.z)); input.z = 0.4; if ((waits += dt) > 4) { waits = 0; bad.add(goal.id); goal = null; } }
       return;

@@ -9,7 +9,7 @@ import { clamp } from './lib/math.js';
 import { newQuest, questBook, settle } from './quest/rules.js';
 import { effectOf } from './survive/rules.js';
 
-export const VERSION = 3, EVERY = 10, KEPT = 3; // islands to remember
+export const VERSION = 4, EVERY = 10, KEPT = 3; // islands to remember
 
 const round = (x, n = 100) => Math.round(x * n) / n;
 const isNumber = (x) => typeof x === 'number' && Number.isFinite(x), isObject = (x) => typeof x === 'object' && x !== null && !Array.isArray(x);

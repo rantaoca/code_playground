@@ -12,7 +12,7 @@ import { loadGround } from './world/zones.js';
 
 const modules = import('./modules.js');
 modules.catch(() => {}); // begin() waits for it and reports what goes wrong
-const SHADERS = ['paint', 'splat.frag', 'screen.vert', 'sky', 'paper', 'figure.vert', 'figure.frag', 'skin.vert', 'skin.frag', 'ink', 'star', 'marks', 'sheet', 'carved', 'glow', 'cut', 'stone', 'line'].map((name) => `src/look/shaders/${name}.glsl`);
+const SHADERS = ['paint', 'splat.frag', 'screen.vert', 'sky', 'paper', 'figure.vert', 'figure.frag', 'skin.vert', 'skin.frag', 'ink', 'star', 'marks', 'sheet', 'carved', 'glow', 'cut', 'stone', 'line', 'tube'].map((name) => `src/look/shaders/${name}.glsl`);
 
 const query = new URLSearchParams(location.search), oops = document.getElementById('oops');
 const store = {

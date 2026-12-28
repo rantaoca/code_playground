@@ -22,15 +22,17 @@ export function routeOn(island) {
   return [...path, ...out, ...[...out].reverse(), ...[...path].reverse()];
 }
 
-// For the short run: the thickest part of any path in a zone of its own, such as the jungle, or null.
-export function thickestOn(scene) {
+// For the short run: the thickest part of any path in zone k, such as the jungle, or null.
+export function thickestOn(scene, k) {
   const { island } = scene; let best = null, most = 0;
   for (const trail of island.trails) for (let i = 0; i < trail.length - 10; i++) {
-    if (![trail[i], trail[i + 10]].every(({ x, z }) => island.zones.at(x, z) > 1 && island.zones.weigh(x, z)[island.zones.at(x, z)] > 0.9)) continue;
+    if (![trail[i], trail[i + 10]].every(({ x, z }) => island.zones.at(x, z) === k && island.zones.weigh(x, z)[k] > 0.9)) continue;
     let n = 0; scene.near(trail[i + 5].x, trail[i + 5].z, 30, ({ rule }) => { n += rule.tall ? 4 : 1; }); if (n > most) { most = n; best = trail.slice(i); }
   }
   return best;
 }
+
+const THICK = 0.36; // which share of the short run is over when it goes on to those
 
 export default {
   name: 'perf',
@@ -45,7 +47,8 @@ export default {
       section.hidden = true;
       core.setMode('play');
       const { island } = shared.scene;
-      run = { seconds, t: 0, route: routeOn(island), next: 0, times: [], turns: [], turn: 1000 / 60, drew: core.drawing, freeze: 0, splats: 0, memoryStart: 0, warm: 0, clock: 0, there: false, grass: island.place(44, -island.side * 2), thick: seconds < 100 ? thickestOn(shared.scene) : null, boars: null };
+      run = { seconds, t: 0, route: routeOn(island), next: 0, times: [], turns: [], turn: 1000 / 60, drew: core.drawing, freeze: 0, splats: 0, memoryStart: 0, warm: 0, clock: 0, there: false, grass: island.place(44, -island.side * 2), thick: seconds < 100 ? island.zones.list.slice(2).flatMap(({ k }) => { const way = thickestOn(shared.scene, k); return way ? [way] : []; }) : [], boars: null };
+      const n = run.thick.length; run.thick = run.thick.map((way, i) => ({ way, at: seconds * (THICK + (0.75 - THICK) * i / n) }));
       // They wait where the run ends, so they are made by then.
       if (seconds < 100) run.boars = herd(core, run.grass);
     };
@@ -91,7 +94,7 @@ export default {
       run.splats = Math.max(run.splats, shared.spark.activeSplats);
     });
     document.getElementById('title').hidden = true;
-    menu(`<h2>Speed test</h2><p>Walks by itself up from the beach and through the thickest woods, then looks at the heaviest view. Leave the phone alone while it runs. Nothing is sent anywhere.</p><div class="row">${AGAIN.replace('<button', '<button class="main"')}</div>`);
+    menu(`<h2>Speed test</h2><p>Walks by itself up from the beach and through the thickest parts of the jungle and the marsh, then looks at the heaviest view. Leave the phone alone while it runs. Nothing is sent anywhere.</p><div class="row">${AGAIN.replace('<button', '<button class="main"')}</div>`);
 
     return {
       get running() { return Boolean(run); },
@@ -109,8 +112,8 @@ export default {
           p.yaw += dt * 0.42; input.x = input.z = 0;
           return;
         }
-        // Before that, a stretch of the thickest path elsewhere. Its land has to load first, and that isn't measured.
-        if (run.thick && run.t > run.seconds * 0.42) { const [from, to] = run.thick; Object.assign(p, { x: from.x, z: from.z, y: island.floor(from.x, from.z), yaw: Math.atan2(from.x - to.x, from.z - to.z) }); run.route = [...run.thick, ...[...run.thick].reverse()]; run.next = 1; run.thick = null; run.warm = run.clock = 0; }
+        // Before that, a stretch of the thickest path in each zone further in. Its land has to load first, and that isn't measured.
+        if (run.t > run.thick[0]?.at) { const { way } = run.thick.shift(), [from, to] = way; Object.assign(p, { x: from.x, z: from.z, y: island.floor(from.x, from.z), yaw: Math.atan2(from.x - to.x, from.z - to.z) }); run.route = [...way, ...[...way].reverse()]; run.next = 1; run.warm = run.clock = 0; }
         const goal = run.route[run.next % run.route.length], dx = goal.x - p.x, dz = goal.z - p.z;
         if (Math.hypot(dx, dz) < 2.5) run.next++;
         let turn = (Math.atan2(-dx, -dz) - p.yaw) % (Math.PI * 2);

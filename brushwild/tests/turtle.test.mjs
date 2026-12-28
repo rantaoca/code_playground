@@ -7,7 +7,7 @@ const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 test('a turtle eats, crawls to the sea, swims and comes back, and its track leads to it', () => {
   for (let n = 0; n < 4; n++) {
-    const { list, run, scene, p } = life(`turtle ${n}`, undefined, {}, { herd: true }), { island } = scene, turtles = list.filter((me) => me.state.kind === 'turtle'), me = turtles[0], seen = new Set();
+    const { list, run, scene, p } = life(`turtle ${n}`, undefined, {}, { herd: 'turtle' }), { island } = scene, turtles = list.filter((me) => me.state.kind === 'turtle'), me = turtles[0], seen = new Set();
     assert.ok(turtles.length > 2);
     // Its first track begins near you, and every print on the way is on dry land.
     const prints = me.state.tracks.flatMap((piece) => Array.from({ length: piece.length / 3 }, (_, i) => ({ x: piece[i * 3], z: piece[i * 3 + 1] })));
@@ -27,7 +27,7 @@ test('a turtle eats, crawls to the sea, swims and comes back, and its track lead
 });
 
 test('it draws in its head when you come close or hit it, never fights, and gets used to you', () => {
-  const { list, run, p, state, said, did, go, core, input } = life('turtle 1', undefined, {}, { herd: true }), me = list.find((one) => one.state.kind === 'turtle'), yaw = me.at.yaw;
+  const { list, run, p, state, said, did, go, core, input } = life('turtle 1', undefined, {}, { herd: 'turtle' }), me = list.find((one) => one.state.kind === 'turtle'), yaw = me.at.yaw;
   const walk = (seconds, until) => { input.z = 1; run(seconds, until); input.z = 0; }, come = (m) => { go(me.at.x + Math.sin(yaw + 2) * m, me.at.z + Math.cos(yaw + 2) * m, yaw + 2); };
   const swing = () => { let left = 1; input.take = (action, keep) => { if (action !== 'attack' || !left) return null; if (!keep) left = 0; return { at: state.clock }; }; };
   come(6); run(1); assert.equal(me.state.doing, 'eat', 'from a distance it goes on eating');

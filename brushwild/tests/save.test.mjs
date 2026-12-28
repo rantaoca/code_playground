@@ -127,7 +127,7 @@ test('a save from before the temple had a door: with a map you have seen the doo
   const kept = ({ looked, word, open, laid }) => ({ looked, word, open, laid }), nothing = { looked: false, word: [], open: false, laid: false };
   assert.deepEqual(kept(load({}, { hands: { ...hands, left: { kind: 'leather', of: 'boar' } } })), nothing);
   assert.deepEqual(kept(load({ letters: [1] }, { hands: { ...hands, left: { kind: 'map', of: '' } } })), { ...nothing, looked: true });
-  assert.deepEqual(kept(load({ letters: [1], laid: true, given: [2] }, { hands: { ...hands, left: null } })), { looked: true, word: [1, 2], open: true, laid: true });
+  assert.deepEqual(kept(load({ letters: [1], laid: true, given: [2] }, { hands: { ...hands, left: null } })), { looked: true, word: [1, 2, 3], open: true, laid: true });
 });
 
 test('a save from before the quest loads, with the quest at its start and everything else as it was', () => {
@@ -153,12 +153,16 @@ test('saved inside the temple, you stand there again, and so does what you put d
 });
 
 // saves-2.json has you and your things where the jungle is now: at its totem, in its pool, in a stream, in the rock, in a trunk.
+// saves-3.json has them where the marsh is: at its totem, in deep water, in mud, in a trunk. There, everything comes to firm ground.
 test('a save from an older island: you, your things and the animals stand at a sensible place on this one', () => {
   let moved = 0, all = 0;
-  for (const { what, save } of [1, 2].flatMap((version) => read(`tests/made/saves-${version}.json`)).filter((one) => one.save.seed.startsWith('old'))) {
+  for (const { what, save } of [1, 2, 3].flatMap((version) => read(`tests/made/saves-${version}.json`)).filter((one) => one.save.seed.startsWith('old'))) {
     const store = memory(), next = newState(save.seed), name = `${save.seed}, ${what}`; store.set('saves', [save]); assert.ok(makeSaves(store).restore(next, files));
     const b = life(save.seed, next, {}, { herd: true, start: false }), { island } = b.scene, { mover } = b.core.get('animals'); b.run(0.5);
     const sane = (one) => island.pondEdge(one.x, one.z) < 0 || island.inland(one.x, one.z) < 6 ? island.inland(one.x, one.z) > -22 && island.cliffAt(one.x, one.z) < 0.4 : mover.free(one.x, one.z, 0.2);
+    const marsh = island.zones.list[3], firm = (one) => save.v < 3 || island.zones.at(one.x, one.z) !== marsh.k || (mover.free(one.x, one.z, 0.2) && island.pondEdge(one.x, one.z) > 0 && island.zones.mud(one.x, one.z) < 0.3);
+    for (const one of [b.p, ...b.state.things.lying]) assert.ok(firm(one), `${name}: in water or mud at ${one.x}, ${one.z}`);
+    if (save.v === 3) assert.deepEqual(b.state.quest.letters, [b.scene.totems[1].notch], `${name}: the letter of the same totem`);
     assert.ok(sane(b.p), `${name}: you stand at ${b.p.x}, ${b.p.z}`); if (far(b.p, save.player) > 1) moved++;
     assert.equal(b.p.health, save.player.health); assert.deepEqual(b.state.hands, save.hands); assert.equal(b.state.quest.looked, true);
     assert.deepEqual(b.state.things.lying.map(({ id, kind, of }) => [id, kind, of]), save.things.lying.map(({ id, kind, of }) => [id, kind, of]));

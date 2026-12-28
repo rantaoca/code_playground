@@ -67,7 +67,8 @@ export function makeMover(scene) {
         if (at.look <= 0) {
           at.look = 0.12;
           const far = want.blind ? 0 : Math.min(left, 0.9 * size + Math.abs(at.speed) * 0.5), goal = Math.atan2(-dx, -dz);
-          at.around = far ? WAYS.find((w) => free(at.x - Math.sin(goal + w) * far, at.z - Math.cos(goal + w) * far, 0.35 * size, at.over, at.zone)) ?? Math.PI : 0;
+          const ahead = (w, r) => free(at.x - Math.sin(goal + w) * r, at.z - Math.cos(goal + w) * r, 0.35 * size, at.over, at.zone);
+          at.around = far ? WAYS.find((w) => ahead(w, far) && (at.over !== 'land' || !deep(at.x - Math.sin(goal + w) * far * 0.45, at.z - Math.cos(goal + w) * far * 0.45))) ?? Math.PI : 0; // a ditch is narrower than that
         }
         const off = turnTo(at.yaw, Math.atan2(-dx, -dz) + (at.around ?? 0));
         turn = clamp(off * 3.2, -pace.turn, pace.turn) / slow;

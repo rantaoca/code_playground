@@ -33,7 +33,7 @@ export function marksOf({ data, size }) {
 // Painted stone with ink along its edges, from the shapes of src/world/stones.js. shaders: { stone, line }.
 // colours: { ramp, other, moss, mistColour, mistReach, painted, pixel }, the last four as uniforms that others keep up to date.
 export function stoneOf(shapes, marks, shaders, { ramp, other = ramp, moss, wood, linen, green, ink, wires = wood, ...shared }) {
-  const V = (a) => new THREE.Vector3(...a), group = new THREE.Group(), all = { ...anywhere(), ...shared };
+  const V = (a) => new THREE.Vector3(...a), group = new THREE.Group(), all = { ...anywhere(), neon: { value: 1 }, lamp: { value: [new THREE.Vector3(), new THREE.Vector3(0, 1, 0)] }, lampColour: { value: new THREE.Vector3() }, ...shared };
   const make = (part, sizes, text, uniforms, more) => {
     const g = new THREE.BufferGeometry(), [vertexShader, fragmentShader] = text.split('//--');
     for (const [name, size] of Object.entries(sizes)) g.setAttribute(name, new THREE.BufferAttribute(part[name], size));
@@ -42,9 +42,18 @@ export function stoneOf(shapes, marks, shaders, { ramp, other = ramp, moss, wood
     mesh.frustumCulled = false; group.add(mesh);
     return mesh;
   };
-  make(shapes.faces, { position: 3, normal: 3, lit: 3, at: 2, cell: 4 }, shaders.stone, { strokes: { value: marks }, ramp: { value: ramp.map(V) }, other: { value: other.map(V) }, wood: { value: wood.map(V) }, linen: { value: linen.map(V) }, wires: { value: wires.map(V) }, mossDark: { value: V(green[0]) }, mossLight: { value: V(green[1]) }, moss: { value: moss } }, {}).renderOrder = -4;
+  make(shapes.faces, { position: 3, normal: 3, lit: 4, at: 2, cell: 4 }, shaders.stone, { strokes: { value: marks }, ramp: { value: ramp.map(V) }, other: { value: other.map(V) }, wood: { value: wood.map(V) }, linen: { value: linen.map(V) }, wires: { value: wires.map(V) }, mossDark: { value: V(green[0]) }, mossLight: { value: V(green[1]) }, moss: { value: moss } }, {}).renderOrder = -4;
   make(shapes.lines, { position: 3, other: 3, side: 3 }, shaders.line, { ink: { value: V(ink) } }, { transparent: true, depthWrite: false, side: THREE.DoubleSide }).renderOrder = -3;
   return group;
+}
+
+// The glow around a tube of light. uniforms: { lamp, lampColour, neon, eye }, as in the stone it lights.
+export function haloOf(shader, uniforms) {
+  const [vertexShader, fragmentShader] = shader.split('//--'), g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute([0, -1, 0, 1, -1, 0, 1, 1, 0, 0, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
+  const mesh = new THREE.Mesh(g, new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader, fragmentShader, uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+  mesh.frustumCulled = false; mesh.renderOrder = 19; mesh.visible = false;
+  return mesh;
 }
 
 // A flat piece of stone with a carved picture on it. place: { u, v, y, wide, tall, face }, seen from the side that face points
@@ -63,7 +72,7 @@ export function plateOf(inside, place, picture, shader, { thick = 0.07, light, d
 
 function carved(shader, picture, { deep, edge, glow }) {
   const [vertexShader, fragmentShader] = shader.split('//--'), V = (a) => new THREE.Vector3(...a);
-  return new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader, fragmentShader, uniforms: { picture: { value: picture }, texel: { value: new THREE.Vector2(1.6 / picture.image.width, 1.6 / picture.image.height) }, deep: { value: V(deep) }, edge: { value: V(edge) }, glow: { value: V(glow) }, done: { value: 1 }, shine: { value: 0 }, ...anywhere() } });
+  return new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader, fragmentShader, uniforms: { picture: { value: picture }, texel: { value: new THREE.Vector2(1.6 / picture.image.width, 1.6 / picture.image.height) }, deep: { value: V(deep) }, edge: { value: V(edge) }, glow: { value: V(glow) }, done: { value: 1 }, shine: { value: 0 }, dim: { value: 1 }, ...anywhere() } });
 }
 
 // A canvas as a picture for such a plate.

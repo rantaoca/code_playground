@@ -58,16 +58,17 @@ test('with one zone the ? shows the right sentence in every state, word for word
 });
 
 test('the game as it is now: a totem and a floor for each zone, and the same sentences', () => {
-  const state = begin(), say = (text) => assert.equal(at(state, small), text), many = small.totems; assert.equal(many, 2);
-  state.hands.right = 'knife'; hold(state, { kind: 'map', of: '' }); say('Find the two totems at the X marks. Letters found: 0 of 2.');
-  engrave(state, 2); say('Find the two totems at the X marks. Letters found: 1 of 2.'); assert.equal(carve(state, small, 2), 'cut'); assert.equal(state.quest.open, false);
+  const state = begin(), say = (text) => assert.equal(at(state, small), text), many = small.totems; assert.equal(many, 3); assert.equal(small.floors.length, 3); assert.equal(Object.keys(small.parts).length, 3);
+  state.hands.right = 'knife'; hold(state, { kind: 'map', of: '' }); say('Find the three totems at the X marks. Letters found: 0 of 3.');
+  engrave(state, 2); say('Find the three totems at the X marks. Letters found: 1 of 3.'); assert.equal(carve(state, small, 2), 'cut'); assert.equal(state.quest.open, false);
+  engrave(state, 3); say('Find the three totems at the X marks. Letters found: 2 of 3.'); assert.equal(carve(state, small, 3), 'cut'); assert.equal(state.quest.open, false);
   engrave(state, 1); say('Carve the letters into the temple door.'); assert.equal(carve(state, small, 1), 'opens'); offer(state, small);
-  ['coconut', 'night fig'].forEach((bait, i) => {
-    const { animal } = small.floors[i]; assert.equal(isCarved(state, small, 2), i === 1, 'the next bait shows one floor earlier'); say(`Bring ${animal} meat to the altar: 0 of 3.`); lookAtBait(state, small, i + 1);
+  ['coconut', 'night fig', 'mooncap'].forEach((bait, i) => {
+    const { animal } = small.floors[i]; assert.equal(isCarved(state, small, i + 1), true); if (i < 2) assert.equal(isCarved(state, small, i + 2), false, 'the next bait shows one floor earlier'); say(`Bring ${animal} meat to the altar: 0 of 3.`); lookAtBait(state, small, i + 1);
     for (let n = 0; n < 3; n++) { say(`Bring ${animal} meat to the altar: ${n} of 3. Bait: ${bait}.`); hold(state, { kind: 'meat', of: animal }); offer(state, small); }
     say(`Go down and read the wall on floor ${i + 1}.`); readWall(state, small, i + 1);
   });
-  say('Mend the machine. Parts: 0 of 2.');
+  say('Mend the machine. Parts: 0 of 3.');
 });
 
 test('with four zones the same rules say what the plan says', () => {

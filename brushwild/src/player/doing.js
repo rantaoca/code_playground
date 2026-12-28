@@ -157,6 +157,9 @@ export function makeDoing() {
       spot.copy(target); if (spot.length() > 0.5) spot.setLength(0.5);
       spot.x = clamp(spot.x, -spread * 1.2, spread * 0.4) - 0.01; spot.y = clamp(spot.y, low * 0.95, -0.03); spot.z = Math.min(spot.z, back + 0.02);
       out.left = left; left.at.set(-spread, low, back).lerp(spot, go); left.turn = [mix(0.35, -0.1, go), mix(-0.2, -0.1, go), mix(0.95, 1.25, go)]; left.bent = go > 0.1;
+    } else if (now.what === 'listen') { // close to your ear, where you can still see it
+      const up = smooth(0, 0.45, t) * (1 - smooth(now.long - 0.5, now.long, t));
+      out.left = left; left.at.set(mix(-spread, -spread * 0.86, up), mix(low, -0.085, up), mix(back, back + 0.13, up)); left.turn = [mix(0.35, 0.75, up), mix(-0.2, 0.25, up), mix(0.95, 1.05, up)];
     } else if (now.what === 'drop') {
       const { dropped } = tuning.hand, go = t < dropped ? smooth(0, dropped, t) : 1 - smooth(dropped + 0.05, now.long, t);
       out.left = left; left.at.set(mix(-spread, -spread * 0.72, go), low - 0.02 * go, back - 0.13 * go); left.turn = null;

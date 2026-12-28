@@ -11,7 +11,7 @@ const ZONES = ['shore', 'meadow', 'jungle'].map((id) => ({ id, ...read(`data/zon
 await loadCode(ZONES);
 const SEEDS = ['1', '2', '3', 'bot', 'live'], span = Math.hypot;
 for (const seed of SEEDS) scenes.set(`deer ${seed}`, makeScene(hashText(seed), files['tuning.json'].island, ZONES, files['data/quest.json']));
-const start = (seed) => { const g = life(`deer ${seed}`, undefined, { 'data/foods.json': foods }, { herd: true }), animals = g.core.get('animals'); return { ...g, animals, deer: animals.list.filter((me) => me.state.kind === 'deer') }; };
+const start = (seed) => { const g = life(`deer ${seed}`, undefined, { 'data/foods.json': foods }, { herd: 'deer panther' }), animals = g.core.get('animals'); return { ...g, animals, deer: animals.list.filter((me) => me.state.kind === 'deer') }; };
 // A free place so many metres from an animal, from where you can see it if possible.
 const beside = (me, far, { clear = true, from = 0 } = {}) => { for (let i = 0; i < 200; i++) { const w = from + i * 2.4, r = far + i * 0.02, x = me.at.x + Math.cos(w) * r, z = me.at.z + Math.sin(w) * r; if (me.mover.free(x, z, 0.5) && (!clear || i > 120 || sees(me.mover, x, z, me.at.x, me.at.z))) return { x, z }; } throw new Error('no free place'); };
 const sees = (mover, ax, az, bx, bz) => { const n = Math.ceil(span(bx - ax, bz - az) / 0.7); for (let i = 1; i < n; i++) if (!mover.free(ax + (bx - ax) * i / n, az + (bz - az) * i / n, 0.15)) return false; return true; };

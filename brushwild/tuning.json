@@ -22,7 +22,7 @@
   },
   "quest": {
     "offering": 3, "odds": { "chance": 0.33333, "patience": 10, "grows": 0.05, "most": 30 },
-    "score": { "long": 4.4, "cuts": [0.75, 1.2, 1.65, 2.1, 2.55, 3, 3.45, 3.8], "done": 4.1 },
+    "score": { "long": 4.8, "cuts": [0.75, 1.2, 1.65, 2.1, 2.55, 3, 3.45, 3.85, 4.2], "done": 4.5 },
     "engrave": { "long": 3.6, "cuts": [0.75, 1.2, 1.65, 2.1], "done": 2.6 },
     "etch": { "long": 3.1, "cuts": [0.75, 1.2, 1.65, 2.1], "done": 2.6 }, "door": 3.6,
     "give": { "long": 0.8, "gives": 0.38 }, "slab": 3.2, "carve": 3.4, "hum": 4.2

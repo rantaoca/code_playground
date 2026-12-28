@@ -3,15 +3,17 @@
 // (studio.js) and drawn by src/look/shell.js. Positions are given in the temple's directions: u across, v out, y up.
 import { clamp, mix, smooth } from '../lib/math.js';
 import { hash, rng } from '../lib/random.js';
-import { breaksOf, lightIn, surfacesOf, vault } from './surfaces.js';
+import { fittings } from './fittings.js';
+import { KIND, breaksOf, lightIn, surfacesOf, vault } from './surfaces.js';
 
-const STONE = 0, WOOD = 1, ROUND = 2, CLOTH = 3, WIRE = 4;
+const { STONE, WOOD, ROUND, CLOTH, WIRE, POURED } = KIND;
 const BLOCK = { floor: [1.7, 1.25], ceiling: [2.2, 0.9], under: [2.2, 0.9], riser: [2.2, 0.6], wall: [1.55, 0.72] };
+const PANEL = { floor: [2.9, 2.9], ceiling: [2.9, 2.9], under: [2.9, 2.9], riser: [2.9, 2.9], wall: [2.6, 1.42] }; // concrete is poured in large fields
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], add = (a, b, k) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
 class Stones {
   constructor(temple, light) {
-    this.temple = temple; this.light = light; // light(p, n) gives [how bright, how far down the stairs, how damp]
+    this.temple = temple; this.light = light; // light(p, n) gives [how bright, how far down the stairs, how damp, how much of it is a tube's]
     this.position = []; this.normal = []; this.lit = []; this.at = []; this.cell = []; this.index = [];
     this.ends = []; this.others = []; this.side = []; this.lineIndex = []; this.seeds = 0;
   }
@@ -20,8 +22,8 @@ class Stones {
 
   // One corner of a surface. Returns its number.
   corner(p, n, at, cell, more = 0) {
-    const [k, down, low] = this.light(p, n);
-    this.position.push(...this.world(p)); this.normal.push(...this.world(n)); this.lit.push(Math.max(0.05, k + more), down, low); this.at.push(...at); this.cell.push(...cell);
+    const [k, down, low, lamp = 0] = this.light(p, n);
+    this.position.push(...this.world(p)); this.normal.push(...this.world(n)); this.lit.push(Math.max(0.05, k + more), down, low, lamp); this.at.push(...at); this.cell.push(...cell);
     return this.position.length / 3 - 1;
   }
   // Four corners in order around the surface, turned so that it faces n.
@@ -76,9 +78,27 @@ class Stones {
     for (let i = 0; i < n; i++) { const a = ids[i], b = ids[(i + 1) % n]; this.index.push(middle, ...((up > 0) === (this.temple.hand > 0) ? [a, b] : [b, a])); }
     this.round(rim, 0.7, 0.014);
   }
+  // A round plate that stands out from what is behind it, such as a clock. n: where it faces, up: where its top is.
+  disc(at, n, up, r, out, { kind = CLOTH, more = 0 } = {}) {
+    const side = cross(up, n), N = 28, cell = [0, 1, this.seeds++ % 97, kind], spot = (w, d) => [0, 1, 2].map((i) => at[i] + (side[i] * Math.sin(w) + up[i] * Math.cos(w)) * r + n[i] * d);
+    const middle = this.corner(add(at, n, out), n, [0, 0], cell, more), front = [], rim = [];
+    for (let i = 0; i <= N; i++) {
+      const w = i / N * Math.PI * 2, way = [0, 1, 2].map((k) => side[k] * Math.sin(w) + up[k] * Math.cos(w));
+      front.push(this.corner(spot(w, out), n, [Math.sin(w) * r, Math.cos(w) * r], cell, more)); rim.push([0, out].map((d) => this.corner(spot(w, d), way, [w * r, d], [1, 1, cell[2], ROUND], more - 0.2)));
+    }
+    for (let i = 0; i < N; i++) { this.three(middle, front[i], front[i + 1], n); const [a, b] = rim[i], [c, d] = rim[i + 1], way = add(spot((i + 0.5) / N * Math.PI * 2, 0), at, -1); this.three(a, c, d, way); this.three(a, d, b, way); }
+    this.round(Array.from({ length: N }, (_, i) => spot(i / N * Math.PI * 2, out)), 0.8, 0.016);
+    // A point on its face: how far to the right and up, as a share of its radius.
+    return (x, y, off = 0.004) => [0, 1, 2].map((i) => at[i] + (side[i] * x + up[i] * y) * r + n[i] * (out + off));
+  }
+  // Three corners, turned so that they face n.
+  three(a, b, c, n) {
+    const p = [a, b, c].map((i) => this.position.slice(i * 3, i * 3 + 3)), up = cross(add(p[1], p[0], -1), add(p[2], p[0], -1));
+    this.index.push(...(dot(up, this.world(n)) > 0 ? [a, b, c] : [a, c, b]));
+  }
   // A cable along these points. which: its colour. Where it lies on something, it is round all the same.
-  wire(points, r, which) {
-    const n = 7, cell = [which, 1, this.seeds++ % 97, WIRE], ids = []; let gone = 0;
+  wire(points, r, which, kind = WIRE) {
+    const n = 7, cell = [which, 1, this.seeds++ % 97, kind], ids = []; let gone = 0;
     points.forEach((p, i) => {
       const a = points[Math.max(0, i - 1)], b = points[Math.min(points.length - 1, i + 1)], way = add(b, a, -1), l = Math.hypot(...way) || 1, d = way.map((x) => x / l), side = cross(Math.abs(d[2]) > 0.8 ? [1, 0, 0] : [0, 0, 1], d), s = Math.hypot(...side) || 1, x = side.map((k) => k / s), y = cross(d, x);
       if (i) gone += Math.hypot(...add(p, points[i - 1], -1));
@@ -145,7 +165,7 @@ export function stonesOf(scene, quest, name) {
 }
 
 function room(temple, inside, quest, name) {
-  const space = inside.byName.get(name), { bright, look } = lightIn(inside, quest, name), stairs = space.kind === 'stairs', things = inside.solids.filter((one) => one.room === name && one.name !== 'sockets');
+  const space = inside.byName.get(name), { bright, lamp, look } = lightIn(inside, quest, name), stairs = space.kind === 'stairs', things = inside.solids.filter((one) => one.room === name && one.name !== 'sockets');
   const down = (v) => (stairs ? clamp(space.y0 < space.y1 ? (space.v1 - v) / (space.v1 - space.v0) : (v - space.v0) / (space.v1 - space.v0)) : 0);
   const stones = new Stones(temple, (p, n) => {
     let k = bright(...p, ...n);
@@ -153,18 +173,25 @@ function room(temple, inside, quest, name) {
     // What stands on the floor darkens it all around, and the foot of every wall lies in shade.
     if (n[2] > 0.5 && high < 0.05) for (const one of things) { const d = Math.hypot(p[0] - clamp(p[0], one.u0, one.u1), p[1] - clamp(p[1], one.v0, one.v1)); k *= mix(0.6, 1, smooth(0, 0.55, d)); }
     if (n[2] < 0.5 && space.kind !== 'room') k *= mix(0.72, 1, smooth(0, 0.7, high));
-    return [k, down(p[1]), n[2] > 0.5 ? 0.2 : 1 - clamp(high / 2.2)];
+    const tube = lamp(...p, ...n);
+    return [k, down(p[1]), n[2] > 0.5 ? 0.2 : 1 - clamp(high / 2.2), tube / (tube + 0.24)];
   });
   const { u0, u1, v0, y0 } = space, v1 = space.edge ?? space.v1;
 
-  const breaks = space.kind === 'room' ? breaksOf(look, space) : [];
+  const breaks = space.kind === 'room' ? breaksOf(look, space) : [], poured = space.kind === 'room' && look.poured, solid = poured ? { kind: POURED } : {};
   for (const s of surfacesOf(inside, name)) {
     if (s.what === 'steps') continue;
     const deep = stairs && s.what === 'wall' ? 0.5 : 0; // the walls beside steps go down behind them
-    stones.sheet([s.o[0], s.o[1], s.o[2] - deep], s.a, s.b, s.n, s.A, s.B + deep, { block: BLOCK[s.what], holes: s.what !== 'wall' || (s.n[1] && s.holes.length) ? s.holes : breaks.filter(({ side }) => side === -s.n[0]).flatMap(({ rows }) => rows.map(([a, b, low, top]) => (s.n[0] ? [a - v0, b - v0, low, top] : [a - u0, b - u0, low, top]))), step: s.what === 'floor' ? 0.5 : 0.8 });
+    stones.sheet([s.o[0], s.o[1], s.o[2] - deep], s.a, s.b, s.n, s.A, s.B + deep, { ...solid, block: (poured ? PANEL : BLOCK)[s.what], holes: s.what !== 'wall' || (s.n[1] && s.holes.length) ? s.holes : breaks.filter(({ side }) => side === -s.n[0]).flatMap(({ rows }) => rows.map(([a, b, low, top]) => (s.n[0] ? [a - v0, b - v0, low, top] : [a - u0, b - u0, low, top]))), step: s.what === 'floor' ? 0.5 : 0.8 });
     // Heavy stones frame every opening. They reach through the wall and stand out a little on all sides.
     for (const [h0, h1, , top] of s.holes) {
       const v = s.o[1], way = s.n[1], [a, b] = way > 0 ? [v - 0.5, v + 0.13] : [v - 0.13, v + 0.5], back = way > 0 ? 'b' : 'f', n = Math.round(top / 0.5), left = s.o[0] + h0, right = s.o[0] + h1;
+      if (poured) { // one plain frame
+        for (const side of [-1, 1]) { const from = side < 0 ? left - 0.42 : right - 0.025; stones.box(from, from + 0.445, a, b, y0, y0 + top, { ...solid, block: PANEL.wall, skip: `${back}ut`, more: 0.06, ink: 0.6, wide: 0.014 }); }
+        stones.box(left - 0.5, right + 0.5, a, b + (way > 0 ? 0.05 : 0), y0 + top - 0.025, y0 + top + 0.4, { ...solid, block: [6, 3], skip: back, more: 0.08, ink: 0.7 });
+        stones.sheet([left, way > 0 ? v - 0.2 : v, y0], [1, 0, 0], [0, 1, 0], [0, 0, 1], right - left, 0.2, { ...solid, block: PANEL.floor });
+        continue;
+      }
       for (let i = 0; i < n; i++) for (const side of [-1, 1]) { const wide = i % 2 ? 0.68 : 0.5, from = side < 0 ? left + 0.025 - wide : right - 0.025; stones.box(from, from + wide, a, b, y0 + top * i / n, y0 + top * (i + 1) / n, { block: [3, 3], skip: `${back}u${i < n - 1 ? 't' : ''}`, more: 0.09, ink: 0.6, wide: 0.012 }); }
       stones.box(left - 0.78, right + 0.78, a, b + (way > 0 ? 0.05 : 0), y0 + top - 0.025, y0 + top + 0.55, { block: [6, 3], skip: back, more: 0.12, ink: 0.7 });
       stones.sheet([left, way > 0 ? v - 0.2 : v, y0], [1, 0, 0], [0, 1, 0], [0, 0, 1], right - left, 0.2, { block: [6, 3] }); // the threshold
@@ -202,7 +229,9 @@ function room(temple, inside, quest, name) {
     for (const u of [u0, u1]) { stones.line([u, v0, space.y0], [u, v1, end], 0.7, 0.018); stones.line([u, v0, space.y0 + space.tall], [u, v1, end + space.tall], 0.5, 0.018); }
   }
 
-  if (breaks.length) ruin(stones, space, look, breaks, surfacesOf(inside, name).find((s) => s.what === 'wall' && s.n[1] && !s.holes.length));
+  const written = space.kind === 'room' && surfacesOf(inside, name).find((s) => s.what === 'wall' && s.n[1] && !s.holes.length);
+  if (breaks.length || (poured && look.cracks)) ruin(stones, space, look, breaks, written);
+  if (poured) fittings(stones, space, look, written);
 
   for (const one of things) {
     const { u, v, y, tall } = one, W = (one.u1 - one.u0) / 2, D = (one.v1 - one.v0) / 2;
@@ -218,6 +247,8 @@ function room(temple, inside, quest, name) {
     } else if (one.name === 'stele') {
       box(W * 1.08, D * 1.4, 0, 0.2, { block: [0.9, 1], skip: 'u' });
       box(W, D, 0.2, tall, { block: [3, 0.62], skip: 'u', wide: 0.02 });
+    } else if (one.name === 'pillar' && poured) { // square, with a plain head
+      box(W * 0.84, D * 0.84, 0, tall - 0.3, { ...solid, block: PANEL.wall, skip: 'ut' }); box(W * 1.2, D * 1.2, tall - 0.3, tall + 0.1, { ...solid, block: PANEL.wall, skip: 't', more: 0.05 });
     } else if (one.name === 'pillar') {
       box(W * 1.02, D * 1.02, 0, 0.34, { block: [3, 3], skip: 'u' });
       const open = look.broken?.indexOf(things.filter(({ name: other }) => other === 'pillar').indexOf(one)) ?? -1, r = W * 0.82;

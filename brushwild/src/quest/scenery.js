@@ -3,14 +3,15 @@
 import * as THREE from 'three';
 import { clamp, hex, mix, mixColour, smooth } from '../lib/math.js';
 import { FigureShape } from '../look/figures.js';
-import { marksOf, pictureOf, plateOf, stoneOf, within } from '../look/shell.js';
+import { haloOf, marksOf, pictureOf, plateOf, stoneOf, within } from '../look/shell.js';
 import { addThing, Copies } from '../survive/shapes.js';
-import { LINEN, WOOD, lightIn } from '../world/surfaces.js';
+import { burning } from '../world/fittings.js';
+import { LINEN, WOOD, lightIn, tubesOf } from '../world/surfaces.js';
 import { frontAt, letterLines, notchLines } from '../world/totem.js';
 import { drawBait, drawDoor, drawNiche, drawSlab, drawText } from './carvings.js';
 import { givenFor, hintAt, isCovered, nextFloor } from './rules.js';
 
-const SHADER = 'src/look/shaders/carved.glsl', GLOW = 'src/look/shaders/glow.glsl', CUT = 'src/look/shaders/cut.glsl', VERT = 'src/look/shaders/figure.vert.glsl', FRAG = 'src/look/shaders/figure.frag.glsl';
+const SHADER = 'src/look/shaders/carved.glsl', GLOW = 'src/look/shaders/glow.glsl', CUT = 'src/look/shaders/cut.glsl', TUBE = 'src/look/shaders/tube.glsl', VERT = 'src/look/shaders/figure.vert.glsl', FRAG = 'src/look/shaders/figure.frag.glsl';
 const NICHE = 2.1; // how much larger than in your hand a part lies in its niche
 const NEAR = 46; // metres from the door at which the inside is made ready
 
@@ -26,7 +27,7 @@ export default {
     // --- Walls, writing and slabs: made one after the other when you come near, so nothing stutters ---
     const shells = new Map(), plates = [], lights = new Map(), lightOf = (room) => { if (!lights.has(room)) lights.set(room, lightIn(inside, quest, room)); return lights.get(room); };
     const inRoom = (room, more = 1) => (at, n) => { const { bright, colour } = lightOf(room); return colour(Math.max(0.16, bright(...at, ...n) * more)); };
-    const plate = (room, place, canvas, how) => { const mesh = add(plateOf(inside, place, pictureOf(canvas), shader, how)), one = { room, mesh, ...how }; if (room) clipped(mesh.material); plates.push(one); return one; };
+    const plate = (room, place, canvas, how) => { const mesh = add(plateOf(inside, place, pictureOf(canvas), shader, how)), one = { room, mesh, at: place, ...how }; if (room) clipped(mesh.material); plates.push(one); return one; };
     // Seen from outside, the rooms show only through the doorway, just like the splats in them.
     const clipped = (material) => Object.assign(material.uniforms, within(painter, camera));
     const socketAt = (i) => spots.sockets.u + (i - (parts.length - 1) / 2) * spots.sockets.gap;
@@ -34,12 +35,17 @@ export default {
     // The solid, painted stone. The workers make the shapes, so this says false while they are busy.
     const { palette: c } = scene, { mistColour, mistReach, painted: grown } = painter.uniforms, stone = { stone: files['src/look/shaders/stone.glsl'], line: files['src/look/shaders/line.glsl'] }, common = { wood: WOOD, linen: LINEN, green: ['#2f5148', '#a9b863'].map(hex), ink: [0.13, 0.11, 0.17], pixel: shared.dot, mistColour };
     let marks = null, asked = 0, stopped = false;
+    // The tube that still burns: its light flickers in the stone around it, in the writing and on your hands.
+    const lampRoom = inside.rooms.find((room) => room.floor && tubesOf(lightOf(room.name).look, room).some(({ on }) => on)), tube = lampRoom && tubesOf(lightOf(lampRoom.name).look, lampRoom).find(({ on }) => on);
+    const neon = { neon: { value: 1 }, lamp: { value: (tube?.ends ?? []).map(([u, v, y]) => { const at = inside.world(u, v); return new THREE.Vector3(at.x, y, at.z); }) }, lampColour: { value: new THREE.Vector3(...hex(lampRoom ? lightOf(lampRoom.name).look.lamp : '#ffffff')) } };
+    const shareOf = (u, v, y, n = [0, 0, 1]) => { const much = lightOf(lampRoom.name).lamp(u, v, y, ...n); return much / (much + 0.24); }; // how much of the light at a place is the tube's
+    const halo = lampRoom && add(haloOf(files[TUBE], { ...neon, eye: { value: camera.position } }));
     const solid = (name) => Boolean(marks) && core.get('world').ask({ type: 'stones', name }, (shapes) => {
       asked--;
       if (stopped) return;
       const outside = name === 'porch' || name === 'leaf', { frame, through, owl, eye: from } = within(painter, camera);
       const group = stoneOf(shapes, marks, stone, outside ? { ...common, ramp: [mixColour(c.rockShade, c.shadow, 0.45), c.rockShade, c.rock, mixColour(c.rock, c.rockSun, 0.55), c.rockSun], moss: name === 'leaf' ? 0.1 : 0.3, mistReach, painted: grown, eye: from, ...(name === 'leaf' ? { ramp: slate } : {}) }
-        : { ...common, ...lightOf(name).ramps, mistReach: { value: 1e9 }, painted: { value: 1 }, frame, through, owl, eye: from });
+        : { ...common, ...lightOf(name).ramps, mistReach: { value: 1e9 }, painted: { value: 1 }, frame, through, owl, eye: from, ...(name === lampRoom?.name ? neon : {}) });
       group.visible = outside; shells.set(name, add(group));
     }) && Boolean(++asked);
     // The door is of darker stone, so you see from the beach that it is closed.
@@ -129,7 +135,7 @@ export default {
     const rings = parts.map((_, i) => { const points = [], { sockets } = spots, n = 28; for (let k = 0; k < n; k++) { const at = (w, r, b) => { const { x, z } = inside.world(socketAt(i) + Math.cos(w) * r, sockets.v + sockets.face * 0.17); return [x, sockets.y + 0.95 + Math.sin(w) * r, z, 0, b]; }, a = k / n * Math.PI * 2, b = (k + 1) / n * Math.PI * 2; points.push(at(a, 0.08, -1), at(b, 0.08, -1), at(b, 0.32, 1), at(a, 0.32, 1)); } const mesh = glow(points); mesh.material.uniforms.wide.value = 0.34; return mesh; });
 
     // --- What can be seen from here ---
-    const eye = new THREE.Vector3(), planes = new Float32Array(12), corner = [0, 1, 2, 3].map(() => new THREE.Vector3()), n = new THREE.Vector3(), dim = new THREE.Vector3(1, 1, 1), goal = new THREE.Vector3(), white = [1, 1, 1];
+    const eye = new THREE.Vector3(), planes = new Float32Array(12), corner = [0, 1, 2, 3].map(() => new THREE.Vector3()), n = new THREE.Vector3(), dim = new THREE.Vector3(1, 1, 1), lamped = new THREE.Vector3(), goal = new THREE.Vector3(), white = [1, 1, 1];
     // Four planes through your eyes and the edges of the doorway, facing in.
     const frameOf = () => {
       const { along, front } = island.temple, y0 = base - 0.4, y1 = base + porch.doorTall - 0.04, w = porch.doorHalf - 0.04, top = w * 0.78; // it leans in towards the top
@@ -160,7 +166,7 @@ export default {
     let empty = false;
     return {
       get ready() { return !early.length && !asked && (!todo.length || !way.wakes || (!p.room && Math.hypot(p.x - door.x, p.z - door.z) > NEAR)); }, plates, shells,
-      file(path) { if ([SHADER, GLOW, CUT, 'src/look/shaders/stone.glsl', 'src/look/shaders/line.glsl', 'data/quest.json'].includes(path)) core.use(core.modules.get('scenery').module); },
+      file(path) { if ([SHADER, GLOW, CUT, TUBE, 'src/look/shaders/stone.glsl', 'src/look/shaders/line.glsl', 'data/quest.json'].includes(path)) core.use(core.modules.get('scenery').module); },
       frame(dt) {
         see();
         const { view } = painter, far = Math.hypot(p.x - door.x, p.z - door.z);
@@ -194,6 +200,13 @@ export default {
         parts.forEach((part, i) => { const to = q.sockets.includes(part) ? 1 : 0; if (locks[i] === to) return; locks[i] = to ? Math.min(1, locks[i] + dt / 1.1) : 0; turned = true; });
         if (turned || empty !== shown.until > state.clock) { empty = shown.until > state.clock; place(); }
 
+        // The tube flickers, and everything in its light with it.
+        if (lampRoom) {
+          const burns = shared.stillness ? 1 : burning(state.clock), was = neon.neon.value; neon.neon.value = burns; halo.visible = view.rooms.has(lampRoom.name);
+          if (p.room === lampRoom.name && was >= 0.7 && burns < 0.7) core.emit('flicker', { x: neon.lamp.value[0].x, z: neon.lamp.value[0].z });
+          for (const one of plates) if (one.room === lampRoom.name) { one.share ??= shareOf(one.at.u, one.at.v, one.at.y, [0, one.at.face, 0]); one.mesh.material.uniforms.dim.value = 1 - one.share * (1 - burns); }
+        }
+
         // Light.
         totems.forEach((totem, i) => { const shine = moving.lights[i], { uniforms } = letters[i].material, cutting = moving.lit === i && shared.doing?.what === 'engrave' && !shared.doing.made; letters[i].visible = shine > 0.01 && Math.hypot(totem.x - p.x, totem.z - p.z) < 70 && !p.room; uniforms.shine.value = shine * (shared.stillness ? 1 : 0.93 + 0.07 * Math.sin(state.clock * 5)); uniforms.done.value = cutting ? shared.doing.share ?? 0 : 1; });
         hum.visible = last && moving.hum > 0.01; hum.material.uniforms.shine.value = moving.hum * (0.75 + 0.15 * Math.sin(state.clock * 3)); hum.material.uniforms.done.value = 1;
@@ -202,6 +215,7 @@ export default {
         // Your hands and what lies here take on the light of the room.
         if (p.room) { const { bright, colour } = lightOf(p.room), at = inside.local(p.x, p.z), dark = clamp(bright(at.u, at.v, p.y + 1.1, 0, 0, 1) * 0.8 + 0.42), k = mix(dark, Math.sqrt(dark), painter.uniforms.owl.value), c = colour(k * 1.2), top = Math.max(...c); goal.fromArray(c).multiplyScalar((0.62 + 0.38 * k) / top); } else goal.fromArray(shared.air?.light ?? white);
         dim.lerp(goal, 1 - Math.exp(-3 * dt)); shared.dim = dim;
+        if (p.room && p.room === lampRoom?.name) { const at = inside.local(p.x, p.z); shared.dim = lamped.copy(dim).multiplyScalar(1 - shareOf(at.u, at.v, p.y + 1.1) * (1 - neon.neon.value)); }
       },
       stop() { stopped = true; for (const run of undo) run(); for (const one of keep) { one.removeFromParent(); one.traverse((mesh) => { mesh.geometry?.dispose(); mesh.material?.uniforms.picture?.value.dispose(); mesh.material?.dispose(); }); } marks?.dispose(); bowls.dispose(); stands.dispose(); shared.placed = shared.dim = null; painter.look(false, [], true, null); painter.uniforms.hollow.value.w = 0; },
     };

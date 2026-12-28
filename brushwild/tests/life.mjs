@@ -1,5 +1,6 @@
 // You on a real island with a knife, without a screen, for the tests. With { herd: true } its animals live there too, and
-// they fight. With { story: true } the quest runs as well.
+// they fight. { herd: 'deer panther' } leaves the other kinds asleep, as the game does with those far away: a test about some
+// kinds takes half the time without the rest. With { story: true } the quest runs as well.
 import { readdirSync, readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import animals from '../src/animals/animals.js';
@@ -37,7 +38,7 @@ export function life(seed = 'life', state = newState(seed), more = {}, { herd = 
   state.mode = 'play'; state.awake = true;
   core.on('say', (line) => said.push(line)); core.on('did', (one) => did.push(one)); core.on('fight', (one) => told.push(one));
   const p = state.player, live = core.get('things'), list = core.get('animals')?.list ?? [];
-  const wake = () => { for (const me of list) { me.far = Math.hypot(me.at.x - p.x, me.at.z - p.z); if (!me.rig) me.wake(); } };
+  const wake = () => { for (const me of list) { me.far = Math.hypot(me.at.x - p.x, me.at.z - p.z); if (!me.rig && (herd === true || herd.includes(me.state.kind))) me.wake(); } };
   let n = 0;
   const run = (seconds, each) => { for (let t = 0; t < seconds; t += STEP) { if (n++ % 12 === 0) wake(); state.clock += STEP; core.each('step', STEP); if (each?.() === true) return true; } return false; };
   const press = (action, seconds = 4) => { core.emit('press', action); run(seconds); };

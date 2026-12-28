@@ -12,7 +12,7 @@ const lay = (a, at, of = 'coconut') => a.live.lay({ kind: 'bait', of }, { ...at,
 test('a boar comes to coconut bait within its time, eats, lets you near, and goes shy again', () => {
   const came = [], ate = [], away = [];
   for (let n = 0; n < 14; n++) {
-    const a = life(`lure ${n}`, undefined, {}, { herd: true }), { state, p, run, scene } = a, list = a.list.filter((me) => me.state.kind === 'boar'), random = rng(n);
+    const a = life(`lure ${n}`, undefined, {}, { herd: 'boar' }), { state, p, run, scene } = a, list = a.list.filter((me) => me.state.kind === 'boar'), random = rng(n);
     p.x = p.z = 999; run(1.5); // nobody around for a moment
     // Up to 60 m from the nearest boar, anywhere it can stand.
     const me = list[n % 3];
@@ -68,7 +68,7 @@ test('one bait holds one boar, taking it away lets it go, and bait out of reach 
 test('if no boar is near the bait, one wanders in within a minute, from out of sight', () => {
   const times = [];
   for (let n = 0; n < 6; n++) for (const beaten of [false, true]) {
-    const a = life(`lone ${n}`, undefined, {}, { herd: true }), { state, p, run, scene } = a, list = a.list.filter((me) => me.state.kind === 'boar'), { mover } = list[0], { start } = scene.island, random = rng(n);
+    const a = life(`lone ${n}`, undefined, {}, { herd: 'boar' }), { state, p, run, scene } = a, list = a.list.filter((me) => me.state.kind === 'boar'), { mover } = list[0], { start } = scene.island, random = rng(n);
     run(1);
     let spot = null; // somewhere open on the shore, far from where they are
     while (!spot) { const w = random() * 6.28, r = 120 + random() * 250, x = Math.cos(w) * r, z = Math.sin(w) * r; if (mover.free(x, z, 1) && Math.hypot(x - start.x * 0.75, z - start.z * 0.75) > B.smells + 5) spot = { x, z }; }
@@ -129,7 +129,7 @@ test('each boar you win against counts once, let go or beaten, and the next figh
 test('without bait a boar breaks off exactly once, below half its health, and can always be found', () => {
   const ran = [], took = [];
   for (let n = 0; n < 12; n++) {
-    const a = life(`flee ${n}`, undefined, {}, { herd: true }), { state, p, list, run, scene, core } = a, me = list[n % 3], mover = core.get('animals').mover;
+    const a = life(`flee ${n}`, undefined, {}, { herd: 'boar' }), { state, p, list, run, scene, core } = a, me = list[n % 3], mover = core.get('animals').mover;
     p.x = p.z = 999; run(1 + n * 3);
     assert.deepEqual(fightOn(a, me), ['fled']);
     const full = core.get('fight').now?.full, from = { ...me.state.flee.from }, begun = state.clock;
@@ -206,7 +206,7 @@ test('nothing in the game says what bait a boar likes', () => {
 test('you can run after it, but you only catch it where it stops, and swings at its back start nothing', () => {
   const gaps = [];
   for (let n = 0; n < 8; n++) {
-    const a = life(`chase ${n}`, undefined, {}, { herd: true }), { p, list, run, core, state, scene } = a, me = list[n % 3];
+    const a = life(`chase ${n}`, undefined, {}, { herd: 'boar' }), { p, list, run, core, state, scene } = a, me = list[n % 3];
     p.x = p.z = 999; run(1.5);
     a.go(me.at.x + 2, me.at.z); me.state.health = 2.9; me.flee();
     let most = 0, t = 0;

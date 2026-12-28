@@ -161,6 +161,7 @@ export default {
       // Wings beat, feet land, and a fish drops back into the water.
       core.on('air', ({ what, me }) => play(what === 'flap' ? 'flap' : 'rustle', { loud: near(me.at, what === 'flap' ? 42 : 24), side: where(me), pitch: -5 * Math.log2(me.size), wobble: 2 })),
       core.on('drip', ({ x, z, size }) => play('splash', { loud: 1.2 * size * near({ x, z }, 34), side: where({ at: { x, z } }), pitch: 6, wobble: 2 })),
+      core.on('flicker', ({ x, z }) => play('fizz', { loud: near({ x, z }, 24), side: where({ at: { x, z } }), wobble: 2 })),
       core.on('mute', mute), core.on('mode', (mode) => { if (mode === 'play' && kept.ctx) wake(); }),
     ];
 

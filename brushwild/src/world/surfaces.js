@@ -4,6 +4,8 @@
 import { clamp, hex, mix, mixColour, smooth } from '../lib/math.js';
 import { hash, rng } from '../lib/random.js';
 
+// What a surface is made of, for the shader (src/look/shaders/stone.glsl).
+export const KIND = { STONE: 0, WOOD: 1, ROUND: 2, CLOTH: 3, WIRE: 4, POURED: 5, GLASS: 6, TUBE: 7 };
 export const WOOD = ['#332a3f', '#5f4a52', '#94755f', '#c9a883', '#f0d9b4'].map(hex), LINEN = ['#4a4560', '#8a8499', '#cfc4bb', '#f3e9d8', '#fffaf0'].map(hex);
 const norm = (a) => { const l = Math.hypot(...a) || 1; return a.map((x) => x / l); };
 
@@ -57,7 +59,15 @@ export function surfacesOf(inside, name) {
   return list;
 }
 
-// How bright it is at a point (u, v, y) that faces n, from 0 to about 1.3, for one space.
+// A lamp in a room is a tube of light. In the look of the room "tubes" says where its two ends hang, how far along the room (0 at
+// the wall with the writing) and how high above the floor. The one that is "on" lights the room, the others are dead.
+export function tubesOf(look, room, written = room.v0 < 0 ? room.v0 : room.v1) {
+  const way = written === room.v0 ? 1 : -1;
+  return (look.tubes ?? []).map(({ from, to, on = 0 }) => ({ on, ends: [from, to].map(([u, far, up]) => [u, written + way * far, room.y0 + up]) }));
+}
+
+// How bright it is at a point (u, v, y) that faces n, from 0 to about 1.3, for one space. lamp says how much of that comes from
+// a tube, which may flicker.
 export function lightIn(inside, quest, name) {
   const space = inside.byName.get(name), level = space.kind === 'stairs' ? null : space.level;
   const lookOf = (room) => quest.looks[room.floor ? quest.floors[room.floor - 1].look : room.name], rooms = inside.rooms, room = level === null ? rooms[space.k] : rooms[level], look = lookOf(room), below = level === null ? lookOf(rooms[space.k + 1]) : null;
@@ -67,7 +77,12 @@ export function lightIn(inside, quest, name) {
     const from = at(room, one.from, room.y0 + room.tall), to = at(room, one.to, room.y0 + (name === 'hall' ? 1 : 0)), way = [0, 1, 2].map((i) => to[i] - from[i]), long = Math.hypot(...way);
     return { ...one, from, to, long, way: way.map((x) => x / long) };
   }) : [];
-  const { v0, v1 } = space;
+  const { v0, v1 } = space, burning = space.kind === 'room' ? tubesOf(look, room).filter(({ on }) => on) : [];
+  // A tube is long, so its light comes from a few places along it.
+  const lamp = (u, v, y, nu, nv, ny) => burning.reduce((sum, { on, ends: [a, b] }) => sum + [0.12, 0.5, 0.88].reduce((k, t) => {
+    const d = [mix(a[0], b[0], t) - u, mix(a[1], b[1], t) - v, mix(a[2], b[2], t) - y], l = Math.hypot(...d) || 1;
+    return k + on * (0.22 + 0.78 * Math.max(0, (nu * d[0] + nv * d[1] + ny * d[2]) / l)) * 3.7 / (l * l + 3.2);
+  }, 0), 0);
   const bright = (u, v, y, nu, nv, ny) => {
     let k = 0.2 + 0.07 * ny, sun = 0;
     if (level === 0) {
@@ -90,6 +105,7 @@ export function lightIn(inside, quest, name) {
       k += strong * (0.25 + 0.75 * Math.max(0, (nu * d[0] + nv * d[1] + ny * d[2]) / Math.max(l, 0.2))) * 4.2 * wide / (l * l + 6);
       const g = Math.hypot(u - from[0], v - from[1], y - from[2]); k += strong * 0.9 / (g * g + 1.2); // and the edges of the gap
     }
+    k += lamp(u, v, y, nu, nv, ny);
     // Corners gather shade.
     if (space.kind === 'room') {
       const near = Math.min(...[u - space.u0, space.u1 - u, v - v0, v1 - v, y - space.y0].filter((x) => x > 0.03).map((x) => x), 9);
@@ -104,5 +120,5 @@ export function lightIn(inside, quest, name) {
     const t = clamp(k / 1.2) * 4, i = Math.min(3, Math.floor(t)), c = mixColour(own[i], own[i + 1], t - i);
     return along ? mixColour(c, mixColour(other[i], other[i + 1], t - i), along) : c;
   };
-  return { bright, colour, shafts, look, room, ramps: { ramp: own, other, moss: look.moss, wires: look.wires?.map(hex) } };
+  return { bright, lamp, colour, shafts, look, room, ramps: { ramp: own, other, moss: look.moss, wires: look.wires?.map(hex) } };
 }

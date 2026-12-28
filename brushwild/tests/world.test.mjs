@@ -33,13 +33,15 @@ test('the same seed makes the same island, whatever order places are visited in'
 
 test('every island has a beach to wake on, a knife ahead, a pond in sight and the temple in the middle', () => {
   for (const seed of SEEDS) {
-    const { island, plantsIn } = scene(seed), { start, knife, pond, temple } = island, high = island.height(start.x, start.z);
+    const { island, plantsIn, tallIn } = scene(seed), { start, knife, pond, temple } = island, high = island.height(start.x, start.z);
     assert.ok(island.inland(start.x, start.z) > 8 && high > 0.8 && high < 4, `${seed}: starts on a low, dry beach`);
     const ahead = -((knife.x - start.x) * island.out.x + (knife.z - start.z) * island.out.z);
     assert.ok(ahead > 4 && Math.hypot(knife.x - start.x, knife.z - start.z) < 6, `${seed}: the knife is straight ahead`);
     assert.ok(Math.hypot(pond.x - start.x, pond.z - start.z) < 40, `${seed}: the pond is near`);
     assert.ok(Math.abs(temple.roof + temple.shrineTall - temple.base - 60) < 1, 'the temple is 60 m tall');
-    for (let i = -20; i < 20; i++) for (let j = -20; j < 20; j++) for (const p of plantsIn(i, j)) if (p.rule.tall) assert.ok(p.size * 11 < 25, `${seed}: a tree is too tall`);
+    for (let i = -20; i < 20; i++) for (let j = -20; j < 20; j++) for (const p of tallIn(i, j)) assert.ok(p.size * 11 < 25, `${seed}: a tree is too tall`);
+    // Whoever asks for the tall plants alone gets every one of them, and it takes a fraction of the time.
+    for (let i = -19; i < 20; i += 9) for (let j = -19; j < 20; j += 9) assert.equal(tallIn(i, j).length, plantsIn(i, j).filter((p) => p.rule.tall).length);
   }
 });
 
@@ -73,6 +75,8 @@ const follow = (s, path, seconds) => {
   return { next, time, deep };
 };
 
+// The marsh has pools of its own, which you drink from like from any pond.
+const own = (island, x, z) => island.zones.list.flatMap(({ ground }) => ground?.poolsNear?.(x, z, 150) ?? []);
 test('trails lead to water and to the totem, you can run along all of them, and a pond is never far', () => {
   for (const seed of SEEDS) {
     const s = scene(seed), { island, totems } = s;
@@ -82,7 +86,7 @@ test('trails lead to water and to the totem, you can run along all of them, and 
     }
     for (const pool of island.pools) assert.ok(island.trails.some((trail) => trail.some((p) => Math.hypot(p.x - pool.x, p.z - pool.z) < pool.radius + 8)), `${seed}: no trail leads to a pond`);
     for (const totem of totems) assert.ok(island.trails.some((trail) => trail.some((p) => Math.hypot(p.x - totem.x, p.z - totem.z) < 12)), `${seed}: no trail leads to the totem`);
-    for (let x = -470; x < 470; x += 15) for (let z = -470; z < 470; z += 15) if (island.inland(x, z) > 0) { let near = 1e9; for (const pool of island.pools) near = Math.min(near, Math.hypot(pool.x - x, pool.z - z) - pool.radius); assert.ok(near < 150, `${seed}: ${near} m to the next pond`); }
+    for (let x = -470; x < 470; x += 15) for (let z = -470; z < 470; z += 15) if (island.inland(x, z) > 0) { let near = 1e9; for (const pool of [...island.pools, ...own(island, x, z)]) near = Math.min(near, Math.hypot(pool.x - x, pool.z - z) - pool.radius); assert.ok(near < 150, `${seed}: ${near} m to the next pond`); }
   }
 });
 

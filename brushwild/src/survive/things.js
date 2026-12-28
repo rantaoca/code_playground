@@ -129,6 +129,8 @@ export default {
       use() {
         if (!hands.left) return;
         for (const { uses } of learned) if (uses?.[hands.left.kind]) { uses[hands.left.kind](); return; }
+        const { listen, use } = about(hands.left, book()) ?? {};
+        if (listen) { begin('listen', listen.long, { slow: 0.6, go(one) { if (one.t < listen.at || one.heard) return; one.heard = true; did(listen.says); say(use); } }); return; } // you hold it close
         if (hands.left.kind !== 'food') { say(about(hands.left, book())?.use ?? 'Nothing happens.'); return; }
         const { eat: how } = book().foods[hands.left.of];
         if (how.bare || armed()) begin('eat', how.long, { thing: { ...hands.left } });

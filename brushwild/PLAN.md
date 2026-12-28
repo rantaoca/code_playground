@@ -201,6 +201,23 @@ Kept short: what a later step needs and can't see at once in the code. How to ad
 - Step 9: the lead gave the shore's trees and palms the same skin afterwards, since they were blurred in the same way, and palms are the first thing you stand next to. A palm's trunk now gets thinner up to where its far strokes begin, instead of ending in a step. Strokes on leaning wood follow it now. Before, leaning palms had ragged sides and the branches of trees had spikes hanging from them. It adds no paint: shore 85 and 367, meadow 90 and 475, jungle 91 and 362.
 - Step 9: once a whole game of the tester stopped at the first offering. A boar's meat had fallen into a pond, where it floats, and the tester never went into water. A player just wades in. Now the tester does so too, for things that float.
 - Step 9: what lies wholly behind a thick trunk close to you isn't drawn. Standing in front of a giant was the heaviest picture of the zone, and most of it was never seen.
+- Step 10, the land: one flat basin at one water level, wide open, so it can't be taken for the jungle. Gold is firm, violet is mud, and water mirrors the sky. Every trail stays firm, and there is a dry way to everything the quest needs.
+- Step 10, the totem stands on a small island in a round pool, under the roots of a giant tree. The trail leads there through a gap between the roots.
+- Step 10, the start: Spark's WebAssembly lies beside its script as a compressed file. It is the same, byte for byte, and a test holds it to that. The start asks for the workers and data first, and what belongs to one zone arrives late. That saves about 1.7 s and 1.8 MB, more than the marsh costs.
+- Step 10, the giant toad: its fight changes at half its health. It takes a breath, blows itself up, and goes on at 110 beats instead of 80, from another pool. Its marks get bolder with it. If no pool is near, it does the same on land.
+- Step 10: the toad can't be reached without its bait: it dives before you are there. Rings, bubbles and two eyes show where it is. It only settles where firm ground is within a few metres.
+- Step 10, the crane isn't needed for the quest and leaves nothing. It warns you, with its call and its wings open, and only fights if you stay. The plan puts it between floors 2 and 3, but it is a little easier than the deer for the steady tester, since nobody chose this fight.
+- Step 10, the crane and the toad: a fish jumps, the toad waits for it, and the crane lands and takes it. The toad looks after it. Neither hurts the other.
+- Step 10, the foods: mooncap heals 35, the most of any food, for half a minute of slow, heavy steps. Lotus root takes a quarter off each blow, and reed heart halves your thirst for three minutes.
+- Step 10, floor 3: bare concrete, three walls of dead screens, eight clocks that stopped at 2:47, and one cold blue tube of three that still burns. Its light reaches your hands and shows in the glass of the screens. The time means nothing more than that everything stopped at once.
+- Step 10, the tube goes out now and then and stutters back. It never flashes more than three times in a second, in an hour of the game's clock, and it burns steadily if the device asks for less motion.
+- Step 10: two pillars on floor 3 stand two metres further in than on floor 1, because from the foot of the stairs one of them covered the writing.
+- Step 10, the toad's carving: it sits upright and reaches for a mushroom with its tongue. Lying flat, as it does in the marsh, it looked like a bear. Both mushrooms are whole, since nobody would know a mooncap cut in two.
+- Step 10, the voice coil: hold it to your ear and it murmurs its line twice, the second time a little slower. The line is shown as text too, for whoever plays without sound.
+- Step 10: with three crosses the map takes 4.8 s to copy instead of 4.4. In the old time the knife fell 14 mm behind its line.
+- Step 10: a log with mooncaps could be walked through, because small plants that only show near you are never solid. A test found it.
+- Step 10: animals on land look for ditches half a step ahead too. A crane had walked into 0.8 m of water.
+- Step 10: `test` takes 1.6 minutes instead of 1.9, with all its checks, seeds and numbers. A test about one kind of animal lets the others sleep, as the game does with those far away.
 
 ## The jungle in numbers (step 9)
 

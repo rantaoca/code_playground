@@ -125,24 +125,30 @@ function sideOf(kind, food, { wide = 1.36 } = {}) {
   const turn = (/** @type {number[]} */ [x, y], /** @type {number[]} */ [cx, cy], w) => { const c = Math.cos(w), s = Math.sin(w); return [cx + (x - cx) * c + (y - cy) * s, cy - (x - cx) * s + (y - cy) * c]; };
   // First the neck goes down as far as it needs to, up to about 50 degrees, then the head tips.
   const r = 0.118 * (nod[1] / 0.75), goal = r * 2.1, bend = (p, a, b) => turn(turn(p, nod, b), root, a);
-  let a = 0, b = 0; while (a < 0.95 && bend(tip, a, b)[1] > goal) { a += 0.02; b += 0.006; } while (b < 0.7 && bend(tip, a, b)[1] > goal) b += 0.02;
+  const licks = kind.tubes?.some(({ name }) => name === 'tongue'), eyes = kind.eyes?.at; // one with a long tongue sits as it is and reaches for its food with that
+  let a = 0, b = 0; if (!licks) while (a < 0.95 && bend(tip, a, b)[1] > goal) { a += 0.02; b += 0.006; } if (!licks) while (b < 0.7 && bend(tip, a, b)[1] > goal) b += 0.02;
   const put = (bone, [, y, z]) => (under(bone, 'head') ? bend([z, y], a, b) : under(bone, 'neck') ? turn([z, y], root, a) : [z, y]);
   const shapes = /** @type {any[]} */ ([]), limb = (bone, points, radii, layer, line = 1) => shapes.push({ layer, line, points: points.map((p) => put(bone, p)), radii });
   for (const one of kind.flesh) { const leg = /^(front|back)/.test(one.bone), high = one.squash?.[1] ?? 1; if (leg) limb(one.bone, [one.from, one.to], one.r.map((x) => x * high), 'far'); limb(one.bone, [one.from, one.to], one.r.map((x) => x * high), leg ? 'near' : 'body'); }
   for (const one of kind.jaw ?? []) limb(one.bone, [one.from, one.to], one.r.map((x) => x * (one.squash?.[1] ?? 1)), 'body');
-  for (const [leg, { joints }] of Object.entries(kind.legs ?? {})) { const foot = joints.at(-1), hoof = kind.hooves?.r?.[0] ?? 0.04; for (const layer of ['far', 'near']) limb(`${leg}Cannon`, [[foot[0], foot[1], foot[2]], [foot[0], 0.03, foot[2] + 0.02]], [hoof * 0.9, hoof], layer); }
+  for (const [leg, { joints }] of Object.entries(kind.legs ?? {})) { const foot = joints.at(-1), hoof = kind.hooves?.r?.[0] ?? 0.04; for (const layer of ['far', 'near']) { limb(`${leg}Cannon`, [[foot[0], foot[1], foot[2]], [foot[0], 0.03, foot[2] + 0.02]], [hoof * 0.9, hoof], layer);
+    const { long = 0, r = 0 } = kind.toes?.[leg] ?? {}; if (long) limb(`${leg}Cannon`, [[foot[0], 0.03, foot[2]], [foot[0], r, foot[2] + long * 0.8]], [r * 1.5, r], layer); } }
   const antlers = kind.antlers ? growAntlers(kind.antlers, { parts: { [kind.antlers.part]: { thick: 1.5 } } }, Object.assign(() => 0.5, { bell: () => 0 })).filter(({ points }) => points[0][0] > 0) : []; // of one side, or the lines would cross
-  for (const one of [...kind.tubes ?? [], ...antlers]) { const [name, side] = [one.bone ?? one.bones?.[0], `${one.bone}R`], bone = parent.has(side) ? side : name; if (one.name !== 'ruff') limb(bone, one.points, one.points.map((_, i) => one.r[i] ?? one.r.at(-1)), 'over', 0.8); }
+  for (const one of [...kind.tubes ?? [], ...antlers]) { const [name, side] = [one.bone ?? one.bones?.[0], `${one.bone}R`], bone = parent.has(side) ? side : name; if (one.name !== 'ruff' && one.name !== 'tongue') limb(bone, one.points, one.points.map((_, i) => one.r[i] ?? one.r.at(-1)), 'over', 0.8); }
   if (kind.mane) { // tufts along the back
     const { path, tall, wide: w } = kind.mane, n = path.length;
     for (let i = 0; i < (n - 1) * 2; i++) { const k = Math.floor(i / 2), t = (i % 2) / 2, at = path[k].map((x, j) => mix(x, path[k + 1][j], t)), high = mix(tall[k], tall[k + 1], t), bone = at[2] > nod[0] ? 'head' : at[2] > root[0] ? 'neck' : 'chest'; limb(bone, [at, [at[0], at[1] + high * 0.75, at[2] - high * 0.75]], [mix(w[k], w[k + 1], t) * 0.7, 0.004], 'body'); }
   }
   // The far legs stand a little further along, so that you see all four.
   for (const one of shapes) if (one.layer === 'far') one.points = one.points.map(([x, y]) => [x + 0.13 * nod[1], y + 0.02]);
-  const mouth = bend(tip, a, b), eye = kind.eyes?.at ? put('head', kind.eyes.at) : null, bait = [mouth[0] + r * 0.55, r];
+  if (licks && eyes) limb('head', [[0, eyes[1] - 0.05, eyes[2] - 0.05], eyes], [kind.eyes.r * 1.35, kind.eyes.r * 1.3], 'body'); // eyes that stand out
+  // A wide mouth is a line of its own, from the tip of the snout back.
+  const smile = kind.gapes ? [[tip[0] - r * 0.12, tip[1] - r * 0.75], [mix(tip[0], nod[0], 0.5), tip[1] - r * 0.95], [nod[0] + r * 0.4, tip[1] - r * 0.55]].map((p) => bend(p, a, b)) : null;
+  const mouth = bend(tip, a, b), eye = eyes ? put('head', eyes) : null, bait = [mouth[0] + r * (licks ? 2.6 : 0.55), r];
+  if (licks) { const from = [tip[0] - r * 0.5, tip[1] - r * 0.7], to = [bait[0] + r * 0.2, r * 1.75]; shapes.push({ layer: 'tongue', line: 0.8, points: [0, 0.3, 0.6, 0.85, 1].map((t) => [mix(from[0], to[0], t), mix(from[1], to[1], t) + r * 1.1 * Math.sin(Math.PI * t) * (1 - t * 0.5)]), radii: [0.034, 0.03, 0.03, 0.04, 0.062] }); }
   // The food, as large as it needs to be to be recognised, next to its other half.
   const all = shapes.flatMap((one) => one.points.map((p, i) => [p, one.radii[i]])), left = Math.min(...all.map(([p, x]) => p[0] - x)), right = Math.max(...all.map(([p, x]) => p[0] + x), bait[0] + r * 3.4), top = Math.max(...all.map(([p, x]) => p[1] + x));
-  return { shapes, eye, mouth, bait, r, box: [left, 0, right, top], wide };
+  return { shapes, eye, smile, mouth, bait, r, box: [left, 0, right, top], wide };
 }
 
 export function drawBait(kind, food, place) {
@@ -150,9 +156,9 @@ export function drawBait(kind, food, place) {
   const scale = Math.min((W - room * 2) / (x1 - x0), (H - room * 2.6) / y1), ox = (W - (x1 - x0) * scale) / 2 - x0 * scale, oy = H / 2 + y1 * scale / 2 + room * 0.1, X = (x) => ox + x * scale, Y = (y) => oy - y * scale, line = 0.021 * unit;
   const art = document.createElement('canvas'); art.width = W; art.height = H; const main = /** @type {CanvasRenderingContext2D} */ (art.getContext('2d')), rim = document.createElement('canvas'); rim.width = W; rim.height = H; const edge = /** @type {CanvasRenderingContext2D} */ (rim.getContext('2d'));
   // A limb is many circles. more makes it larger all around.
-  const fill = (to, { points, radii }, more) => {
+  const fill = (to, { points, radii, flat = 1 }, more) => {
     to.beginPath();
-    for (let i = 1; i < points.length; i++) { const [[ax, ay], [bx, by]] = [points[i - 1], points[i]], n = 24; for (let k = 0; k <= n; k++) { const t = k / n, r = Math.max(0.5, mix(radii[i - 1], radii[i], t) * scale + more), x = X(mix(ax, bx, t)), y = Y(mix(ay, by, t)); to.moveTo(x + r, y); to.arc(x, y, r, 0, TAU); } }
+    for (let i = 1; i < points.length; i++) { const [[ax, ay], [bx, by]] = [points[i - 1], points[i]], n = 24; for (let k = 0; k <= n; k++) { const t = k / n, r = Math.max(0.5, mix(radii[i - 1], radii[i], t) * scale + more), x = X(mix(ax, bx, t)), y = Y(mix(ay, by, t)); to.moveTo(x + r, y); to.ellipse(x, y, r, flat < 1 ? Math.max(0.5, r * flat + more * (1 - flat)) : r, 0, 0, TAU); } }
     to.fill();
   };
   // Everything in a layer melts together, with one line around it. It hides the layers behind it.
@@ -164,20 +170,29 @@ export function drawBait(kind, food, place) {
     main.globalCompositeOperation = 'source-over'; main.drawImage(rim, 0, 0);
   };
   const of = (name) => side.shapes.filter((one) => one.layer === name);
-  layer(of('far')); layer([...of('body'), ...of('near')]); for (const one of of('over')) layer([one]);
+  layer(of('far')); if (kind.plan === 'squat') { layer(of('body')); layer(of('near')); } else layer([...of('body'), ...of('near')]); for (const one of of('over')) layer([one]); layer(of('tongue')); // the squat one's folded legs lie on its side
   main.strokeStyle = main.fillStyle = '#fff'; main.lineCap = main.lineJoin = 'round'; main.lineWidth = line;
   if (side.eye) { main.beginPath(); main.arc(X(side.eye[0]), Y(side.eye[1]), line * 0.95, 0, TAU); main.fill(); }
+  if (side.smile) { const [p, q, s] = side.smile; main.beginPath(); main.moveTo(X(p[0]), Y(p[1])); main.quadraticCurveTo(X(q[0]), Y(q[1]), X(s[0]), Y(s[1])); main.stroke(); }
   // The ground, and the food on it: whole and cut open, drawn from its own shape.
   main.beginPath(); main.moveTo(X(x0) - room * 0.3, Y(0) + line * 0.5); main.lineTo(X(x1) + room * 0.3, Y(0) + line * 0.5); main.stroke();
-  const { bait, r } = side, body = food.shape.find((one) => one.r && one.b) ?? { r: [1, 1], a: [0, 0, 0], b: [0, 0, 0] }, big = Math.max(...body.r, 0.001), k = r / (big + Math.hypot(...body.a.map((x, i) => x - body.b[i])) / 2);
+  const { bait, r } = side, pieces = food.shape.filter((one) => one.a && one.r && one.paint !== 'eye'), caps = pieces.filter((one) => one.r[0] > 0.024 && one.flat);
+  const into = () => { // Into the stone, from the tail to the food.
+    main.globalCompositeOperation = 'source-in'; const sweep = main.createLinearGradient(X(x0), 0, X(x1), 0); sweep.addColorStop(0, 'rgb(0 255 3)'); sweep.addColorStop(1, 'rgb(0 255 245)'); main.fillStyle = sweep; main.fillRect(0, 0, W, H);
+    pen.globalCompositeOperation = 'lighter'; pen.drawImage(art, 0, 0); pen.strokeStyle = 'rgb(0 150 0)'; pen.lineWidth = 0.012 * unit; pen.strokeRect(room * 0.4, room * 0.4, W - room * 0.8, H - room * 0.8); pen.globalCompositeOperation = 'source-over';
+    return canvas;
+  };
+  if (food.torn && caps.length) { // a mushroom: a large one and a small one, stem and cap
+    const low = Math.min(...pieces.map((one) => Math.min(one.a[1], one.b[1]) - one.r[1]));
+    for (const [at, size] of [[1.9, 17], [0.35, 11.5]]) { const k = r * size, put = (one) => ({ points: [one.a, one.b].map(([x, y]) => [bait[0] + r * at + x * k, (y - low) * k]), radii: one.r.map((x) => x * k), flat: one.flat, line: 1 }); layer(pieces.filter((one) => !caps.includes(one)).map(put)); layer(caps.map(put)); }
+    return into();
+  }
+  const body = food.shape.find((one) => one.r && one.b) ?? { r: [1, 1], a: [0, 0, 0], b: [0, 0, 0] }, big = Math.max(...body.r, 0.001), k = r / (big + Math.hypot(...body.a.map((x, i) => x - body.b[i])) / 2);
   const whole = { points: [body.a, body.b].map(([x, y]) => [bait[0] + r * 1.9 + x * k, r + y * k]), radii: body.r.map((x) => x * k), line: 1 };
   layer([whole]);
   for (const one of food.shape) if (one.a && one !== body && one.paint === 'eye') { main.beginPath(); main.arc(X(bait[0] + r * 1.9 + one.a[0] * k), Y(r + one.a[1] * k), line * 0.62, 0, TAU); main.fill(); }
   const cx = X(bait[0]), cy = Y(r * 0.86), R = r * scale; // cut open: you look into the bowl of it
   main.globalCompositeOperation = 'destination-out'; main.beginPath(); main.ellipse(cx, cy, R, R * 0.4, 0, 0, TAU); main.arc(cx, cy, R, 0, Math.PI); main.fill(); main.globalCompositeOperation = 'source-over';
   main.beginPath(); main.arc(cx, cy, R, 0, Math.PI); main.stroke(); main.beginPath(); main.ellipse(cx, cy, R, R * 0.4, 0, 0, TAU); main.stroke(); main.lineWidth = line * 0.6; main.beginPath(); main.ellipse(cx, cy, R * 0.66, R * 0.24, 0, 0, TAU); main.stroke();
-  // Into the stone, from the tail to the food.
-  main.globalCompositeOperation = 'source-in'; const sweep = main.createLinearGradient(X(x0), 0, X(x1), 0); sweep.addColorStop(0, 'rgb(0 255 3)'); sweep.addColorStop(1, 'rgb(0 255 245)'); main.fillStyle = sweep; main.fillRect(0, 0, W, H);
-  pen.globalCompositeOperation = 'lighter'; pen.drawImage(art, 0, 0); pen.strokeStyle = 'rgb(0 150 0)'; pen.lineWidth = 0.012 * unit; pen.strokeRect(room * 0.4, room * 0.4, W - room * 0.8, H - room * 0.8); pen.globalCompositeOperation = 'source-over';
-  return canvas;
+  return into();
 }

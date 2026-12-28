@@ -96,6 +96,22 @@ export const INSTRUMENTS = {
   tear: () => { const random = rng(48), band = filter(1), wet = filter(1), snaps = Array.from({ length: 11 }, (_, i) => 0.02 + i * 0.021 + 0.012 * random()); return finish(make(0.46, (t) => { let e = 0; for (const at of snaps) if (t > at) e += fall(t - at, 0.007); return band(random() * 2 - 1, 1500 + 2600 * t, 1.2) * e * 0.9 + wet(random() * 2 - 1, 760 + 420 * Math.sin(t * 58), 2.2) * 0.8 * (t < 0.2 ? 0 : fall(t - 0.2, 0.07) * Math.min(1, (t - 0.2) / 0.02)); }), 0.46, 0.004); },
   bite: () => { const random = rng(49), band = filter(1), low = filter(1); return finish(make(0.3, (t) => band(random() * 2 - 1, 1900 - 1500 * t, 1.4) * (fall(Math.abs(t - 0.03), 0.012) + 0.7 * fall(Math.abs(t - 0.13), 0.022)) + 0.7 * low(random() * 2 - 1, 640, 1.6) * fall(Math.abs(t - 0.06), 0.03)), 0.42, 0.003); },
   roll: () => { const random = rng(46), band = filter(1), low = filter(); return finish(make(0.6, (t) => { const u = t / 0.6, squeak = 0.5 + 0.5 * Math.sin(TAU * (9 + 5 * u) * t); return band(random() * 2 - 1, 620 + 900 * squeak, 2.4) * Math.sin(Math.PI * u) * squeak + 0.6 * low(random() * 2 - 1, 500) * Math.sin(Math.PI * u) ** 2; }), 0.4, 0.02, 0.08); },
+  // The voice coil: a kind voice from a very small speaker says three words, twice, the second time more softly.
+  murmur: () => {
+    const random = rng(508), hollows = [filter(1), filter(1), filter(1)], hiss = filter(2), box = filter(2), top = filter();
+    // When, how loud, three hollows of the mouth in hertz, and how much of it hisses.
+    const words = [[0, 0, 600, 900, 2500, 0], [0.05, 1, 620, 920, 2500, 0], [0.2, 1, 560, 860, 2500, 0], [0.29, 0.7, 380, 1050, 2600, 0], [0.38, 0.8, 410, 1950, 2600, 0], [0.47, 0.7, 380, 1800, 2600, 0.1], [0.53, 0.35, 300, 1600, 2600, 1], [0.62, 0.3, 300, 1200, 2400, 0.6],
+      [0.68, 0.6, 310, 680, 2300, 0], [0.78, 1, 540, 1650, 2500, 0], [0.92, 0.95, 580, 1700, 2500, 0], [1.05, 0.7, 440, 1050, 2600, 0], [1.25, 0.4, 390, 900, 2600, 0], [1.42, 0, 380, 880, 2600, 0]];
+    let phase = 0;
+    return finish(make(3, (t) => {
+      const again = t > 1.5, u = again ? t - 1.5 : t, i = words.findIndex(([when]) => when > u), [a, b] = i < 1 ? [words.at(-1), words.at(-1)] : [words[i - 1], words[i]], k = b[0] > a[0] ? smoothly((u - a[0]) / (b[0] - a[0])) : 1, [, loud, one, two, three, soft] = a.map((x, n) => mix(x, b[n], k));
+      phase += (205 - 22 * u + 14 * Math.sin(Math.PI * Math.min(1, u / 0.5)) + 16 * Math.exp(-(((u - 0.82) / 0.1) ** 2)) + 2.5 * Math.sin(TAU * 5.2 * t) - (again ? 9 : 0)) / RATE;
+      const buzz = (1 - 2 * (phase % 1)) * (1 - 0.7 * soft) + (random() * 2 - 1) * 0.16, x = hollows[0](buzz, one, 5) + hollows[1](buzz, two, 7) * 0.7 + hollows[2](buzz, three, 7) * 0.25 + hiss(random() * 2 - 1, 4300) * soft * 0.3;
+      return Math.tanh(top(box(x, 420, 0.8), 3300, 0.8) * 2.2) * loud * (again ? 0.6 : 1) + (random() * 2 - 1) * 0.008;
+    }), 0.4, 0.01, 0.1);
+  },
+  // A tube of light that flickers.
+  fizz: () => { const random = rng(509), band = filter(1); let phase = 0; return finish(make(0.3, (t) => { phase += 100 / RATE; const buzz = Math.sign(Math.sin(phase * TAU)) * (0.5 + 0.5 * random()); return band(buzz + (random() * 2 - 1) * 0.6, 3100, 1.4) * (fall(t, 0.03) + 0.7 * fall(Math.abs(t - 0.09), 0.012) + 0.4 * fall(Math.abs(t - 0.17), 0.02)) + 0.9 * (random() * 2 - 1) * fall(t, 0.0018); }), 0.25, 0.0008); },
   // The marsh: a root pulled out of the mud, spores blown off a cap, a bite of something soft and dense, a reed that snaps, its leaves
   // peeled down, and its crisp heart.
   pull: () => { const random = rng(501), low = filter(), band = filter(1), pop = slide(170, 560, 0.03); return finish(make(0.75, (t) => { const strain = Math.min(1, t / 0.3) * (t < 0.34 ? 1 : fall(t - 0.34, 0.03)); return band(random() * 2 - 1, 300 + 900 * t, 3) * strain * (0.6 + 0.4 * Math.sin(TAU * 21 * t)) + low(random() * 2 - 1, 500) * strain * 0.8 + (t > 0.34 ? pop(t - 0.34) * fall(t - 0.34, 0.03) * 0.9 + band(random() * 2 - 1, 1200, 2) * fall(t - 0.34, 0.07) * 0.6 : 0); }), 0.5, 0.01); },

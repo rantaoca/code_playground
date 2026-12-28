@@ -23,6 +23,7 @@ uniform vec3 eye, frame[4];       // seen from outside, only what lies within th
 uniform int through;
 uniform float owl;                // 0 to 1: how well you see in the dark
 uniform float done, shine;        // how much has been cut, 0 to 1, and how strong it glows
+uniform float dim;                // less than 1 while the light in the room flickers
 in vec2 at;
 in vec3 lit, world;
 in float front;
@@ -34,7 +35,7 @@ void main() {
   if (through == 1) for (int i = 0; i < 4; i++) if (dot(world - eye, frame[i]) < 0.0) discard;
   vec3 t = texture(picture, at).rgb;
   float cut = front > 0.99 ? depth(at) : 0.0, below = front > 0.99 ? depth(at + texel * vec2(-1.0, 1.0)) : 0.0;
-  vec3 bright = mix(lit, sqrt(lit) * 0.95, owl), c = bright * mix(0.55, 1.3, t.r) * mix(0.62, 1.0, front);
+  vec3 bright = mix(lit, sqrt(lit) * 0.95, owl) * dim, c = bright * mix(0.55, 1.3, t.r) * mix(0.62, 1.0, front);
   c = mix(c, c * edge, clamp(below - cut, 0.0, 1.0));      // the edge that catches the light
   c = mix(c, bright * deep, cut);
   c += glow * cut * shine;

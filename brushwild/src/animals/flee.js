@@ -64,7 +64,7 @@ export function flee(me, { you, mover, random, dt, tuning, health = 1, shy = fal
     const fast = me.paces.run.speed * Math.sqrt(me.size) * (tired + (1 - tired) * clamp(health)), left = follow(me, mover, now.to, { pace, speed: shy ? Math.max(least, fast) : fast }, dt);
     if (left === null || (left !== 'none' && left > 0.8 && now.t < 40)) return true;
     // What dives doesn't stop at the edge: it swims on into the deep part.
-    if (dives && me.deep < 1.1 && now.t < 40) { const [hole] = mover.dives(at.x, at.z, 0, 14); if (hole && hole.far > 0.25) { me.go(hole.x, hole.z, pace, { on: true }); return true; } }
+    if (dives && (me.deep < 1.1 || me.deep * me.size < 1) && now.t < 40) { const [hole] = mover.dives(at.x, at.z, 0, 14); if (hole && hole.far > 0.25) { me.go(hole.x, hole.z, pace, { on: true }); return true; } }
     me.stop(); forget(me);
     // You are still on its heels: a shy one runs on.
     if (shy && now.t < 30 && span(you.x - at.x, you.z - at.z) < 20) { Object.assign(now, { from: { x: at.x, z: at.z }, tries: undefined, to: null }); return true; }

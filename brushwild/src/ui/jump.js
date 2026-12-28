@@ -27,7 +27,7 @@ export default {
         [`offer ${floor}`, () => { state.quest.laid = true; if (floor > 1) state.quest.read = all.slice(0, floor - 1); hold('meat', book.floors[floor - 1].animal); inRoom('hall', 0.3, spots.altar.v1 + 0.9, [0.3, spots.altar.v], -0.3); }],
         [`read ${floor}`, () => { state.quest.given = all.slice(0, floor).map(() => book.need); state.quest.seen = all.slice(0, floor); hold(null); const stairs = inside.spaces.find((one) => one.name === `stairs ${floor}`), down = stairs.y0 < stairs.y1; inRoom(inside.names[floor - 1], stairs.lane, down ? stairs.v1 + 2.4 : stairs.v0 - 2.4, [stairs.lane, down ? stairs.v0 : stairs.v1], -0.12); }],
       ])),
-      ['mend', () => { state.quest.read = [...all]; state.quest.left = [...parts]; state.quest.niche = parts.slice(1); hold(parts[0]); const { sockets } = spots; inRoom(sockets.room, sockets.u, sockets.v + sockets.face * 1.7, [sockets.u, sockets.v], -0.1); }],
+      ['mend', () => { state.quest.read = [...all]; state.quest.left = [...parts]; state.quest.niche = parts.slice(1); hold(parts[0]); const { sockets } = spots; const first = sockets.u - (parts.length - 1) / 2 * sockets.gap; inRoom(sockets.room, first, sockets.v + sockets.face * 1.7, [first, sockets.v], -0.1); }],
       ['end', () => { hold(null); state.quest.niche = []; state.quest.sockets = [...parts]; }],
     ];
     const to = (id) => {

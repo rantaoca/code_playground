@@ -10,7 +10,7 @@ const ZONES = ['shore', 'meadow', 'jungle', 'marsh'].map((id) => ({ id, ...read(
 await loadCode(ZONES);
 const SEEDS = ['1', '2', '3', 'bot', 'live'], span = Math.hypot;
 for (const seed of SEEDS) scenes.set(`toad ${seed}`, makeScene(hashText(seed), files['tuning.json'].island, ZONES, files['data/quest.json']));
-const start = (seed, kind = 'toad') => { const g = life(`toad ${seed}`, undefined, {}, { herd: true }), animals = g.core.get('animals'), { island } = g.scene; return { ...g, animals, island, mine: animals.list.filter((me) => me.state.kind === kind), depth: (x, z) => island.waterAt(x, z) - island.floor(x, z) }; };
+const start = (seed, kind = 'toad') => { const g = life(`toad ${seed}`, undefined, {}, { herd: 'toad crane' }), animals = g.core.get('animals'), { island } = g.scene; return { ...g, animals, island, mine: animals.list.filter((me) => me.state.kind === kind), depth: (x, z) => island.waterAt(x, z) - island.floor(x, z) }; };
 // A place on firm ground so many metres from an animal, with nothing but water and reeds between you.
 const beside = (g, me, far, from = 0) => { for (let i = 0; i < 400; i++) { const w = from + i * 2.4, r = far + i * 0.02, x = me.at.x + Math.cos(w) * r, z = me.at.z + Math.sin(w) * r; if (me.mover.free(x, z, 0.5) && g.depth(x, z) < 0.15) return { x, z }; } throw new Error('nowhere to stand'); };
 // Turns you to a place and walks there, around what is in the way and through the water. Returns how far it is.

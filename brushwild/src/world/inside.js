@@ -36,7 +36,8 @@ export function makeInside(temple, floors) {
   const solid = (room, u, v, wide, deep, tall, name = '') => { const one = { name, room, u, v, u0: u - wide, u1: u + wide, v0: v - deep, v1: v + deep, y: rooms.find((r) => r.name === room).y0, tall }; solids.push(one); return one; };
   /** @type {any} */ const spots = { altar: solid('hall', 0, 23.2, 1.25, 0.6, 1.02, 'altar'), stele: solid('hall', 3.15, 22.3, 0.8, 0.2, 2, 'stele') };
   for (const u of [-4.4, 4.4]) for (const v of [20.2, 27.6]) solid('hall', u, v, 0.45, 0.45, 5, 'pillar');
-  for (const room of rooms) if (room.floor) for (const u of [-4.8, 4.8]) for (const v of [room.v0 + 5.2, room.v1 - 5.6]) solid(room.name, u, v, 0.5, 0.5, 4.2, 'pillar');
+  // Where the stairs come in beside the middle, the pillars before them leave the wall with the writing in view.
+  for (const room of rooms) if (room.floor) for (const u of [-4.8, 4.8]) for (const v of [room.v0 + 5.2, room.v1 - (room.floor > 2 ? 7.6 : 5.6)]) solid(room.name, u, v, 0.5, 0.5, 4.2, 'pillar');
   // The machine stands in the middle of the last room, a row of sockets before it, and the workbench by the wall.
   const middle = (last.v0 + last.v1) / 2 + (front ? 0.8 : -0.8), to = front ? -1 : 1; // sockets face the stairs
   spots.machine = solid(last.name, -0.4, middle, 1.9, 1, 2.5, 'machine');

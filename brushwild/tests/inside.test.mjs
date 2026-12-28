@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { rng } from '../src/lib/random.js';
 import { makeWalker, newPlayer } from '../src/player/walk.js';
 import { restingPlace } from '../src/survive/ground.js';
+import { burning } from '../src/world/fittings.js';
 import { BODY } from '../src/world/inside.js';
 import { makeScene } from '../src/world/scene.js';
 import { makeStudio } from '../src/world/studio.js';
@@ -108,6 +109,15 @@ test('walls, floors, frames and the altar are solid, end at their edges, and nev
     if (name === 'door') for (let i = 0; i < f.position.length / 3; i++) assert.ok(at(i)[1] < inside.temple.porch.out + 0.001, 'the floor stops at the threshold');
   }
   console.log(`# corners of all painted stone: ${corners}`);
+});
+
+// Flashing light can harm. Whatever the clock says, the tube never flashes more than three times within a second.
+test('the tube on floor 3 burns most of the time, stutters now and then, and never flashes more than three times in a second', () => {
+  const flashes = []; let down = false, before = 1, lit = 0, least = 1; const n = 3600 * 60;
+  for (let i = 0; i < n; i++) { const now = burning(i / 60); assert.ok(now >= 0 && now <= 1); lit += now / n; least = Math.min(least, now); if (now < before - 0.005 && !down) { down = true; flashes.push(i / 60); } else if (now > before + 0.005) down = false; before = now; }
+  const most = flashes.reduce((most, at, i) => { let k = i; while (k < flashes.length && flashes[k] - at < 1) k++; return Math.max(most, k - i); }, 0);
+  assert.ok(most <= 3, `${most} flashes within a second`); assert.ok(lit > 0.8 && least < 0.1 && flashes.length > 600, `${lit.toFixed(2)} ${least.toFixed(2)} ${flashes.length}`); assert.equal(burning(77.7), burning(77.7));
+  console.log(`# the tube in an hour: ${flashes.length} flashes, at most ${most} within a second, ${(lit * 100).toFixed(0)}% as bright as it could be`);
 });
 
 test('the rooms are painted the same every time, within a budget, and only what you can see is asked for', () => {
