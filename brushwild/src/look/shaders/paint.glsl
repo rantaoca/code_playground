@@ -49,10 +49,10 @@ void paint(int index, out Gsplat splat) {
   splat.quaternion = quatQuat(vec4(0.0, halfTurn.y, 0.0, halfTurn.x), splat.quaternion);
   splat.scales *= place.w;
 
-  int kind = int(more.w);
-  if (kind == 7) { // On a closed body, such as a trunk or a rock: what faces away from you is hidden anyway.
+  int kind = int(more.w); bool skin = kind == 8; // made to be seen at arm's length
+  if (kind >= 7) { // On a closed body, such as a trunk or a rock: what faces away from you is hidden anyway.
     vec3 out_ = quatVec(splat.quaternion, vec3(0.0, 0.0, 1.0)), to = eye - world;
-    if (dot(out_, to) < -0.3 * length(to)) return;
+    if (dot(out_, to) < (skin ? 0.03 : -0.3) * length(to)) return;
     kind = 4;
   }
   if (kind == 1) {            // Plants: lean with the breeze, more the higher up they are.
@@ -142,7 +142,7 @@ void paint(int index, out Gsplat splat) {
   grown *= smoothstep(0.0, 1.0, painted * 1.3 - far * 0.0025 - rank * 0.25);
   // Things right in front of your eyes thin out, so they never cover the view.
   if (kind == 1) grown *= distance(place.xz, shook.xy) < 0.05 ? 1.0 : smoothstep(mix(0.45, 0.9, lane.w), mix(1.9, 2.8, lane.w), far);
-  if (kind == 4 || kind == 6) grown *= smoothstep(0.35, 1.5, far + max(0.0, eye.y - 0.35 - world.y) * 1.4); // what lies lower doesn't
+  if (skin) grown *= smoothstep(0.15, 0.4, far); else if (kind == 4 || kind == 6) grown *= smoothstep(0.35, 1.5, far + max(0.0, eye.y - 0.35 - world.y) * 1.4); // what lies lower doesn't
   grown *= thin;
   alpha *= grown;
   if (alpha < 0.012) return;

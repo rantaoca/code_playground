@@ -57,6 +57,34 @@ export function bark(brush, random, at, radius, rings, per, { mossy = 0.25, from
   }
 }
 
+// At arm's length the strokes above are blurs as wide as your head. ARM is where they go, and a skin of small ones takes over,
+// with thin cracks and ridges. It covers the wood by itself, and each stroke is one splat, so there is no more paint on a pixel.
+export const ARM = { skin: { reach: 5.6, skin: true }, line: { reach: 5, skin: true, bias: -0.3 }, gone: 5.2 };
+// spots: { p, n, d, u, v } each, where a stroke lies, the way out of the wood, the way its grain runs, and its place on the surface.
+export function skin(brush, line, random, spots, { long = 0.42, wide = 0.12, mossy = 0.25, cracks = 0.8, dim = 0, tone = wood } = {}) {
+  const at = random() * 9;
+  for (const { p, n, d, u, v } of spots) {
+    const patch = Math.sin(u * 2.3 + at) * 0.5 + Math.sin(v * 1.9 + u * 1.3 + at * 2) * 0.5, light = (n[0] * 0.55 + n[2] * 0.45) * 1.15 - dim + n[1] * 0.4 + patch * 0.12 + brush.random.bell() * 0.1, green = patch * 0.5 + 0.5 + random.bell() * 0.12 < mossy * (light > 0 ? 1.25 : 0.85);
+    const own = green ? mixColour(light > 0.1 ? C.moss : C.shade, light > 0.1 ? C.mossSun : C.moss, 0.15 + 0.6 * random()) : tone(light);
+    brush.colour(own).shift(brush.random.bell() * 0.035).stroke(...p, ...d.map((x) => x + random.bell() * 0.06), ...n, long * (1.1 + 0.3 * random()), wide * 0.6, 1.95);
+    if (random() > cracks) continue;
+    const dark = random() < 0.62, slip = [0, 1, 2].map((k) => p[k] + n[k] * 0.012 + d[k] * random.bell() * long * 0.4), way = d.map((x) => x + random.bell() * 0.12);
+    line.colour(green ? mixColour(own, dark ? C.ink : C.glow, dark ? 0.45 : 0.3) : mixColour(own, dark ? C.barkDeep : C.barkSun, dark ? 0.7 : 0.4)).stroke(...slip, ...way, ...n, long * (0.4 + 0.9 * random()), 0.004 + 0.007 * random(), 1.95);
+  }
+}
+// Spots all around a trunk. at and radius as for bark().
+export function around(random, at, radius, { from = 0, to = 1, long = 0.42, wide = 0.12 } = {}) {
+  const spots = [], tall = at(to)[1] - at(from)[1], rows = Math.ceil(tall / long / 0.78);
+  for (let i = 0; i < rows; i++) {
+    const t = mix(from, to, (i + 0.5) / rows), per = Math.max(5, Math.round(radius(t) * 6.283 / wide)), a = minus(at(Math.min(1, t + 0.03)), at(Math.max(0, t - 0.03))), d = unit(a);
+    for (let k = 0; k < per; k++) {
+      const w = (k + (i % 2) * 0.5 + random.bell() * 0.3) / per * 6.283, n = [Math.cos(w), 0, Math.sin(w)], q = t + random.bell() * 0.3 * (to - from) / rows, m = at(q), r = radius(q) * 0.97;
+      spots.push({ p: [m[0] + n[0] * r, m[1], m[2] + n[2] * r], n, d, u: w, v: m[1] });
+    }
+  }
+  return spots;
+}
+
 // A rope of vine hanging between two heights, with leaves on it.
 export function rope(brush, random, x, z, top, low, leafy, thick = 0.07) {
   const long = top - low, parts = Math.max(1, Math.round(long / 2.6)), lean = random.bell() * 0.35;
@@ -74,12 +102,13 @@ export function rope(brush, random, x, z, top, low, leafy, thick = 0.07) {
 // A giant with buttress roots: a bare trunk like a pillar, and a crown in storeys far above.
 function giant(random, layer, variant) {
   const tall = [19, 21, 17][variant], girth = [1.55, 1.75, 1.4][variant], spread = [6.4, 7, 6.8][variant], bare = tall * [0.56, 0.6, 0.5][variant];
-  const low = layer(5, { reach: 1e4, inner: 15, shut: true }), far = layer(4, { reach: 1e4, inner: 18, sway: 0.0025 }), mid = layer(4, { reach: 60, sway: 0.003 }), near = layer(3, { reach: 25, shut: true }), close = layer(3, { reach: 9, shut: true, bias: -0.5 });
+  const low = layer(5, { reach: 1e4, inner: 15, shut: true }), far = layer(4, { reach: 1e4, inner: 18, sway: 0.0025 }), mid = layer(4, { reach: 60, sway: 0.003 }), near = layer(3, { reach: 25, inner: ARM.gone, shut: true }), close = layer(3, { reach: 9, inner: ARM.gone, shut: true, bias: -0.5 }), arm = layer(1, ARM.skin), line = layer(1, ARM.line);
   const lean = [random.bell() * 0.9, random.bell() * 0.9], trunk = (t) => [lean[0] * t * t, bare * t, lean[1] * t * t], radius = (t) => girth * mix(0.5, 0.31, t);
   limb(low, random, [0, 0, 0], trunk(0.5), [girth * 1.05, girth * 0.76], { pieces: 2, mossy: 0.4 });
   limb(low, random, trunk(0.45), trunk(1.02), [girth * 0.78, girth * 0.62], { pieces: 2, mossy: 0.15 });
   bark(near, random, trunk, radius, 12, 10, { mossy: 0.22 });
   bark(close, random, trunk, radius, 15, 20, { mossy: 0.3, to: 0.4, fine: 0.86 });
+  skin(arm, line, random, around(random, trunk, radius, { to: 5.2 / bare, long: 0.46, wide: 0.1 }), { long: 0.46, wide: 0.1, mossy: 0.3 });
   // Buttresses: tall thin fins that run out into roots, painted on both sides, with a lit edge.
   const fins = [6, 7, 5][variant];
   for (let i = 0; i < fins; i++) {
@@ -96,6 +125,17 @@ function giant(random, layer, variant) {
         const u = t + (random() - 0.5) * 0.2, v = random(), w = place(u), h = top(u) * v * 0.95, kind = random(); close.colour(kind < 0.45 ? mixColour(wood(shine), C.barkDeep, 0.65) : kind < 0.8 ? mixColour(wood(shine), C.barkSun, 0.55) : C.moss).shift(close.random.bell() * 0.04);
         close.stroke(out[0] * w + side[0] * s * 0.12, h, out[1] * w + side[1] * s * 0.12, -out[0] * 0.5, y / reach + 0.35, -out[1] * 0.5, side[0] * s, 0, side[1] * s, 0.3 + 0.5 * random(), 0.025 + 0.04 * random(), 1.4, random.bell() * 0.05);
       }
+    }
+    const spots = [], slope = (t) => unit([out[0] * reach * 0.06, top(t + 0.06) - top(t), out[1] * reach * 0.06]);
+    for (const s of [-1, 1]) for (let k = 0, cols = Math.ceil((reach + 0.4) / 0.1); k < cols; k++) { // the grain runs along the edge above it, and down into the ground
+      const t = Math.min(1.1, (k + 0.5) / cols * 1.12), tall = top(Math.min(1, t)), rows = Math.max(1, Math.round(tall / 0.33)), n = [side[0] * s, 0.08, side[1] * s];
+      for (let q = 0; q < rows; q++) { const h = tall * (q + 0.35 + (k % 2) * 0.4 + random.bell() * 0.15) / rows, x = place(t); if (x < radius(h / bare) * 0.93) continue; // inside the trunk
+        const thick = 0.07 + 0.08 * (1 - h / tall), d = slope(Math.min(1, t)), run = h / tall; spots.push({ p: [out[0] * x + n[0] * thick, h, out[1] * x + n[2] * thick], n, d: unit([d[0] * (0.25 + run), d[1] - 0.6 * (1 - run), d[2] * (0.25 + run)]), u: a + s + t * 2.4, v: h * 1.6 }); }
+    }
+    skin(arm, line, random, spots, { long: 0.42, wide: 0.1, mossy: 0.32 });
+    for (let k = 0; k < 14; k++) for (const s of [-1, 0, 1]) { // the edge on top
+      const t = (k + 0.5 + s * 0.3) / 14 * 1.08, x = place(t), d = slope(Math.min(1, t)), up = [-out[0] * d[1], Math.hypot(d[0], d[2]), -out[1] * d[1]], n = unit([up[0] + side[0] * s, up[1], up[2] + side[1] * s]); if (x < radius(top(Math.min(1, t)) / bare) * 0.93) continue;
+      arm.colour(mixColour((side[0] + side[1] * 0.8) * s > -0.2 ? C.barkSun : C.bark, s ? C.moss : C.mossSun, 0.1 + 0.7 * random())).shift(arm.random.bell() * 0.05).stroke(out[0] * x + side[0] * s * 0.06, top(Math.min(1, t)) + 0.02 - Math.abs(s) * 0.03, out[1] * x + side[1] * s * 0.06, ...d, ...n, 0.38, 0.03, 1.95);
     }
     for (let k = 0; k < 6; k++) { const t = k / 6, u = (k + 1) / 6, m = [out[0] * place((t + u) / 2), (top(t) + top(u)) / 2 + 0.02, out[1] * place((t + u) / 2)], d = [out[0] * reach / 6, top(u) - top(t), out[1] * reach / 6]; near.colour(mixColour(C.barkSun, C.mossSun, 0.2 + 0.8 * random())).stroke(...m, ...d, ...unit([-out[0] * d[1], reach / 6, -out[1] * d[1]]), Math.hypot(...d) * 1.15, 0.15, 1.6); }
     close.colour(C.moss).stroke(out[0] * (reach + 0.75), 0.08, out[1] * (reach + 0.75), ...unit([out[0], -0.1, out[1]]), 0, 1, 0, 1.3, 0.16, 1.3, random.bell() * 0.3);
@@ -121,17 +161,19 @@ function giant(random, layer, variant) {
 // The storey below: slim trees with a broad umbrella, and vines that hang down in curtains.
 function canopy(random, layer, variant) {
   const tall = [11, 13.5, 9][variant], spread = [3.8, 3.6, 4.3][variant], girth = [0.42, 0.5, 0.46][variant];
-  const low = layer(4, { reach: 1e4, inner: 12, shut: true }), far = layer(3, { reach: 1e4, inner: 18, sway: 0.005 }), mid = layer(4, { reach: 50, sway: 0.006 }), near = layer(3, { reach: 15, shut: true }), close = layer(3, { reach: 6, shut: true, bias: -0.3 });
-  const bend = [random.bell() * 1.6, random.bell() * 1.6], fork = [bend[0], tall * 0.62, bend[1]], trunk = (t) => [bend[0] * t * t, tall * 0.62 * t - 0.1, bend[1] * t * t];
-  limb(low, random, trunk(0), trunk(0.5), [girth * 1.2, girth * 0.85], { sides: 2 }); limb(low, random, trunk(0.48), trunk(1), [girth * 0.85, girth * 0.62], { sides: 2 });
-  bark(near, random, trunk, (t) => girth * mix(0.56, 0.33, Math.sqrt(t)), 12, 8, { mossy: 0.2 }); bark(close, random, trunk, (t) => girth * mix(0.56, 0.33, Math.sqrt(t)), 12, 11, { mossy: 0.3, to: 0.6, fine: 0.9 });
+  const low = layer(4, { reach: 1e4, inner: 12, shut: true }), far = layer(3, { reach: 1e4, inner: 18, sway: 0.005 }), mid = layer(4, { reach: 50, sway: 0.006 }), near = layer(3, { reach: 15, inner: ARM.gone, shut: true }), close = layer(3, { reach: 6, inner: ARM.gone, shut: true, bias: -0.3 }), arm = layer(1, ARM.skin), line = layer(1, ARM.line);
+  // The trunk runs on into its crown, past the height where the first branches leave it (t = 1).
+  const bend = [random.bell() * 1.6, random.bell() * 1.6], trunk = (t) => [bend[0] * t * t, tall * 0.62 * t - 0.1, bend[1] * t * t], girthAt = (t) => girth * mix(0.56, 0.33, Math.sqrt(Math.min(1, t))) * (1 - 0.55 * Math.max(0, t - 1) / 0.5), fork = trunk(1);
+  limb(low, random, trunk(0), trunk(0.5), [girth * 1.2, girth * 0.85], { sides: 2 }); limb(low, random, trunk(0.42), trunk(1.02), [girth * 0.88, girth * 0.66], { sides: 2 }); limb(low, random, trunk(0.9), trunk(1.45), [girth * 0.62, girth * 0.36], { sides: 1, dim: 0.5 });
+  bark(near, random, trunk, girthAt, 17, 8, { mossy: 0.2, to: 1.42 }); bark(close, random, trunk, girthAt, 12, 11, { mossy: 0.3, to: 0.6, fine: 0.9 });
+  skin(arm, line, random, around(random, trunk, girthAt, { to: Math.min(1, 5 / (tall * 0.62)), long: 0.4, wide: 0.08 }), { long: 0.4, wide: 0.08, mossy: 0.26 });
   const shelves = [];
   for (let i = 0; i < 5; i++) {
     const a = i * 2.39996 + variant * 2, ring = i === 0 ? 0.08 : 0.42 + 0.2 * (i % 2);
     shelves.push([fork[0] + Math.cos(a) * spread * ring, tall * (i === 0 ? 0.95 : 0.7 + 0.055 * i), fork[2] + Math.sin(a) * spread * ring, spread * (0.47 + 0.1 * random())]);
   }
   shelves.forEach(([x, y, z, r], i) => {
-    if (i) limb(mid, random, fork, [x, y - r * 0.15, z], [0.17, 0.08], { sides: 1, dim: 1.15 });
+    if (i) limb(mid, random, trunk(0.92 + 0.07 * i), [x, y - r * 0.15, z], [0.2, 0.08], { sides: 1, dim: 1.15, pieces: 2 });
     shelf(far, random, x, y, z, r * 0.88, r * 0.34, i ? 4 : 5, r * (i ? 0.93 : 0.84), { shell: 0.7, light: -0.04, alpha: 1.45 }); // 21 strokes, or 63 splats: hundreds of these trees are in sight, and up to 64 splats cost the same
     shelf(mid, random, x, y, z, r * 0.7, r * 0.26, 3, r * 0.6, { light: -0.22, alpha: 1.6 }); // what fills the middle once the wide ones are gone
     shelf(mid, random, x, y, z, r * 1.07, r * 0.46, 22, r * 0.28, { alpha: 1.6 });
@@ -162,10 +204,11 @@ function feather(brush, random, crown, a, long, rise, fall, wide, detail, sun = 
 }
 
 function treefern(random, layer, variant) {
-  const tall = [3.4, 2.4, 4.4][variant], far = layer(4, { reach: 150, inner: 10, sway: 0.012 }), mid = layer(3, { reach: 32, sway: 0.014 }), near = layer(3, { reach: 13, shut: true });
+  const tall = [3.4, 2.4, 4.4][variant], far = layer(4, { reach: 150, inner: 10, sway: 0.012 }), mid = layer(3, { reach: 32, sway: 0.014 }), near = layer(3, { reach: 13, inner: ARM.gone, shut: true }), arm = layer(1, ARM.skin), line = layer(1, ARM.line);
   const lean = random.bell() * 0.7, crown = [lean, tall, lean * 0.4], trunk = (t) => [lean * t, tall * t - 0.1, lean * 0.4 * t];
   limb(far, random, trunk(0), crown, [0.34, 0.24], { mossy: 0.5, pieces: 1 });
   bark(near, random, trunk, (t) => mix(0.17, 0.12, t), 9, 6, { mossy: 0.5, fine: 0.4 });
+  skin(arm, line, random, around(random, trunk, (t) => mix(0.17, 0.12, t), { long: 0.22, wide: 0.06 }), { long: 0.22, wide: 0.06, mossy: 0.45, dim: 0.3 });
   for (let i = 0; i < 11; i++) {
     const a = i / 11 * 6.283 * 1.618 * 3, young = i % 4 === 0, long = (young ? 1.5 : 2.3) * (0.85 + 0.3 * random()), rise = young ? 1 : 0.55 + 0.25 * random(), fall = young ? 0.7 : 0.85 + 0.3 * random();
     feather(far, random, crown, a, long, rise, fall, long * 0.3, 0, young ? 0.5 : 0.1);
@@ -248,7 +291,7 @@ function creeper(random, layer, variant) {
 
 // Rounded boulders under a cap of moss, with small ferns on top.
 function mossrock(random, layer, variant) {
-  const far = layer(6, { reach: 170, inner: 9, shut: true }), mid = layer(4, { reach: 34, shut: true }), near = layer(3, { reach: 12, shut: true }), green = layer(3, { reach: 16, sway: 0.02 });
+  const far = layer(1, { reach: 170, inner: 9, shut: true }), mid = layer(4, { reach: 34, shut: true }), near = layer(3, { reach: 12, shut: true }), green = layer(3, { reach: 16, sway: 0.02 });
   const [sx, sy, sz] = [[1.05, 0.78, 0.85], [0.85, 0.5, 1], [1.2, 1.15, 0.95]][variant];
   const paint = (brush, count, size, alpha, detail, deep) => {
     for (let i = 0; i < count; i++) {
@@ -262,7 +305,8 @@ function mossrock(random, layer, variant) {
       brush.stroke(n[0] * sx * bump, n[1] * sy * bump + sy * 0.2, n[2] * sz * bump, ...d, ...unit([n[0] / sx, n[1] / sy, n[2] / sz]), size * (1 + random() * 0.5), size * (mossy && detail ? 0.45 : 0.68), alpha);
     }
   };
-  paint(far, 16, sx * 0.66, 1.6, false, 0.95); paint(mid, 56, sx * 0.32, 1.7, false, 0.98); paint(near, 74, sx * 0.13, 1.5, true, 1);
+  paint(far, 63, sx * 0.3, 1.95, false, 0.93); // single splats: a clean edge against the sky, from the foot of the falls
+  paint(mid, 56, sx * 0.32, 1.7, false, 0.98); paint(near, 74, sx * 0.13, 1.5, true, 1);
   for (let i = 0; i < 6; i++) feather(green, random, [0.2, sy * 1.05, 0.1], i * 1.05 + random() * 0.4, 0.5, 0.9, 0.9, 0.2, 7, 0.4);
 }
 

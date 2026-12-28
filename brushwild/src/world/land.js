@@ -3,6 +3,13 @@
 import { clamp, mix, mixColour, smooth } from '../lib/math.js';
 import { PLANT_CELL } from './island.js';
 
+// Where the ground ends above a steep place, a stroke that reaches up that far slides down, or seen from below or behind it would
+// stand over the edge like a ghost. Gives the way it slides.
+export function underEdge(island, x, y, z, n, up) {
+  const l = Math.hypot(n.x, n.z), over = l > 0.3 ? y + l * up - island.height(x - n.x / l * n.y * up, z - n.z / l * n.y * up) : 0, s = Math.max(0, over) / Math.max(l, 0.3);
+  return [n.x / (l || 1) * n.y * s, -l * s, n.z / (l || 1) * n.y * s];
+}
+
 // Spreads n points evenly over a square cell. Any first part of the list is spread evenly too,
 // so leaving out the last strokes thins a layer without leaving holes.
 export function spread(brush, cell, n, visit) {
@@ -55,7 +62,7 @@ export function landSource(scene, tiers) {
         const soil = zone.ground.soil, wet = zones.wet(x, z);
         if (soil && d > 12) {
           const l = slope < 0.004 ? Math.hypot(x, z) || 1 : 1, wob = (random() - 0.5) * 1.3, cw = Math.cos(wob), sw = Math.sin(wob), ax = slope < 0.004 ? -z / l : -n.z, az = slope < 0.004 ? x / l : n.x;
-          spot.x = x; spot.z = z; spot.X = x - ox; spot.Y = y - oy; spot.Z = z - oz; spot.n = n; spot.slope = slope; spot.size = size; spot.width = width; spot.long = size * (0.8 + 0.45 * random()); spot.blades = blades; spot.light = light; spot.dark = dark; spot.fine = fine; spot.paved = Math.max(paved, step);
+          spot.island = island; spot.x = x; spot.y = y; spot.z = z; spot.X = x - ox; spot.Y = y - oy; spot.Z = z - oz; spot.n = n; spot.slope = slope; spot.size = size; spot.width = width; spot.long = size * (0.8 + 0.45 * random()); spot.blades = blades; spot.light = light; spot.dark = dark; spot.fine = fine; spot.paved = Math.max(paved, step);
           spot.dx = ax * cw - az * sw; spot.dz = ax * sw + az * cw; spot.wet = Math.min(wet, p); spot.gap = gap;
           if (soil(brush, spot, c)) return;
         }
@@ -82,10 +89,7 @@ export function landSource(scene, tiers) {
             return;
           }
           brush.colour(random() < 0.16 ? mixColour(tone, c.moss, 0.55) : tone).shift(random.bell() * 0.05, random.bell() * 0.02);
-          // Down the face, with some level ledges. Where the ground ends above it, a stroke slides down, or seen from behind it
-          // would stand over the edge like a ghost.
-          const falls = random() < 0.62, l = Math.hypot(n.x, n.z), up = falls ? long * 0.8 : width, over = l > 0.3 ? y + l * up - island.height(x - n.x / l * n.y * up, z - n.z / l * n.y * up) : 0;
-          const s = Math.max(0, over) / Math.max(l, 0.3), a = X + n.x / (l || 1) * n.y * s, b = Y - l * s, e = Z + n.z / (l || 1) * n.y * s;
+          const falls = random() < 0.62, slid = underEdge(island, x, y, z, n, falls ? long * 0.8 : width), a = X + slid[0], b = Y + slid[1], e = Z + slid[2]; // down the face, with some level ledges
           if (falls) brush.stroke(a, b, e, n.x * n.y, -(n.x * n.x + n.z * n.z) - 0.01, n.z * n.y, n.x, n.y, n.z, long * 0.8, width * 1.25, 1.35);
           else brush.stroke(a, b, e, dx, 0, dz, n.x, n.y, n.z, long, width, 1.3);
           return;

@@ -5,6 +5,7 @@
 import { clamp, mix, mixColour, smooth } from '../../lib/math.js';
 import { hash, noise } from '../../lib/random.js';
 import { curve, makeGrid } from '../island.js';
+import { underEdge } from '../land.js';
 import { FOODS } from './jungle-foods.js';
 import { FAR, PLANTS } from './jungle-plants.js';
 import { paint } from './jungle-paint.js';
@@ -251,7 +252,8 @@ function ground({ land, zone }) {
     if (random() < steep) {
       const tone = mixColour(light > 0 ? c.rock : c.rockShade, c.rockDeep, clamp(0.25 + at.fine * 0.6));
       brush.colour(random() < 0.45 ? mixColour(tone, c.moss, 0.65) : tone).shift(random.bell() * 0.05, random.bell() * 0.015);
-      if (random() < 0.7) brush.stroke(X, Y, Z, n.x * n.y, -(n.x * n.x + n.z * n.z) - 0.01, n.z * n.y, n.x, n.y, n.z, long * 0.8, width * 1.2, 1.4); else brush.stroke(X, Y, Z, at.dx, 0, at.dz, n.x, n.y, n.z, long, width, 1.3);
+      const falls = random() < 0.7, slid = underEdge(at.island, x, at.y, z, n, falls ? long * 0.8 : width), a = X + slid[0], b = Y + slid[1], e = Z + slid[2];
+      if (falls) brush.stroke(a, b, e, n.x * n.y, -(n.x * n.x + n.z * n.z) - 0.01, n.z * n.y, n.x, n.y, n.z, long * 0.8, width * 1.2, 1.4); else brush.stroke(a, b, e, at.dx, 0, at.dz, n.x, n.y, n.z, long, width, 1.3);
       return true;
     }
     let tone;

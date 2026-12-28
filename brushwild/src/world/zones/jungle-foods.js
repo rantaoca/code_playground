@@ -1,7 +1,7 @@
 // The jungle's three plants that bear food. The fruit on them is a solid thing: "grows" in data/foods.json says where it hangs,
 // in the metres used here, so what carries it must be at the same place on every plant of a kind.
 import { hex, mix, mixColour } from '../../lib/math.js';
-import { C, bark, cross, limb, minus, rope, shelf, unit } from './jungle-plants.js';
+import { ARM, C, around, bark, cross, limb, minus, rope, shelf, skin, unit } from './jungle-plants.js';
 
 const P = Object.fromEntries(Object.entries({
   cactus: '#5b9f57', cactusSun: '#b3d873', cactusShade: '#2f6f5b', thorn: '#eef3c4', petal: '#fff4f8', blush: '#f2a5cc', pollen: '#f3e27a',
@@ -13,10 +13,10 @@ const along = (points) => (t) => { const at = Math.min(points.length - 1.001, t 
 // Three of them end in a fruit.
 const HANGS = [[0.6, 2.62, 1.5, 0.1], [1.1, 2.86, 1.35, -0.12], [1.32, 2.86, 1.62, 0.2], [0.34, 2.3, 0.95, -0.2], [0.86, 2.78, 1.05, 0.3], [1.62, 2.7, 1.2, 0.02], [1.42, 2.8, 0.85, -0.28], [0.2, 2.1, 1.25, 0.24]];
 function flamevine(random, layer) {
-  const far = layer(4, { reach: 150, inner: 9, sway: 0.006 }), low = layer(4, { reach: 150, inner: 7, shut: true }), mid = layer(3, { reach: 36, sway: 0.008 }), near = layer(3, { reach: 12, shut: true }), close = layer(3, { reach: 11, sway: 0.008 });
+  const far = layer(4, { reach: 150, inner: 9, sway: 0.006 }), low = layer(4, { reach: 150, inner: 7, shut: true }), mid = layer(3, { reach: 36, sway: 0.008 }), near = layer(3, { reach: 12, inner: ARM.gone, shut: true }), close = layer(3, { reach: 11, sway: 0.008 }), arm = layer(1, ARM.skin), line = layer(1, ARM.line);
   const arch = along([[0, -0.1, 0], [0.02, 0.7, 0.02], [0.08, 1.5, 0], [0.3, 2.25, -0.02], [0.8, 2.78, 0], [1.35, 2.86, 0.02], [1.8, 2.66, 0]]), thick = (t) => mix(0.095, 0.045, t);
   limb(low, random, arch(0), arch(0.5), [0.2, 0.14], { sides: 2, pieces: 2, mossy: 0.35 }); limb(low, random, arch(0.48), arch(1), [0.14, 0.08], { sides: 2, pieces: 3, mossy: 0.5 });
-  bark(near, random, arch, thick, 16, 6, { to: 0.62, mossy: 0.35, fine: 0.35 });
+  bark(near, random, arch, thick, 16, 6, { to: 0.62, mossy: 0.35, fine: 0.35 }); skin(arm, line, random, around(random, arch, thick, { to: 0.62, long: 0.2, wide: 0.045 }), { long: 0.2, wide: 0.045, mossy: 0.3 });
   for (let i = 0; i < 12; i++) near.colour(mixColour(C.moss, C.mossSun, random())).stroke(...arch(0.6 + i / 30), ...minus(arch(0.66 + i / 30), arch(0.6 + i / 30)), 0, 1, 0.2, 0.2, 0.1, 1.7);
   // Its own few leaves, and a crown of the cactus on top of the arch.
   shelf(far, random, 0.9, 3.05, 0, 0.95, 0.34, 9, 0.62, { shell: 0.7, alpha: 1.4, light: 0.05 }); shelf(mid, random, 0.9, 3.05, 0, 1.12, 0.42, 34, 0.24, { alpha: 1.6, light: 0.08 });
@@ -44,11 +44,11 @@ function flamevine(random, layer) {
 
 // The cacao tree: pods grow straight on its spotted trunk. Large hanging leaves, the young ones red.
 function cacao(random, layer) {
-  const far = layer(4, { reach: 150, inner: 9, sway: 0.007 }), low = layer(4, { reach: 150, inner: 7, shut: true }), mid = layer(3, { reach: 34, sway: 0.01 }), near = layer(3, { reach: 13, shut: true }), close = layer(3, { reach: 6, shut: true, bias: -0.3 });
+  const far = layer(4, { reach: 150, inner: 9, sway: 0.007 }), low = layer(4, { reach: 150, inner: 7, shut: true }), mid = layer(3, { reach: 34, sway: 0.01 }), near = layer(3, { reach: 13, inner: ARM.gone, shut: true }), close = layer(3, { reach: 6, inner: ARM.gone, shut: true, bias: -0.3 }), arm = layer(1, ARM.skin), line = layer(1, ARM.line);
   const trunk = (t) => [0.05 * Math.sin(t * 4), 2.1 * t - 0.1, 0.05 * Math.sin(t * 3 + 1) - 0.04], radius = (t) => mix(0.15, 0.115, Math.sqrt(t));
   limb(low, random, trunk(0), trunk(0.55), [0.32, 0.27], { sides: 3, mossy: 0.15 }); limb(low, random, trunk(0.5), trunk(1), [0.27, 0.24], { sides: 3, mossy: 0.1 });
-  bark(near, random, trunk, radius, 11, 9, { mossy: 0.14 }); bark(close, random, trunk, radius, 11, 11, { mossy: 0.2, fine: 0.9 });
-  for (let i = 0; i < 16; i++) { const t = 0.2 + 0.78 * random(), a = random() * 6.283, [x, y, z] = trunk(t), r = radius(t) * 1.02; near.colour(mixColour(C.cream, C.mossSun, random() * 0.7)).dab(x + Math.cos(a) * r, y, z + Math.sin(a) * r, Math.cos(a), 0, Math.sin(a), 0.05 + 0.06 * random(), 1.4, 1.3); }
+  bark(near, random, trunk, radius, 11, 9, { mossy: 0.14 }); bark(close, random, trunk, radius, 11, 11, { mossy: 0.2, fine: 0.9 }); skin(arm, line, random, around(random, trunk, radius, { long: 0.28, wide: 0.055 }), { long: 0.28, wide: 0.055, mossy: 0.16, dim: -0.2 });
+  for (let i = 0; i < 16; i++) { const t = 0.2 + 0.78 * random(), a = random() * 6.283, [x, y, z] = trunk(t), r = radius(t) * 1.02, spot = 0.05 + 0.06 * random(), pale = mixColour(C.cream, C.mossSun, random() * 0.7); near.colour(pale).dab(x + Math.cos(a) * r, y, z + Math.sin(a) * r, Math.cos(a), 0, Math.sin(a), spot, 1.4, 1.3); line.colour(pale).dab(x + Math.cos(a) * r, y, z + Math.sin(a) * r, Math.cos(a), 0, Math.sin(a), spot * 0.5, 1.95, 1.3); }
   const tips = [];
   for (let i = 0; i < 5; i++) {
     const a = i * 1.257 + 0.4, end = [Math.cos(a) * 1.15, 2.95 + 0.4 * (i % 2), Math.sin(a) * 1.15]; tips.push(end);
