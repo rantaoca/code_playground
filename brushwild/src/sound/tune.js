@@ -9,6 +9,7 @@ export function tune(step, phase) {
   const add = (sound, loud, pitch = 0) => notes.push({ sound, loud, pitch });
   if (phase === 'yield' || phase === 'beaten' || phase === 'turn') return notes; // it holds its breath, and so does the music
   if (phase === 'dive') { if (i % 4 === 0) add('thump', 0.6); if (i % 8 === 4) add('bass', 0.6, 1); if (i % 4 === 2) add('wood', 0.18, -7); return notes; } // only a pulse while you watch the water
+  if (phase === 'soar') { if (i % 4 === 0) add('thump', 0.6); if (!on) add('shaker', 0.35); if (HIGH[i] !== null && i % 8 < 4) add('pluck', 0.4, SCALE[HIGH[i]]); return notes; } // light, while it is in the air
   if (on) add('wood', i % 8 === 0 ? 0.5 : 0.3); else add('shaker', 0.5);
   if (i % 4 === 0) add('thump', phase === 'pattern' ? 0.55 : 0.75);
   if (BASS[i] !== null) add('bass', 0.7, [0, 0, 0, 3, 5][BASS[i]]);

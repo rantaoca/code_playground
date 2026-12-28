@@ -111,7 +111,7 @@ export function makeCoat(plan, traits, { kind, discs, bones, index, legs, face, 
     rump: (p) => (tailAt ? mix(0.12, 0.165, coat.wide) - Math.hypot(p.x * 0.75, p.y - tailAt[1] + 0.03, p.z - tailAt[2]) + 0.012 * p.slow : -1),
     blaze: (p) => Math.min(mix(0.03, 0.055, coat.wide) * small * (1.2 - 0.6 * smooth(brow, nose, p.a)) - Math.abs(p.x), p.a - brow + 0.05, p.y - middle(p.a) + 0.02),
   };
-  Object.assign(shapes, plan.coats?.({ coat, cells, bumps, middle, rump, long, brow, nose, elbow, face, bones, index, kind, skin, shell, shape, lumps }));
+  Object.assign(shapes, plan.coats?.({ coat, cells, bumps, middle, rump, long, brow, nose, elbow, face, bones, index, legs, kind, skin, shell, shape, lumps }));
   const layers = [coat.light, coat.mark, coat.accent].map((names) => names.split('+').map((name) => shapes[name]));
 
   // Only paint near the skin: mark the points of the block that some disc touches.

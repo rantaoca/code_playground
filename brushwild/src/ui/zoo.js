@@ -1,5 +1,6 @@
 // ?test=zoo: animals up close. Three sizes play every animation in a loop, or twenty stand side by side, or one shows its
 // faces. Drag to look around, pinch or scroll to come closer. The checks use pose() to take their pictures.
+import { takeOff } from '../animals/flight.js';
 import { STEP } from '../core.js';
 import { clamp, ease, mix, TAU } from '../lib/math.js';
 
@@ -18,6 +19,9 @@ const ALL = [
   { name: 'Antlers', play: 'sweep', how: { hit: 0.95, strike: 0.17, after: 0.75 }, mood: 'angry', time: 1.9 }, { name: 'Kick', play: 'kick', how: { hit: 1.1, strike: 0.21, after: 0.7 }, mood: 'angry', time: 2.1 }, { name: 'Leap', play: 'leap', how: { hit: 1.4, strike: 0.67, after: 0.6 }, mood: 'angry', dash: 0.75, time: 2.8 },
   { name: 'Croak', play: 'croak', time: 2.1 }, { name: 'Lies in the water', play: 'lurk', time: 3.4 }, { name: 'Tongue', play: 'tongue', how: { hit: 1.1, strike: 0.2, after: 0.8 }, mood: 'angry', time: 2.2 }, { name: 'Body slam', play: 'slam', how: { hit: 1.6, strike: 0.65, after: 0.9 }, mood: 'angry', time: 2.8 },
   { name: 'Swells, waits, gulps', play: 'gulp', how: { hit: 2.4, strike: 0.22, after: 0.8 }, mood: 'angry', time: 3.5 }, { name: 'Changes its tempo', play: 'swell', mood: 'angry', time: 2.6 },
+  { name: 'Preens', play: 'preen', time: 4 }, { name: 'Waits for a fish', play: 'still', time: 3 }, { name: 'Spears it', play: 'spear', how: { hit: 0.9, strike: 0.24, after: 0.7 }, time: 1.8 }, { name: 'Swallows it', play: 'gulpdown', time: 2.4 }, { name: 'Calls', play: 'call', mood: 'angry', time: 2 },
+  { name: 'Beak', play: 'jab', how: { hit: 0.9, strike: 0.2, after: 0.5 }, mood: 'angry', time: 1.5 }, { name: 'Beak from the other side', play: 'jab2', how: { hit: 0.7, strike: 0.2, after: 0.6 }, mood: 'angry', time: 1.4 }, { name: 'A storm of wings', play: 'wingbeat', how: { hit: 1.4, strike: 0.4, after: 0.9 }, mood: 'angry', time: 2.4 },
+  { name: 'Flies', flies: 1, time: 6.5 }, { name: 'Flies back', flies: -1, time: 7 },
   { name: 'Roar', play: 'roar', mood: 'angry', time: 1.7 }, { name: 'Ready to strike', play: 'brace', mood: 'angry', time: 1.6 }, { name: 'Ready for two tusks', play: 'sway', mood: 'angry', time: 1.6 }, { name: 'Ready to stomp', play: 'stamp', mood: 'angry', time: 1.6 }, { name: 'Ready to run there and back', play: 'prance', mood: 'angry', time: 1.7 }, { name: 'Out of breath', play: 'pant', mood: 'tired', time: 2.4 },
   { name: 'Hurt', play: 'hurt', mood: 'angry', time: 1.1 }, { name: 'Stunned', play: 'stunned', time: 3 }, { name: 'Gives up', play: 'yield', time: 2.8 }, { name: 'Beaten', play: 'beaten', time: 3.2 },
 ];
@@ -75,6 +79,7 @@ export default {
         me.mood(now.mood ?? 'calm');
         const { x, z, yaw } = me.at;
         if (now.play) me.play(now.play, now.how);
+        if (now.flies) takeOff(me, { x: x - Math.sin(yaw) * 14 * now.flies, z: z - Math.cos(yaw) * 14 * now.flies }, { high: 3.6, speed: me.paces.fly.speed, bow: 0.5 });
         if (now.turn) me.face(field.yaw + (way > 0 ? 0 : Math.PI));
         if (now.go) me.go(x - Math.sin(yaw) * 60, z - Math.cos(yaw) * 60, now.go, { blind: true, speed: me.paces[now.go].speed });
       });
@@ -95,7 +100,7 @@ export default {
 
     const show = (name) => {
       const file = core.files[`data/animals/${kind}.json`];
-      shown = ALL.filter(({ play, go }) => (!play || file.moves[play]) && (!go || file.paces[go]));
+      shown = ALL.filter(({ play, go, flies }) => (!play || file.moves[play]) && (!go || file.paces[go]) && (!flies || file.paces.fly));
       view = name; part = 0; ready = false; held = false; animals.hold = false;
       clear();
       const upright = innerWidth < innerHeight;
@@ -163,8 +168,8 @@ export default {
       // Takes the field somewhere else, given in metres from where you wake.
       move(ahead, across) { Object.assign(field, island.place(ahead, across * island.side)); Object.assign(state.player, { ...spot(0, 6), y: ground(field.x, field.z) }); },
       // For pictures. Puts these animals on the field and holds them still: { kind, seed, ahead, right, yaw, size, mood, play, how,
-      // speed, at, up }, after `at` seconds of what they do. up lifts one off the ground, for rows in a picture without
-      // the island. Then points the camera.
+      // speed, at, up, air }, after `at` seconds of what they do. up lifts one off the ground, for rows in a picture without
+      // the island, and air is how high one flies. Then points the camera.
       async pose(list, { yaw = 0.9, pitch = 0.12, far = 6, aim = [0, 0.62, 0], plain = true, lens = 1 } = {}) {
         view = 'pose'; clear(); held = false; state.settings.view = lens;
         shared.plain = plain ? PLAIN : null;
@@ -185,7 +190,7 @@ export default {
             if (c.play && s <= played && s + dt > played) rig.play(c.play, c.how);
             at.x -= Math.sin(at.yaw) * speed * dt; at.z -= Math.cos(at.yaw) * speed * dt;
             rig.step(dt / 2); rig.step(dt / 2);
-            rig.update(dt, { x: at.x, z: at.z, yaw: at.yaw, speed, turn: 0 }, me.ground);
+            rig.update(dt, { x: at.x, z: at.z, yaw: at.yaw, speed, turn: 0, up: c.air ?? 0 }, me.ground);
           }
           Object.assign(me.old, { x: at.x, z: at.z, yaw: at.yaw }); at.speed = 0; me.still = true;
         });

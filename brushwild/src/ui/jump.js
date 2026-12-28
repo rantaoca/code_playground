@@ -52,6 +52,7 @@ export default {
       'a deer, with its food in your hand': () => { const me = living('deer'); if (me) { hold('food', core.files['data/animals/deer.json'].bait); beside(me, 26); } },
       'a giant toad, with nothing': () => { const me = living('toad'); if (me) { hold(null); beside(me, 15); } },
       'a giant toad, with its food in your hand': () => { const me = living('toad'); if (me) { hold('food', core.files['data/animals/toad.json'].bait); beside(me, 17); } },
+      'a crane that fishes': () => { const me = living('crane'); if (me) beside(me, 16); },
       'a hungry panther': () => { const me = living('panther'); if (me) { me.state.hunger = 1; beside(me, 19); p.yaw += Math.PI; } }, // behind you: one you look at slinks away
     };
     list.parentElement.hidden = false; list.replaceChildren(...[['', 'Jump to …'], ...[...steps, ...Object.entries(places)].map(([id]) => [String(id), String(id)])].map(([value, text]) => { const one = document.createElement('option'); one.value = value; one.textContent = text; return one; }));

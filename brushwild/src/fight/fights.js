@@ -31,6 +31,7 @@ export default {
     // more: only (one pattern), gentle (nothing costs health), practice, ambush (it begins with a strike)
     const begin = (me, more = {}) => {
       if (!me.entry?.kind.fight || fight || fallen || p.room || !me.rig || me.state.lies !== undefined || running(me)) return null;
+      if (me.flight) me.place(me.at.x, me.at.z, me.at.yaw); // it was about to take off
       foe = shared.foe = me; me.fighting = true; me.stand();
       const kind = me.entry.kind, others = list;
       fight = new Fight({
@@ -65,7 +66,7 @@ export default {
       let best = null, near = 1e9;
       for (const me of list) {
         const dx = me.at.x - p.x, dz = me.at.z - p.z, far = span(dx, dz);
-        if (me.rig && me.state.lies === undefined && !running(me) && far < knife.reach + knife.body * me.size && far < near && Math.abs(turnTo(p.yaw, Math.atan2(-dx, -dz))) < knife.arc) { best = me; near = far; }
+        if (me.rig && me.state.lies === undefined && !running(me) && !(me.flight && me.at.up > 0) && far < knife.reach + knife.body * me.size && far < near && Math.abs(turnTo(p.yaw, Math.atan2(-dx, -dz))) < knife.arc) { best = me; near = far; }
       }
       if (best && !best.entry.kind.fight) { // a shell: the knife glances off, and it only waits until you have gone
         best.state.hit = true; attack.bounced = true; core.emit('did', { what: 'shell', at: best.at });

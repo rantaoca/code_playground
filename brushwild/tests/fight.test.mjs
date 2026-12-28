@@ -11,11 +11,12 @@ import { judge, windows } from '../src/fight/timing.js';
 import { Presses } from '../src/input/presses.js';
 import { rng } from '../src/lib/random.js';
 import { FULL, newMoves, slowed, stepMoves } from '../src/player/moves.js';
+import { fly } from '../src/animals/flight.js';
 import { makeWalker } from '../src/player/walk.js';
 
 const read = (path) => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'));
-const tuning = read('tuning.json'), boar = read('data/animals/boar.json'), KINDS = [boar, read('data/animals/deer.json'), read('data/animals/panther.json'), read('data/animals/toad.json')], ORDER = { parry: 0, dodge: 1 };
-// The temple's animals so far, in the order of their floors.
+const tuning = read('tuning.json'), boar = read('data/animals/boar.json'), KINDS = [boar, read('data/animals/deer.json'), read('data/animals/panther.json'), read('data/animals/toad.json'), read('data/animals/crane.json')], ORDER = { parry: 0, dodge: 1 };
+// The temple's animals so far, in the order of their floors, and the crane.
 const made = new Map(), animal = (seed, kind = boar) => { const key = `${kind.name} ${seed}`; if (!made.has(key)) made.set(key, buildAnimal(kind, seed)); return made.get(key); };
 // An endless flat field without water or trees.
 const field = { island: { floor: () => 0, inland: () => 99, pondEdge: () => 99, waterAt: () => -100, zones: { slow: () => 1, thirst: () => 1, water: () => -100, blocks: [] }, cliffAt: () => 0, pond: { level: -9 }, temple: { foot: 1, local: () => ({ u: 99, v: 99 }) }, coast: () => 999 }, solids() {} };
@@ -30,9 +31,9 @@ function arena({ fps = 60, size = 1, seed = 3, bpm = null, touch = false, relaxe
   const p = core.state.player = { x: 0, z: 0, y: 0, yaw: 0, pitch: 0, vx: 0, vz: 0, vy: 0, dodge: null, depth: 0, speed: 0, stride: 0, veil: 0, ...newMoves() };
   const walker = makeWalker(field, () => tuning), mover = makeMover(field), rig = rigFor(animal(seed, kind), kind, size), wish = { x: 0, z: 0 }, w = windows(tuning.timing, { touch, relaxed }), ground = () => 0;
   const foe = {
-    at: { x: 0, z: -4, yaw: Math.PI, speed: 0, turn: 0 }, size, state: {}, want: null, said: null, led: false, rig, hits: [],
+    at: { x: 0, z: -4, yaw: Math.PI, speed: 0, turn: 0, up: 0 }, size, state: {}, entry: { kind }, ground, /** @type {any} */ flight: null, want: null, said: null, led: false, rig, hits: [],
     go(x, z, pace, more = {}) { this.want = { x, z, pace, ...more }; }, stop() { this.want = null; }, face() {}, watch(point) { rig.watch = point; }, mood(name) { rig.mood = name; }, play(name, how) { rig.play(name, how); this.playing = name; },
-    step(dt) { if (!this.led) mover.step(this.at, dt, { want: this.want, face: null }, kind.paces, size); this.said = rig.step(dt); if (this.said === 'hit') this.hits.push(core.state.clock); },
+    step(dt) { if (this.flight) fly(this, dt); else if (!this.led) mover.step(this.at, dt, { want: this.want, face: null }, kind.paces, size); this.said = rig.step(dt); if (this.said === 'hit') this.hits.push(core.state.clock); },
   };
   rig.place(0, -4, Math.PI, ground);
   const fight = new Fight({ foe, you: p, kind, tuning, windows: () => w, random: rng(5), time: core, only, dives: kind.dives ? pools : undefined, tell: (name, detail) => { told.push({ name, detail, clock: core.state.clock }); if (name === 'strike') strikes.push({ ...detail, clock: core.state.clock }); }, ...options });
@@ -204,7 +205,7 @@ for (const kind of KINDS) test(`${kind.name}: every pattern can be answered with
 });
 
 for (const kind of KINDS) test(`${kind.name}: the first one has one pattern, each win may add one, and a new one shows soon`, () => {
-  const { patterns } = kind.fight, seen = (won, n = 6, seed = 1, half = 1) => { const fight = new Fight({ foe: { size: 1, state: {}, at: { x: 0, z: -4 }, play() {}, stop() {} }, you: { x: 0, z: 0 }, kind, tuning, windows: () => ({}), random: rng(seed), time: {}, won, dives: kind.dives ? pools : undefined }), list = []; fight.clock = 0; fight.half = half; for (let i = 0; i < n; i++) { fight.hole = null; fight.begin(0); list.push(fight.played[0]); } return list; };
+  const { patterns } = kind.fight, seen = (won, n = 6, seed = 1, half = 1) => { const fight = new Fight({ foe: { size: 1, state: {}, at: { x: 0, z: -4, yaw: 0 }, entry: { kind }, ground: () => 0, play() {}, stop() {} }, you: { x: 0, z: 0 }, kind, tuning, windows: () => ({}), random: rng(seed), time: {}, won, dives: kind.dives ? pools : undefined }), list = []; fight.clock = 0; fight.half = half; for (let i = 0; i < n; i++) { fight.hole = fight.landed = null; fight.begin(0); list.push(fight.played[0]); } return list; };
   // One that changes halfway has patterns for each half, and each half is learned in the same way.
   for (const half of kind.fight.half ? [1, 2] : [1]) {
     const own = Object.entries(patterns).filter(([, one]) => (one.half ?? half) === half);
@@ -292,6 +293,8 @@ for (const kind of KINDS) test(`${kind.name}: someone who answers well wins, som
 test('a player of steady skill finds the animal of each floor harder than the one before', () => {
   const hard = KINDS.map((kind) => { const all = []; for (const size of [0.8, 1, 1.2]) for (let n = 1; n <= 12; n++) all.push(play(arena({ kind, size, seed: 3, won: 9 }), { skill: 0.7, miss: rng(n) })); const mean = (what) => all.reduce((sum, one) => sum + what(one), 0) / all.length; return { name: kind.name, lost: mean(({ health }) => 100 - Math.max(0, health)), wins: mean(({ over }) => over === 'beaten'), seconds: mean(({ seconds }) => seconds) }; });
   console.log(`# 7 of 10 right: ${hard.map(({ name, lost, wins, seconds }) => `${name} takes ${lost.toFixed(0)}% health and ${seconds.toFixed(0)} s, and is beaten in ${(wins * 100).toFixed(0)}% of the fights`).join('. ')}.`);
+  // The crane is nobody's task: it must be harder than the boar and easier than the toad, whose marsh it shares.
+  const [crane] = hard.splice(4); assert.ok(crane.lost > hard[0].lost && crane.lost < hard[3].lost * 0.8 && crane.wins > 0.9, JSON.stringify(crane));
   for (let i = 1; i < hard.length; i++) { assert.ok(hard[i].lost > hard[i - 1].lost * 1.1, `${hard[i].name}: ${JSON.stringify(hard)}`); assert.ok(hard[i].wins > 0.6, `${hard[i].name} can be won: ${JSON.stringify(hard)}`); }
 });
 

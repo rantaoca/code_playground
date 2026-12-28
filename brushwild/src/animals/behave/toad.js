@@ -28,6 +28,12 @@ export default function toad(me, { you, mover, random, dt, scare }) {
   if (state.heed >= 1) { me.face(null); me.play('notice'); scare('notice'); start('start', wet ? STARTS * 0.6 : STARTS); return; }
 
   // --- Its day ---
+  if (state.doing === 'fish') { // it waits for a fish. A crane gets there first, and leads both of them through it: crane.js
+    me.low = null; if (state.bank && state.left > 0 && span(at.x - state.bank.x, at.z - state.bank.z) > 0.6) { me.face(null); if (!me.want) me.go(state.bank.x, state.bank.z, 'walk'); return; }
+    me.stop(); if (state.eye) { me.face(Math.atan2(at.x - state.eye.x, at.z - state.eye.z)); if (!me.rig.act) me.watch({ x: state.eye.x, y: me.rig.y, z: state.eye.z }); }
+    if (state.left < 0) { me.watch(null); me.face(null); me.tongue = 0; me.mood('calm'); delete state.eye; delete state.bank; start('sit', 2); }
+    return;
+  }
   const lie = () => { me.low = 'lurk'; if (me.rig.act?.name !== 'lurk') me.play('lurk'); };
   if (state.doing === 'settle') { // it has just got away: it lies low, and only its eyes look around
     me.stop(); if (wet) lie();

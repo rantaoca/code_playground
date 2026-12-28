@@ -26,7 +26,7 @@ export default {
       lockYaw = lockPitch = 0; manual += dt; swift = Math.max(0, swift - dt);
       if (!foe?.rig || rise < 1) return;
       const dx = foe.at.x - p.x, dz = foe.at.z - p.z, far = Math.max(0.8, Math.hypot(dx, dz)), hold = clamp((manual - view.wait) / 0.3);
-      const pitch = clamp(Math.atan2(foe.rig.y + 0.62 * foe.size - p.y - core.tuning.body.eyes, far) * 0.92, -0.75, 0.3);
+      const pitch = clamp(Math.atan2(foe.rig.y + 0.62 * foe.size - p.y - core.tuning.body.eyes + Math.max(0, foe.at.up ?? 0) * 0.8, far) * 0.92, -0.75, 0.3 + 0.35 * clamp(foe.at.up ?? 0));
       // After a perfect dodge the world is slow, so the view can keep up with an animal that rushes past.
       const quick = swift ? whirl : 1;
       lockYaw = clamp(turnTo(p.yaw, Math.atan2(-dx, -dz)) * view.turn * quick, -view.most * quick, view.most * quick) * hold * dt; p.yaw += lockYaw;

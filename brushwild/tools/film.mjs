@@ -12,7 +12,7 @@ import { still } from './survive.mjs';
 
 const SIZES = { phone: PHONE, side: PHONE_SIDE, computer: COMPUTER };
 // How long each moment lasts, in seconds.
-const SCENES = { drink: 3.6, drinkfull: 3.6, eat: 3.4, cut: 1.6, whack: 2.4, pick: 0.9, drop: 0.8, map: 1.6, walk: 4, mapwalk: 3, climb: 6, down: 4, up: 4, leave: 4, copy: 5, carve: 6, engrave: 4, altar: 2.4, meats: 2, flee: 8, bait: 14, die: 7, fight: 16, lost: 9, tusks: 7.4, stomp: 7.4, back: 11.4, deer: 12, deerbait: 18, deerfight: 14, toad: 9, toadday: 16, toadbait: 24, toadfight: 26, toadpool: 14, pounce: 9, grapes: 3, kelp: 3.2, wade: 3, cutgrapes: 1.7, cutkelp: 1.7, pickgrapes: 1, pickkelp: 1 };
+const SCENES = { drink: 3.6, drinkfull: 3.6, eat: 3.4, cut: 1.6, whack: 2.4, pick: 0.9, drop: 0.8, map: 1.6, walk: 4, mapwalk: 3, climb: 6, down: 4, up: 4, leave: 4, copy: 5, carve: 6, engrave: 4, altar: 2.4, meats: 2, flee: 8, bait: 14, die: 7, fight: 16, lost: 9, tusks: 7.4, stomp: 7.4, back: 11.4, deer: 12, deerbait: 18, deerfight: 14, toad: 9, toadday: 16, toadbait: 24, toadfight: 26, toadpool: 14, crane: 12, craneday: 16, cranefly: 9, cranefight: 24, theft: 14, pounce: 9, grapes: 3, kelp: 3.2, wade: 3, cutgrapes: 1.7, cutkelp: 1.7, pickgrapes: 1, pickkelp: 1 };
 
 // Runs in the page: sets the moment up and returns. window.film(seconds) then lets time pass and draws.
 async function stage(scene) {
@@ -29,7 +29,7 @@ async function stage(scene) {
   state.awake = true; state.things.knife.taken = true; state.hands.right = 'knife';
   Object.assign(p, { health: 70, water: 60, vx: 0, vz: 0, dodge: null });
   const stand = (x, z, yaw, pitch = -0.1) => Object.assign(p, { x, z, y: island.floor(x, z), yaw, pitch, room: null }), at = (ahead, across, turn = 0, pitch) => { const q = island.place(ahead, across * island.side); stand(q.x, q.z, island.yaw - turn * island.side, pitch); };
-  const hold = (kind, of) => { state.hands.left = { kind, of }; }, press = (action) => input.press(action, core.lastTime), fled = ['flee', 'fight', 'lost', 'bait', 'tusks', 'stomp', 'back', 'deer', 'deerbait', 'deerfight', 'toad', 'toadday', 'toadbait', 'toadfight', 'toadpool', 'pounce'].includes(scene);
+  const hold = (kind, of) => { state.hands.left = { kind, of }; }, press = (action) => input.press(action, core.lastTime), fled = ['flee', 'fight', 'lost', 'bait', 'tusks', 'stomp', 'back', 'deer', 'deerbait', 'deerfight', 'toad', 'toadday', 'toadbait', 'toadfight', 'toadpool', 'crane', 'craneday', 'cranefly', 'cranefight', 'theft', 'pounce'].includes(scene);
   const goal = { copy: 'copy', carve: 'carve', engrave: 'totems', altar: 'altar', meats: 'offer 1', down: 'read 1', up: 'read 1', leave: 'altar' }[scene];
   if (goal) jump.to(goal); else at(20, 3, 0.1);
   if (!fled) for (const one of [...animals.list]) animals.remove(one);
@@ -82,6 +82,29 @@ async function stage(scene) {
       let heard = 0, dodged = false; core.on('hunt', ({ what }) => { if (what === 'growl') heard = state.clock; }); p.yaw += Math.PI; me.state.hunger = 1;
       const f = core.get('fight'); each = () => { me.state.hunger = 1; if (heard) turn(0.14); const note = f.now?.note; if (note && !dodged && note.lands - state.clock < 0.05) { dodged = true; press(note.ask); } };
       for (let i = 0; i < 90 && !heard; i++) await run(0.5);
+    }
+  }
+  else if (scene === 'theft' || scene.startsWith('crane')) { // the crane, from a dry place with a clear view of it, or of the toad it steals from
+    const me = animals.list.find((one) => one.state.kind === 'crane'), toads = animals.list.filter((one) => one.state.kind === 'toad'), { zones } = island, far = { crane: 15, craneday: 15, cranefly: 15, cranefight: 3.2, theft: 14.5 }[scene];
+    const view = (to) => { for (let i = 0; i < 1200; i++) { const w = i * 2.4, r = far + (i % 90) * 0.05, x = to.at.x + Math.cos(w) * r, z = to.at.z + Math.sin(w) * r; if (me.mover.free(x, z, 0.6) && island.waterAt(x, z) < island.floor(x, z) && [0.05, 0.2, 0.35, 0.5, 0.65, 0.8, 0.95].every((s) => zones.hidden(x + (to.at.x - x) * s, z + (to.at.z - z) * s) < (i > 900 ? 0.5 : 0.1))) { stand(x, z, Math.atan2(x - to.at.x, z - to.at.z), -0.06); return; } } };
+    const look = (to, by = 0.05) => { const d = Math.atan2(p.x - to.at.x, p.z - to.at.z) - p.yaw; p.yaw += Math.atan2(Math.sin(d), Math.cos(d)) * by; p.pitch += (Math.min(0.6, Math.atan2(to.at.up ?? 0, Math.hypot(p.x - to.at.x, p.z - to.at.z))) - 0.06 - p.pitch) * by; };
+    const ready = async (...those) => { for (let i = 0; i < 400 && !those.every((one) => one.rig && one.dressed === 'done'); i++) { core.frame(now += 1); await wait(); } };
+    if (scene === 'theft') {
+      const near = toads.sort((a, b) => Math.hypot(a.at.x - me.at.x, a.at.z - me.at.z) - Math.hypot(b.at.x - me.at.x, b.at.z - me.at.z)); let toad = null;
+      for (const one of near) for (let i = 0; i < 12 && !toad; i++) { // on its bank, with a clear view, and the crane on its way
+        const at = one.mover.spot(one.state.home.x, one.state.home.z, 0.8); if (!at || island.waterAt(at.x, at.z) - island.floor(at.x, at.z) > 0.05) continue;
+        one.place(at.x, at.z, i); view(one); await ready(one, me); Object.assign(one.state, { doing: 'sit', left: 9, heed: 0 }); one.state.flee = undefined;
+        for (let k = 0; k < 6 && !me.prey; k++) { Object.assign(me.state, { stays: -1, doing: 'stand', left: 0 }); await run(0.05); if (me.prey && me.prey.toad !== one) { me.prey = null; me.place(me.state.home.x, me.state.home.z, 0); } }
+        if (me.prey) toad = one;
+      }
+      each = () => { look(me.at.up > 0.5 || !toad ? me : toad, 0.04); };
+    } else {
+      view(me); await ready(me);
+      if (scene === 'cranefight') {
+        const f = core.get('fight'), done = new Set(), spot = me.mover.spot(p.x - Math.sin(p.yaw) * 3.4, p.z - Math.cos(p.yaw) * 3.4); me.place(spot.x, spot.z, p.yaw + Math.PI); f.begin(me);
+        each = () => { const n = f.now, note = n?.note; if (!n) return; input.z = input.x = 0; look(me, 0.12); if (note && note.ask !== 'still' && !done.has(note) && note.lands - state.clock < 0.03) { done.add(note); press(note.ask); } if (['open', 'stun', 'yield'].includes(n.phase)) { if (n.far > 2.2) input.z = 1; else if (!p.attack) press('attack'); } };
+      } else if (scene === 'cranefly') { for (const one of toads) animals.remove(one); me.state.stays = -1; me.state.doing = 'stand'; me.state.left = 1; each = () => look(me, 0.08); }
+      else if (scene === 'craneday') each = () => look(me, 0.03); else each = () => { look(me); input.z = Math.hypot(p.x - me.at.x, p.z - me.at.z) > 6 ? 0.6 : 0; };
     }
   }
   else if (scene === 'die') { await run(0.5); core.get('player').hurt?.(200); p.health = 0; }

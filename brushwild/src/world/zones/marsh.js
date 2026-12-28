@@ -156,7 +156,7 @@ function ground({ land, zone }) {
     for (const pool of poolsNear(x, z, far)) {
       const from = Math.atan2(z - pool.z, x - pool.x); let best = null, least = far;
       for (const turn of [0, 0.5, -0.5, 1.1, -1.1, 2, -2, Math.PI]) for (let r = pool.radius + 1; r > (pool.key === 'mere' ? M.island + 1.5 : 0); r -= 0.7) {
-        const px = pool.x + Math.cos(from + turn) * r, pz = pool.z + Math.sin(from + turn) * r, d = Math.hypot(px - x, pz - z); if (d < near || d >= least || spot(px, pz).edge > -2.4 || spot(px, pz).pool !== pool || gapAt(px, pz) < 3.2) continue;
+        const px = pool.x + Math.cos(from + turn) * r, pz = pool.z + Math.sin(from + turn) * r, d = Math.hypot(px - x, pz - z), { edge } = spot(px, pz); if (d < near || d >= least || edge > -2.4 || edge < -5 || spot(px, pz).pool !== pool || gapAt(px, pz) < 3.2) continue; // in the middle of a lake you couldn't get near it
         best = { x: px, z: pz, key: pool.key }; least = d; break;
       }
       if (best) list.push({ ...best, far: least });

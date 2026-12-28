@@ -1,10 +1,12 @@
 // Every body plan and every way to spend the day. An animal's file names them: "plan" and "behaves". A new one is a module of its
 // own and a line here. Workers load this file too, so nothing in it may import three.js.
 import boar from './behave/boar.js';
+import crane from './behave/crane.js';
 import deer from './behave/deer.js';
 import panther from './behave/panther.js';
 import toad from './behave/toad.js';
 import turtle from './behave/turtle.js';
+import bird from './plans/bird.js';
 import cat from './plans/cat.js';
 import fourLegged from './plans/four-legged.js';
 import shelled from './plans/shelled.js';
@@ -19,12 +21,14 @@ import squat from './plans/squat.js';
 //   flesh   ({ kind, shape, bones, legs }) => more flesh with a skin of its own, such as paws. The coat covers it too
 //   lumps   ({ kind, flesh, shape, index, random }) => more flesh that does melt into the rest, such as warts
 //   skin    ({ skin, tube, shape, ... }, level) => lays its own discs: hooves, feathers, a shell, webbed feet
+//   painted true if only the skin wears the coat, not what has colours of its own, such as feathers
 //   coats   ({ kind, coat, cells, bumps, ... }) => more patterns for the coat, like those in coat.js
 //   show    (figure, rig) => with every new pose, if its figure needs more than bones and a face
-export const PLANS = { 'four-legged': fourLegged, shelled, cat, squat };
+export const PLANS = { 'four-legged': fourLegged, shelled, cat, squat, bird };
 
 // (me, { you, mover, random, dt, provoke, scare }), in every step while it isn't fighting, fleeing or following bait. provoke()
 // makes it attack you, scare() makes it run, and scare('notice') tells everyone that it has noticed you.
-export const BEHAVE = { boar, deer, panther, toad, turtle };
+// While it flies (flight.js) it isn't asked.
+export const BEHAVE = { boar, crane, deer, panther, toad, turtle };
 
 export const rigFor = (animal, kind, size) => new PLANS[kind.plan].Rig(animal, kind, size);

@@ -55,8 +55,8 @@ Checked on December 26, 2026 in a cloud session in Auto mode. Run every command 
 
 **Step 10, done and open** (this list goes when the step is finished)
 
-- Done: a faster start; the marsh's land, plants, water, mud, mist, steps and rings; the giant toad with its day, dives, trail, bait and a fight that changes halfway; lotus root, mooncap and reed heart with their effects. Try it with `?also=marsh`.
-- Open: the crane; the marsh's totem in the quest, floor 3, its carving and part; saves from steps 8 and 9; then the zone in `data/zones.json`, pictures and all checks.
+- Done: a faster start; the marsh's land, plants, water, mud, mist, steps and rings; the giant toad with its day, dives, trail, bait and a fight that changes halfway; lotus root, mooncap and reed heart with their effects; the crane with its body, flight, day, warning, fight and the fish it steals from the toad. Try it with `?also=marsh`.
+- Open: the marsh's totem in the quest, floor 3, its carving and part; saves from steps 8 and 9; then the zone in `data/zones.json`, pictures and all checks.
 
 Kept short: what a later step needs and can't see at once in the code. How to add a zone, an animal, an attack pattern or a food is in `AGENTS.md`, with a guide for each.
 

@@ -404,6 +404,15 @@ function haul(random, layer, variant) {
   }
 }
 
+// The print of a large bird: three long toes ahead, a short one behind, one foot in front of the other, and one of its feathers' dabs.
+function claws(random, layer, variant) {
+  const near = layer(4, { reach: 46, still: true }), side = variant % 2 ? 1 : -1;
+  for (const [x, z] of [[0.09 * side, -0.24], [-0.09 * side, 0.26]]) {
+    for (const [a, long] of [[-0.62, 0.2], [0, 0.25], [0.62, 0.2], [Math.PI, 0.09]]) { const dx = Math.sin(a), dz = -Math.cos(a); near.colour(C.rockDeep).shift(-0.1, 0.03).stroke(x + dx * long * 0.5, 0.034, z + dz * long * 0.5, dx, 0, dz, 0, 1, 0, long, 0.036, 1.6); }
+    near.colour(C.rockDeep).shift(-0.12, 0.03).dab(x, 0.036, z, 0, 1, 0, 0.055, 1.3, 1.5);
+  }
+}
+
 // A wet print of webbed feet: dark where it pressed the ground, with a rim of light, a few drops beside it.
 function webs(random, layer, variant) {
   const near = layer(4, { reach: 50, still: true }), side = variant % 2 ? 1 : -1;
@@ -451,4 +460,4 @@ function bubbles(random, layer) {
 // Templates no zone asks for by name: { kind: how many variants }. Those in LATER wait until the first land is there.
 export const EXTRA = { prints: 2, drift: 3 }, LATER = { ring: 2, silt: 2, bubbles: 2 };
 
-export const PLANTS = { palm, lowpalm, tree, bush, rock, log, grass, tallgrass, flower, leafy, reed, lily, shells, graperock, kelp, prints, haul, webs, cloud, drift, ring, silt, bubbles };
+export const PLANTS = { palm, lowpalm, tree, bush, rock, log, grass, tallgrass, flower, leafy, reed, lily, shells, graperock, kelp, prints, haul, webs, claws, cloud, drift, ring, silt, bubbles };

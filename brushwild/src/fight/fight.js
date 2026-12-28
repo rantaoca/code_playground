@@ -8,6 +8,7 @@
 // tell  hears everything worth showing or playing: tell(name, detail)
 import { clamp, ease, span, turnTo } from '../lib/math.js';
 import { nextBeat, score } from './score.js';
+import { takeOff } from '../animals/flight.js';
 import { judge } from './timing.js';
 
 const HOOK = 0.12; // a press can reach us this late and still undo a hit
@@ -31,6 +32,7 @@ export class Fight {
     this.case = null; this.lastHit = null; this.missed = null; this.waiting = null; this.done = { parry: false, dodge: false, hits: 0 };
     // half is 2 once the fight has changed. wet: it strikes from the water. hole: where it dives in, and where it comes up.
     /** @type {any} */ this.hole = null; this.half = 1; this.wet = false;
+    /** @type {string | null} */ this.landed = null; // the pattern it flew up for, and has landed with
     this.log = []; this.over = null; this.way = random() < 0.5 ? -1 : 1; this.slowUntil = 0; this.lost = 0; this.until = 0;
   }
 
@@ -126,9 +128,10 @@ export class Fight {
   }
 
   begin(from, name = this.pick(), pattern = this.kind.fight.patterns[name] ?? this.kind.fight.ambush) {
-    if (name !== 'ambush' && !this.hole) this.played.unshift(name);
+    if (name !== 'ambush' && !this.hole && !this.landed) this.played.unshift(name);
     if (pattern.dive && !this.hole && this.dive(name)) return;
-    this.hole = null;
+    if ((pattern.soar || (this.kind.fight.soar?.first && this.played.length === 1)) && this.landed !== name && this.soar(name)) return; // first: it begins every fight that way
+    this.hole = this.landed = null;
     this.score = score(pattern, from, this.beat);
     this.enter('pattern', name);
     this.foe.play(this.score.pose, { seconds: Math.max(0.2, this.score.notes[0].winds - this.clock) });
@@ -163,6 +166,25 @@ export class Fight {
     } else { foe.low = 'under'; if (far < 0.5 || t > 5) { foe.play('lurk'); this.tell('up'); next('up'); return; } }
     this.face(dt, 9, Math.atan2(-dx, -dz)); at.speed = Math.min((hole.stage === 'in' ? 6.6 : 7.5) * slow, 1.5 + far * 4);
     at.x += dx / (far || 1) * Math.min(far, at.speed * dt); at.z += dz / (far || 1) * Math.min(far, at.speed * dt);
+  }
+
+  // --- Air ---
+
+  // It leaps up, glides around you to one side, and lands a few steps away. In the air nothing reaches it.
+  soar(name) {
+    const { foe, you } = this, { high, speed, near: [near, far] } = this.kind.fight.soar, from = Math.atan2(foe.at.x - you.x, foe.at.z - you.z), r = near + (far - near) * this.random();
+    for (const turn of [1.7, 1.2, 2.2, 0.8]) for (const way of [this.way, -this.way]) {
+      const w = from + turn * way, to = { x: you.x + Math.sin(w) * r, z: you.z + Math.cos(w) * r }; if (!this.free(to.x, to.z, 0.5)) continue;
+      this.landed = name; takeOff(foe, to, { high, speed, bow: way * 0.9 }); this.enter('soar'); return true;
+    }
+    return false;
+  }
+
+  _soar(dt, clock) {
+    if (this.foe.flight) return;
+    if (this.far > this.kind.fight.near * 1.5) { this.landed = null; this.rest(0.2); return; } // you have run off meanwhile
+    this.face(dt, 6); this.slide(dt, 0);
+    if (Math.abs(turnTo(this.foe.at.yaw, this.toYou)) < 0.4) this.begin(nextBeat(this.grid, clock), this.landed);
   }
 
   // Out of the water again, for whatever reason.
@@ -424,7 +446,7 @@ export class Fight {
   // Your knife arrives. Says what it did, or null if the animal is out of reach.
   strike(attack) {
     const { foe, you, phase } = this, { state, at, size } = foe, { knife } = this.tuning.fight, dx = at.x - you.x, dz = at.z - you.z;
-    if (this.over || phase === 'beaten' || phase === 'flee' || foe.low === 'under') return null;
+    if (this.over || phase === 'beaten' || phase === 'flee' || foe.low === 'under' || (foe.flight && foe.at.up > 0)) return null;
     if (span(dx, dz) > knife.reach + knife.body * size || Math.abs(turnTo(you.yaw, Math.atan2(-dx, -dz))) > knife.arc) return null;
     if (phase === 'yield') { state.health = 0; foe.play('beaten'); this.enter('beaten'); return this.said('beaten', this.full); }
     const how = phase === 'stun' ? 'stun' : phase === 'open' ? 'open' : phase === 'rise' && !this.grid && !this.struck ? 'first' : 'glance';

@@ -14,6 +14,7 @@
 //     past    after a dodge it runs on past you for so many beats and turns around; sound  an instrument played as it lands
 //   half    1 or 2: only used before or after the fight changes, see "half" in the animal's fight
 //   dive    it dives first, and comes up in a pool near you. Where there is none, it does the same from land
+//   soar    it flies up first, glides around you and lands near you, see "soar" in the animal's fight
 //   open    from when, for how long and for how many hits it is open at the end
 const COMMIT = 0.2, WARN = 0.9;
 

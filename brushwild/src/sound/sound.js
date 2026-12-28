@@ -102,19 +102,19 @@ export default {
     const where = (me) => (me ? -Math.sin(turnTo(state.player.yaw, Math.atan2(-(me.at.x - state.player.x), -(me.at.z - state.player.z)))) : 0);
     const said = {
       ambush: (_, me) => play('roar', { side: where(me), pitch: voiceOf(me) + 3, loud: 0.8 }),
-      rise: (_, me) => play('roar', { side: where(me), pitch: voiceOf(me), loud: 0.9 }),
+      rise: (_, me) => play(saysOf(me, 'rise', 'roar'), { side: where(me), pitch: voiceOf(me), loud: 0.9 }),
       turn: (_, me) => { drop(); play('croak', { side: where(me), pitch: voiceOf(me) - 5, loud: 1 }); play('roar', { side: where(me), pitch: voiceOf(me) - 7, loud: 0.9, when: (kept.ctx?.currentTime ?? 0) + 1.45 }); },
       up: (_, me) => play('bubble', { side: where(me), loud: 1 }),
-      wind: (note, me) => play(me.entry.kind.says?.wind ?? 'growl', { side: where(me), pitch: voiceOf(me) + (note.ask === 'dodge' ? 3 : 0), loud: 0.7, wobble: 1 }),
+      wind: (note, me) => play(saysOf(me, 'wind', 'growl'), { side: where(me), pitch: voiceOf(me) + (note.ask === 'dodge' ? 3 : 0), loud: 0.7, wobble: 1 }),
       strike: ({ sound }, me) => { if (sound) play(sound, { side: where(me), pitch: voiceOf(me) - 5, loud: 1 }); },
-      open: (_, me) => play('snort', { side: where(me), pitch: voiceOf(me), loud: 0.9 }),
-      stun: (_, me) => play('squeal', { side: where(me), pitch: voiceOf(me), loud: 0.9 }),
-      flee: (_, me) => { drop(); play('squeal', { side: where(me), pitch: voiceOf(me) + 2, loud: 1 }); },
-      yield: (_, me) => { drop(); play('sigh', { side: where(me), pitch: voiceOf(me) }); },
-      beaten: (_, me) => play('sigh', { side: where(me), pitch: voiceOf(me) - 3, loud: 0.8 }),
+      open: (_, me) => play(saysOf(me, 'open', 'snort'), { side: where(me), pitch: voiceOf(me), loud: 0.9 }),
+      stun: (_, me) => play(saysOf(me, 'stun', 'squeal'), { side: where(me), pitch: voiceOf(me), loud: 0.9 }),
+      flee: (_, me) => { drop(); play(saysOf(me, 'flee', 'squeal'), { side: where(me), pitch: voiceOf(me) + 2, loud: 1 }); },
+      yield: (_, me) => { drop(); play(saysOf(me, 'yield', 'sigh'), { side: where(me), pitch: voiceOf(me) }); },
+      beaten: (_, me) => play(saysOf(me, 'beaten', 'sigh'), { side: where(me), pitch: voiceOf(me) - 3, loud: 0.8 }),
       judged: ({ did, how, sharp }) => { if (sharp) play('sharp', { loud: 0.9 }); if (did === 'parry' && how === 'perfect') play('clang', { wobble: 1 }); else if (did === 'parry' && how === 'normal') play('block', { wobble: 1 }); else if (did === 'dodge' && how === 'perfect') play('dodge', { loud: 1, pitch: 7 }); },
       wound: ({ share, spared }) => { if (share === 1) play('hurt', { loud: spared ? 0.6 : 1 }); if (spared) play('sturdy', { wobble: 1 }); },
-      hit: ({ how }, me) => { if (how === 'glance') play('glance', { wobble: 3 }); else { play('hit', { wobble: 2, pitch: how === 'stun' ? -3 : 0 }); if (how !== 'mercy' && how !== 'beaten') play('snort', { side: where(me), pitch: voiceOf(me) + 5, loud: 0.7 }); } },
+      hit: ({ how }, me) => { if (how === 'glance') play('glance', { wobble: 3 }); else { play('hit', { wobble: 2, pitch: how === 'stun' ? -3 : 0 }); if (how !== 'mercy' && how !== 'beaten') play(saysOf(me, 'hit', 'snort'), { side: where(me), pitch: voiceOf(me) + 5, loud: 0.7 }); } },
       end: (how) => { if (how !== 'fallen') drop(); },
     };
     // How loud something at a place is from where you stand.
@@ -139,6 +139,9 @@ export default {
     // Small animals squeak, big ones rumble.
     const voiceOf = (me) => (me?.entry?.kind.voice ?? 0) - 10 * Math.log2(me?.size ?? 1); // "voice" in its file: how many semitones higher than a boar
 
+    // What it says when: "says" in its file, by the name of the moment or the move.
+    const saysOf = (me, when, otherwise) => me?.entry?.kind.says?.[when] ?? otherwise;
+
     const mute = () => { state.settings.sound = !state.settings.sound; core.emit('settings'); if (state.settings.sound) { wake(); } };
     const undo = [
       core.on('fight', ({ name, detail, foe }) => said[name]?.(detail, foe)), core.on('pace', () => { drop(); offset = null; }),
@@ -147,7 +150,7 @@ export default {
       core.on('swing', () => play('swing', { wobble: 3 })), core.on('did', (one) => { if (handled[one.what]) handled[one.what](one); else if (INSTRUMENTS[one.what]) play(one.what, { loud: 0.9, wobble: 2 }); }), core.on('dodge', () => play('dodge', { loud: 0.7, wobble: 2 })), core.on('fallen', () => { drop(); play('fallen'); }),
       core.on('splash', ({ x, z, size, me, out }) => play(out ? 'splash' : 'plunge', { loud: near({ x, z }, 40) * (out ? 0.8 : 1), side: where({ at: { x, z } }), pitch: -5 * Math.log2(size), wobble: 1 })),
       // One that notices you snorts, and then you hear it run.
-      core.on('notice', (me) => play('snort', { loud: near(me.at, 32), side: where(me), pitch: voiceOf(me) + 3, wobble: 1 })), core.on('fled', (me) => { play('rustle', { loud: near(me.at, 30), side: where(me), pitch: -2 }); play('thud', { loud: 0.6 * near(me.at, 26), side: where(me), pitch: voiceOf(me) - 4 }); }),
+      core.on('notice', (me) => play(saysOf(me, 'notice', 'snort'), { loud: near(me.at, 32), side: where(me), pitch: voiceOf(me) + 3, wobble: 1 })), core.on('fled', (me) => { play('rustle', { loud: near(me.at, 30), side: where(me), pitch: -2 }); play('thud', { loud: 0.6 * near(me.at, 26), side: where(me), pitch: voiceOf(me) - 4 }); }),
       // Something creeps closer: leaves rustle on its side, then it growls. Even far off you hear it.
       core.on('hunt', ({ what, me }) => {
         const side = where(me), loud = 0.35 + 0.65 * near(me.at, 26);
@@ -155,6 +158,9 @@ export default {
       }),
       // Its voice, by the name of the move it makes: "says" in its file.
       core.on('voice', ({ me, voice }) => { const loud = near(me.at, 55); if (loud > 0.02) play(voice, { loud: 0.8 * loud, side: where(me), pitch: voiceOf(me), wobble: 2 }); }),
+      // Wings beat, feet land, and a fish drops back into the water.
+      core.on('air', ({ what, me }) => play(what === 'flap' ? 'flap' : 'rustle', { loud: near(me.at, what === 'flap' ? 42 : 24), side: where(me), pitch: -5 * Math.log2(me.size), wobble: 2 })),
+      core.on('drip', ({ x, z, size }) => play('splash', { loud: 1.2 * size * near({ x, z }, 34), side: where({ at: { x, z } }), pitch: 6, wobble: 2 })),
       core.on('mute', mute), core.on('mode', (mode) => { if (mode === 'play' && kept.ctx) wake(); }),
     ];
 

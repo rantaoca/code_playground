@@ -42,7 +42,7 @@ export class FourLegged extends Rig {
         x: 0, y: 0, z: 0, yaw: 0, down: true, w: 1, x0: 0, y0: 0, z0: 0, yaw0: 0, heel: 0, heel0: 0, fall: this.gaits[0].falls[i], away: 0, fold: 0, bend: 0, hoof: new Float64Array(9),
       };
     });
-    this.hip = Math.min(legs[0].front ? bones[legs[0].first].at[1] : 1, bones[legs[2].first].at[1]);
+    this.hip = Math.min(legs[0].front ? bones[legs[0].first].at[1] : 1, bones[legs.at(-1).first].at[1]);
     this.slope = 0; this.bank = 0; this.phase = 0; this.pacing = false; this.gait = 0; this.weights = [1, 0, 0]; this.still = 0;
     this.springs = Object.fromEntries(['head', 'headTurn', 'ears', 'tail1', 'tail2', 'tail3', 'wag1', 'wag2', 'wag3', 'mane', 'lean'].map((name) => [name, new Spring()]));
     this.hx = this.hz = this.jx = this.jy = this.jz = this.tx = this.ty = this.tz = 0; // results of home and aim
@@ -160,10 +160,8 @@ export class FourLegged extends Rig {
 
     // Head and neck: what the move wants, where it looks, and a little behind the body.
     const dip = springs.head.to(tip * 0.75 + bob * 2.2, 170, 15, dt), late = springs.headTurn.to(clamp(motion.turn * 0.16, -0.4, 0.4), 60, 9, dt), look = 1 - clamp(Math.abs(p('neckTurn')) + Math.abs(p('turn')) + p('loose'), 0, 1), gy = gaze.yaw * look, gp = gaze.pitch * look;
-    // A long neck has a second bone halfway, and bends in a curve.
-    const part = index.neck2 === undefined ? 1 : 0.5, rise = p('neck') + carry - dip * 0.6 + nod * 0.7 + gp * 0.35 + breath * 0.012, aside = p('neckTurn') + gy * 0.45 + late;
-    this.bone(index.neck, rise * part, aside * part, 0);
-    if (part < 1) this.bone(index.neck2, rise * part, aside * part, 0);
+    const rise = p('neck') + carry - dip * 0.6 + nod * 0.7 + gp * 0.35 + breath * 0.012, aside = p('neckTurn') + gy * 0.45 + late;
+    this.necks(rise, aside);
     this.bone(index.head, p('nod') - carry * 0.85 - dip * 0.35 + nod * 0.5 + gp * 0.65 + breath * 0.01, p('turn') + gy * 0.55, p('tilt') - lean * 0.5 - gy * 0.06);
     this.bone(index.jaw, -p('jaw') - 0.02 - 0.015 * this.breath, 0, 0);
     if (p('graze')) this.graze(p('graze'));
@@ -184,10 +182,17 @@ export class FourLegged extends Rig {
     for (const leg of this.legs) { this.aim(leg); this.leg(leg); }
   }
 
+  // A long neck has a second bone halfway, and bends in a curve.
+  necks(rise, aside) {
+    const { index } = this, part = index.neck2 === undefined ? 1 : 0.5;
+    this.bone(index.neck, rise * part, aside * part, 0);
+    if (part < 1) this.bone(index.neck2, rise * part, aside * part, 0);
+  }
+
   // How far the body hangs lower than most of its kind would in this pose. For plans built on this one.
   sunk() { return 0; }
   // Where else this pose puts a leg: x, y and z from where its foot stands, high and back from where it hangs when it lets go of
-  // the ground, fold and tip how far it bends at the heel and at the foot.
+  // the ground, fold and tip how far it bends at the heel and at the foot. For a bird also heel, and floor: no foot goes lower.
   /** @param {any} _leg */
   more(_leg) { return NOTHING; }
 
@@ -217,6 +222,7 @@ export class FourLegged extends Rig {
       const b = index.body, o = b * 9, m = bones[b].at, x = leg.foot[0] - m[0], y = leg.foot[1] - m[1] + 0.1 + more.high, z = leg.foot[2] - m[2] + (leg.front ? -0.12 : 0.1) + more.back + leg.side * 0.05;
       tx = mix(tx, at[b * 3] + turn[o] * x + turn[o + 1] * y + turn[o + 2] * z, loose); ty = mix(ty, at[b * 3 + 1] + turn[o + 3] * x + turn[o + 4] * y + turn[o + 5] * z, loose); tz = mix(tz, at[b * 3 + 2] + turn[o + 6] * x + turn[o + 7] * y + turn[o + 8] * z, loose);
     }
+    if (loose && more.floor !== undefined) ty = Math.max(ty, more.floor);
     // Lets go of the ground: tucked under the chest, struck out ahead, or stretched out behind. Set in the space of its parent.
     const free = this.p(leg.front ? 'rear' : 'trail'), strike = leg.front ? this.p('reach') * (leg.side > 0 ? 1 : 0.62) : 0, lie = this.p('lie');
     if (free) {
@@ -233,7 +239,7 @@ export class FourLegged extends Rig {
     const w = leg.down ? 0 : leg.w, bent = leg.down ? 0 : smooth(0, 0.32, w) * (1 - smooth(0.5, 0.97, w)), most = this.weights[0] * this.gaits[0].fold[leg.front ? 0 : 1] + this.weights[1] * this.gaits[1].fold[leg.front ? 0 : 1] + this.weights[2] * this.gaits[2].fold[leg.front ? 0 : 1];
     const lean = Math.atan2(this.jz - tz, this.jy - ty);
     leg.fold = bent * most * (1 - free) + front * 4 + paw * 1.1 + loose * (leg.front ? 0.7 : 0.3) + free * (leg.front ? 1.75 * (1 - strike) : 0.15) + lie * (leg.front ? 1.5 : -1.1) + more.fold;
-    leg.heel = (leg.down ? clamp((leg.step - lean - 0.12) * 1.05, 0, 0.7) : mix(leg.heel0, 0, smooth(0.25, 0.9, w)) + leg.fold * 0.45) * (1 - free) * (1 - lie);
+    leg.heel = (leg.down ? clamp((leg.step - lean - 0.12) * 1.05, 0, 0.7) : mix(leg.heel0, 0, smooth(0.25, 0.9, w)) + leg.fold * 0.45) * (1 - free) * (1 - lie) + (more.heel ?? 0);
     const pitch = free && leg.front ? Math.asin(clamp(-turn[q + 5], -1, 1)) : 0; // how far the chest tips up
     const h = this.slope * (1 - loose) - leg.heel - (leg.down ? (front * 3 + paw * 0.6 - more.tip) : 0) + free * (leg.front ? mix(-1.1, 0.75, strike) + pitch : -1.1) - lie * (leg.front ? 1.35 : -0.9), yaw = turnTo(this.yaw, leg.yaw) * (1 - loose), roll = pose[AT.roll] * loose, hx = leg.joints[3][0] - leg.foot[0], hy = leg.joints[3][1] - leg.foot[1], hz = leg.joints[3][2] - leg.foot[2];
     rotation(leg.hoof, h, yaw, roll);

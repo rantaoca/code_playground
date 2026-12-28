@@ -21,7 +21,8 @@
     { "kind": "toad", "den": 2, "roam": 8 },
     { "kind": "toad", "den": 3, "roam": 8 },
     { "kind": "toad", "den": 4, "roam": 8 },
-    { "kind": "toad", "den": 5, "roam": 8 }
+    { "kind": "toad", "den": 5, "roam": 8 },
+    { "kind": "crane", "den": 6, "roam": 9 }, { "kind": "crane", "den": 7, "roam": 9 }, { "kind": "crane", "den": 8, "roam": 9 }
   ],
   "shape": {
     "level": 1.7,

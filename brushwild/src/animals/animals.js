@@ -9,6 +9,7 @@ import { clamp, ease, mix, span, turnTo } from '../lib/math.js';
 import { hash, hashText, rng } from '../lib/random.js';
 import { AnimalFigure } from './figure.js';
 import { calmDown, flee, startFlee } from './flee.js';
+import { fly } from './flight.js';
 import { BEHAVE, PLANS, rigFor } from './kinds.js';
 import { makeLure } from './lure.js';
 import { makeMover } from './mover.js';
@@ -53,6 +54,8 @@ export default {
         /** @type {import('./rig.js').Rig | null} */ this.rig = null;
         /** @type {AnimalFigure | null} */ this.figure = null;
         this.entry = null; this.dressed = null; this.ground = over === 'land' ? ground : (x, z) => Math.max(island.floor(x, z), island.waterAt(x, z) - 0.25 * this.size); // the others swim
+        /** @type {any} */ this.flight = null; // see flight.js, for whatever has wings
+        /** @type {any} */ this.prey = null; // the fish a crane is after
         this.still = false; // the zoo has put it in a pose
         this.fighting = this.led = false; // a fight says what it does, or even where it stands
         // For a kind that "dives": 'under' water or mud, out of sight, or it 'lurks' with only its eyes above the water. Otherwise it
@@ -72,18 +75,19 @@ export default {
       play(name, how) { this.rig?.play(name, how); const voice = this.entry?.kind.says?.[name]; if (voice) core.emit('voice', { me: this, voice }); }
       mood(name) { if (this.rig) this.rig.mood = name; }
       // Puts it somewhere at once.
-      place(x, z, yaw) { Object.assign(this.at, { x, z, yaw, speed: 0, turn: 0 }); Object.assign(this.old, { x, z, yaw, up: this.at.up }); this.want = null; this.rig?.place(x, z, yaw, this.ground); }
+      place(x, z, yaw) { this.flight = null; if (this.at.over === 'air') Object.assign(this.at, { over: this.entry?.kind.over ?? 'land', up: 0 }); Object.assign(this.at, { x, z, yaw, speed: 0, turn: 0 }); Object.assign(this.old, { x, z, yaw, up: this.at.up }); this.want = null; this.rig?.place(x, z, yaw, this.ground); }
 
       step(dt) {
         const { at, old, rig } = this;
         old.x = at.x; old.z = at.z; old.yaw = at.yaw; old.up = at.up;
         if (!rig) { if (this.asleep && this.state.lies !== undefined && (this.state.lies += dt) > core.tuning.animals.back) renew(this, this.state.born ?? this.state.home); return; }
-        if (this.state.lies !== undefined) this.lie(dt); else if (!this.fighting && this.behave && !this.flees(dt) && !lure.step(this, dt)) this.act(dt);
+        const flies = this.flight && (fly(this, dt, (what) => core.emit('air', { what, me: this })), true);
+        if (this.state.lies !== undefined) this.lie(dt); else if (flies) this.due = 0; else if (!this.fighting && this.behave && !this.flees(dt) && !lure.step(this, dt)) this.act(dt);
         if (!this.rig) return; // another one has just taken its place
         this.sink(dt);
-        if (!this.led) { this.left = mover.step(at, dt, { want: this.want, face: this.facing }, this.paces, this.size); mover.push(at, this.size, list); }
+        if (!this.led && !flies) { this.left = mover.step(at, dt, { want: this.want, face: this.facing }, this.paces, this.size); mover.push(at, this.size, list); }
         this.said = rig.step(dt); // 'hit' in the step an attack lands, 'done' in the one a move ends, otherwise null
-        Object.assign(this.state, { x: at.x, z: at.z, yaw: at.yaw });
+        const { x, z, yaw } = this.flight?.to ?? at; Object.assign(this.state, { x, z, yaw }); // one in the air is saved where it will land
       }
 
       // How deep the water is where it is, in its own size.
@@ -105,7 +109,7 @@ export default {
         dt = this.due; this.due = 0;
         const you = state.player?.room ? null : state.player, hunter = this.entry.kind.fight?.shy ? hunterOf(this, you) : null, from = hunter ? { x: hunter.at.x, y: hunter.rig.y - 0.8, z: hunter.at.z, speed: hunter.at.speed, yaw: hunter.at.yaw } : you;
         this.behave(this, {
-          you: from, mover: this.mover, random, dt, calm, herd: list, tuning: core.tuning, provoke: (how = 'provoke') => core.emit(how, this), say: (what) => core.emit('hunt', { what, me: this }),
+          you: from, mover: this.mover, random, dt, calm, herd: list, tuning: core.tuning, provoke: (how = 'provoke') => core.emit(how, this), say: (what) => core.emit('hunt', { what, me: this }), tell: (name, detail) => core.emit(name, detail),
           scare: (why) => { if (why) { core.emit(why, this); return; } this.flee(); if (hunter) this.state.flee.by = hunter.state.id; core.emit('fled', this); },
         });
       }
@@ -164,7 +168,7 @@ export default {
         this.seen = far < GONE && !(rig.gone >= 1) && frustum.intersectsSphere(sphere);
         figure.object.visible = this.seen;
         // Fewer updates for the ones further away or out of sight.
-        const every = !this.seen ? 8 : far < 16 * size ? 1 : far < 40 ? 2 : 4;
+        const every = !this.seen ? 8 : far < 16 * size ? 1 : far < 40 || (this.flight && far < 90) ? 2 : 4;
         if (turn % every && this.waited < (this.seen || far < AWAY ? 0.12 : 0.6)) return;
         if (!this.still) rig.update(Math.min(this.waited, 0.15), { x, z, yaw: old.yaw + turnTo(old.yaw, at.yaw) * blend, speed: at.speed, turn: at.turn, up: mix(old.up, at.up, blend) }, this.ground);
         this.waited = 0;
@@ -184,7 +188,7 @@ export default {
       const { state: it } = me;
       for (const key of ['lies', 'health', 'balance', 'spared', 'temper', 'gave', 'fled', 'baited', 'snubs', 'flee', 'trail', 'lure', 'heed', 'wary', 'kicked', 'stalk', 'hunger', 'chased']) delete it[key];
       Object.assign(it, { seed: hash(it.seed, 7), doing: 'stand', left: 2, home: { x: home.x, z: home.z } });
-      me.low = null; me.tongue = me.bold = 0;
+      me.low = me.prey = null; me.tongue = me.bold = 0;
       me.entry = null; me.place(home.x, home.z, random() * 6.28); me.rig = null; me.undress();
     };
     // The nearest animal that hunts this kind and isn't busy, if it is nearer than you and near enough to matter.
@@ -240,7 +244,7 @@ export default {
         const p = state.player;
         if (p && state.mode === 'play') for (const me of list) {
           // Its body is a line from rump to snout.
-          if (!me.rig || Math.abs(me.at.x - p.x) > 9 || Math.abs(me.at.z - p.z) > 9 || me.state.lies !== undefined) continue;
+          if (!me.rig || me.at.up > 1 || Math.abs(me.at.x - p.x) > 9 || Math.abs(me.at.z - p.z) > 9 || me.state.lies !== undefined) continue;
           const r = 0.3 * me.size + 0.3, sin = Math.sin(me.at.yaw), cos = Math.cos(me.at.yaw), along = clamp((me.at.x - p.x) * sin + (me.at.z - p.z) * cos, -0.42 * me.size, 0.62 * me.size), dx = p.x - me.at.x + sin * along, dz = p.z - me.at.z + cos * along, d = span(dx, dz);
           if (d < r && d > 1e-4) { p.x += dx / d * (r - d) * 0.3; p.z += dz / d * (r - d) * 0.3; }
         }
@@ -261,7 +265,7 @@ export default {
         shades.sort((a, b) => a.far - b.far);
         const { shades: list8, shadeCount } = painter.uniforms;
         shadeCount.value = Math.min(SHADES, shades.length);
-        for (let i = 0; i < shadeCount.value; i++) { const { rig, size } = shades[i], l = 1 / (0.72 * size); list8.value[i].set(rig.x, rig.z, -Math.sin(rig.yaw) * l, -Math.cos(rig.yaw) * l); }
+        for (let i = 0; i < shadeCount.value; i++) { const { rig, size } = shades[i], l = 1 / (0.72 * size) * (1 + 0.3 * Math.max(0, shades[i].at.up)); list8.value[i].set(rig.x, rig.z, -Math.sin(rig.yaw) * l, -Math.cos(rig.yaw) * l); }
       },
       file(path) {
         if (SKIN.includes(path)) for (const me of list) me.figure?.setShaders(files[SKIN[0]], files[SKIN[1]]);

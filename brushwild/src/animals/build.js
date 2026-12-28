@@ -25,6 +25,9 @@ export function describe(kind, seed) {
   return { seed, size, parts, mane, coat: pickCoat(kind, hash(hashText(kind.name), seed, 7)) };
 }
 
+// Only the skin that wears the coat.
+const worn = (discs) => { const out = []; for (let i = 0; i < discs.length; i += DISC) if (discs[i + 16] !== KIND.plain) out.push(...discs.subarray(i, i + DISC)); return out; };
+
 // Turns the kind's positions [side, up, ahead] into this animal's [x, y, z].
 function shaper(kind, traits, plan) {
   const { parts } = kind, moved = new Map();
@@ -148,5 +151,5 @@ export function buildAnimal(kind, seed, { drawn = true } = {}) {
     return { eye: p, faces: [out[3], out[4], out[5]], r: r * shape.thick(kind.eyes.part ?? 'head'), mouth: [a[2], a[1], b[2], b[1]], nose: nose ? [...nose.b, nose.r[0]] : [0, 0, 0, 1], tilt: kind.eyes.tilt ?? 0, flat: kind.eyes.flat ?? 0 };
   })();
 
-  return { name: kind.name, seed, traits, bones, legs, discs, face, coat: !drawn ? BARE : makeCoat(plan, traits, { kind, discs: discs[0], bones, index, legs, face, body: calm, skin: all.length > body.blobs.length ? new Flesh(all) : body, shell, shape, lumps }), tall: Math.max(...bones.map((b) => b.at[1])) };
+  return { name: kind.name, seed, traits, bones, legs, discs, face, beak: kind.beak ? shape.at('snout', kind.beak) : null, coat: !drawn ? BARE : makeCoat(plan, traits, { kind, discs: plan.painted ? worn(discs[0]) : discs[0], bones, index, legs, face, body: calm, skin: all.length > body.blobs.length ? new Flesh(all) : body, shell, shape, lumps }), tall: Math.max(...bones.map((b) => b.at[1])) };
 }

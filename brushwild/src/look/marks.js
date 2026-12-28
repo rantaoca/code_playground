@@ -177,6 +177,7 @@ export default {
     };
     const undo = [
       // Something heavy goes into the water or comes out of it.
+      core.on('drip', ({ x, z, size }) => { const { island } = shared.scene, at = project(x, island.waterAt(x, z), z); if (at.inside && at.ahead < 40) splash(at.x, at.y, 6, [WHITE, SEA, WHITE], 260 * size, { x: 0, y: -1 }, clamp(0.5 * size * scale(at.ahead) / 80, 0.2, 1)); }),
       core.on('splash', ({ x, z, size, out }) => {
         const at = project(x, shared.scene.island.waterAt(x, z), z); if (!at.inside || at.ahead > 40 || shared.stillness) return;
         const big = clamp(0.5 * size * scale(at.ahead) / 80, 0.25, 1.5); for (const side of [-0.55, 0, 0.55]) splash(at.x, at.y, out ? 4 : 8, [WHITE, SEA, WHITE, MUD[1]], (out ? 260 : 460) * Math.sqrt(big), { x: side, y: -1 }, big);
@@ -243,7 +244,7 @@ export default {
       if (fight) its.full = fight.full;
       its.balance = ease(its.balance, clamp((me.state.balance ?? 0) / 100), 12, dt);
       its.bright = ease(its.bright, fight?.phase === 'stun' ? 1 : 0, 8, dt);
-      const at = project(me.rig.x, me.rig.y + 1.32 * me.size, me.rig.z);
+      const at = project(me.rig.x, me.rig.y + Math.max(0, me.at.up) + Math.max(1.32, me.entry.animal.tall + 0.2) * me.size, me.rig.z);
       if (at.ahead < 0.2 || at.x < -40 || at.x > width + 40) return;
       const wide = 62 * k, x = clamp(at.x, wide + 14, width - wide - 14), y = clamp(at.y - 20 * k, 74 + safe.top + 14 * k, height * 0.6);
       put(BAR, x, y, wide, 11 * k, 0, its.shown, 0, its.left, its.lost, 10 * k, 0, INK, 0.71);
