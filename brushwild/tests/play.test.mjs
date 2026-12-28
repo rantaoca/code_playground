@@ -94,6 +94,22 @@ test('from waking up to the end with the buttons, one step after the other', () 
   assert.deepEqual(seen, ['knife', 'door', 'leather', 'copy', 'totems', 'carve', 'altar', 'offer 1', 'read 1', 'offer 2', 'read 2', 'mend']); assert.equal(me.now.text, 'The end, for now.'); assert.ok(me.s.quest.ended);
 });
 
+// A save rounds where you stand to a centimetre. Pressed against a wall, that put you a hair into it, and you woke up in the hall.
+test('a reload leaves you where you stood, also pressed against a wall', () => {
+  const me = tester(), random = rng('walls'); let pressed = 0;
+  while (!me.now.id.startsWith('mend')) follow(me);
+  for (const { name, u0, u1, v0, v1 } of me.inside.rooms) {
+    if (!me.inside.reached().has(name)) continue;
+    for (let i = 0; i < 60; i++) {
+      const u = u0 + (u1 - u0) * random(), v = v0 + (v1 - v0) * random(), way = random() * Math.PI * 2; if (!me.inside.stand(u, v, me.inside.floorIn(me.inside.byName.get(name), v))) continue;
+      me.at(name, u, v, [u + Math.sin(way), v + Math.cos(way)]); me.a.input.z = 1; me.a.run(2); me.a.input.z = 0; me.a.run(0.3);
+      const { x, z, room } = me.a.p; if (!room) continue;
+      me.reload(); pressed++; assert.equal(me.a.p.room, room); assert.ok(Math.hypot(me.a.p.x - x, me.a.p.z - z) < 0.05, `${name}: moved ${Math.hypot(me.a.p.x - x, me.a.p.z - z).toFixed(2)} m`);
+    }
+  }
+  assert.ok(pressed > 100, `only ${pressed} places`);
+});
+
 // tests/made/saves-1.json was written by the game while its island was 300 m across, saves-2.json when it had one totem, just
 // before the jungle: one save before each step of the quest, and some with you and your things in places that have changed.
 test('saves from before the large island and from before the jungle: at every step of the quest you can go on to the end', () => {

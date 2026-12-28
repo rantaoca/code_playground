@@ -184,6 +184,8 @@ Kept short: what a later step needs and can't see at once in the code. How to ad
 - Step 9: the test of the panther's pounce now uses a walker who really never looks at it, and expects 8 of 10 pounces instead of 6. Before, the walker often looked at it by chance, so the test passed by luck in about half of all cases. On 24 islands, 43 of 48 such walkers get pounced on.
 - Step 9: a replay of the prompt box didn't always end the same, more often now that 20 animals live on the island. An animal that woke up far away in the middle got its body at another moment, and one in the middle of a move got the movement of what it did now. The tape notes when an animal wakes, and a move is found by its name again.
 - Step 9: `?test=perf` first measures how often the screen shows a picture with nothing to draw, for a second. If that is less than 57 times, it says “Can’t tell” instead of “Fail”, unless something else is over its budget. Its numbers are rounded against the game.
+- Step 9: the row for layers of paint now waits until the detail has come to rest. Before, the same view gave between 472 and 512, and the 495 set as the limit was one of those. The heaviest view was over it at rest. The layers lie in a thin band under the horizon, where all the distant land is seen from its edge. So the two middle rings of land got about 10% fewer strokes, and the finer one ends at 115 m instead of 135. In pictures side by side I see no difference, and the limit stays as the user set it.
+- Step 9: whoever stood pressed against a wall in the temple when the game was saved woke up in the hall instead, since step 6. A save rounds to a centimetre, and that was enough to be inside the wall. Now the game first looks for room a step of 2 cm aside.
 - Step 9: animals no longer walk up the wall of rock at the falls. They could, because only cliffs at the sea counted as steep.
 - Step 9: a deer that has lifted its head calms down when you go into the temple. Before, that was an error which stopped every animal on the island.
 - Step 9: the tester that plays whole games lures deer as the carving shows, and waits until an animal has a body. Without that, minutes of its fast clock went by in a tenth of a second. The limit of 30 minutes for each objective is the old one.
@@ -195,20 +197,20 @@ Measured on December 28, 2026, in the headless browser. Before is step 8.
 
 | What | Limit | Before | Now |
 | --- | --- | --- | --- |
-| Ready to walk, 4G and processor slowed 4x | 10 s, goal 7.5 | 6.4 s | 7.0 s |
+| Ready to walk, 4G and processor slowed 4x | 10 s, goal 7.5 | 6.7 and 7.0 s | 7.2 and 7.5 s, in turns. Alone 7.3 and once 7.6, in a calm hour 7.0 |
 | Walking without drawing, processor slowed 4x | 8 ms | 3.6 to 4.1 ms | 3.7 to 4.8 ms |
 | Turning on the shore, with drawing | 12 ms, and 1 ms more than before | 6.2 to 7.2 ms | 7.3 to 8.0 ms |
-| Six boars in tall grass, with drawing | 12 ms | 8.1 to 9.0 ms | 9.3 to 10.5 ms, this computer in a slow hour |
-| Splats on a phone, starting level | 300,000 | 263,000 | 264,000 |
-| Splats on a phone, upright and on its side | 500,000 | 287,000 and 418,000 | 330,000 and 421,000 |
-| Memory on a phone, upright and on its side | 400 MB, goal 300 | 218 and 234 MB | 235 and 250 MB |
-| Room for strokes, phone and computer | 100%, goal 90 | 85% and 60% | 89% and 69% |
-| Layers of paint, at the busiest places and in the worst part | 92 and 495 | meadow 92 and 495, shore 86 and 395 | jungle 90 and 367 |
-| Memory growth, minute 5 to 30 | 5% | 0.4% | 3.5%. At the same place after each of three walks through the jungle and back 170, 174 and 172 MB |
+| Six boars in tall grass, with drawing | 12 ms | 7.3 ms, in a slow hour 8.1 to 9.0 | 9.6 ms, in a slow hour 9.3 to 10.5 |
+| Splats on a phone, starting level | 300,000 | 263,000 | 259,000 |
+| Splats on a phone, upright and on its side | 500,000 | 287,000 and 418,000 | 336,000 and 395,000 |
+| Memory on a phone, upright and on its side | 400 MB, goal 300 | 218 and 234 MB | 235 and 246 MB |
+| Room for strokes, phone and computer | 100%, goal 90 | 85% and 60% | 86% and 69% |
+| Layers of paint, at the busiest places and in the worst part | 92 and 495 | meadow 95 and 446 on the island of then | meadow 90 and 476, shore 85 and 383, jungle 91 and 354 |
+| Memory growth, minute 5 to 30 | 5% | 0.4% | 3.6%. At the same place after each of three walks through the jungle and back 173, 174 and 175 MB |
 | First download | 10 MB | 4.6 MB | 4.9 MB in 228 files |
-| The whole game, five islands, played by the tester | | 8 to 26 minutes | 22 to 38 minutes, 0 deaths |
+| The whole game, five islands, played by the tester | | 8 to 26 minutes | 19 to 44 minutes in 14 games, 27 in the middle, 3 deaths in all |
 
-- **How long each way takes**, on five islands played by the tester, in minutes of game time: waking up to the first offering 4 to 7, from there to the second 2 to 7, the jungle's part up to reading floor 2 6 to 14 (9.4 on average, about as long as everything before it), and from there to the end 3 to 15. The long ones are islands where parts drop late.
+- **How long each way takes**, in 14 games on five islands played by the tester, in minutes of game time: waking up to the first offering 3 to 10, from there to the second 2 to 6, the jungle's part up to reading floor 2 6 to 10 (7.6 on average, less than the 9.8 for everything before it), and from there to the end 3 to 26. The long ones are islands where parts drop late. The longest of the five needs 14 boars for its part, which happens on about 1 in 230 islands, and spends 25 minutes on that last way.
 - **Turning on the shore with drawing calls** takes 0.9 ms more (7.2 to 8.0 and 6.2 to 7.3, in turns) than in step 8. That is spread over a dozen places: 0.4 ms for the richer view, 0.2 for the poses all four-legged animals got, the rest in small pieces.
 
 ## The large island in numbers (step 8)

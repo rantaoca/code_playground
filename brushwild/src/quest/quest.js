@@ -35,7 +35,12 @@ export default {
     // A save can be damaged or older than the door, and a slab can be shut again in a later version. Nothing may be behind
     // it, neither you nor a thing. It waits in the hall, or outside if even that is closed.
     const reached = inside.reached(), hall = inside.byName.get('hall'), front = (side) => { const at = q.open ? inside.world(1.7, 28.6) : inside.world(side, inside.temple.porch.out + 2.2); return { ...at, room: q.open ? 'hall' : null, y: q.open ? hall.y0 : scene.island.floor(at.x, at.z) }; };
-    if (p.room) { const { u, v } = inside.local(p.x, p.z); if (!reached.has(p.room) || !inside.stand(u, v, inside.floorAt(p.room, p.x, p.z))) Object.assign(p, front(0)); }
+    if (p.room) {
+      // Pressed against a wall, the rounded place in a save lies up to a centimetre too close to it: a step aside is enough.
+      const { u, v } = inside.local(p.x, p.z), y = inside.floorAt(p.room, p.x, p.z), aside = [[0, 0], ...[0.01, 0.02].flatMap((r) => Array.from({ length: 8 }, (_, i) => [Math.cos(i * Math.PI / 4) * r, Math.sin(i * Math.PI / 4) * r]))];
+      const free = reached.has(p.room) && aside.find(([du, dv]) => inside.stand(u + du, v + dv, y));
+      if (!free) Object.assign(p, front(0)); else if (free[0] || free[1]) Object.assign(p, inside.world(u + free[0], v + free[1]));
+    }
     for (const one of state.things.lying) if (one.room && (!reached.has(one.room) || inside.find(inside.local(one.x, one.z).u, inside.local(one.x, one.z).v, one.y)?.name !== one.room)) Object.assign(one, front(1.4));
 
     let objective = rules.objective(state, book()), wait = 0;

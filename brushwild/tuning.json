@@ -61,8 +61,8 @@
     ],
     "land": [
       { "cell": 300, "stroke": 32, "cover": 1.6, "perStroke": 6, "reach": 10000, "inner": 140, "bias": 22 },
-      { "cell": 100, "stroke": 11, "cover": 1.5, "perStroke": 6, "reach": 200, "inner": 34, "bias": 7 },
-      { "cell": 48, "stroke": 4.4, "cover": 1.5, "perStroke": 7, "reach": 135, "inner": 7, "bias": 3 },
+      { "cell": 100, "stroke": 11, "cover": 1.4, "perStroke": 6, "reach": 200, "inner": 34, "bias": 7 },
+      { "cell": 48, "stroke": 4.4, "cover": 1.3, "perStroke": 7, "reach": 115, "inner": 7, "bias": 3 },
       { "cell": 24, "stroke": 2.0, "cover": 1.2, "perStroke": 7, "reach": 58, "inner": 0, "bias": 1.1 },
       { "cell": 24, "stroke": 2.0, "cover": 0.62, "perStroke": 6, "reach": 74, "inner": 13, "bias": 0, "blades": 0.85 },
       { "cell": 12, "stroke": 0.95, "cover": 1.0, "perStroke": 6, "reach": 25, "inner": 0, "bias": 0.35 },

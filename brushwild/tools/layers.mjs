@@ -11,6 +11,14 @@ export async function layersOfPaint(page) {
   throw new Error('No splats could be counted');
 }
 
+// Turning to a much fuller picture lowers the detail too far at first, and it takes seconds to come back. Counted too early,
+// the same paint gave anything from 472 to 512 layers.
+async function steady(page) {
+  const detail = () => page.evaluate(() => /** @type {any} */ (window).brushwild.shared.quality.detail);
+  for (let i = 0, was = -1; i < 12; i++) { await settle(page); const now = await detail(); if (Math.abs(now - was) < 0.003) return; was = now; }
+  throw new Error('The detail of the picture never came to rest');
+}
+
 // The most layers in a zone: at its places with the most trees and at those with the most low plants, looking four ways.
 // Returns { mean, worst } of the heaviest of these pictures.
 export async function mostLayers(page, zone, { places = 2, ways = 4 } = {}) {
@@ -26,7 +34,7 @@ export async function mostLayers(page, zone, { places = 2, ways = 4 } = {}) {
   const most = { mean: 0, worst: 0 };
   for (const at of spots) for (let n = 0; n < ways; n++) {
     const a = n / ways * Math.PI * 2;
-    await place(page, { mode: 'play', knife: true, spot: [at, { x: at.x + Math.sin(a) * 9, z: at.z + Math.cos(a) * 9 }] }); await settle(page);
+    await place(page, { mode: 'play', knife: true, spot: [at, { x: at.x + Math.sin(a) * 9, z: at.z + Math.cos(a) * 9 }] }); await steady(page);
     const { mean, worst } = await layersOfPaint(page); most.mean = Math.max(most.mean, mean); most.worst = Math.max(most.worst, worst);
   }
   return most;
