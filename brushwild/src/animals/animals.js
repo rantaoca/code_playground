@@ -18,7 +18,7 @@ import { busy } from '../player/busy.js';
 const SKIN = ['src/look/shaders/skin.vert.glsl', 'src/look/shaders/skin.frag.glsl'];
 const NEAR = [9, 26], GONE = 150, SHADES = 8; // metres where an animal gets coarser, and where it isn't drawn
 const AWAY = 60; // metres from where one gets less of our time
-const SLEEPS = [180, 230]; // metres where one far away wakes up as you come, and where it falls asleep: then it has no bones, skin or coat in memory
+const SLEEPS = [180, 230]; // metres where one far away wakes up as you come, and where it falls asleep: then it has no bones, skin or coat in memory. "sleeps" in a kind's file sets others
 
 export default {
   name: 'animals',
@@ -57,6 +57,7 @@ export default {
         /** @type {any} */ this.flight = null; // see flight.js, for whatever has wings
         /** @type {any} */ this.prey = null; // the fish a crane is after
         this.still = false; // the zoo has put it in a pose
+        /** @type {any} */ this.sounded = {}; // where it last measured how deep the water is
         this.fighting = this.led = false; // a fight says what it does, or even where it stands
         // For a kind that "dives": 'under' water or mud, out of sight, or it 'lurks' with only its eyes above the water. Otherwise it
         // swims where it is deep and walks where it isn't. tongue is how far a strike reaches, bold how bright its marks are.
@@ -91,7 +92,11 @@ export default {
       }
 
       // How deep the water is where it is, in its own size.
-      get deep() { return (island.waterAt(this.at.x, this.at.z) - island.floor(this.at.x, this.at.z)) / this.size; }
+      get deep() {
+        const { x, z } = this.at, known = this.sounded; // it mostly lies still, and this is asked in every step
+        if (known.x !== x || known.z !== z) Object.assign(known, { x, z, deep: island.waterAt(x, z) - island.floor(x, z) });
+        return known.deep / this.size;
+      }
       sink(dt) {
         const { dives } = this.entry.kind, { at, rig, low } = this; if (!dives) return;
         const { deep } = this, wet = deep > 0.45 && at.up < 0.3 * this.size;
@@ -161,7 +166,7 @@ export default {
       // dt since the last picture, blend between the last two steps, which picture this is, and how wide the view is.
       draw(dt, blend, turn, lens) {
         this.waited += dt; this.far = span(this.at.x - eye.x, this.at.z - eye.z);
-        if (this.asleep = !this.fighting && this.far > SLEEPS[this.rig ? 1 : 0]) { if (this.rig) { this.undress(); this.rig = null; this.entry = null; } return; }
+        if (this.asleep = !this.fighting && this.far > (kindOf(this.state.kind).sleeps ?? SLEEPS)[this.rig ? 1 : 0]) { if (this.rig) { this.undress(); this.rig = null; this.entry = null; } return; }
         if (!this.wake()) return;
         const { figure, rig, at, old, size } = this, x = mix(old.x, at.x, blend), z = mix(old.z, at.z, blend), far = this.far = span(x - eye.x, z - eye.z);
         sphere.center.set(x, rig.y + rig.lifted + 0.6 * size, z); sphere.radius = 1.3 * size;

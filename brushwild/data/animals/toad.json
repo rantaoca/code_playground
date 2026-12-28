@@ -4,6 +4,7 @@
   "behaves": "toad",
   "bait": "mooncap",
   "over": "water",
+  "sleeps": [100, 130],
   "dives": { "under": -1.2, "lurk": -0.28, "swim": -0.12 },
   "prints": "webs",
   "voice": -5,
