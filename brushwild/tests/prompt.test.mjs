@@ -231,6 +231,12 @@ test('restore points don’t pile up', async () => {
   assert.ok(readdirSync(path.join(root, '.undo')).filter((name) => /^\d+$/.test(name)).length <= 20);
 });
 
+test('new code for the rules, the animals and the workers is swapped into the running game, without loading the page anew', () => {
+  const swaps = { 'src/fight/fight.js': 'animals fight', 'src/animals/rig.js': 'animals world', 'src/animals/behave/toad.js': 'animals', 'src/world/worker.js': 'world', 'src/player/player.js': 'player' };
+  for (const [file, names] of Object.entries(swaps)) { const found = dev.affected([file]); assert.ok(found, `${file} loads the page anew`); for (const name of names.split(' ')) assert.ok(found.some((one) => one.name === name), `${file}: ${name}`); }
+  for (const file of ['src/main.js', 'src/early.js', 'src/core.js']) assert.equal(dev.affected([file]), null, file);
+});
+
 test('the replay finds its way into every rule module', () => {
   for (const [file, ...names] of [['src/player/player.js', 'turned', 'lockYaw', 'turn'], ['src/survive/things.js', 'near', 'look'], ['src/quest/quest.js', 'objective', 'wait', 'idea'], ['src/animals/animals.js', 'random', 'clock'], ['src/fight/fights.js', 'fight', 'foe', 'widths', 'fallen', 'random'], ['src/input/input.js', 'presses']]) {
     const text = readFileSync(path.join(ROOT, file), 'utf8'), open = openUp(file, text), got = /get: \(\) => \(\{ (.*?) \}\)/.exec(open)?.[1].split(', ') ?? [];

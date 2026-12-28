@@ -51,8 +51,8 @@ export async function startDev({ port = 0, root = ROOT, tool = null, patience } 
   // Modules that core.use() can swap: they export a default with a name and a start().
   const nameOf = (file) => /export default \{\s*(?:\/\/.*\n\s*)*name: '(\w+)'/.exec(read(file) ?? '')?.[1];
 
-  // main.js uses this one only for the first land. After that the world module makes its own.
-  const once = (file, used) => file === 'src/main.js' && used === 'src/world/supply.js';
+  // These are used only for the first land. After that the world module makes its own.
+  const once = (file, used) => (file === 'src/main.js' && used === 'src/world/supply.js') || (file === 'src/early.js' && used === 'src/world/worker.js');
   // The plug-ins that must be replaced when these files change, or null if the whole page has to reload.
   const affected = (changed) => {
     const files = graph(), dirty = new Set(changed), plugins = new Map();
@@ -124,7 +124,7 @@ export async function startDev({ port = 0, root = ROOT, tool = null, patience } 
     if (/^(node_modules|\.out|\.undo|tests|tools|dev)\//.test(file) || !existsSync(path.join(root, file)) || statSync(path.join(root, file)).isDirectory()) return;
     pending.add(file); soon();
   });
-  return { url: server.url, prompt, close: () => { prompt.close(); watcher.close(); clearTimeout(timer); for (const [res] of listeners) res.end(); return server.close(); } };
+  return { url: server.url, prompt, affected, close: () => { prompt.close(); watcher.close(); clearTimeout(timer); for (const [res] of listeners) res.end(); return server.close(); } };
 }
 
 // Runs in the page, before the game starts.

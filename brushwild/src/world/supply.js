@@ -17,7 +17,7 @@ export const recipe = (files) => JSON.stringify([files['tuning.json'].island, fi
 export const zonesOf = (files) => files['data/zones.json'].map((id) => ({ id, ...files[`data/zones/${id}.json`] }));
 
 // workers: those that wait already, see early.js.
-export function makeSupply({ files, seed: named, onError, workers: made = makeWorkers() }) {
+export function makeSupply({ files, seed: named, onError, workers: made = makeWorkers(new URL('./worker.js', import.meta.url)) }) {
   const seed = typeof named === 'number' ? named : hashText(String(named));
   const { island: spec, layers } = files['tuning.json'], zones = zonesOf(files), quest = files['data/quest.json'];
   const scene = makeScene(seed, spec, zones, quest), sources = makeSources(scene, layers, quest), { island, inside } = scene, porch = inside.world(0, island.temple.porch.out);

@@ -4,7 +4,7 @@
 import { wasm } from '../vendor/spark/wasm.js';
 
 // A phone with few cores gets fewer. One core stays free for the page.
-export const makeWorkers = () => Array.from({ length: Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 4) - 1)) }, () => new Worker(new URL('./world/worker.js', import.meta.url), { type: 'module' }));
+export const makeWorkers = (code = new URL('./world/worker.js', import.meta.url)) => Array.from({ length: Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 4) - 1)) }, () => new Worker(code, { type: 'module' }));
 export const early = { workers: makeWorkers(), painter: wasm };
 
 const asked = new Map();
