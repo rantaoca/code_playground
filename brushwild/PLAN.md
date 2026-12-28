@@ -43,7 +43,7 @@ Checked on December 26, 2026 in a cloud session in Auto mode. Run every command 
 
 - [x] Step 8: Shore, completed
 - [x] Step 9: Jungle
-- [ ] Step 10: Marsh
+- [x] Step 10: Marsh
 - [ ] Step 11: Volcano
 
 ### Stage 3
@@ -220,6 +220,7 @@ Kept short: what a later step needs and can't see at once in the code. How to ad
 - Step 10: toads fall asleep 130 m away from you instead of 230. Three of them behind the temple cost half a millisecond in every picture on the shore. They come into sight little by little between 80 and 96 m.
 - Step 10: a hint that is too long for the screen wraps. The mooncap's ran off the left edge of a phone.
 - Step 10, the walking tester answers when it meets its first fight, where time waits for you. Before, one run stood still for good without saying so. Now a standstill is an error after 30 s.
+- Step 10, the log with the mooncaps was the only wood of the marsh without a layer for when you stand right in front of it. It was a grey blur just where you bend down for the toad's bait. It has the same fine bark as the others now.
 - Step 10: `test` takes 1.6 minutes instead of 1.9, with all its checks, seeds and numbers. A test about one kind of animal lets the others sleep, as the game does with those far away.
 
 ## The marsh in numbers (step 10)
@@ -242,6 +243,8 @@ Measured on December 28, 2026, in the headless browser. Before is step 9 (c4f9c2
 | The whole game, five islands, played by the tester | | 16 to 41 minutes, 25 in the middle | 31, 38, 44, 49 and 51 minutes, no deaths |
 
 - **How long each way takes**, on those five islands, in minutes of game time: waking up to the first offering 5 to 7, reading floor 1 by 8 to 10, the jungle's part 7 to 10, the marsh's part 10, 11, 12, 12 and 13, and from floor 3 to the end 5 to 23. The marsh's part should have been 6 to 10. It was 13 to 17 before three toads moved closer to the temple. The tester also reloads the page 20 to 40 times in each game, often in the middle of a fight. The last stretch is long where parts drop late: these five islands are unlucky and need 6.2 extra animals on average. Over 20,000 islands the average is 2.6 and the middle 1.
+- **Checked again by the lead,** after the last change: all 275 tests, live editing and the prompt box without failures. Memory on a phone 264 and 275 MB, at the starting level 257. Layers of paint 90 and 468 in the meadow, 74 and 348 in the marsh. Walking takes 0.2 ms less per frame than in step 9, with drawing, and the start 6.5 and 6.6 s instead of 7.2, both in turns with step 9.
+- **The five whole games once more:** 37, 42, 48, 52 and 59 minutes, with 2 deaths on the last island. The marsh's part, from reading floor 2 to floor 3, took 8, 8, 10, 12 and 14 minutes, so the middle is at the upper end of the plan's 6 to 10. The longest wait is still the last stretch, 6 to 26 minutes, where parts drop late.
 - **The real phone** was only measured before this step: 59.4 pictures a second on average, 48.3 in the slowest 5%, 233 MB.
 
 ## The jungle in numbers (step 9)

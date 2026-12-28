@@ -65,7 +65,8 @@ export function spotsOn({ random }, at, wide, { from = 0, to = 1, long = 0.34, b
   return spots;
 }
 const skinFor = (tones) => skinOf({ tone: (light) => wood(tones, light * 0.8), dark: tones.dark, sun: tones.sun, ink: C.oliveShade, glow: C.mossSun, moss: (light, t) => mixColour(light > 0.1 ? C.olive : C.oliveDeep, light > 0.1 ? C.oliveSun : C.olive, t), lit: [-0.55, 0.4] });
-const barkSkin = skinFor(BARK), boneSkin = skinFor(BONE);
+export const barkSkin = skinFor(BARK);
+const boneSkin = skinFor(BONE);
 
 // Moss that hangs down in a tattered curtain.
 export function hang(brush, random, x, y, z, long, wide, strands, thick = 0.13) {

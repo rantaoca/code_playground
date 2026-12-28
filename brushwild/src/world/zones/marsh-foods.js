@@ -1,7 +1,8 @@
 // The marsh's three plants that bear food. What you pick is a solid thing: "grows" in data/foods.json says where it is, in the
 // metres used here, so what carries it must be at the same place on every plant of a kind.
 import { hex, mix, mixColour } from '../../lib/math.js';
-import { BARK, C, blades, blossom, cushion, dish, grooves, tube, unit } from './marsh-plants.js';
+import { ARM } from '../bark.js';
+import { BARK, C, barkSkin, blades, blossom, cushion, dish, grooves, spotsOn, tube, unit } from './marsh-plants.js';
 
 const P = Object.fromEntries(Object.entries({
   root: '#dcc7a0', rootSun: '#fff3dd', rootShade: '#a08b7c', mud: '#6f6679', mudDeep: '#4c465e', mudShine: '#c3c8d4',
@@ -35,9 +36,10 @@ function lotusbank(random, layer) {
 const STAND = [[-0.42, 0.42, 0.1], [0.18, 0.48, -0.06], [0.62, 0.36, 0.14]]; // where a cap's foot is, see "at" in data/foods.json
 function moonlog(random, layer) {
   const at = (t) => [mix(-0.95, 1, t), 0.2 + 0.05 * Math.sin(t * 5) - 0.13 * t * t, 0.12 * Math.sin(t * 3.1)], wide = (t) => mix(0.27, 0.2, t) * (1 + 0.08 * Math.sin(t * 17));
-  const wash = layer(5, { reach: 90, inner: 9, shut: true }), mid = layer(4, { reach: 30, shut: true }), green = layer(4, { reach: 46, still: true }), blue = layer(6, { reach: 85, inner: 7, still: true }), close = layer(3, { reach: 16, still: true });
-  tube(wash, random, at, wide, { pieces: 3, sides: 5 }); tube(mid, random, at, wide, { pieces: 7, sides: 9, fine: 0.92, alpha: 1.9 }); grooves(close, random, at, (t) => wide(t) * 1.02, 34, 0.34, 0.022);
-  for (const [t, way] of [[0, -1], [1, 1]]) { const [x, y, z] = at(t), r = wide(t); for (const into of [wash, mid]) { into.colour(C.goldDeep).stroke(x + way * 0.02, y, z, 0, 1, 0, way, 0.1, 0, r * 1.75, r * 1.7, 1.9); into.colour(BARK.dark).stroke(x + way * 0.035, y, z, 0, 1, 0, way, 0.1, 0, r * 0.9, r * 0.8, 1.8); } }
+  const wash = layer(5, { reach: 90, inner: 9, shut: true }), mid = layer(4, { reach: 30, inner: ARM.gone, shut: true }), green = layer(4, { reach: 46, still: true }), blue = layer(6, { reach: 85, inner: 7, still: true }), close = layer(3, { reach: 16, still: true }), arm = layer(1, ARM.skin), line = layer(1, ARM.line);
+  tube(wash, random, at, wide, { pieces: 3, sides: 5 }); tube(mid, random, at, wide, { pieces: 7, sides: 9, fine: 0.92, alpha: 1.9 }); grooves(mid, random, at, (t) => wide(t) * 1.02, 34, 0.34, 0.022);
+  barkSkin(arm, line, spotsOn(arm, at, wide, { long: 0.2, broad: 0.075 }), { long: 0.2, wide: 0.075, mossy: 0.3 });
+  for (const [t, way] of [[0, -1], [1, 1]]) { const [x, y, z] = at(t), r = wide(t); for (const into of [wash, arm]) { into.colour(C.goldDeep).stroke(x + way * 0.02, y, z, 0, 1, 0, way, 0.1, 0, r * 1.75, r * 1.7, 1.9); into.colour(BARK.dark).stroke(x + way * 0.035, y, z, 0, 1, 0, way, 0.1, 0, r * 0.9, r * 0.8, 1.8); } }
   for (const [x, , z] of STAND) cushion(green, random, x, at((x + 0.95) / 1.95)[1] + 0.2, z, 0.3, 0.075, 15, 0.13);
   cushion(green, random, 0.1, 0.36, 0.05, 0.8, 0.07, 22, 0.17);
   // The light around them, and the small ones.
