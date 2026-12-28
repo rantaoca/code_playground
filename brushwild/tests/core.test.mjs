@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Core, newState } from '../src/core.js';
 import { FigureShape } from '../src/look/figures.js';
+import { rng } from '../src/lib/random.js';
 import { Quality } from '../src/quality.js';
 import { judge } from '../src/ui/judge.js';
 
@@ -93,6 +94,48 @@ test('120 Hz screens still aim for 60 pictures a second', () => {
   const q = phone();
   feed(q, 8.3, 3);
   assert.equal(q.rest, 2);
+});
+
+// A made-up screen, and a graphics chip that works on one picture after the other. The game gets a turn whenever fewer than
+// `queue` pictures wait for the chip, as in a browser.
+const screen = (q, { turn, work, seconds, wobble = 0, queue = 1 }) => {
+  const random = rng(5), seen = { drawn: 0, pauses: 0, longest: 0 }, jobs = []; let last = 0, beat = 0, drew = 0;
+  for (let t = turn; t < seconds * 1000; t += turn) {
+    while (jobs.length && jobs[0] <= t) jobs.shift();
+    if (jobs.length >= queue) continue;
+    q.beat(t - last + (random() - 0.5) * wobble); last = t; if (q.asking) seen.pauses++;
+    if (++beat % q.rest) continue;
+    jobs.push(Math.max(t, jobs.at(-1) ?? 0) + (typeof work === 'function' ? work(q) : work) - 0.01); seen.drawn++; seen.longest = Math.max(seen.longest, t - drew); drew = t;
+  }
+  return { ...seen, fps: seen.drawn / seconds };
+};
+
+test('a screen in low power mode shows 30 pictures a second, and that costs no quality', () => {
+  for (const wobble of [0, 3]) {
+    const q = phone(), start = q.level, first = screen(q, { turn: 33.3, work: 12, seconds: 3, wobble }); assert.ok(q.period > 30 && !q.locked && q.rest === 1 && q.level <= start, `level ${q.level}`); assert.ok(first.longest < 300, `it stood still for ${first.longest.toFixed(0)} ms`);
+    const later = screen(q, { turn: 33.3, work: 14, seconds: 300, wobble }); assert.ok(q.level <= start && !q.locked); assert.ok(later.fps > 29.8, `${later.fps.toFixed(1)} fps`); assert.ok(later.longest < 110 && later.pauses <= 6, `${later.pauses} pauses, ${later.longest.toFixed(0)} ms`);
+    // Too much even for 30 a second: it gives up quality, but never shows fewer.
+    screen(q, { turn: 33.3, work: 45, seconds: 30, wobble }); assert.ok(q.level > start && q.rest === 1);
+    // Switched off, it's known within two seconds, also if the game is too slow for the screen just then.
+    screen(q, { turn: 16.7, work: 10, seconds: 3, wobble }); assert.ok(q.period < 17 && q.rest === 1);
+  }
+  const q = phone(); screen(q, { turn: 33.3, work: 12, seconds: 20 }); screen(q, { turn: 16.7, work: 22, seconds: 125 }); assert.ok(q.period < 17, 'within two minutes');
+});
+
+test('a slow game is never taken for a slow screen', () => {
+  for (const work of [17, 20, 25, 30, 33, 36, 40, 50, 70]) for (const turn of [16.7, 8.33, 11.1]) for (const wobble of [0, 3]) for (const queue of [1, 2, 3]) {
+    const q = phone(); let wrong = 0, lowest = 0;
+    const got = screen(q, { turn, work: () => { if (q.period > 30) wrong++; lowest = Math.max(lowest, q.level); return work; }, seconds: 200, wobble, queue }); assert.equal(wrong, 0, `${work} ms on a screen with ${(1000 / turn).toFixed(0)}, queue ${queue}`);
+    if (work > turn * Math.round(16.7 / turn) * 1.25) assert.equal(lowest, q.levels.length - 1, `${work} ms, ${turn}, queue ${queue}: it gives up what it can`); assert.ok(got.pauses < 30, `${work} ms: ${got.pauses} turns undrawn to find out`);
+  }
+});
+
+test('it never leaves pictures undrawn in a fight', () => {
+  // A turn that comes late, and the next one early, don't change its mind.
+  { const q = phone(); for (let i = 0; i < 300; i++) q.beat(i % 5 === 3 ? 46 : i % 5 === 4 ? 20.6 : 33.3); assert.ok(q.period > 30 && q.rest === 1 && q.level <= q.start); }
+  const q = phone(); q.may = false; const { pauses } = screen(q, { turn: 33.3, work: 12, seconds: 20 }); assert.equal(pauses, 0);
+  q.may = true; screen(q, { turn: 33.3, work: 12, seconds: 5 }); assert.ok(q.period > 30 && q.rest === 1 && !q.locked && q.level <= q.start, 'and finds out afterwards');
+  q.ask(6); q.may = false; assert.ok(q.beat(33.3)); assert.equal(q.rest, 1);
 });
 
 test('strokes reach less far when there are too many splats, and never jump', () => {

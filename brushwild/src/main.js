@@ -69,7 +69,8 @@ async function begin() {
   shared.supply.feed(state.player?.x === undefined ? shared.supply.scene.island.start : state.player, Math.max(quality.detail, 0.8));
   shared.memory = () => countMemory({ gl: shared.renderer.getContext(), workers: core.get('world')?.workers ?? 0, sounds: core.get('sound')?.bytes ?? 0 });
   core.on('beat', (ms) => {
-    if (state.mode !== 'play' || !quality.beat(ms)) return;
+    quality.may = state.mode === 'play' && !core.get('fight')?.now;
+    if (!(state.mode === 'play' ? quality.beat(ms) : quality.hush())) return;
     core.rest = quality.rest;
     store.set('quality', quality.level);
   });
