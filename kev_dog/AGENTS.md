@@ -3,6 +3,7 @@
 A test of running Kev, a small decision model, in a phone's browser. You say or do something, and Kev picks how Jeff reacts. No build step.
 
 - `index.html`, `style.css`, `app.js`: the page.
+- `download.js`: downloads Kev.
 - `dog.js`: Jeff's reactions, the prompt, and how Kev's chances become a choice.
 
 Kev 0.6B is an open copy of TypeSafe's Jev, built on Qwen3 0.6B. It can't write. It gives a chance to each option it's shown.
@@ -10,6 +11,8 @@ Kev 0.6B is an open copy of TypeSafe's Jev, built on Qwen3 0.6B. It can't write.
 ## Design decisions
 
 - **The model comes straight from Hugging Face** (`onnx-community/kev-0.6b-ONNX`, about 340 MB) and the browser keeps a copy. It's too big for GitHub. It only downloads after a tap.
+- **It downloads in 8 MB pieces,** each kept and tried again up to 5 times. The library's own download is one 335 MB request, so an interruption lost everything. The screen stays on meanwhile, and the exact model version is fixed so pieces always match.
+- **Errors say which step failed,** because phones can't show us a log.
 - **It needs a graphics chip the browser can use (WebGPU).** The browser's slower mode lacks an operation this copy of Kev uses. The page checks before downloading.
 - **It notices when the phone gave up.** Safari reloads a page that uses too much memory. A note in the browser from before loading shows that this happened.
 - **Each reaction comes with a hint about when a dog would do it.** On 24 messages not used for tuning, Kev's first choice made sense for 18, up from 13 without hints. It makes each answer about twice as slow.

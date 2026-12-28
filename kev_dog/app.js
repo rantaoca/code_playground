@@ -1,4 +1,5 @@
 import { REACTIONS, PROMPT, NOTHING, question, describe, rank, pick } from './dog.js';
+import { makeFetch } from './download.js';
 
 const $ = (id) => document.getElementById(id);
 const SAMPLES = ['I pet the dog', 'Sit!', 'I throw a stick', 'I put down a bowl of food', 'The doorbell rings', 'Bad dog!', 'I pick up my car keys', 'Who’s a good boy?'];
@@ -28,18 +29,29 @@ async function wake() {
   $('warning').hidden = true;
   $('progress').hidden = false;
   $('loading').textContent = 'Starting…';
-  localStorage.setItem(LOADING, '1');
+  localStorage.setItem(LOADING, 'downloading');
+  let step = 'getting the code';
+  const awake = await navigator.wakeLock?.request('screen').catch(() => null); // A dark screen stops the download.
+  navigator.storage?.persist?.().catch(() => {}); // Asks the browser not to clear Kev when space runs low.
   const start = performance.now();
   try {
-    const { OpenJev } = await import('open-jev');
+    const [{ OpenJev }, { env }] = await Promise.all([import('open-jev'), import('@huggingface/transformers')]);
+    env.fetch = makeFetch();
+    env.useBrowserCache = false; // download.js keeps the files instead.
+    step = 'downloading Kev';
     jev = await OpenJev.load({
       model: 'kev-0.6b',
       device: 'webgpu', // This copy of Kev doesn't run on the main processor in a browser.
       onProgress({ progress, loaded, total }) {
         $('progress').value = progress;
+        if (progress === 1) {
+          step = 'starting Kev';
+          localStorage.setItem(LOADING, 'starting');
+        }
         $('loading').textContent = progress < 1 ? `${MB(loaded)} of ${MB(total)} MB` : 'Almost there. Jeff is stretching…';
       },
     });
+    step = 'asking Kev the first question';
     favorites = await getFavorites();
     loadSeconds = (performance.now() - start) / 1000;
     showStats(jev.runtime);
@@ -48,12 +60,13 @@ async function wake() {
     $('message').focus();
   } catch (e) {
     console.error(e);
-    warn(`Jeff didn’t wake up. ${e.message}`);
+    warn(`Jeff didn’t wake up. It went wrong while ${step}: ${e?.message ?? e}${step === 'downloading Kev' ? '. Tap the button to carry on where it stopped.' : ''}`);
     $('wake').disabled = false;
     $('progress').hidden = true;
     $('loading').textContent = '';
   }
   localStorage.removeItem(LOADING);
+  awake?.release();
 }
 
 const askKev = async (message) => (await jev.decide(describe(message), [question(prompt)]))[0].probabilities;
@@ -120,9 +133,12 @@ $('samples').append(...SAMPLES.map((text) => el('button', { type: 'button', text
 $('prompt').value = PROMPT;
 $('wake').onclick = wake;
 
-if (localStorage.getItem(LOADING)) {
+const unfinished = localStorage.getItem(LOADING);
+if (unfinished) {
   localStorage.removeItem(LOADING);
-  warn('Last time, the page closed while Kev was loading. Your device probably ran out of memory. Closing other tabs and apps may help.');
+  warn(unfinished === 'downloading'
+    ? 'Last time, the page closed during the download. What arrived is kept, so you can carry on.'
+    : 'Last time, the page closed while Kev was starting. Your device probably ran out of memory. Closing other tabs and apps may help.');
 }
 if (!(await navigator.gpu?.requestAdapter().catch(() => null))) {
   $('wake').disabled = true;
