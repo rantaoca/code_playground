@@ -7,9 +7,9 @@ import { lieAt, restingPlace } from '../src/survive/ground.js';
 import { about } from '../src/survive/rules.js';
 import { TIDE } from '../src/world/island.js';
 import { makeScene } from '../src/world/scene.js';
-import { island, life, read, scenes } from './life.mjs';
+import { island, life, read, scenes, zonesNow } from './life.mjs';
 
-const tuning = read('tuning.json'), quest = read('data/quest.json'), zones = read('data/zones.json').map((id) => read(`data/zones/${id}.json`)), foods = read('data/foods.json'), kinds = read('data/things.json');
+const tuning = read('tuning.json'), quest = read('data/quest.json'), zones = zonesNow, foods = read('data/foods.json'), kinds = read('data/things.json');
 const holds = (state) => state.hands.left && `${state.hands.left.kind}/${state.hands.left.of}`;
 
 test('coconuts grow on every island, near where you wake, and the same ones for the same seed', () => {

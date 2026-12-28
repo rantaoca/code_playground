@@ -9,7 +9,7 @@ export function rescue(state, scene) {
   const { from } = state;
   delete state.from;
   if (!from) return;
-  const { island } = scene, mover = makeMover(scene), { player: p, things, animals = {} } = state;
+  const { island } = scene, mover = makeMover(scene), { player: p, things, quest, animals = {} } = state;
   const land = (one, room) => {
     const far = Math.hypot(one.x, one.z) || 1, on = island.inland(one.x, one.z) < 7 ? island.ashore(one.x / far, one.z / far, 9) : one;
     return mover.spot(on.x, on.z, room);
@@ -22,8 +22,12 @@ export function rescue(state, scene) {
   };
   if (p && p.x !== undefined && !p.room && !fine(p, 0.35)) Object.assign(p, land(p, 0.6));
   for (const one of things.lying ?? []) if (!one.room && !fine(one, 0.3)) { Object.assign(one, land(one, 0.5)); delete one.y; }
-  // The first island was a third as wide, so other plants stand there now, and animals live a little further on.
-  if (from < 2) things.picked = {};
+  // The first island was a third as wide, and the jungle took over part of the meadow: other plants stand there now, and
+  // animals live a little further on.
+  if (from < 3) things.picked = {};
+  // Before the jungle there was one totem, by the shore, and it always had the first letter. Now the seed deals two, so the
+  // letter on your map is the one that this totem has today.
+  if (from < 3 && quest && !quest.open && quest.letters.length) { const { notch } = scene.totems[0]; quest.letters = [notch]; quest.word = quest.word.length ? [notch] : []; }
   for (const zone of island.zones.list) (zone.data.animals ?? []).forEach((one, n) => {
     const me = animals[`${zone.id}-${one.kind}-${n}`]; if (!me) return;
     const home = mover.home(one, zone);

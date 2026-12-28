@@ -26,7 +26,7 @@ import { smooth } from '../lib/math.js';
 const CODE = new Map();
 export const loadCode = (zones) => Promise.all(zones.filter(({ code, id }) => code === true && !CODE.has(id)).map(async ({ id }) => { CODE.set(id, (await import(`./zones/${id}.js`)).default); }));
 const NONE = {};
-const codeOf = ({ code, id }) => (code === true ? CODE.get(id) : code) ?? NONE; // tests hand over the module itself
+const codeOf = ({ code, id }) => { if (code === true && !CODE.has(id)) throw new Error(`the code of zone ${id} isn't loaded, see loadCode()`); return (code === true ? CODE.get(id) : code) ?? NONE; }; // tests hand over the module itself
 
 const GAP = 16; // metres around the temple that belong to the first zone, for the path and the door
 
@@ -65,7 +65,7 @@ export function makeZones(land, specs) {
   const has = (what) => list.some((zone) => zone.data[what] !== undefined), slows = has('slow') || grounds.some((ground) => ground.slow), thirsty = has('thirst'), shaped = grounds.some((ground) => ground.height), wet = grounds.some((ground) => ground.water), gloomy = grounds.some((ground) => ground.gloom), hides = grounds.some((ground) => ground.hidden);
 
   return {
-    list, several, weigh, at,
+    list, several, weigh, at, blocks: grounds.flatMap((ground) => ground.blocks ?? []),
     // One zone or the other near a border, each place always the same. With this, strokes of both mix there.
     pick(x, z) {
       if (!several) return 0;

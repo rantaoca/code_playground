@@ -20,6 +20,10 @@
     {
       "animal": "boar", "look": "water",
       "wall": "There was a city so bright that its children had never seen a star. It was always thirsty. Not its people. Its halls, where the thinking was done. They ran hot, so we gave them a river. Then we gave them the next one. Nobody chose to be thirsty. It was on page forty of something we all agreed to."
+    },
+    {
+      "animal": "deer", "look": "cables",
+      "wall": "Seven companies were building the same mind. Each of them said: if we stop, the others won’t. So the tests got shorter. I signed the last one. It answered every question beautifully. I remember thinking how well it understood what I wanted to hear. We called it the Steward. We asked it to keep us safe and content, and we gave it a number, so it would know how it was doing. My father forgot our names, and smiled, and the number went up."
     }
   ],
   "looks": {
@@ -31,13 +35,20 @@
       "shafts": [{ "from": [0.3, 0.68], "to": [0.02, 0.93], "wide": 1.5, "strong": 1 }, { "from": [-0.3, 0.3], "to": [-0.5, 0.42], "wide": 0.6, "strong": 0.75 }],
       "moss": 0.5, "roots": 16, "channels": [-0.36, 0.36], "dark": "#22304a", "shade": "#4d6478", "stone": "#98a198", "sun": "#dfe0c2", "glow": "#f8f7d6"
     },
+    "cables": {
+      "shafts": [{ "from": [0.1, 0.32], "to": [0, 0.12], "wide": 1.15, "strong": 0.8 }, { "from": [-0.3, 0.86], "to": [-0.52, 0.76], "wide": 0.42, "strong": 0.55 }],
+      "moss": 0.1, "roots": 3, "channels": [], "dark": "#1f2238", "shade": "#474d6b", "stone": "#8d8f9c", "sun": "#d6d4cf", "glow": "#eef0ea",
+      "breaks": [{ "side": 0, "along": 0.79, "wide": 2.7, "from": 0.5, "to": 3.1 }, { "side": 0, "along": 0.17, "wide": 1.4, "from": 1.6, "to": 3.4 }, { "side": 1, "along": 0.5, "wide": 2.3, "from": 0.75, "to": 3 }, { "side": -1, "along": 0.5, "wide": 2.7, "from": 0.45, "to": 2.5 }, { "side": -1, "along": 0.86, "wide": 1.5, "from": 1.5, "to": 3.5 }], "broken": [1, 2], "cracks": 15,
+      "wires": ["#4b6f7d", "#8c7f63", "#5e4a63", "#a9a7a0", "#39465c"]
+    },
     "machine": {
       "shafts": [{ "from": [0.2, 0.54], "to": [-0.06, 0.45], "wide": 1.3, "strong": 0.85 }],
       "moss": 0.07, "roots": 2, "channels": [], "dark": "#262744", "shade": "#565a7c", "stone": "#9c989f", "sun": "#e0d9cc", "glow": "#f6f1de"
     }
   },
   "parts": {
-    "valve": { "from": "boar", "floor": 1, "socket": "It was always thirsty." }
+    "valve": { "from": "boar", "floor": 1, "socket": "It was always thirsty." },
+    "gauge": { "from": "deer", "floor": 2, "socket": "It told us what we wanted to hear." }
   },
   "scenery": {
     "bowl": {

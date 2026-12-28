@@ -11,6 +11,7 @@
 //   { stem: [a, b], r, paint }             a thin stem from a to b
 //   { line: [points], round, r, paint }    a line painted on something that is round about an axis (0 for x, 1 for y), such as a rib
 //   { star, face, r, paint }               a star with five points, flat on a surface
+//   { mark: [points], face, r, paint }     a line drawn on a flat surface, such as a letter
 // A part with "bite": n is gone after the n-th bite (eat.moves in data/foods.json).
 import * as THREE from 'three';
 import { hex, mix, smooth, TAU } from '../lib/math.js';
@@ -52,6 +53,8 @@ export function addThing(shape, bone, parts, colours, fine = 1) {
         const a = line[i - 1], d = minus(line[i], a), long = Math.hypot(...d), n = Math.max(1, Math.round(long / (r * 3.2) * Math.min(1, fine * 1.3)));
         for (let k = 0; k < n; k++) { const at = a.map((x, j) => x + d[j] * (k + 0.5) / n), out = unit(at.map((x, j) => (j === round ? 0 : x))); shape.disc(bone, ...at, ...out, long / n * 0.62, paint(part.paint), { along: unit(d), across: r }); }
       }
+    } else if (part.mark) {
+      for (let i = 1; i < part.mark.length; i++) { const a = part.mark[i - 1], b = part.mark[i], d = minus(b, a), long = Math.hypot(...d), n = Math.max(1, Math.round(long / (part.r * 7) * Math.min(1, fine * 1.3))); for (let k = 0; k < n; k++) shape.disc(bone, ...a.map((x, j) => x + d[j] * (k + 0.5) / n), ...part.face, long / n * 0.5 + part.r * 0.7, paint(part.paint), { along: unit(d), across: part.r }); }
     } else if (part.stem) shape.strand(bone, part.stem[0], part.stem[1], part.r, paint(part.paint), { up: [0, 0, 1], flat: 0.9, pieces: fine < 1 ? 7 : 16 });
     else if (part.beads) {
       const [glass, glow, shine] = part.paint.map(paint), d = minus(part.b, part.a);

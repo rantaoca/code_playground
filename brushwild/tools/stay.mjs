@@ -50,7 +50,7 @@ export async function player([place, hunts, quest = false]) {
 
   // --- The quest: what to do next follows from what the ? says, as it does for a player who reads it. ---
   const Q = quest ? c.get('quest') : null, rules = await import(`${place}src/quest/rules.js`), { inside, totems } = shared.scene, chain = ['out', 'door', ...inside.names.flatMap((name, i) => (i ? [`stairs ${i}`, name] : [name]))], heard = [];
-  let needy = false, tries = 0;
+  let needy = false, tries = 0, { pond } = island; // the one it drinks from
   const straight = (x, z) => { const turn = turned({ x, z }); p.yaw += Math.max(-6 * steer.dt, Math.min(6 * steer.dt, turn * 9 * steer.dt)); input.x = 0; input.z = Math.abs(turn) < 0.7 ? 1 : 0; if ((stuck += steer.dt) > 9) { stuck = 0; walks++; aside = 0.6; p.yaw += (random() - 0.5) * 4; } };
   const freeIn = (name) => { const { y0 } = inside.byName.get(name); return (x, z, room) => { const { u, v } = inside.local(x, z); return inside.stand(u, v, y0, Math.min(room, 0.37))?.name === name; }; };
   // Goes to a place in any room, or outside. True once it is there and looks at it.
@@ -84,8 +84,31 @@ export async function player([place, hunts, quest = false]) {
     return 'busy';
   };
   const outdoors = () => { if (!p.room) return true; const q = inside.world(0, temple.porch.out + 6); travel(null, q.x, q.z, 1, 'outside'); return false; };
+  // A shy one gets away from everybody, so the carving of its bait says what to do: it picks that food, cuts it, lays it down some
+  // way off and stands still until the animal eats.
+  const lure = (kind, of) => {
+    const { left } = state.hands, mine = (one) => one.state.kind === kind && one.state.lies === undefined, [prey] = animals.list.filter((one) => mine(one) && !one.state.flee).sort((a, b) => far(a.at) - far(b.at));
+    lazy.lures = of; const guest = animals.list.find((one) => mine(one) && one.state.lure?.stage === 'eat');
+    if (guest && far(guest.at) < 30) { if (!lazy.greeted) { lazy.greeted = true; count.lured++; } if (goal?.kind === 'go guest' && Math.hypot(goal.x - guest.at.x, goal.z - guest.at.z) > 0.6) goal = null; if (travel(null, guest.at.x, guest.at.z, 1.7, 'guest')) press('attack'); return; }
+    if (lazy.laid > state.clock) { goal = null; return; }
+    if (left?.kind === 'bait' && left.of === of) {
+      if (!prey) return;
+      if (goal?.kind === 'go near prey' && Math.hypot(goal.x - prey.at.x, goal.z - prey.at.z) > 6) goal = null;
+      if (far(prey.at) < 21 || travel(null, prey.at.x, prey.at.z, 21, 'near prey')) { press('drop'); lazy.laid = state.clock + 60; lazy.greeted = false; goal = null; }
+      return;
+    }
+    if (left?.kind === 'food' && left.of === of) { press('bait'); return; }
+    const got = fetch('food', of); if (got) return;
+    if (left) { press('drop'); return; }
+    const ripe = []; for (const plant of things.plants) if (plant.of === of && !plant.high) plant.fruits.forEach((fruit, i) => { const id = `${plant.id}/${i}`; if (things.grown(id) >= 1 && !bad.has(id)) ripe.push({ x: fruit.x, y: fruit.y, z: fruit.z, id }); });
+    const [fruit] = ripe.sort((a, b) => far(a) - far(b)); if (!fruit) { bad.clear(); return; }
+    if (goal?.id && ripe.some((one) => `go ${one.id}` === goal.kind) === false && String(goal.kind).includes('/')) goal = null;
+    const aim = ripe.find((one) => `go ${one.id}` === goal?.kind) ?? fruit;
+    if (travel(null, aim.x, aim.z, 1.5, aim.id)) touch('fruit', aim.y);
+  };
   const hunt = (kind) => {
     if (!outdoors()) return;
+    const file = kind && c.files[`data/animals/${kind}.json`]; if (file?.fight.shy) { lure(kind, file.bait); return; }
     const [prey] = animals.list.filter((me) => me.rig && me.state.lies === undefined && (!kind || me.state.kind === kind) && (!me.state.flee || me.state.flee.stage === 'spent')).sort((a, b) => a.far - b.far);
     if (!prey) { const q = island.place(26, 6 * island.side); travel(null, q.x, q.z, 3, 'waiting'); return; }
     if (goal?.kind === 'go prey' && Math.hypot(goal.x - prey.at.x, goal.z - prey.at.z) > (far(goal) < 7 ? 0.6 : 6)) goal = null;
@@ -154,15 +177,15 @@ export async function player([place, hunts, quest = false]) {
     if (quest) {
       needy = p.health < 58 || (needy && p.health < 84);
       const dry = p.water < 45 || goal?.kind === 'water';
-      if (!needy && !dry) { if (food || left?.kind === 'bait') { press('drop'); return; } errand(); return; }
+      if (!needy && !dry) { if ((food || left?.kind === 'bait') && left.of !== lazy.lures) { press('drop'); return; } errand(); return; }
       if (!outdoors()) return;
       if (needy && !dry && left && !food) { press('drop'); return; }
     } else if (left && left.kind !== 'food' && left.kind !== 'bait') { press('drop'); return; }
     if (food && (p.health < 84 || p.water < 25)) { press('use'); return; }
     if (p.water < 45) { // along the edge of the pond, wherever it can stand
-      if (goal?.kind !== 'water') { const spots = []; for (let a = 0; a < 40; a++) for (let r = 3; r < 30; r += 0.5) { const x = island.pond.x + Math.cos(a / 40 * 6.283) * r, z = island.pond.z + Math.sin(a / 40 * 6.283) * r, e = island.pondEdge(x, z); if (e > 1.06 && e < 1.8 && free(x, z, 0.45) && !bad.has(`water ${a}`)) { spots.push({ x, z, id: `water ${a}` }); break; } } const spot = spots.sort((a, b) => far(a) - far(b))[0]; if (spot) set('water', spot, 0.8, { id: spot.id }); else bad.clear(); return; }
+      if (goal?.kind !== 'water') { [pond] = island.pools.filter((one) => !bad.has(one)).sort((a, b) => far(a) - far(b)); pond ??= island.pond; const spots = []; for (let a = 0; a < 40; a++) for (let r = 3; r < 30; r += 0.5) { const x = pond.x + Math.cos(a / 40 * 6.283) * r, z = pond.z + Math.sin(a / 40 * 6.283) * r, e = island.pondEdge(x, z); if (e > 1.06 && e < 1.8 && free(x, z, 0.45) && !bad.has(`water ${a} ${pond.x}`)) { spots.push({ x, z, id: `water ${a} ${pond.x}` }); break; } } const spot = spots.sort((a, b) => far(a) - far(b))[0]; if (spot) set('water', spot, 0.8, { id: spot.id }); else if (island.pools.every((one) => bad.has(one))) bad.clear(); else bad.add(pond); return; }
       if (!walk(dt)) return;
-      if (things.near?.what === 'water') press('touch'); else { p.yaw = Math.atan2(-(island.pond.x - p.x), -(island.pond.z - p.z)); input.z = 0.4; if ((waits += dt) > 4) { waits = 0; bad.add(goal.id); goal = null; } }
+      if (things.near?.what === 'water') press('touch'); else { p.yaw = Math.atan2(-(pond.x - p.x), -(pond.z - p.z)); input.z = 0.4; if ((waits += dt) > 4) { waits = 0; bad.add(goal.id); goal = null; } }
       return;
     }
     if (goal?.kind === 'water') { if (p.water < 90 && things.near?.what === 'water') { press('touch'); return; } goal = null; }
@@ -187,7 +210,7 @@ export async function player([place, hunts, quest = false]) {
     if (goal?.kind === 'hunt') goal = null;
     }
     if (!left) {
-      const palms = []; for (const plant of things.plants) if (plant.of === 'coconut' && !plant.high) plant.fruits.forEach((fruit, i) => { const id = `${plant.id}/${i}`; if (things.grown(id) >= 1 && !bad.has(id)) palms.push({ x: fruit.x, z: fruit.z, id }); });
+      const palms = []; for (const plant of things.plants) if (['coconut', 'cacao', 'nightfig'].includes(plant.of) && !plant.high) plant.fruits.forEach((fruit, i) => { const id = `${plant.id}/${i}`; if (things.grown(id) >= 1 && !bad.has(id)) palms.push({ x: fruit.x, z: fruit.z, id }); });
       const lying = state.things.lying.filter((one) => one.kind === 'food' && !bad.has(one.id)), [spot] = [...palms, ...lying].sort((a, b) => far(a) - far(b));
       if (goal?.kind === 'food' && !palms.some((one) => one.id === goal.id) && !lying.some((one) => one.id === goal.id)) goal = null;
       if (!spot) { bad.clear(); return; }

@@ -5,7 +5,7 @@ import path from 'node:path';
 import { openGame, OUT, settle } from './game.mjs';
 import { still } from './survive.mjs';
 
-export const QUEST = ['doorfar', 'door', 'doorlook', 'idea', 'scoring', 'map', 'mapwalk', 'totemfar', 'totem', 'engraving', 'lettered', 'etching', 'word', 'opening', 'entrance', 'look', 'step', 'hall', 'back', 'altar', 'laid', 'carving', 'meats', 'niches', 'stairs', 'upstairs', 'floor', 'floorback', 'wall', 'reading', 'machine', 'socket', 'running', 'ending', 'ask', 'asklong', 'doorway'];
+export const QUEST = ['doorfar', 'door', 'doorlook', 'idea', 'scoring', 'map', 'mapwalk', 'totemfar', 'totem', 'engraving', 'lettered', 'etching', 'word', 'opening', 'entrance', 'look', 'step', 'hall', 'back', 'altar', 'laid', 'carving', 'meats', 'niches', 'stairs', 'upstairs', 'floor', 'floorback', 'wall', 'reading', 'carving2', 'floor2', 'floor2back', 'owl2', 'wall2', 'cables', 'cablesback', 'gaugeniche', 'gauge', 'gaugein', 'machine', 'socket', 'running', 'ending', 'ask', 'asklong', 'doorway'];
 
 const play = (page, scene) => page.evaluate(async (scene) => {
   const core = /** @type {any} */ (window).brushwild, { state, shared } = core, { inside, totems, island } = shared.scene, { spots } = inside, p = state.player, q = state.quest, input = core.get('input'), jump = core.get('jump'), dt = 1000 / 60;
@@ -35,6 +35,13 @@ const play = (page, scene) => page.evaluate(async (scene) => {
   else if (scene === 'stairs') { from('read 1'); await run(1); } else if (scene === 'upstairs') { from('read 1'); stand('stairs 1', 0, 8, [0, 17], 3.6); await run(1); }
   else if (scene === 'floor') { from('read 1'); stand('floor 1', 0.6, floor.v1 - 0.8, [0, floor.v0], 1.7); await run(1); } else if (scene === 'floorback') { from('read 1'); stand('floor 1', -3, floor.v0 + 2.4, [0.5, floor.v1], 1.6); await run(1); }
   else if (scene === 'wall') { from('read 1'); stand('floor 1', 0, wall.v + wall.face * 4.4, [0, wall.v], 2); await run(1); } else if (scene === 'reading') { from('read 1'); stand('floor 1', 0, wall.v + wall.face * 3.2, [0, wall.v], 2); await run(1); await press('touch', 0.5); }
+  else if (scene === 'carving2') { from('offer 2'); const one = spots.baits[1]; stand(one.room, one.u - 0.4, one.v + one.face * 3, [one.u, one.v], 1.7); await run(6); }
+  else if (scene === 'floor2' || scene === 'floor2back' || scene === 'owl2' || scene === 'wall2' || scene === 'cables' || scene === 'cablesback') {
+    const room = inside.byName.get('floor 2'), { wall: _, ...one } = { wall: 0, ...spots.walls[1] }; from('read 2'); p.effect = null; if (scene === 'owl2') p.effect = { of: 'nightfig', word: 'Owl', sees: true, left: 80, lasts: 90 };
+    if (scene === 'cables') stand('floor 2', 0.4, 22, [3.6, 32], 1.7); else if (scene === 'cablesback') stand('floor 2', 1.6, 26.5, [-7, 24.6], 1.4); else if (scene === 'wall2') stand('floor 2', 0, one.v + one.face * 4.4, [0, one.v], 2); else if (scene === 'floor2back') stand('floor 2', 2.6, one.v + one.face * 2.6, [-1.6, one.face > 0 ? room.v1 : room.v0], 1.6); else stand('floor 2', -1.2, one.face > 0 ? room.v1 - 0.9 : room.v0 + 0.9, [2, one.v], 1.6); await run(3);
+  }
+  else if (scene === 'gaugeniche' || scene === 'gauge') { from('mend'); state.hands.left = null; q.niche = Object.keys(core.get('quest').book.parts); core.emit('changed'); const { u, v } = spots.niches[q.niche.indexOf('gauge')]; stand('hall', u * 0.6, v + 2.4, [u, v], 1.3); await run(1); if (scene === 'gauge') await press('touch', 2.4); }
+  else if (scene === 'gaugein') { from('mend'); q.sockets = Object.keys(core.get('quest').book.parts); q.niche = []; core.emit('changed'); stand(last.name, spots.sockets.u + 0.4, spots.sockets.v + spots.sockets.face * 1.9, [spots.sockets.u + 0.55, spots.sockets.v], 1.4); await run(1); }
   else if (scene === 'machine') { from('mend'); const side = spots.sockets.face; stand(last.name, 2.6, side > 0 ? last.v1 - 1.4 : last.v0 + 1.4, [-0.6, spots.machine.v], 1.3); await run(1); } else if (scene === 'socket') { from('mend'); await run(1); }
   else if (scene === 'running' || scene === 'ending') { from('mend'); await run(1); await press('touch', scene === 'running' ? 4 : 7); }
   else if (scene === 'ask') { from('totems'); await run(1); await press('ask', 0.4); } else if (scene === 'asklong') { from('offer 1'); q.seen = [1]; q.given = [1]; await run(1); await press('ask', 0.4); }

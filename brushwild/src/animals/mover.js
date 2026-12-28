@@ -23,9 +23,11 @@ export function makeMover(scene) {
     return clear;
   };
 
-  const spot = (x, z, room = 0.8, over = 'land', zone = -1) => {
+  const inZone = (x, z, zone) => zone < 0 || !island.zones.several || island.zones.at(x, z) === zone;
+  const spot = (x, z, room = 0.8, over = 'land', zone = -1, edge = 0) => {
     for (let far = 0; far < 30; far += 1.2) for (let i = 0, n = Math.max(1, Math.round(far * 4)); i < n; i++) {
       const w = i / n * Math.PI * 2, px = x + Math.cos(w) * far, pz = z + Math.sin(w) * far;
+      if (edge && ![[edge, 0], [-edge, 0], [0, edge], [0, -edge]].every(([a, b]) => inZone(px + a, pz + b, zone))) continue;
       if (free(px, pz, room, over, zone) && (over !== 'land' || island.zones.wet(px, pz) > 0.3)) return { x: px, z: pz };
     }
     return { x, z };
@@ -40,7 +42,7 @@ export function makeMover(scene) {
     // "shelf": the number of a rocky shelf with tide pools, or "den": the number of a place the zone itself has chosen.
     home({ ahead = 0, across = 0, around, inland = 30, shelf, den }, zone) {
       const at = den !== undefined && zone.ground.den ? zone.ground.den(den) : shelf !== undefined ? island.shelves[shelf % island.shelves.length] : around !== undefined ? island.beside(around, inland) : zone.place(ahead, across);
-      return spot(at.x, at.z, 0.8, 'land', zone.k);
+      return spot(at.x, at.z, 0.8, 'land', zone.k, 3); // not right at the border
     },
 
     // The nearest free spot to a place.
@@ -77,7 +79,8 @@ export function makeMover(scene) {
       at.speed += clamp(speed - at.speed, -push, push);
       if (Math.abs(at.speed) < 0.02 && !speed) at.speed = 0;
       at.yaw += at.turn * dt;
-      at.x -= Math.sin(at.yaw) * at.speed * dt; at.z -= Math.cos(at.yaw) * at.speed * dt;
+      const { x, z } = at, long = at.speed * dt, to = (w) => { at.x = x - Math.sin(at.yaw + w) * long; at.z = z - Math.cos(at.yaw + w) * long; return inZone(at.x, at.z, at.zone ?? -1); };
+      if (!to(0) && inZone(x, z, at.zone) && !WAYS.some(to)) { at.x = x; at.z = z; at.speed = 0; } // it slides along the border of its zone
       return left;
     },
 

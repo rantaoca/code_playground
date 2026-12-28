@@ -12,14 +12,16 @@ import quest from '../src/quest/quest.js';
 import things from '../src/survive/things.js';
 import { rescue } from '../src/world/rescue.js';
 import { makeScene } from '../src/world/scene.js';
+import { loadCode } from '../src/world/zones.js';
 
 export const text = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'), read = (path) => JSON.parse(text(path));
 const ZONES = read('data/zones.json').map((id) => `data/zones/${id}.json`);
+export const zonesNow = read('data/zones.json').map((id) => ({ id, ...read(`data/zones/${id}.json`) })); await loadCode(zonesNow);
 const JSONS = ['tuning.json', 'data/zones.json', ...ZONES, 'data/foods.json', 'data/things.json', 'data/quest.json', ...readdirSync(new URL('../data/animals/', import.meta.url)).map((name) => `data/animals/${name}`)], SKIN = ['src/look/shaders/skin.vert.glsl', 'src/look/shaders/skin.frag.glsl'];
 export const files = { ...Object.fromEntries(JSONS.map((path) => [path, read(path)])), ...Object.fromEntries(SKIN.map((path) => [path, text(path)])) };
 export const scenes = new Map();
 const made = new Map();
-export const island = (seed) => { if (!scenes.has(seed)) scenes.set(seed, makeScene(hashText(String(seed)), files['tuning.json'].island, ZONES.map((path) => files[path]), files['data/quest.json'])); return scenes.get(seed); };
+export const island = (seed) => { if (!scenes.has(seed)) scenes.set(seed, makeScene(hashText(String(seed)), files['tuning.json'].island, zonesNow, files['data/quest.json'])); return scenes.get(seed); };
 
 export function life(seed = 'life', state = newState(seed), more = {}, { herd = false, start = true, story = false } = {}) {
   const core = new Core({ files: { ...files, ...more }, state, onError: (e) => { throw e; } }), { shared } = core, said = [], did = [], told = [], down = new Set(), input = { x: 0, z: 0, take: () => null, hold(action, yes) { if (yes) down.add(action); else down.delete(action); }, holding: (action) => down.has(action) };

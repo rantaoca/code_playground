@@ -2,6 +2,7 @@
 // A surface starts at `o` and runs `A` metres along `a` and `B` metres along `b`; it faces `n`. All are (u, v, y) in the
 // temple's own directions. holes are [a0, a1, b0, b1]. half(b) is where a wall ends at the sides, below a stepped ceiling.
 import { clamp, hex, mix, mixColour, smooth } from '../lib/math.js';
+import { hash, rng } from '../lib/random.js';
 
 export const WOOD = ['#332a3f', '#5f4a52', '#94755f', '#c9a883', '#f0d9b4'].map(hex), LINEN = ['#4a4560', '#8a8499', '#cfc4bb', '#f3e9d8', '#fffaf0'].map(hex);
 const norm = (a) => { const l = Math.hypot(...a) || 1; return a.map((x) => x / l); };
@@ -10,6 +11,19 @@ const norm = (a) => { const l = Math.hypot(...a) || 1; return a.map((x) => x / l
 export function vault(room) {
   const wide = room.u1, steps = Math.max(2, Math.round((room.tall - room.wall) / 0.55)), narrow = wide * 0.3;
   return Array.from({ length: steps + 1 }, (_, i) => ({ half: mix(wide, narrow, i / steps), y: mix(room.wall, room.tall, i / steps) }));
+}
+
+// Where stones have fallen out of the side walls: for each row of them [v0, v1, from, to], heights above the floor. In the look
+// of a room "breaks" says at which side (0 for the wall with the writing), how far along, how wide and how high.
+export function breaksOf(look, room) {
+  return (look.breaks ?? []).map(({ side, along, wide, from, to }, k) => {
+    const random = rng(hash(k, 57)), n = Math.max(3, Math.round((to - from) / 0.3)), middle = side ? mix(room.v1, room.v0, along) : mix(room.u0, room.u1, along), rows = [];
+    for (let i = 0; i < n; i++) {
+      const round = Math.sqrt(Math.sin(Math.PI * (i + 0.6) / (n + 0.2))), half = wide / 2 * (0.35 + 0.65 * round), lean = (i / n - 0.5) * 0.25 * wide * (k % 2 ? 1 : -1);
+      rows.push([middle + lean - half * (0.72 + 0.4 * random()), middle + lean + half * (0.72 + 0.4 * random()), mix(from, to, i / n), mix(from, to, (i + 1) / n)]);
+    }
+    return { side, middle, wide, from, to, rows };
+  });
 }
 
 export function surfacesOf(inside, name) {
@@ -90,5 +104,5 @@ export function lightIn(inside, quest, name) {
     const t = clamp(k / 1.2) * 4, i = Math.min(3, Math.floor(t)), c = mixColour(own[i], own[i + 1], t - i);
     return along ? mixColour(c, mixColour(other[i], other[i + 1], t - i), along) : c;
   };
-  return { bright, colour, shafts, look, room, ramps: { ramp: own, other, moss: look.moss } };
+  return { bright, colour, shafts, look, room, ramps: { ramp: own, other, moss: look.moss, wires: look.wires?.map(hex) } };
 }

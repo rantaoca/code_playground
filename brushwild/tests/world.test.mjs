@@ -7,9 +7,10 @@ import { modelLayers } from '../src/world/model.js';
 import { makeWalker, newPlayer } from '../src/player/walk.js';
 import { makeScene } from '../src/world/scene.js';
 import { makeStudio } from '../src/world/studio.js';
+import { zonesNow } from './life.mjs';
 
 const read = (path) => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'));
-const tuning = read('tuning.json'), quest = read('data/quest.json'), zones = read('data/zones.json').map((name) => read(`data/zones/${name}.json`));
+const tuning = read('tuning.json'), quest = read('data/quest.json'), zones = zonesNow;
 const studio = (seed) => makeStudio(hashText(seed), tuning.island, zones, tuning.layers, quest);
 const scene = (seed) => makeScene(hashText(seed), tuning.island, zones, quest);
 const SEEDS = Array.from({ length: 16 }, (_, i) => `island ${i}`);

@@ -10,9 +10,10 @@ import { GAITS } from '../src/animals/plans/four-legged.js';
 import { DISC } from '../src/animals/skin.js';
 import { hashText, rng } from '../src/lib/random.js';
 import { makeScene } from '../src/world/scene.js';
+import { zonesNow } from './life.mjs';
 
 const read = (path) => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'));
-const tuning = read('tuning.json'), quest = read('data/quest.json'), zones = read('data/zones.json').map((name) => read(`data/zones/${name}.json`));
+const tuning = read('tuning.json'), quest = read('data/quest.json'), zones = zonesNow;
 // Every kind of animal has to pass, so new ones are checked too.
 const kinds = readdirSync(new URL('../data/animals/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => read(`data/animals/${f}`));
 const made = new Map(), animal = (kind, seed) => { const key = kind.name + seed; if (!made.has(key)) made.set(key, buildAnimal(kind, seed)); return made.get(key); };

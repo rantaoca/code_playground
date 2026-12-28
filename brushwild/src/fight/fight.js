@@ -84,7 +84,7 @@ export class Fight {
     if (clock >= this.until && this.far < near) { foe.stop(); this.enter('square'); return; }
     if ((this.turnAt -= dt) > 0) return;
     this.turnAt = 0.2;
-    if (this.far > near || clock >= this.until) { foe.go(you.x, you.z, 'run'); return; }
+    if (this.far > near || clock >= this.until) { foe.go(you.x, you.z, this.kind.fight.after ?? 'run'); return; }
     // The next point on the circle, on the other side if the way is blocked.
     for (let i = 0; i < 2; i++) {
       const w = Math.atan2(foe.at.x - you.x, foe.at.z - you.z) + this.way * 0.55, x = you.x + Math.sin(w) * r, z = you.z + Math.cos(w) * r;

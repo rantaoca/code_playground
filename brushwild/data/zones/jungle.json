@@ -69,7 +69,7 @@
     ]
   },
   "plants": [
-    { "kind": "giant", "variants": 3, "spacing": 11.5, "chance": 0.95, "inland": [40, 900], "size": [0.82, 1.1], "vary": 0.08, "tall": true, "solid": 1.15, "shade": [6.5, 6], "pathGap": 4.4, "trackGap": 2.6, "open": [2.5, 99], "wet": 2.2, "templeGap": 9, "view": [5.4, 21] },
+    { "kind": "giant", "variants": 3, "spacing": 11.5, "chance": 0.95, "inland": [40, 900], "size": [0.82, 1.1], "vary": 0.08, "tall": true, "hides": [0.56, 5], "solid": 1.15, "shade": [6.5, 6], "pathGap": 4.4, "trackGap": 2.6, "open": [2.5, 99], "wet": 2.2, "templeGap": 9, "view": [5.4, 21] },
     { "kind": "figtree", "name": "night fig", "food": "nightfig", "level": 0.75, "spacing": 19, "chance": 0.8, "inland": [40, 900], "size": [0.92, 1.1], "vary": 0.05, "solid": 0.3, "shade": [2.4, 2.6], "pathGap": 3, "trackGap": 1.9, "open": [0, 7], "wet": 0.9, "banks": 0.3, "templeGap": 8 },
     { "kind": "flamevine", "name": "flame fruit", "food": "flamefruit", "level": 0.75, "spacing": 24, "chance": 0.62, "inland": [40, 900], "size": [0.92, 1.1], "vary": 0.05, "solid": 0.17, "shade": [1.5, 2.6], "pathGap": 2.7, "trackGap": 1.8, "open": [-1, 7], "wet": 0.8, "banks": 0.4, "templeGap": 8 },
     { "kind": "cacao", "name": "cacao pod", "food": "cacao", "level": 0.75, "spacing": 24, "chance": 0.62, "inland": [40, 900], "size": [0.94, 1.08], "vary": 0.05, "solid": 0.2, "shade": [1.7, 3], "pathGap": 2.6, "trackGap": 1.7, "open": [0, 8], "wet": 0.8, "banks": 0.3, "templeGap": 8 },

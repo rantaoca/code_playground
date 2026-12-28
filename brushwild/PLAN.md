@@ -55,8 +55,8 @@ Checked on December 26, 2026 in a cloud session in Auto mode. Run every command 
 
 **Step 9, done and open** (this list goes when the step is finished)
 
-- Done: the jungle's land, plants, streams, waterfall and air. Not in `data/zones.json` yet: try it with `?also=jungle`. The deer: its body, day, getting away, trail, bait and fight. The three foods, their plants and effects. The panther: its body, day, stalking, pounce and fight, and how it and the deer live together.
-- Open: the totem's surroundings and floor 2, saves from before, all pictures, speed and the length of the game.
+- Done: the whole zone, and it is in `data/zones.json`. The jungle's totem and letter, floor 2, its carving and part, saves from before, the quest played to its end.
+- Open: `?test=quest` places and `film` scenes for what is new, a last look at all pictures, the last run of every check, the card's picture, the numbers.
 
 Kept short: what a later step needs and can't see at once in the code. How to add a zone, an animal, an attack pattern or a food is in `AGENTS.md`, with a guide for each.
 
@@ -174,6 +174,12 @@ Kept short: what a later step needs and can't see at once in the code. How to ad
 - Step 9, the panther: a hunt that you saw coming ends with it slinking away, not with a fight. Looking is the answer, so a player who watches out never has to fight it.
 - Step 9: the panther hunts deer and never catches one. The deer hear it by the same rules as you. So no deer that you need is missing, and there is nothing cruel to see.
 - Step 9: a panther leaves leather but no meat, because the plan lists only leather for it and the temple never asks for its meat.
+- Step 9: with two totems the seed decides which one has the W and which the A. So on an old island the letter you already have becomes the one the totem by the shore has now. An open door counts as having them all.
+- Step 9, floor 2: the wall beside the writing has fallen out, with cables behind it, so the room says what it is about from the foot of the stairs. It is dark, but the light falls on the writing. Owl makes it as bright as floor 1. No screens or lights yet: those begin on floor 3.
+- Step 9: walking away from a deer's fight ends it. It only trots after you, because it runs nearly twice as fast as you and is no hunter. Before, a tester who fled from it twice died of it.
+- Step 9: trails keep off walls of rock and go around the falls. On one island in ten a trail had led over the rock.
+- Step 9: an animal at the border of its zone slides along it. Before, a push could carry a boar a step into the jungle.
+- Step 9: what lies wholly behind a thick trunk close to you isn't drawn. Standing in front of a giant was the heaviest picture of the zone, and most of it was never seen.
 
 ## The large island in numbers (step 8)
 

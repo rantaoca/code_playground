@@ -278,6 +278,8 @@ function ground({ land, zone }) {
     height, beyond, grow, placed, soil, gloom, den, hidden: thick,
     slow: (x, z) => mix(1, shape.thicket, thick(x, z)),
     // For what is painted here, for its animals and for the tests.
+    // Trails go around the pool and the rock of the falls.
+    blocks: [{ ...spot(-14, 0), radius: 28 }],
     shape, spot, aOf, bOf, front, rough, rise, brook, poolEdge, poolAt, level, topY, floorY, streams, toStream, slabGap, face, beside, middle, totem, openGap, trackGap, clearingIn, lit, near, tint: (rule, x, z) => (rule.near ? lit(x, z) - 0.42 : 0),
   };
 }

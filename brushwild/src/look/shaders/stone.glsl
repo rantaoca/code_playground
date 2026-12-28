@@ -4,7 +4,7 @@ precision highp float;
 uniform mat4 viewMatrix, projectionMatrix, modelMatrix;
 in vec3 position, normal, lit;    // lit: how bright, how far along between two sets of colours, how near the damp floor
 in vec2 at;                       // metres along the surface
-in vec4 cell;                     // how long and high a block is, a number of its own, and 0 stone, 1 wood, 2 round stone, 3 cloth
+in vec4 cell;                     // how long and high a block is, a number of its own, and 0 stone, 1 wood, 2 round stone, 3 cloth, 4 cable. A cable has its colour first
 out vec3 world, face, light;
 out vec2 place;
 flat out vec4 block;
@@ -16,8 +16,9 @@ void main() {
 //--
 precision highp float;
 uniform sampler2D strokes;
-uniform vec3 ramp[5], other[5], wood[5], linen[5], mossDark, mossLight, mistColour;
+uniform vec3 ramp[5], other[5], wood[5], linen[5], wires[5], mossDark, mossLight, mistColour;
 uniform float moss, mistReach, painted;
+uniform float owl;                // 0 to 1: how well you see in the dark, with the effect of some foods
 uniform vec3 eye, frame[4];       // seen from outside, only what lies within the doorway shows (see paint.glsl)
 uniform int through;
 in vec3 world, face, light;
@@ -38,7 +39,7 @@ vec3 tone(float k, float along, bool timber, bool cloth) {
 void main() {
   if (through == 1) for (int i = 0; i < 4; i++) if (dot(world - eye, frame[i]) < 0.0) discard;
   float far = distance(world, eye);
-  bool timber = block.w > 0.5 && block.w < 1.5, cloth = block.w > 2.5;
+  bool timber = block.w > 0.5 && block.w < 1.5, cloth = block.w > 2.5, wire = block.w > 3.5;
   vec4 slow = texture(strokes, place * 0.11 + block.z * 0.37);
   // No joint is ruled: they wander a little.
   vec2 p = place + (slow.ba - 0.5) * vec2(0.10, 0.07);
@@ -61,7 +62,13 @@ void main() {
   k += lip * 0.12 * min(1.0, light.x * 2.0);
   k *= 1.0 - 0.42 * max(gap, side);
 
+  k = mix(k, sqrt(max(k, 0.0)) * 0.95, owl);
+
   vec3 colour = tone(k, light.y, timber, cloth);
+  if (wire) { // rubber, dull, with a soft shine on top and a pale tie here and there
+    float tie = step(fract(place.x / 0.83 + block.z * 0.31), 0.035);
+    colour = mix(wires[int(block.x + 0.5)], vec3(0.86, 0.83, 0.76), tie * 0.7) * (0.3 + k * 0.95 + bristle * 0.1) + vec3(0.16) * smoothstep(0.55, 1.0, normalize(face).y) * k;
+  }
   if (!timber && !cloth && moss > 0.0) {
     // Damp gathers low on the walls, in the joints and where little light falls.
     float wet = moss * 1.7 - 0.62 + (slow.b - 0.5) * 1.5 + (slow.a - 0.5) * 0.7 + light.z * moss * 1.1 + gap * 0.14 + broad * 0.5 + bristle * 0.35 * near;

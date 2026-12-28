@@ -35,7 +35,9 @@ async function load(path) {
 
 async function begin() {
   const files = Object.fromEntries(await Promise.all(['tuning.json', 'data/zones.json', 'data/foods.json', 'data/things.json', 'data/quest.json', ...SHADERS].map(async (path) => [path, await load(path)])));
-  if (query.has('also')) files['data/zones.json'].push(query.get('also')); // a zone that isn't finished yet, for the tests
+  // For the checks, on this computer only: also shows a zone that isn't finished yet.
+  const local = ['localhost', '127.0.0.1'].includes(location.hostname), also = local && query.get('also');
+  if (also && !files['data/zones.json'].includes(also)) files['data/zones.json'].push(also);
   await Promise.all(files['data/zones.json'].map(async (name) => {
     const zone = files[`data/zones/${name}.json`] = await load(`data/zones/${name}.json`), kinds = new Set((zone.animals ?? []).map(({ kind }) => `data/animals/${kind}.json`));
     await Promise.all([...kinds].map(async (path) => { files[path] = await load(path); }));
@@ -72,7 +74,7 @@ async function begin() {
     store.set('quality', quality.level);
   });
   shared.work = 0; shared.saves = saves;
-  const test = query.get('test'), jump = test === 'quest' && ['localhost', '127.0.0.1'].includes(location.hostname);
+  const test = query.get('test'), jump = test === 'quest' && local;
   shared.test = test === 'quest' ? null : test; // the zoo and other test pages bring their own animals
   if (jump) shared.saves = null;
   core.on('worked', (ms) => { shared.work += (ms - shared.work) * 0.05; });

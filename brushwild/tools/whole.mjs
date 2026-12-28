@@ -23,7 +23,8 @@ async function whole(browser, server, seed) {
     last = await page.evaluate((s) => /** @type {any} */ (window).brushwildBot.run(s), SLICE + Math.random());
     for (const [name, n] of Object.entries(last.count)) all[name] = (all[name] ?? 0) + n;
     trace.push(JSON.stringify({ ...last, count: undefined, quest: { ...last.quest, heard: undefined } }).slice(0, 700)); if (trace.length > 5) trace.shift();
-    if (last.quest.id !== was.quest.id) { times.push(`${last.quest.id} ${(last.clock / 60).toFixed(0)}`); since = last.clock; }
+    if (last.quest.id !== was.quest.id) { times.push(`${last.quest.id} ${(last.clock / 60).toFixed(0)}`); }
+    if (last.quest.text !== was.quest.text) since = last.clock; // one more piece of meat, or one more part
     if (last.clock > LONGEST * 60) fail(`still at "${last.quest.text}" after ${LONGEST} minutes`);
     if (last.clock - since > 30 * 60) fail(`30 minutes at "${last.quest.text}"`);
     if (last.quest.id === 'end') break; // the card shows once, so not after a reload

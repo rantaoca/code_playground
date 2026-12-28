@@ -9,7 +9,7 @@ import { clamp } from './lib/math.js';
 import { newQuest, questBook, settle } from './quest/rules.js';
 import { effectOf } from './survive/rules.js';
 
-export const VERSION = 2, EVERY = 10, KEPT = 3; // islands to remember
+export const VERSION = 3, EVERY = 10, KEPT = 3; // islands to remember
 
 const round = (x, n = 100) => Math.round(x * n) / n;
 const isNumber = (x) => typeof x === 'number' && Number.isFinite(x), isObject = (x) => typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -18,7 +18,9 @@ const FAR = 2000, place = (one) => isObject(one) && isNumber(one.x) && isNumber(
 
 const ANIMAL = ['id', 'kind', 'seed', 'x', 'z', 'yaw', 'home', 'born', 'roam', 'health', 'balance', 'temper', 'spared', 'lies', 'gave', 'fled', 'flee', 'trail', 'age', 'baited', 'snubs'];
 const LYING = ['id', 'kind', 'of', 'yaw', 'x', 'z', 'room', 'mine', 'left', 'out'];
-const some = (one, names) => Object.fromEntries(names.filter((name) => one[name] !== undefined).map((name) => [name, isNumber(one[name]) ? round(one[name]) : one[name]]));
+// Numbers to the centimetre, and the many of a trail to 10 cm, so a save stays small.
+const short = (x) => (isNumber(x) ? round(x) : place(x) ? { ...x, x: round(x.x), z: round(x.z) } : Array.isArray(x) ? x.map((n) => (isNumber(n) ? round(n, 10) : n)) : x);
+const some = (one, names) => Object.fromEntries(names.filter((name) => one[name] !== undefined).map((name) => [name, short(one[name])]));
 
 const text = (x) => typeof x === 'string' && x.length < 40, roomOf = (one) => (text(one.room) ? { room: one.room } : {}); // the temple says whether there is such a room
 const seedOf = (data) => (typeof data.seed === 'string' || typeof data.seed === 'number' ? String(data.seed) : null);

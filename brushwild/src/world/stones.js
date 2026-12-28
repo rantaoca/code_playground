@@ -2,9 +2,10 @@
 // Everything ends exactly where it should, and an ink line runs along the edges. Pure maths, made by the workers
 // (studio.js) and drawn by src/look/shell.js. Positions are given in the temple's directions: u across, v out, y up.
 import { clamp, mix, smooth } from '../lib/math.js';
-import { lightIn, surfacesOf, vault } from './surfaces.js';
+import { hash, rng } from '../lib/random.js';
+import { breaksOf, lightIn, surfacesOf, vault } from './surfaces.js';
 
-const STONE = 0, WOOD = 1, ROUND = 2, CLOTH = 3;
+const STONE = 0, WOOD = 1, ROUND = 2, CLOTH = 3, WIRE = 4;
 const BLOCK = { floor: [1.7, 1.25], ceiling: [2.2, 0.9], under: [2.2, 0.9], riser: [2.2, 0.6], wall: [1.55, 0.72] };
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], add = (a, b, k) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
@@ -26,15 +27,15 @@ class Stones {
   // Four corners in order around the surface, turned so that it faces n.
   four(a, b, c, d, flip) { this.index.push(...(flip ? [a, c, b, a, d, c] : [a, b, c, a, c, d])); }
 
-  // A flat piece from o, A metres along a and B metres along b. holes: [a0, a1, , top], left out from the bottom up.
+  // A flat piece from o, A metres along a and B metres along b. holes: [a0, a1, from, top], left out.
   // edge(b) moves the left end, for the opening that leans in.
   sheet(o, a, b, n, A, B, { block = BLOCK.wall, kind = STONE, holes = /** @type {number[][]} */ ([]), step = 0.8, more = 0, start = [0, 0], edge = null } = {}) {
     const cut = (long, marks) => { const count = Math.max(1, Math.ceil(long / step - 1e-6)); return [...new Set([...Array(count + 1).keys()].map((i) => i / count * long).concat(marks))].filter((x) => x >= 0 && x <= long).sort((x, y) => x - y).filter((x, i, list) => !i || x - list[i - 1] > 1e-4); };
-    const as = cut(A, holes.flatMap(([h0, h1]) => [h0, h1])), bs = cut(B, holes.map((h) => h[3])), cell = [...block, this.seeds++ % 97, kind], flip = dot(this.world(cross(a, b)), this.world(n)) * this.temple.hand < 0, ids = [];
+    const as = cut(A, holes.flatMap(([h0, h1]) => [h0, h1])), bs = cut(B, holes.flatMap((h) => [h[2], h[3]])), cell = [...block, this.seeds++ % 97, kind], flip = dot(this.world(cross(a, b)), this.world(n)) * this.temple.hand < 0, ids = [];
     for (const y of bs) for (const x of as) { const from = edge ? edge(y) : 0, t = edge ? from + (A - from) * (x / A) : x; ids.push(this.corner(add(add(o, a, t), b, y), n, [t + start[0], y + start[1]], cell, more)); }
     for (let j = 1; j < bs.length; j++) for (let i = 1; i < as.length; i++) {
       const x = (as[i] + as[i - 1]) / 2, y = (bs[j] + bs[j - 1]) / 2;
-      if (holes.some(([h0, h1, , top]) => x > h0 && x < h1 && y < top)) continue;
+      if (holes.some(([h0, h1, low, top]) => x > h0 && x < h1 && y > low && y < top)) continue;
       const w = as.length; this.four(ids[(j - 1) * w + i - 1], ids[(j - 1) * w + i], ids[j * w + i], ids[j * w + i - 1], flip);
     }
   }
@@ -67,6 +68,34 @@ class Stones {
     const n = 16, cell = [r * 6.283 / 3, drum, this.seeds++ % 97, ROUND], rows = Math.max(1, Math.round((y1 - y0) / 0.5)), ids = [];
     for (let j = 0; j <= rows; j++) for (let i = 0; i <= n; i++) { const w = i / n * Math.PI * 2, way = [Math.cos(w), Math.sin(w), 0], y = mix(y0, y1, j / rows); ids.push(this.corner([u + way[0] * r, v + way[1] * r, y], way, [w * r, y - y0], cell)); }
     for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i; this.four(ids[a], ids[a + 1], ids[a + n + 2], ids[a + n + 1], this.temple.hand < 0); }
+  }
+  // The flat, broken end of a column.
+  end(u, v, r, y, up, random) {
+    const n = 16, cell = [r * 2, r, this.seeds++ % 97, STONE], middle = this.corner([u, v, y + up * 0.05], [0, 0, up], [0, 0], cell, 0.05), rim = Array.from({ length: n }, (_, i) => { const w = i / n * Math.PI * 2; return [u + Math.cos(w) * r, v + Math.sin(w) * r, y - up * 0.1 * random()]; });
+    const ids = rim.map((p) => this.corner(p, [0, 0, up], [p[0] - u, p[1] - v], cell, 0.05));
+    for (let i = 0; i < n; i++) { const a = ids[i], b = ids[(i + 1) % n]; this.index.push(middle, ...((up > 0) === (this.temple.hand > 0) ? [a, b] : [b, a])); }
+    this.round(rim, 0.7, 0.014);
+  }
+  // A cable along these points. which: its colour. Where it lies on something, it is round all the same.
+  wire(points, r, which) {
+    const n = 7, cell = [which, 1, this.seeds++ % 97, WIRE], ids = []; let gone = 0;
+    points.forEach((p, i) => {
+      const a = points[Math.max(0, i - 1)], b = points[Math.min(points.length - 1, i + 1)], way = add(b, a, -1), l = Math.hypot(...way) || 1, d = way.map((x) => x / l), side = cross(Math.abs(d[2]) > 0.8 ? [1, 0, 0] : [0, 0, 1], d), s = Math.hypot(...side) || 1, x = side.map((k) => k / s), y = cross(d, x);
+      if (i) gone += Math.hypot(...add(p, points[i - 1], -1));
+      for (let k = 0; k <= n; k++) { const w = k / n * Math.PI * 2, out = [0, 1, 2].map((j) => x[j] * Math.cos(w) + y[j] * Math.sin(w)); ids.push(this.corner(add(p, out, r), out, [gone, k / n], cell)); }
+    });
+    for (let i = 1; i < points.length; i++) for (let k = 0; k < n; k++) { const a = (i - 1) * (n + 1) + k; this.four(ids[a], ids[a + 1], ids[a + n + 2], ids[a + n + 1], this.temple.hand < 0); }
+  }
+  // A crack: a line of ink that jumps about and gets thinner. at(a, b) is a point on the surface.
+  crack(at, a, b, way, long, wide, random) {
+    let left = long;
+    while (left > 0) {
+      const step = 0.12 + 0.3 * random(), k = left / long; way += random.bell() * 0.75; const to = [a + Math.cos(way) * step, b + Math.sin(way) * step], p = at(a, b), q = at(...to);
+      if (!p || !q) return;
+      this.line(p, q, 0.55 + 0.4 * k, wide * (0.3 + 0.7 * k));
+      if (long > 0.9 && random() < 0.28) this.crack(at, ...to, way + (random() < 0.5 ? 0.9 : -0.9), left * 0.45, wide * 0.6, random);
+      [a, b] = to; left -= step; way *= 0.985;
+    }
   }
   // A dust sheet over something large: it falls over the edges in folds, and one side of it stands higher.
   cloth(one) {
@@ -128,10 +157,11 @@ function room(temple, inside, quest, name) {
   });
   const { u0, u1, v0, y0 } = space, v1 = space.edge ?? space.v1;
 
+  const breaks = space.kind === 'room' ? breaksOf(look, space) : [];
   for (const s of surfacesOf(inside, name)) {
     if (s.what === 'steps') continue;
     const deep = stairs && s.what === 'wall' ? 0.5 : 0; // the walls beside steps go down behind them
-    stones.sheet([s.o[0], s.o[1], s.o[2] - deep], s.a, s.b, s.n, s.A, s.B + deep, { block: BLOCK[s.what], holes: s.holes, step: s.what === 'floor' ? 0.5 : 0.8 });
+    stones.sheet([s.o[0], s.o[1], s.o[2] - deep], s.a, s.b, s.n, s.A, s.B + deep, { block: BLOCK[s.what], holes: s.what !== 'wall' || (s.n[1] && s.holes.length) ? s.holes : breaks.filter(({ side }) => side === -s.n[0]).flatMap(({ rows }) => rows.map(([a, b, low, top]) => (s.n[0] ? [a - v0, b - v0, low, top] : [a - u0, b - u0, low, top]))), step: s.what === 'floor' ? 0.5 : 0.8 });
     // Heavy stones frame every opening. They reach through the wall and stand out a little on all sides.
     for (const [h0, h1, , top] of s.holes) {
       const v = s.o[1], way = s.n[1], [a, b] = way > 0 ? [v - 0.5, v + 0.13] : [v - 0.13, v + 0.5], back = way > 0 ? 'b' : 'f', n = Math.round(top / 0.5), left = s.o[0] + h0, right = s.o[0] + h1;
@@ -172,6 +202,8 @@ function room(temple, inside, quest, name) {
     for (const u of [u0, u1]) { stones.line([u, v0, space.y0], [u, v1, end], 0.7, 0.018); stones.line([u, v0, space.y0 + space.tall], [u, v1, end + space.tall], 0.5, 0.018); }
   }
 
+  if (breaks.length) ruin(stones, space, look, breaks, surfacesOf(inside, name).find((s) => s.what === 'wall' && s.n[1] && !s.holes.length));
+
   for (const one of things) {
     const { u, v, y, tall } = one, W = (one.u1 - one.u0) / 2, D = (one.v1 - one.v0) / 2;
     const box = (w, d, low, high, how = {}) => stones.box(u - w, u + w, v - d, v + d, y + low, y + high, how);
@@ -188,7 +220,13 @@ function room(temple, inside, quest, name) {
       box(W, D, 0.2, tall, { block: [3, 0.62], skip: 'u', wide: 0.02 });
     } else if (one.name === 'pillar') {
       box(W * 1.02, D * 1.02, 0, 0.34, { block: [3, 3], skip: 'u' });
-      stones.column(u, v, W * 0.82, y + 0.34, y + tall - 0.46, 0.62);
+      const open = look.broken?.indexOf(things.filter(({ name: other }) => other === 'pillar').indexOf(one)) ?? -1, r = W * 0.82;
+      if (open < 0) stones.column(u, v, r, y + 0.34, y + tall - 0.46, 0.62);
+      else { // One of its drums is gone, and cables run on where it was.
+        const random = rng(hash(open, 58)), low = y + [1.05, 1.7][open % 2], high = low + [1, 0.75][open % 2];
+        stones.column(u, v, r, y + 0.34, low, 0.62); stones.column(u, v, r, high, y + tall - 0.46, 0.62); stones.end(u, v, r, low, 1, random); stones.end(u, v, r, high, -1, random);
+        for (let i = 0; i < 6; i++) { const w = i / 6 * Math.PI * 2 + random(), out = r * (0.3 + 0.3 * random()), bow = 0.05 + 0.16 * random(); stones.wire(Array.from({ length: 9 }, (_, k) => { const t = k / 8, o = out + Math.sin(Math.PI * t) * bow; return [u + Math.cos(w + t * 0.5) * o, v + Math.sin(w + t * 0.5) * o, mix(low - 0.1, high + 0.1, t)]; }), 0.028 + 0.022 * random(), i % 5); }
+      }
       box(W * 1.02, D * 1.02, tall - 0.46, tall - 0.2, { block: [3, 3], skip: 't' });
       box(W * 1.25, D * 1.25, tall - 0.2, tall + 0.1, { block: [3, 3], skip: 't' });
     } else if (one.name === 'bench') {
@@ -200,6 +238,51 @@ function room(temple, inside, quest, name) {
     }
   }
   return stones.finish();
+}
+
+// Walls whose stones have fallen out, with cables behind them, and cracks all over.
+function ruin(real, { u0, u1, v0, v1, y0, wall }, look, breaks, written) {
+  const THICK = 0.26, DEEP = 0.72, random = rng(59), dark = { block: [2.4, 0.9], step: 0.8 };
+  // For the wall with the writing everything is the same, with along and across swapped.
+  const flip = (p) => p && [p[1], p[0], p[2]], swapped = {
+    sheet: (o, a, b, n, ...more) => real.sheet(flip(o), flip(a), flip(b), flip(n), ...more), line: (p, q, ...more) => real.line(flip(p), flip(q), ...more), wire: (points, ...more) => real.wire(points.map(flip), ...more),
+    box: (a0, a1, b0, b1, ...more) => real.box(b0, b1, a0, a1, ...more), crack: (at, ...more) => real.crack((a, b) => flip(at(a, b)), ...more),
+  };
+  for (const { side: wallAt, rows, middle, wide, from, to } of breaks) {
+    const stones = wallAt ? real : swapped, side = wallAt || -written.n[1], u = wallAt ? (side > 0 ? u1 : u0) : written.o[1], [end0, end1] = wallAt ? [v0, v1] : [u0, u1], way = -side, face = (p, a, b, n, A, B, more = -0.03) => stones.sheet(p, a, b, n, A, B, { block: [3, 3], step: 0.6, more });
+    const left = Math.min(...rows.map((row) => row[0])), right = Math.max(...rows.map((row) => row[1])), low = Math.max(0.05, from - 0.6), high = to + 0.6;
+    stones.sheet([u + side * DEEP, left - 0.9, y0 + low], [0, 1, 0], [0, 0, 1], [way, 0, 0], right - left + 1.8, high - low, { ...dark, more: -0.12 });
+    rows.forEach(([a, b, bottom, top], i) => {
+      face([u, a, y0 + bottom], [side, 0, 0], [0, 0, 1], [0, 1, 0], THICK, top - bottom); face([u, b, y0 + bottom], [side, 0, 0], [0, 0, 1], [0, -1, 0], THICK, top - bottom);
+      for (const v of [a, b]) stones.line([u, v, y0 + bottom], [u, v, y0 + top], 0.8, 0.02);
+      // Ledges between this row and the next, and at both ends.
+      const next = rows[i + 1], flat = (p, q, y, up) => { if (q - p < 0.004) return; face([u, p, y0 + y], [side, 0, 0], [0, 1, 0], [0, 0, up], THICK, q - p, up > 0 ? 0.08 : -0.05); stones.line([u, p, y0 + y], [u, q, y0 + y], 0.8, 0.02); };
+      if (!i) flat(a, b, bottom, 1);
+      if (!next) { flat(a, b, top, -1); return; }
+      flat(a, Math.min(b, next[0]), top, -1); flat(next[0], a, top, 1); flat(Math.max(a, next[1]), b, top, -1); flat(b, next[1], top, 1);
+    });
+    // Cables behind it: most run up and down, some across. One or two hang out, down to the floor and along the wall.
+    const many = Math.round(4 + wide * 3), back = (t) => u + side * (THICK + 0.09 + 0.3 * t);
+    for (let i = 0; i < many; i++) {
+      const v = mix(left - 0.1, right + 0.1, (i + 0.5) / many) + random.bell() * 0.12, r = 0.022 + 0.042 * random() ** 2, sway = random.bell() * 0.3, deep = random(), phase = random() * 6;
+      stones.wire(Array.from({ length: 9 }, (_, k) => { const t = k / 8; return [back(deep), v + sway * Math.sin(t * 3 + phase), y0 + mix(low, high, t)]; }), r, i % 5);
+    }
+    for (let i = 0; i < 2; i++) { const y = mix(from, to, 0.25 + 0.45 * i + 0.1 * random()), sag = 0.12 + 0.2 * random(); stones.wire(Array.from({ length: 11 }, (_, k) => { const t = k / 10; return [back(0.05), mix(left - 0.4, right + 0.4, t), y0 + y - sag * Math.sin(Math.PI * t)]; }), 0.034 + 0.02 * random(), (i + 3) % 5); }
+    for (let i = 0; i < (wide > 1.4 ? 3 : 1); i++) {
+      const [a, b, sill] = rows[0], v = mix(a, b, 0.25 + 0.3 * i), on = i % 2 ? 1 : -1, r = 0.026 + 0.012 * random(), far = 1.4 + 1.8 * random(), out = u + way * (r + 0.05 + 0.07 * i), points = [[back(0.4), v - 0.05, y0 + sill + 0.75], [back(0), v - 0.02, y0 + sill + 0.3], [u + side * 0.08, v, y0 + sill + r + 0.02], [u + way * (r + 0.02), v + 0.01, y0 + sill - 0.05]];
+      for (let k = 1; k <= 4; k++) points.push([mix(u + way * r * 1.4, out, k / 4), v + on * 0.06 * k * k / 4, y0 + mix(sill - 0.05, 0.13, k / 4)]);
+      for (let k = 1; k <= 9; k++) points.push([out + way * 0.09 * Math.sin(k * 0.9 + i), v + on * (0.24 + far * k / 9), y0 + r]);
+      stones.wire(points, r, (i * 2 + 1) % 5);
+    }
+    // What fell out lies below, close to the wall.
+    for (let i = 0, n = Math.round(1 + wide * 1.6); i < n; i++) { const w = 0.12 + 0.12 * random(), d = 0.12 + 0.09 * random(), h = 0.1 + 0.2 * random(), v = middle + (i - (n - 1) / 2) * 0.47 + (random() - 0.5) * 0.04, at = u + way * (0.05 + w + 0.16 * random()); stones.box(at - w, at + w, v - d, v + d, y0, y0 + h, { block: [3, 3], skip: 'u', more: 0.05 }); }
+    for (const [i, turn] of /** @type {[number, number][]} */ ([[0, -2.4], [rows.length - 1, 0.9], [rows.length - 1, 2.2]])) stones.crack((a, b) => (a > end0 && a < end1 && b > 0 && b < wall ? [u + way * 0.004, a, y0 + b] : null), rows[i][turn > -1.5 && turn < 1.5 ? 1 : 0], rows[i][i ? 3 : 2], turn, 1.2 + 1.1 * random(), 0.034, random);
+  }
+  const free = (a, b) => a > v0 && a < v1 && b > 0 && b < wall && !breaks.some(({ side, rows }) => side && rows.some((row) => a > row[0] - 0.05 && a < row[1] + 0.05 && b > row[2] && b < row[3]));
+  for (let i = 0; i < (look.cracks ?? 0); i++) {
+    if (i % 3 === 0) real.crack((a, b) => (Math.abs(a) < u1 && b > v0 && b < v1 ? [a, b, y0 + 0.004] : null), mix(u0, u1, 0.1 + 0.8 * random()), mix(v0, v1, 0.08 + 0.84 * random()), random() * 6.28, 1.6 + 2 * random(), 0.036, random);
+    else { const side = i % 2 ? 1 : -1; real.crack((a, b) => (free(a, b) ? [side * u1 - side * 0.004, a, y0 + b] : null), mix(v0, v1, 0.04 + 0.92 * random()), wall * (0.15 + 0.75 * random()), random() * 6.28, 1 + 1.6 * random(), 0.03, random); }
+  }
 }
 
 // The porch in daylight, with the doorway that leans in towards the top.

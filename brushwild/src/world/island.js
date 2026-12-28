@@ -196,19 +196,28 @@ export function makeIsland(seed, spec, specs = []) {
 
   // Trails: every pond and every totem hangs on the nearest place that has a path already. So a path always leads somewhere.
   function layTrails() {
-    const dice = rng(hash(seed, 8)), known = path.filter((_, i) => i > 18 && i % 6 === 0).map((p) => ({ ...p, gap: 0 })), wanted = pools.slice(1).map((pool) => ({ x: pool.x, z: pool.z, gap: pool.radius * 1.2 + 2.6 }));
+    const dice = rng(hash(seed, 8)), known = path.filter((_, i) => i > 18 && i % 6 === 0).map((p) => ({ ...p, gap: 0 })), blocks = zones.blocks, wanted = pools.slice(1).map((pool) => ({ x: pool.x, z: pool.z, gap: pool.radius * 1.2 + 2.6 }));
     for (const { data } of zones.list) if (data.totem) { const at = totemAt(data.totem), l = Math.hypot(start.x - at.x, start.z - at.z); wanted.push({ x: at.x + (start.x - at.x) / l * 6, z: at.z + (start.z - at.z) / l * 6, gap: 0 }); } // to its front, which faces where you woke
     // Around the temple, and around water.
     const around = (x, z) => {
       const r = Math.hypot(x, z), out = temple.foot + 24; if (r < out) { x *= out / r; z *= out / r; }
       for (const pool of nearPools.at(x, z)) { const gap = pool.radius * 1.2 + 2.6, far = Math.hypot(x - pool.x, z - pool.z); if (far < gap && far > 0.1) { x = pool.x + (x - pool.x) / far * gap; z = pool.z + (z - pool.z) / far * gap; } }
+      for (const { x: a, z: b, radius } of blocks) { const far = Math.hypot(x - a, z - b); if (far < radius && far > 0.1) { x = a + (x - a) / far * radius; z = b + (z - b) / far * radius; } }
       return { x, z };
     };
+    // Two points of a trail around something round are joined around it too.
+    const joined = (p, q, times = 3) => { const mid = { x: (p.x + q.x) / 2, z: (p.z + q.z) / 2 }, at = around(mid.x, mid.z); return times && Math.hypot(at.x - mid.x, at.z - mid.z) > 0.25 ? [...joined(p, at, times - 1), ...joined(at, q, times - 1)] : [q]; };
+    // Whether a straight line leads over a wall of rock.
+    const steep = ({ x, z }, dx, dz, long) => { for (let at = 0, y = rough(x, z); at < long; at += 3) { const q = Math.min(1, (at + 3) / long), next = rough(x + dx * q, z + dz * q); if (Math.abs(next - y) > 3.2) return true; y = next; } return false; };
+    // Whether a trail to a pond would end in the narrow gap between it and another one.
+    const between = (to, x, z) => to.gap > 0 && nearPools.at(x, z).some((pool) => Math.hypot(pool.x - to.x, pool.z - to.z) > 1 && Math.hypot(pool.x - x, pool.z - z) < pool.radius * 1.2 + 2);
     while (wanted.length) {
       let best = null, least = 1e9;
       for (const to of wanted) for (const from of known) {
         const dx = to.x - from.x, dz = to.z - from.z, long = Math.hypot(dx, dz), t = clamp(-(from.x * dx + from.z * dz) / (long * long)), close = Math.hypot(from.x + dx * t, from.z + dz * t);
-        const cost = long + Math.max(0, 74 - close) * 8 + [0.2, 0.4, 0.6, 0.8].reduce((sum, q) => sum + 30 * Math.max(0, 15 - inland(from.x + dx * q, from.z + dz * q)), 0);
+        let cost = long + Math.max(0, 74 - close) * 8 + [0.2, 0.4, 0.6, 0.8].reduce((sum, q) => sum + 30 * Math.max(0, 15 - inland(from.x + dx * q, from.z + dz * q)), 0);
+        if (from.gap && long - from.gap - to.gap < 4) continue; // right beside a pond, but the trail to that one may end on its other side
+        if (cost < least && (steep(from, dx, dz, long) || between(to, to.x - dx / long * to.gap, to.z - dz / long * to.gap))) cost += 300;
         if (cost < least) { least = cost; best = { from, to, long }; }
       }
       const { from, to, long } = best, ux = (to.x - from.x) / long, uz = (to.z - from.z) / long, a = from.gap, b = long - to.gap, points = [], bends = Math.max(2, Math.round((b - a) / 34)), sway = Math.min(9, long * 0.07);
@@ -218,7 +227,7 @@ export function makeIsland(seed, spec, specs = []) {
         const at = mix(a, b, i / bends), off = i && i < bends ? (dice() - 0.5) * 2 * sway : 0, x = from.x + ux * at - uz * off, z = from.z + uz * at + ux * off;
         points.push(i && i < bends ? around(x, z) : { x, z });
       }
-      const trail = curve(points, 6).map((p, i, all) => (i && i < all.length - 1 ? around(p.x, p.z) : p)); trails.push(trail); addTrail(trail, 0.4);
+      const smoothed = curve(points, 6).map((p, i, all) => (i && i < all.length - 1 ? around(p.x, p.z) : p)), trail = smoothed.flatMap((p, i) => (i ? joined(smoothed[i - 1], p) : [p])); trails.push(trail); addTrail(trail, 0.4);
       trail.forEach((p, i) => { if (i % 12 === 6) known.push({ ...p, gap: 0 }); });
     }
   }

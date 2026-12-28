@@ -11,7 +11,7 @@ export const cutAt = (t, { cuts, done }) => clamp((t - cuts[0]) / (done - cuts[0
 // Puts lines one after the other between two times, 0 and 1. Longer ones take longer (their share), and so does the way to the
 // next one, by its length times pace.
 export function timed(list, pace = 45) {
-  const way = (one, i) => { const next = list[i + 1]?.points[0], [x, y] = one.points.at(-1); return next ? 0.8 + pace * Math.hypot(x - next[0], y - next[1]) : 0; }, all = list.reduce((n, one, i) => n + one.share + way(one, i), 0);
+  const way = (one, i) => { const next = list[i + 1]?.points[0], [x, y] = one.points.at(-1); return next ? 1.1 + pace * Math.hypot(x - next[0], y - next[1]) : 0; }, all = list.reduce((n, one, i) => n + one.share + way(one, i), 0);
   let t = 0;
   return list.map((one, i) => { const from = t / all; t += one.share; const to = t / all; t += way(one, i); return { ...one, from, to }; });
 }

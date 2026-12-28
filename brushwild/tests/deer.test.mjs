@@ -108,6 +108,15 @@ test('its own bait brings it, and holds it for a fight to the end. Any other sen
   }
 });
 
+test('you can always walk away from its fight: it only trots after you', () => {
+  for (const seed of SEEDS) {
+    const g = start(seed), { deer, p, run, go, core } = g, me = deer[1], at = beside(me, 2.6), to = walker(g), { island } = g.scene; go(at.x, at.z);
+    core.emit('strike', {}); core.get('fight').begin(me); run(2.5); assert.ok(me.fighting); p.health = 100; let time = 0;
+    const left = run(40, () => { time += 1 / 120; to(island.start.x, island.start.z); return !me.fighting; }); g.input.z = 0;
+    assert.ok(left && time < 25, `${seed}: it lets go after ${time.toFixed(0)} s`); assert.ok(p.health > 40, `${seed}: ${p.health.toFixed(0)} health left`);
+  }
+});
+
 test('cornered, it kicks once and is off again', () => {
   const { deer, p, run, go, core, told } = start('3'), [me] = deer, at = beside(me, 3); go(at.x, at.z); p.health = 1e6;
   me.flee(); core.emit('cornered', me); assert.ok(me.fighting, 'it turns on you');

@@ -149,7 +149,7 @@ export function makeDoing() {
       if (now.made) { out.right = right; asideOf(frame, right.at); right.turn = [0.42, 0.42, -1.18]; } else if (sheet && tip) {
         // The point of the knife follows the line, its handle towards you and out of the way.
         out.right = right; right.point.set(tip.x, tip.y, 0.001 + 0.011 * tip.up).applyMatrix4(sheet); right.reach = 0.235;
-        right.tip = [-0.93, -0.18, -0.32]; right.rate = now.share > 0.01 ? 85 : 26;
+        right.tip = [-0.95, -0.12, -0.24]; right.rate = now.share > 0.01 ? 85 : 26;
       }
     } else if ((now.what === 'pick' || now.what === 'give') && target) {
       // Straight to the thing, as far as your arm goes.

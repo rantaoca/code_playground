@@ -127,7 +127,7 @@ test('a save from before the temple had a door: with a map you have seen the doo
   const kept = ({ looked, word, open, laid }) => ({ looked, word, open, laid }), nothing = { looked: false, word: [], open: false, laid: false };
   assert.deepEqual(kept(load({}, { hands: { ...hands, left: { kind: 'leather', of: 'boar' } } })), nothing);
   assert.deepEqual(kept(load({ letters: [1] }, { hands: { ...hands, left: { kind: 'map', of: '' } } })), { ...nothing, looked: true });
-  assert.deepEqual(kept(load({ letters: [1], laid: true, given: [2] }, { hands: { ...hands, left: null } })), { looked: true, word: [1], open: true, laid: true });
+  assert.deepEqual(kept(load({ letters: [1], laid: true, given: [2] }, { hands: { ...hands, left: null } })), { looked: true, word: [1, 2], open: true, laid: true });
 });
 
 test('a save from before the quest loads, with the quest at its start and everything else as it was', () => {
@@ -139,7 +139,7 @@ test('a save from before the quest loads, with the quest at its start and everyt
 
 test('saved inside the temple, you stand there again, and so does what you put down', () => {
   const a = life('save 1'), { inside } = a.scene, { p } = a, at = inside.world(1.6, 28); inside.gates.forEach((gate) => { gate.open = true; });
-  for (const room of ['hall', 'stairs 1', 'floor 1', 'machine']) {
+  for (const room of ['hall', 'stairs 1', 'floor 1', 'floor 2', 'machine']) {
     const space = inside.byName.get(room), u = room === 'stairs 1' ? 0.4 : 2.6, v = (space.v0 + space.v1) / 2 - 1.2, { x, z } = inside.world(u, v); Object.assign(p, { x, z, room, y: inside.floorAt(room, x, z) });
     a.state.hands.left = { kind: 'leather', of: 'boar' }; a.press('drop', 1); assert.equal(a.state.hands.left, null);
     const { next } = again(a.state), b = life('save 1', next, {}, { start: false }), last = b.state.things.lying.at(-1), was = a.state.things.lying.at(-1);
@@ -152,9 +152,10 @@ test('saved inside the temple, you stand there again, and so does what you put d
   void at;
 });
 
-test('a save from the small island: you, your things and the animals stand at a sensible place on the large one', () => {
+// saves-2.json has you and your things where the jungle is now: at its totem, in its pool, in a stream, in the rock, in a trunk.
+test('a save from an older island: you, your things and the animals stand at a sensible place on this one', () => {
   let moved = 0, all = 0;
-  for (const { what, save } of read('tests/made/saves-1.json').filter((one) => one.save.seed.startsWith('old'))) {
+  for (const { what, save } of [1, 2].flatMap((version) => read(`tests/made/saves-${version}.json`)).filter((one) => one.save.seed.startsWith('old'))) {
     const store = memory(), next = newState(save.seed), name = `${save.seed}, ${what}`; store.set('saves', [save]); assert.ok(makeSaves(store).restore(next, files));
     const b = life(save.seed, next, {}, { herd: true, start: false }), { island } = b.scene, { mover } = b.core.get('animals'); b.run(0.5);
     const sane = (one) => island.pondEdge(one.x, one.z) < 0 || island.inland(one.x, one.z) < 6 ? island.inland(one.x, one.z) > -22 && island.cliffAt(one.x, one.z) < 0.4 : mover.free(one.x, one.z, 0.2);

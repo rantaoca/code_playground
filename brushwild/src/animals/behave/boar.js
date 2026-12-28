@@ -43,6 +43,6 @@ export default function boar(me, { you, mover, random, dt, provoke }) {
   if (state.doing === 'walk') { if (me.left < 0.6 || state.left < 0) { me.stop(); start('stand', 2 + random() * 4); } return; }
   if (state.left > 0) return;
   // Bored of standing: do something small, or go somewhere.
-  const pick = random();
+  const pick = random() * (state.walks > 1 ? 0.5 : 1); state.walks = pick < 0.5 ? 0 : (state.walks ?? 0) + 1; // it never just walks on and on
   if (pick < 0.2) { me.play('look'); start('stand', 5); } else if (pick < 0.42) { me.play('sniff'); start('stand', 4.5); } else if (pick < 0.5) { me.play('shake'); start('stand', 2.5); } else if (wander(home.x, home.z, roam, random() < 0.25 ? 'trot' : 'walk')) start('walk', 14); else start('stand', 2);
 }

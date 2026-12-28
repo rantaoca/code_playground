@@ -98,7 +98,7 @@ export function makeMap(state) {
 export function engrave(state, notch) {
   if (!holds(state, 'map') || state.hands.right !== 'knife') return 'bare';
   if (state.quest.letters.includes(notch)) return 'known';
-  state.quest.letters.push(notch);
+  state.quest.letters.push(notch); state.quest.letters.sort((a, b) => a - b);
   return 'cut';
 }
 
@@ -226,4 +226,5 @@ export function settle(state, book) {
   q.letters = q.open ? [...all] : [...new Set(q.letters)].filter((n) => all.includes(n));
   q.word = q.open ? [...all] : [...new Set(q.word)].filter((n) => q.letters.includes(n));
   if (q.word.length >= all.length) q.open = true;
+  q.ended &&= mended(state, book); // a newer version has more floors and more parts, so the end is still to come
 }

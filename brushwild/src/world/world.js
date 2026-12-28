@@ -16,6 +16,8 @@ export default {
     const { scene } = supply, { island } = scene, templates = new Map(), held = [], loaded = new Map(); // id of a piece -> its group in the painter
     const plants = new Map(), looked = { x: 1e9, z: 0, detail: 0 }; // id of a piece -> what its plants show only close by, and where you were when that was last looked at
     shared.scene = scene;
+    // "hides": radius and height of a trunk that nothing shows through.
+    painter.trunksNear = (x, z) => { const list = []; scene.near(x, z, 8, ({ rule, x: px, z: pz, y, size }) => { const far = Math.hypot(px - x, pz - z); if (rule.hides && far < 8) list.push({ far, x: px, z: pz, radius: rule.hides[0] * size, top: y + rule.hides[1] * size }); }, scene.tallIn); return list.sort((a, b) => a.far - b.far); };
 
     const addPatch = (result) => {
       if (!result.count) return null;

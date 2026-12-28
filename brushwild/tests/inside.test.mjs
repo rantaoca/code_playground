@@ -6,9 +6,9 @@ import { restingPlace } from '../src/survive/ground.js';
 import { BODY } from '../src/world/inside.js';
 import { makeScene } from '../src/world/scene.js';
 import { makeStudio } from '../src/world/studio.js';
-import { island, read } from './life.mjs';
+import { island, read, zonesNow } from './life.mjs';
 
-const tuning = read('tuning.json'), quest = read('data/quest.json'), zones = read('data/zones.json').map((id) => read(`data/zones/${id}.json`));
+const tuning = read('tuning.json'), quest = read('data/quest.json'), zones = zonesNow;
 const four = { ...quest, floors: [1, 2, 3, 4].map(() => quest.floors[0]) }; // the whole temple, as later steps will have it
 const open = (inside, yes = true) => { inside.way.open = true; for (const gate of inside.gates) gate.open = yes; };
 
@@ -126,8 +126,8 @@ test('the rooms are painted the same every time, within a budget, and only what 
 
 test('every island has its totem on the shore, on dry even ground, away from cliffs and free of plants', () => {
   for (let n = 0; n < 24; n++) {
-    const scene = makeScene(n * 77 + 1, tuning.island, zones, quest), { totems: [totem], island: land } = scene, d = land.inland(totem.x, totem.z), far = Math.hypot(totem.x - land.start.x, totem.z - land.start.z);
-    assert.ok(d > 8 && d < 14 && totem.y > 0.8, `${d} from the water, ${totem.y} high`); assert.equal(totem.letter, 'W'); assert.equal(totem.notch, 1);
+    const scene = makeScene(n * 77 + 1, tuning.island, zones, quest), { totems, island: land } = scene, [totem] = totems, d = land.inland(totem.x, totem.z), far = Math.hypot(totem.x - land.start.x, totem.z - land.start.z);
+    assert.ok(d > 8 && d < 14 && totem.y > 0.8, `${d} from the water, ${totem.y} high`); assert.deepEqual(totems.map((one) => one.notch).sort(), totems.map((_, i) => i + 1)); for (const one of totems) assert.equal(one.letter, quest.word[one.notch - 1]);
     assert.ok(far > 50 && far < 110, `${far} m from the start`); assert.ok(land.cliffAt(totem.x, totem.z) < 0.1);
     scene.near(totem.x, totem.z, 6, (plant) => { if (plant.rule.solid) assert.ok(Math.hypot(plant.x - totem.x, plant.z - totem.z) > 4, `${plant.kind} in the way`); });
     // You can stand before it and touch it.

@@ -1,6 +1,7 @@
 // Draws what is carved in stone as pictures for the plates in src/look/shell.js: writing, slabs, and animals bending over
 // their bait. An animal and a food are drawn from their own data files, so a new one needs no drawing.
 // In the picture red says how light the stone is, green how deep a line is cut, and blue when it was cut, from 0 to 1.
+import { growAntlers } from '../animals/antlers.js';
 import { clamp, mix, TAU } from '../lib/math.js';
 import { rng } from '../lib/random.js';
 import { CARVED, WRITING } from './door.js';
@@ -130,7 +131,8 @@ function sideOf(kind, food, { wide = 1.36 } = {}) {
   for (const one of kind.flesh) { const leg = /^(front|back)/.test(one.bone), high = one.squash?.[1] ?? 1; if (leg) limb(one.bone, [one.from, one.to], one.r.map((x) => x * high), 'far'); limb(one.bone, [one.from, one.to], one.r.map((x) => x * high), leg ? 'near' : 'body'); }
   for (const one of kind.jaw ?? []) limb(one.bone, [one.from, one.to], one.r.map((x) => x * (one.squash?.[1] ?? 1)), 'body');
   for (const [leg, { joints }] of Object.entries(kind.legs ?? {})) { const foot = joints.at(-1), hoof = kind.hooves?.r?.[0] ?? 0.04; for (const layer of ['far', 'near']) limb(`${leg}Cannon`, [[foot[0], foot[1], foot[2]], [foot[0], 0.03, foot[2] + 0.02]], [hoof * 0.9, hoof], layer); }
-  for (const one of kind.tubes ?? []) { const bone = one.bone ?? one.bones?.[0]; if (one.name !== 'ruff') limb(bone, one.points, one.points.map((_, i) => one.r[i] ?? one.r.at(-1)), 'over', 0.8); }
+  const antlers = kind.antlers ? growAntlers(kind.antlers, { parts: { [kind.antlers.part]: { thick: 1.5 } } }, Object.assign(() => 0.5, { bell: () => 0 })).filter(({ points }) => points[0][0] > 0) : []; // of one side, or the lines would cross
+  for (const one of [...kind.tubes ?? [], ...antlers]) { const [name, side] = [one.bone ?? one.bones?.[0], `${one.bone}R`], bone = parent.has(side) ? side : name; if (one.name !== 'ruff') limb(bone, one.points, one.points.map((_, i) => one.r[i] ?? one.r.at(-1)), 'over', 0.8); }
   if (kind.mane) { // tufts along the back
     const { path, tall, wide: w } = kind.mane, n = path.length;
     for (let i = 0; i < (n - 1) * 2; i++) { const k = Math.floor(i / 2), t = (i % 2) / 2, at = path[k].map((x, j) => mix(x, path[k + 1][j], t)), high = mix(tall[k], tall[k + 1], t), bone = at[2] > nod[0] ? 'head' : at[2] > root[0] ? 'neck' : 'chest'; limb(bone, [at, [at[0], at[1] + high * 0.75, at[2] - high * 0.75]], [mix(w[k], w[k + 1], t) * 0.7, 0.004], 'body'); }

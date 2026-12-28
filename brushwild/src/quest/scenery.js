@@ -37,9 +37,9 @@ export default {
     const solid = (name) => Boolean(marks) && core.get('world').ask({ type: 'stones', name }, (shapes) => {
       asked--;
       if (stopped) return;
-      const outside = name === 'porch' || name === 'leaf', { frame, through, eye: from } = within(painter, camera);
+      const outside = name === 'porch' || name === 'leaf', { frame, through, owl, eye: from } = within(painter, camera);
       const group = stoneOf(shapes, marks, stone, outside ? { ...common, ramp: [mixColour(c.rockShade, c.shadow, 0.45), c.rockShade, c.rock, mixColour(c.rock, c.rockSun, 0.55), c.rockSun], moss: name === 'leaf' ? 0.1 : 0.3, mistReach, painted: grown, eye: from, ...(name === 'leaf' ? { ramp: slate } : {}) }
-        : { ...common, ...lightOf(name).ramps, mistReach: { value: 1e9 }, painted: { value: 1 }, frame, through, eye: from });
+        : { ...common, ...lightOf(name).ramps, mistReach: { value: 1e9 }, painted: { value: 1 }, frame, through, owl, eye: from });
       group.visible = outside; shells.set(name, add(group));
     }) && Boolean(++asked);
     // The door is of darker stone, so you see from the beach that it is closed.
@@ -73,12 +73,12 @@ export default {
       for (let i = 0; i < Math.min(many, book.need); i++) { // the meat in the middle of its bowl, the bone over the rim, towards you
         const at = bowlAt(i, book.need), way = yaw + Math.PI + 0.55 - i * 0.5, tilt = 1.68, off = 0.15; list.push({ thing: { kind: 'meat', of: book.floors[full - 1].animal, id: `gift ${i}` }, room: 'hall', x: at.x - Math.sin(way) * off, z: at.z - Math.cos(way) * off, y: at.y + 0.056 - Math.cos(tilt) * off, turn: [tilt, way, 0], size: 1.3 }); }
       parts.forEach((part, i) => {
-        const thing = { kind: part, of: '', id: part };
+        const thing = { kind: part, of: '', id: part }, { out = 0 } = files['data/things.json'][part]; // a flat part would lie inside the wall otherwise
         if (q.niche.includes(part)) {
           const niche = spots.niches[i], { bench } = spots;
-          if (niche) list.push({ thing, room: niche.room, ...inside.world(niche.u, niche.v - 0.06), y: niche.y, turn: [Math.PI / 2, yaw, 0], size: NICHE });
+          if (niche) list.push({ thing, room: niche.room, ...inside.world(niche.u, niche.v - 0.06 + out * NICHE), y: niche.y, turn: [Math.PI / 2, yaw, 0], size: NICHE });
           list.push({ thing, room: bench.room, ...inside.world(bench.u, bench.v + (i - (parts.length - 1) / 2) * 0.6), y: bench.y + bench.tall + 0.02, turn: [1.45, yaw + 1.1, 0], size: 1.5 });
-        } else if (q.sockets.includes(part)) { const { sockets } = spots; list.push({ thing, room: sockets.room, ...inside.world(socketAt(i), sockets.v + sockets.face * mix(0.3, 0.13, smooth(0, 0.35, locks[i]))), y: sockets.y + 0.95, turn: [Math.PI / 2, yaw + (sockets.face > 0 ? 0 : Math.PI), 0, -Math.PI * 1.5 * smooth(0.3, 1, locks[i])], size: 1.9 }); }
+        } else if (q.sockets.includes(part)) { const { sockets } = spots; list.push({ thing, room: sockets.room, ...inside.world(socketAt(i), sockets.v + sockets.face * (mix(0.3, 0.13, smooth(0, 0.35, locks[i])) + out)), y: sockets.y + 0.95, turn: [Math.PI / 2, yaw + (sockets.face > 0 ? 0 : Math.PI), 0, Math.PI * 1.5 * (1 - smooth(0.3, 1, locks[i]))], size: 1.9 }); }
       });
       shared.placed = list; core.emit('placed');
     };
@@ -200,7 +200,7 @@ export default {
         rings.forEach((mesh, i) => { const t = smooth(0.8, 1, locks[i]); mesh.visible = last && t > 0; mesh.material.uniforms.shine.value = t * 0.9; mesh.material.uniforms.done.value = 1; });
 
         // Your hands and what lies here take on the light of the room.
-        if (p.room) { const { bright, colour } = lightOf(p.room), at = inside.local(p.x, p.z), k = clamp(bright(at.u, at.v, p.y + 1.1, 0, 0, 1) * 0.8 + 0.42), c = colour(k * 1.2), top = Math.max(...c); goal.fromArray(c).multiplyScalar((0.62 + 0.38 * k) / top); } else goal.fromArray(shared.air?.light ?? white);
+        if (p.room) { const { bright, colour } = lightOf(p.room), at = inside.local(p.x, p.z), dark = clamp(bright(at.u, at.v, p.y + 1.1, 0, 0, 1) * 0.8 + 0.42), k = mix(dark, Math.sqrt(dark), painter.uniforms.owl.value), c = colour(k * 1.2), top = Math.max(...c); goal.fromArray(c).multiplyScalar((0.62 + 0.38 * k) / top); } else goal.fromArray(shared.air?.light ?? white);
         dim.lerp(goal, 1 - Math.exp(-3 * dt)); shared.dim = dim;
       },
       stop() { stopped = true; for (const run of undo) run(); for (const one of keep) { one.removeFromParent(); one.traverse((mesh) => { mesh.geometry?.dispose(); mesh.material?.uniforms.picture?.value.dispose(); mesh.material?.dispose(); }); } marks?.dispose(); bowls.dispose(); stands.dispose(); shared.placed = shared.dim = null; painter.look(false, [], true, null); painter.uniforms.hollow.value.w = 0; },

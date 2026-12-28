@@ -56,7 +56,7 @@ export class Painter {
       eye: { value: new THREE.Vector3() }, mistColour: { value: new THREE.Color() }, detail: { value: 1 }, clock: { value: 0 },
       wind: { value: 1 }, mistReach: { value: 260 }, painted: { value: 0 }, farPlants: { value: 1 },
       shades: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, shadeCount: { value: 0 }, lane: { value: new THREE.Vector4() }, shook: { value: new THREE.Vector4() },
-      frame: { value: Array.from({ length: 4 }, () => new THREE.Vector3()) }, through: { value: 0 }, hollow: { value: new THREE.Vector4() },
+      frame: { value: Array.from({ length: 4 }, () => new THREE.Vector3()) }, through: { value: 0 }, hollow: { value: new THREE.Vector4() }, owl: { value: 0 }, trunks: { value: Array.from({ length: 3 }, () => new THREE.Vector4()) },
     };
     this.object = new SplatGenerator({ numSplats: 0 });
     this.object.frustumCulled = false;
@@ -208,15 +208,20 @@ export class Painter {
     return Math.min(1.6, (c.most / (c.ways[i % WAYS] * (1 - t) + c.ways[(i + 1) % WAYS] * t)) ** 0.33);
   }
 
+  // world.js says which thick trunks stand here: { x, z, radius, top }. The shader leaves out what they hide.
+  /** @param {number} x @param {number} z @returns {{ x: number, z: number, radius: number, top: number }[]} */
+  trunksNear = (x, z) => [];
+
   // Chooses what to draw. Only does the work after the camera moved or turned a little, or something loaded.
   choose(camera, detail, turning) {
     const e = camera.matrixWorld.elements, s = this.seen, x = e[12], y = e[13], z = e[14], fx = -e[8], fy = -e[9], fz = -e[10];
     const moved = (x - s.x) ** 2 + (y - s.y) ** 2 + (z - s.z) ** 2;
     if (!this.changed && moved < 0.09 && fx * s.fx + fy * s.fy + fz * s.fz > AGAIN && detail < s.detail + 0.01 && detail > s.detail - 0.06) return false; // with a little less detail, what was chosen still covers all
     // Which way you turn: above 0 to the right.
-    const way = s.fx * fz - s.fz * fx;
+    const way = s.fx * fz - s.fz * fx, { view } = this;
     s.x = x; s.y = y; s.z = z; s.fx = fx; s.fy = fy; s.fz = fz; s.detail = detail;
     this.changed = false;
+    const trunks = view.inside ? [] : this.trunksNear(x, z); this.uniforms.trunks.value.forEach((one, i) => { const { x: tx = 0, z: tz = 0, radius = 0, top = 0 } = trunks[i] ?? {}; one.set(tx, tz, radius, top); });
 
     // The four sides of the view, each pointing inwards.
     const p = camera.projectionMatrix.elements, tx = 1 / p[0], ty = 1 / p[5], P = this.planes;
@@ -228,7 +233,7 @@ export class Painter {
     // would come late. Most of it on the side you turn towards, and some on the others, in case you turn back.
     const REST = 0.13, more = Math.min(0.26, turning * 0.1), S = this.spares, side = Math.abs(way) < 0.01 ? 0 : way;
     S[0] = REST + (side > 0 ? 0.45 : 1) * more; S[1] = REST + (side < 0 ? 0.45 : 1) * more; S[2] = S[3] = REST + 0.45 * more;
-    const data = this.copyData, radii = this.copyRadius, chosen = this.blockData, { view } = this, F = view.frame;
+    const data = this.copyData, radii = this.copyRadius, chosen = this.blockData, F = view.frame;
     let n = 0;
     for (const group of this.groups) {
       if (!this.shows(group)) continue;

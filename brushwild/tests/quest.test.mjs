@@ -9,6 +9,8 @@ import { files, life } from './life.mjs';
 
 const { altarTakes, carve, engrave, givenFor, hasMap, hintAt, isCarved, isCovered, isOpen, leavePart, lookAtBait, lookAtDoor, makeMap, mapExists, mended, missing, newQuest, notches, objective, offer, partChance, pushIn, putInNiche, questBook, readWall, settle, takeFromNiche } = rules;
 const small = questBook(files);
+// The smallest game there can be: one zone with a totem, one floor, one part.
+const tiny = { ...small, totems: 1, floors: small.floors.slice(0, 1), parts: { valve: small.parts.valve } };
 // The whole game as the plan has it: four of everything. The rules must already count with that.
 const whole = {
   ...small, totems: 4,
@@ -27,8 +29,8 @@ test('the temple only asks for animals of finished zones, and its carvings show 
   const { spots } = life('carved').scene.inside; assert.deepEqual(spots.baits.map(({ floor }) => floor), small.floors.map((_, i) => i + 1));
 });
 
-test('the ? shows the right sentence in every state, word for word', () => {
-  const state = begin(), say = (text) => assert.equal(at(state, small), text);
+test('with one zone the ? shows the right sentence in every state, word for word', () => {
+  const state = begin(), say = (text) => assert.equal(at(state, tiny), text);
   say('Find something sharp.'); state.hands.right = 'knife';
   say('Look at the temple door.'); hold(state, { kind: 'leather', of: 'boar' }); say('Look at the temple door.');
   assert.equal(lookAtDoor(state), true); assert.equal(lookAtDoor(state), false); say('Take the leather to the temple door and copy the map.');
@@ -37,22 +39,35 @@ test('the ? shows the right sentence in every state, word for word', () => {
   say('Find the totem at the X. Letters found: 0 of 1.');
   state.things.lying.push(letGo(state)); say('Find the totem at the X. Letters found: 0 of 1.'); assert.equal(engrave(state, 1), 'bare');
   state.things.lying.length = 0; say('Get leather from a boar.'); hold(state, { kind: 'map', of: '' });
-  assert.equal(altarTakes(state, small), null); assert.equal(offer(state, small), null); assert.equal(carve(state, small, 1), 'known');
+  assert.equal(altarTakes(state, tiny), null); assert.equal(offer(state, tiny), null); assert.equal(carve(state, tiny, 1), 'known');
   assert.equal(engrave(state, 1), 'cut'); assert.equal(engrave(state, 1), 'known');
-  say('Carve the letter into the temple door.'); assert.equal(altarTakes(state, small), null, 'the door is still closed');
-  const map = letGo(state); assert.equal(carve(state, small, 1), 'bare'); hold(state, map); assert.equal(carve(state, small, 1), 'opens'); assert.equal(carve(state, small, 1), 'known');
+  say('Carve the letter into the temple door.'); assert.equal(altarTakes(state, tiny), null, 'the door is still closed');
+  const map = letGo(state); assert.equal(carve(state, tiny, 1), 'bare'); hold(state, map); assert.equal(carve(state, tiny, 1), 'opens'); assert.equal(carve(state, tiny, 1), 'known');
   say('Lay the map on the altar.');
-  assert.equal(lookAtBait(state, small, 1), false); assert.deepEqual(offer(state, small), { took: 'map', floor: 1, opens: 0 });
+  assert.equal(lookAtBait(state, tiny, 1), false); assert.deepEqual(offer(state, tiny), { took: 'map', floor: 1, opens: 0 });
   say('Bring boar meat to the altar: 0 of 3.');
-  hold(state, { kind: 'meat', of: 'boar' }); offer(state, small); say('Bring boar meat to the altar: 1 of 3.');
-  assert.equal(lookAtBait(state, small, 1), true); say('Bring boar meat to the altar: 1 of 3. Bait: coconut.');
-  hold(state, { kind: 'meat', of: 'boar' }); offer(state, small); assert.equal(readWall(state, small, 1), false);
-  hold(state, { kind: 'meat', of: 'boar' }); assert.deepEqual(offer(state, small), { took: 'meat', floor: 1, opens: 1 });
-  say('Go down and read the wall on floor 1.'); readWall(state, small, 1);
+  hold(state, { kind: 'meat', of: 'boar' }); offer(state, tiny); say('Bring boar meat to the altar: 1 of 3.');
+  assert.equal(lookAtBait(state, tiny, 1), true); say('Bring boar meat to the altar: 1 of 3. Bait: coconut.');
+  hold(state, { kind: 'meat', of: 'boar' }); offer(state, tiny); assert.equal(readWall(state, tiny, 1), false);
+  hold(state, { kind: 'meat', of: 'boar' }); assert.deepEqual(offer(state, tiny), { took: 'meat', floor: 1, opens: 1 });
+  say('Go down and read the wall on floor 1.'); readWall(state, tiny, 1);
   say('Mend the machine. Parts: 0 of 1.');
-  state.quest.left.push('valve'); hold(state, { kind: 'valve', of: '' }); assert.equal(pushIn(state, small, 'valve'), 'fits');
-  say('Mend the machine. Parts: 1 of 1.'); assert.ok(mended(state, small)); state.quest.ended = true;
+  state.quest.left.push('valve'); hold(state, { kind: 'valve', of: '' }); assert.equal(pushIn(state, tiny, 'valve'), 'fits');
+  say('Mend the machine. Parts: 1 of 1.'); assert.ok(mended(state, tiny)); state.quest.ended = true;
   say('The end, for now.');
+});
+
+test('the game as it is now: a totem and a floor for each zone, and the same sentences', () => {
+  const state = begin(), say = (text) => assert.equal(at(state, small), text), many = small.totems; assert.equal(many, 2);
+  state.hands.right = 'knife'; hold(state, { kind: 'map', of: '' }); say('Find the two totems at the X marks. Letters found: 0 of 2.');
+  engrave(state, 2); say('Find the two totems at the X marks. Letters found: 1 of 2.'); assert.equal(carve(state, small, 2), 'cut'); assert.equal(state.quest.open, false);
+  engrave(state, 1); say('Carve the letters into the temple door.'); assert.equal(carve(state, small, 1), 'opens'); offer(state, small);
+  ['coconut', 'night fig'].forEach((bait, i) => {
+    const { animal } = small.floors[i]; assert.equal(isCarved(state, small, 2), i === 1, 'the next bait shows one floor earlier'); say(`Bring ${animal} meat to the altar: 0 of 3.`); lookAtBait(state, small, i + 1);
+    for (let n = 0; n < 3; n++) { say(`Bring ${animal} meat to the altar: ${n} of 3. Bait: ${bait}.`); hold(state, { kind: 'meat', of: animal }); offer(state, small); }
+    say(`Go down and read the wall on floor ${i + 1}.`); readWall(state, small, i + 1);
+  });
+  say('Mend the machine. Parts: 0 of 2.');
 });
 
 test('with four zones the same rules say what the plan says', () => {

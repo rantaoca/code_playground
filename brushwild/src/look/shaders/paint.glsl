@@ -13,6 +13,8 @@ uniform vec4 lane;                   // a fight: where the animal stands, how mu
 
 uniform vec3 frame[4];               // the doorway of the temple as you see it: four planes through your eyes
 uniform vec4 hollow;                 // the passage behind the doorway: its way out (x, z), how far out it ends, and its top. 0 in w: it isn't open
+uniform vec4 trunks[3];              // thick trunks close by: where (x, z), the radius nothing shows through, and how high up
+uniform float owl;                   // 0 to 1: how well you see in the dark, inside the temple
 uniform int through;                 // 0: no doorway in sight, 1: you look in from outside, 2: you look out from inside, 3: you stand in it
 
 // Splats are drawn from far to near. This moves one splat back in that order: washes go under the strokes on top of them.
@@ -117,6 +119,12 @@ void paint(int index, out Gsplat splat) {
     for (int i = 0; i < 4; i++) if (dot(world - eye, frame[i]) < -wide) return;
   }
 
+  // What lies wholly behind a thick trunk that you stand close to isn't drawn. It would cost as much as the trunk itself.
+  if (lane.w < 0.01 && painted >= 1.0) for (int i = 0; i < 3; i++) if (trunks[i].z > 0.0) {
+    vec2 to = trunks[i].xy - eye.xz, d = world.xz - eye.xz; float near = length(to), flatly = length(d), wide = 2.0 * max(splat.scales.x, max(splat.scales.y, splat.scales.z));
+    if (flatly > near + trunks[i].z && dot(to, d) > 0.0 && abs(to.x * d.y - to.y * d.x) / near + wide < flatly * trunks[i].z / near && (world.y + wide - eye.y) * near < (trunks[i].w - eye.y) * flatly) return;
+  }
+
   float far = distance(world, eye), reach = turn.z * detail, inner = turn.w * detail;
   if (kind == 1 && turn.z < 200.0) reach *= farPlants;
   // Strokes join one by one as you come closer: first in the list, first to appear.
@@ -143,6 +151,7 @@ void paint(int index, out Gsplat splat) {
   float mist = kind == 5 ? 0.0 : 1.0 - exp(-far * far / (clear * clear));
   vec3 colour = clamp(splat.rgba.rgb * tint.rgb, 0.0, 1.0);
   colour *= mix(vec3(1.0), vec3(0.56, 0.58, 0.76), shade);
+  if (kind == 5) colour = mix(colour, sqrt(colour) * 0.95, owl);
   splat.rgba = vec4(mix(colour, mistColour, mist), alpha);
   sortBias = tint.a;
   // A splat has one depth, that of its middle. So land in front of an animal would rise over its feet. Land goes back
