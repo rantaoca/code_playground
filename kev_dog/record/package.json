@@ -1,0 +1,6 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": { "record": "node record.js" },
+  "dependencies": { "onnxruntime-web": "1.31.1", "webgpu": "0.6.2" }
+}

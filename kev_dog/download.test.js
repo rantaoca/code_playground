@@ -15,7 +15,13 @@ function setup(fail = () => false) {
     const bytes = FILE.slice(from, to + 1);
     return new Response(bytes, { status: 206, headers: { 'content-range': `bytes ${from}-${from + bytes.length - 1}/${FILE.length}` } });
   };
-  return { asked, get: makeDownloader({ realFetch, openStore: async () => store, pause: async () => {} }).getWeights };
+  const { getWeights } = makeDownloader({ realFetch, openStore: async () => store, pause: async () => {} });
+  async function get(path, onProgress) {
+    const all = new Uint8Array(FILE.length);
+    await getWeights(path, async (bytes, at) => all.set(bytes, at), onProgress);
+    return all;
+  }
+  return { asked, get };
 }
 const whole = (bytes) => Buffer.from(bytes).equals(Buffer.from(FILE));
 

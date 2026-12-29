@@ -50,24 +50,22 @@ export function makeDownloader({ realFetch = (...args) => fetch(...args), openSt
     }
   }
 
-  // The model's weights, in one block of memory.
-  async function getWeights(path, onProgress = () => {}) {
+  // Hands over the model's weights piece by piece, so they're never all in the page's memory.
+  async function getWeights(path, use, onProgress = () => {}) {
     const url = MODEL_URL + path;
-    let all, size, at = 0;
+    let size, at = 0;
     for (let n = 0; n === 0 || n * PIECE < size; n++) {
       const piece = await getPiece(url, n);
       if (piece.answer) throw new Error(`${path}: the server answered ${piece.answer.status}`);
-      if (!all) {
+      if (!size) {
         size = piece.size;
         log(`${path}: ${size} bytes`);
-        all = new Uint8Array(size);
       }
-      all.set(piece.bytes, at);
+      await use(piece.bytes, at);
       at += piece.bytes.length;
       free(piece.bytes);
       onProgress(at, size);
     }
-    return all;
   }
 
   // Stands in for fetch(), for the model's small files. Anything else goes straight to the real one.
