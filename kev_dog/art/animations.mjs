@@ -196,7 +196,7 @@ export const ANIMATIONS = {
   paw: { start: GET_DOWN, back: true, loop: steps(8, (i) => [...sit({ paw: i % 4 > 1 ? 'raisedPaw1' : 'raisedPaw0', mouth: 'pant', eyes: i > 5 ? 'happy' : 'open', tail: i % 4 > 1 ? 'floorTail1' : 'floorTail0' }), ['yourHand', -10, i % 4 > 1 ? 11 : 13]]), seconds: 5 },
   spin: { loop: [stand({ view: 'side' }), stand(), flip(stand({ view: 'side' })), flip(stand({ view: 'back' })), stand({ view: 'side' }), stand(), flip(stand({ view: 'side' })), flip(stand({ view: 'back' })), ...steps(4, (i) => stand({ tail: wag(i), ...happy }))], seconds: 6 },
   letGo: { start: [[...stand(), BONE], [...stand({ down: 2 }), shift([BONE], 0, 2)[0]], [...stand({ down: 1, mouth: 'pant' }), shift([BONE], 0, 12)[0]]], loop: steps(8, (i) => [...stand({ tail: wag(i), body: +(i % 4 > 1), mouth: 'pant', eyes: i === 5 ? 'closed' : 'open' }), BONE_DOWN]), seconds: 5 },
-  walkAlong: { loop: steps(4, (i) => [[`yourStep${i}`], ...shift(walk(i), -9)]), seconds: 6 },
+  walkAlong: { loop: steps(4, (i) => [[`yourStep${i}`, -39, -5], ...walk(i)]), seconds: 6 }, // You're on his far side.
 
   /* Curious */
   tiltHead: { start: [stand({ ears: 'Up' })], loop: steps(12, (i) => [...stand({ tilt: i < 9, eyes: i === 4 ? 'closed' : 'open', body: +(i % 6 > 2) }), ...(i < 9 ? [['question', 63, 0 - (i % 4 > 1 ? 1 : 0)]] : [])]), seconds: 5 },
