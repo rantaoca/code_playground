@@ -12,7 +12,7 @@ export const REACTIONS = {
   'jumps up on you': 'jump up: excited',
   'runs around in happy circles': 'run in circles: thrilled',
   'leans against you': 'lean: petted',
-  'rests his head on your lap': 'head on lap: owner sits',
+  'rests his head against your leg': 'head on lap: owner sits',
   // Playful
   'bows down, ready to play': 'play bow: let’s play',
   'chases after it': 'chase: something thrown',
@@ -81,7 +81,7 @@ export const USUAL = {
   'jumps up on you': 0.0417,
   'runs around in happy circles': 0.00842,
   'leans against you': 0.0129,
-  'rests his head on your lap': 0.00666,
+  'rests his head against your leg': 0.00666,
   'bows down, ready to play': 0.00515,
   'chases after it': 0.00747,
   'brings it back and drops it at your feet': 0.0112,

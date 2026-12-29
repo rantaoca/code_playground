@@ -83,16 +83,16 @@ const fromSide = (right, down, { view, eyes = 'open' }) => [[view, right, down],
 const anyHead = (right, down, look) => (look.view === 'back' ? [['back', right, down], ['leftEar', right, down], ['rightEar', right, down]] : look.view ? fromSide(right, down, look) : head(right, down, look));
 
 // `body` lowers his body and `down` his head. `sway` moves his body sideways, and `turn` his head.
-const stand = ({ tail = 'tail0', legs = '', body = 0, down = body, sway = 0, turn = 0, between = [], ...look } = {}) => [
-  [tail, sway, body], [legs ? `${legs}Far` : 'farLegs'], [legs ? `${legs}Near` : 'nearLegs'], ['torso', sway, body], ['chest', turn, body], ...(look.view === 'low' || look.view === 'lower' ? [] : [['collar', turn, body]]), ...between, ...anyHead(turn, down, look),
+const stand = ({ tail = 'tail0', legs = '', body = 0, down = body, sway = 0, turn = 0, ...look } = {}) => [
+  [tail, sway, body], [legs ? `${legs}Far` : 'farLegs'], [legs ? `${legs}Near` : 'nearLegs'], ['torso', sway, body], ['chest', turn, body], ...(look.view === 'low' || look.view === 'lower' ? [] : [['collar', turn, body]]), ...anyHead(turn, down, look),
 ];
 const sit = ({ tail = 'floorTail0', body = 0, down = body, turn = 0, paw, ...look } = {}) => [
   [tail], ['sittingTorso'], ['haunch'], ...(paw === 'beggingPaws' ? [] : [['farFrontLeg']]), ...(paw ? [] : [['nearFrontLeg']]), ['chest', 0, body], ['collar', 0, body], ...(paw ? [[paw]] : []), ...anyHead(turn, down, look),
 ];
 const crouch = (look) => [['tiltedTail'], ['bentLegs'], ['farFrontLeg'], ['nearFrontLeg'], ['tiltedTorso'], ['chest', 0, 1], ['collar', 0, 1], ...head(-1, 1, look)];
-const lie = ({ tail = 'floorTail0', down = 11, turn = 4, ...look } = {}) => [[tail], ['farStretchedLeg'], ['lyingTorso'], ['haunch'], ['nearStretchedLeg'], ['chest', 2, Math.min(down, 6)], ['nearStretchedLeg'], ['collar', turn, down], ...anyHead(turn, down, look)];
+const lie = ({ tail = 'floorTail0', down = 11, turn = 4, ...look } = {}) => [[tail], ['lyingTorso'], ['haunch'], ['chest', 2, Math.min(down, 6)], ['frontPaws', 2], ['collar', turn, down], ...anyHead(turn, down, look)];
 const curl = ({ body = 0, ...look } = {}) => [['curled', 0, body], ['wrappedTail'], ...head(7, 20, look)];
-const bow = ({ tail = 'highTail', down = 10, ...look } = {}) => [[tail, 0, -1], ['farStretchedLeg'], ['hindLegs'], ['bowedTorso'], ['nearStretchedLeg'], ['chest', 2, 6], ['nearStretchedLeg'], ['collar', 3, down], ...anyHead(3, down, look)];
+const bow = ({ tail = 'highTail', down = 10, ...look } = {}) => [[tail, 0, -1], ['hindLegs'], ['bowedTorso'], ['chest', 2, 6], ['frontPaws', 1], ['collar', 3, down], ...anyHead(3, down, look)];
 const jumpUp = ({ tail = 'tiltedTail', body = 0, view = 'side', ...look } = {}) => [[tail, 2, -6], ['hindLegs'], ['upright', 0, body], ['reachingLegs', 0, body], ...fromSide(-9, -13 + body, { view, ...look })];
 // Low and frightened, with his tail between his legs.
 const cower = ({ body = 3, ...look } = {}) => stand({ tail: 'tuckedTail', body, down: body + 3, ears: 'Back', eyes: 'scared', brows: 'sadBrows', mouth: 'frown', ...look });
@@ -155,7 +155,7 @@ export const ANIMATIONS = {
     loop: [...steps(4, (i) => shift(run(i), -9 + i * 6)), shift(stand(happy), 10), ...steps(4, (i) => shift(flip(run(i)), 9 - i * 6)), shift(stand(happy), -10)], seconds: 6,
   },
   lean: { start: [[['yourShortLeg'], ...stand()], [['yourShortLeg'], ...shift(stand(), 2)]], loop: steps(12, (i) => [['yourShortLeg'], ...shift(stand({ tail: i % 6 > 3 ? 'tail1' : 'tail0', body: +(i > 5), turn: 3, tilt: true, eyes: 'happy' }), 3), ...(i > 6 ? [['heart', 2, 8 - (i - 6)]] : [])]), seconds: 6 },
-  lap: { start: [[...stand(), ['yourLap', 6]]], loop: steps(12, (i) => stand({ tail: i % 6 > 3 ? 'tail1' : 'tail0', turn: 8, down: 1 + (i > 5), sway: 5, body: 1, eyes: 'closed', between: [['yourLap', 2, 2]] })), seconds: 6 },
+  lap: { start: [[['yourLap'], ...stand()], [['yourLap'], ...shift(stand(), 2)]], loop: steps(12, (i) => [['yourLap'], ...shift(stand({ tail: i % 6 > 3 ? 'tail1' : 'tail0', body: +(i > 5), turn: 4, tilt: true, eyes: 'closed' }), 3)]), seconds: 6 },
 
   /* Playful */
   playBow: { start: [stand({ body: 1, down: 3 })], loop: steps(8, (i) => bow({ tail: ['highTail', 'tail0'][i % 2], down: 10 + (i > 3), ...(i > 3 ? happy : { mouth: 'pant' }) })), back: true, seconds: 5 },

@@ -100,7 +100,8 @@ function lyingTorso() {
   const path = outline([[60, 138], [96, 126, 0, -4], [150, 124, 0, -2], [172, 146, 6, -4], [168, 184, 4, 0], [44, 184], [46, 156, -6, 0]]);
   return shape(path, c.coat, oval(104, 128, 60, 6, c.light) + patch(90, 142, 16, 10, c.dark) + patch(122, 146, 16, 12, c.darker) + oval(110, 184, 70, 7, c.shadow));
 }
-const stretchedLeg = (y, far) => shape(`M112 ${y - 16} L182 ${y - 14} C194 ${y - 14} 196 ${y} 186 ${y} L112 ${y} Z`, far ? c.copperDark : c.copper, box(150, y - 20, 50, 24, far ? c.gray : c.white) + (far ? '' : box(110, y - 5, 90, 6, c.copperDark) + box(150, y - 4, 50, 6, c.cream)));
+// His front paws when he's down, pointing at you.
+const paw = (x, far) => shape(`M${x - 13} 184 C${x - 17} 162 ${x + 17} 162 ${x + 13} 184 Z`, far ? c.gray : c.white, far ? '' : box(x - 16, 180, 34, 6, c.cream)) + line(`M${x - 4} 178 V183 M${x + 5} 178 V183`, c.ink, 2.6);
 function curled() {
   seed = 12;
   const path = outline([[34, 160], [52, 124, -8, -6], [104, 108, -4, -6], [158, 124, 6, -6], [176, 160, 4, -4], [168, 184, 2, 4], [44, 184]]);
@@ -145,7 +146,7 @@ const shoe = (x) => shape(`M${x} 170 L${x + 30} 170 L${x + 30} 184 L${x - 12} 18
 const yourLeg = () => shape('M228 -130 L266 -130 L262 172 L230 172 Z', c.cream, box(252, -130, 20, 310, c.gray)) + shoe(230);
 // Cropped at the height of his forehead when he jumps up.
 const yourShortLeg = () => shape('M228 -18 L265 -18 L262 172 L230 172 Z', c.cream, box(252, -20, 20, 200, c.gray)) + shoe(230);
-const yourLap = () => shape('M182 112 L360 108 L360 142 L216 142 L214 172 L184 172 C180 150 172 118 182 112 Z', c.cream, box(170, 134, 200, 10, c.gray) + box(204, 140, 14, 40, c.gray)) + shoe(184);
+const yourLap = () => shape('M232 12 L360 8 L360 52 L262 54 L262 172 L230 172 L226 26 C226 16 228 12 232 12 Z', c.cream, box(262, 42, 110, 14, c.gray) + box(252, 50, 12, 130, c.gray)) + shoe(230);
 const yourLegsOnFloor = () => shape('M-130 150 L236 154 L236 182 L-130 184 Z', c.cream, box(-130, 174, 380, 12, c.gray)) + shape('M234 184 L234 138 C240 128 254 132 254 142 L256 184 Z', c.ink, box(250, 130, 8, 60, c.orange));
 const yourHand = () => shape('M360 84 L250 88 C236 86 222 92 212 98 C204 104 208 110 216 108 L230 106 C222 112 226 120 236 118 L256 116 L360 118 Z', c.copperLight, box(262, 70, 100, 60, c.white) + box(200, 112, 60, 10, c.copper));
 const table = () => shape('M-22 40 L-6 40 L-8 184 L-20 184 Z', c.copperDark) + shape('M242 40 L258 40 L256 184 L244 184 Z', c.copperDark) + shape('M-36 24 L270 24 L270 42 L-36 42 Z', c.copper, box(-36, 34, 310, 10, c.copperDark));
@@ -161,7 +162,7 @@ export const PARTS = {
   bentLegs: leg(94, 158, true) + leg(74, 160),
   torso: torso(), tiltedTorso: move(0, 0, torso(), 'rotate(-15 146 122)'), bowedTorso: move(0, 0, torso(), 'rotate(15 58 118)'), sittingTorso: sittingTorso(), haunch: haunch(),
   tiltedTail: move(-2, 24, tail(-10)), floorTail0: restingTail(-22), floorTail1: restingTail(-2),
-  lyingTorso: lyingTorso(), farStretchedLeg: move(12, 0, stretchedLeg(180, true)), nearStretchedLeg: stretchedLeg(184, false), curled: curled(), wrappedTail: wrappedTail(),
+  lyingTorso: lyingTorso(), frontPaws: paw(130) + paw(164), curled: curled(), wrappedTail: wrappedTail(),
   scratch0: scratchingLeg(0), scratch1: scratchingLeg(9), beggingPaws: beggingPaws(), raisedPaw0: swing(128, 146, false, -74), raisedPaw1: swing(128, 146, false, -92),
   upright: upright(), reachingLegs: move(-2, -44, swing(116, 146, true, -84)) + move(-14, -40, swing(122, 146, false, -78)),
   chest: chest(), collar: collar(), face: face(), back: back(),

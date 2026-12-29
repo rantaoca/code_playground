@@ -13,7 +13,7 @@ export const ANIMATION = {
   'jumps up on you': 'jumpUp',
   'runs around in happy circles': 'circles',
   'leans against you': 'lean',
-  'rests his head on your lap': 'lap',
+  'rests his head against your leg': 'lap',
   // Playful
   'bows down, ready to play': 'playBow',
   'chases after it': 'chase',
