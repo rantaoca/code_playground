@@ -31,7 +31,7 @@ export const STAMPS = {
   cheeksLeft: stamp(30, 22, 'PP', 'PP'), cheeksRight: stamp(46, 22, 'PP', 'PP'),
   nose: stamp(38, 20, 'KKKKK', 'KKKKK', '.KKK.', '..K..'),
   mouth: stamp(37, 24, 'K..K..K', 'KKKKKKK'),
-  tiltedNose: stamp(38, 19, 'KK...', 'KKKKK', 'KKKKK', '.KKKK', '..KK.', '..K..'), tiltedMouth: stamp(36, 24, 'K......', 'K..K...', 'KKKK..K', '...KKKK'),
+  tiltedNose: stamp(38, 20, 'KKKK.', 'KKKKK', '.KKKK', '..K..'), tiltedMouth: stamp(37, 24, 'K..K...', '.KKK..K', '....KK.'),
   pant: stamp(37, 24, 'K..K..K', 'KKKKKKK', '.KPPPK.', '.KPPPK.', '..KKK..'),
   wide: stamp(37, 24, '.KKKKK.', 'KPPPPPK', 'KPPPPPK', 'KPPPPPK', '.KKKKK.'),
   teeth: stamp(36, 24, '.KKKKKKK.', 'KWKWKWKWK', 'KKWKWKWKK', '.KKKKKKK.'),
