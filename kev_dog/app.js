@@ -1,5 +1,6 @@
 import { PROMPT, names, question, describe, react, pick } from './dog.js';
 import { MODEL_URL, makeDownloader, free } from './download.js';
+import { counts, reuseBindGroups, sameSize, nudgeCleanup } from './graphics.js';
 import { log, explain, startReport, runChecks, watchReport, watchGraphics, report } from './report.js';
 
 const $ = (id) => document.getElementById(id);
@@ -11,7 +12,7 @@ const LOADING = 'kev_dog.loading';
 // Ways to run Kev, from best to lightest. If the graphics chip gives up, the page reloads and tries the next one.
 const SETTINGS = [
   { groups: 5, finalists: 2, memory: 'bucket' },
-  { groups: 10, finalists: 1, memory: 'simple' },
+  { groups: 10, finalists: 1, memory: 'simple', nudge: true },
 ];
 const SETTING = 'kev_dog.setting';
 const AGAIN = 'kev_dog.again'; // Set just before a reload, to go on by itself afterwards.
@@ -65,7 +66,7 @@ async function wake(goOn = false) {
   navigator.storage?.persist?.().catch(() => {}); // Asks the browser not to clear Kev when space runs low.
   const start = performance.now();
   try {
-    const [{ OpenJev }, { env, PreTrainedModel }] = await Promise.all([import('open-jev'), import('@huggingface/transformers')]);
+    const [{ OpenJev }, { env, PreTrainedModel, Tensor }] = await Promise.all([import('open-jev'), import('@huggingface/transformers')]);
     const { getWeights, fetchKept } = makeDownloader({ log });
     env.fetch = fetchKept;
     env.useBrowserCache = false; // download.js keeps the files instead.
@@ -82,12 +83,12 @@ async function wake(goOn = false) {
     localStorage.setItem(LOADING, 'starting');
     // open-jev has no option for these, so they're added on the way to the library.
     const load = PreTrainedModel.from_pretrained;
-    PreTrainedModel.from_pretrained = function (id, options) {
+    PreTrainedModel.from_pretrained = async function (id, options) {
       const session_options = {
         executionProviders: [{ name: 'webgpu', storageBufferCacheMode: setting().memory }],
         externalData: [{ path: `model_${dtype}.onnx_data`, data: weights }],
       };
-      return load.call(this, id, { ...options, session_options, use_external_data_format: false });
+      return sameSize(await load.call(this, id, { ...options, session_options, use_external_data_format: false }), Tensor);
     };
     jev = await OpenJev.load({
       model: 'kev-0.6b',
@@ -136,7 +137,9 @@ async function check() {
 async function askKev(message, options) {
   const from = performance.now();
   const [{ probabilities }] = await jev.decide(describe(message), [question($('prompt').value.trim() || PROMPT, options)]);
-  log(`  asked about ${options.length} reactions: ${Math.round(performance.now() - from)} ms`);
+  log(`  asked about ${options.length} reactions: ${Math.round(performance.now() - from)} ms, bind groups ${counts.made} new ${counts.reused} reused, buffers ${Math.round(counts.bufferMB)} MB`);
+  Object.assign(counts, { made: 0, reused: 0, bufferMB: 0 });
+  if (setting().nudge) nudgeCleanup();
   return probabilities;
 }
 
@@ -211,6 +214,7 @@ $('check').addEventListener('click', () => {
   check();
 });
 watchGraphics();
+reuseBindGroups();
 
 // The chip can need a moment after a crash.
 async function chipReady() {

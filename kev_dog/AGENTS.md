@@ -5,6 +5,7 @@ A test of running Kev, a small decision model, in a phone's browser. You say or 
 - `index.html`, `style.css`, `app.js`: the page.
 - `start.js`: starts the page, or a pull request's version of it.
 - `download.js`: downloads Kev.
+- `graphics.js`: keeps memory steady while Kev answers.
 - `report.js`: the log and the checks.
 - `dog.js`: Jeff's reactions, the prompt, and how Kev's chances become a choice.
 
@@ -17,6 +18,7 @@ Kev 0.6B is an open copy of TypeSafe's Jev, built on Qwen3 0.6B. It can't write.
 - **`?pr=` only runs pull requests from this repository, not from forks.** The live address also holds the sign-in the other projects use, so a stranger's code must never run there.
 - **It downloads in 8 MB pieces,** each kept and tried again up to 5 times. The library's own download is one 335 MB request, so an interruption lost everything. The screen stays on meanwhile, and the exact model version is fixed so pieces always match.
 - **The page hands memory back itself** (`free` in `download.js`). Left to the browser, two copies of Kev (745 MB) stayed in the page after loading, and an iPhone closed the page at the first message. The weights now go into one block, which is released as soon as the graphics chip has them.
+- **Bind groups are reused** (`graphics.js`). The library makes about 1,300 for each question, and Safari hardly ever frees them, so an iPhone closed the page after 11 to 22 questions. It's a [known problem](https://github.com/microsoft/onnxruntime/issues/33750) without a fix so far. Every question is filled up to the same size, so the same ones fit. That doesn't change the answers.
 - **When it fails, the page tests each part itself** (`report.js`): the network, storage, the graphics chip and memory. It writes a report with a Copy button, because phones can't show us a log. The log is kept as it goes, so it survives the phone closing the page. Nothing is sent anywhere.
 - **It needs a graphics chip the browser can use (WebGPU).** The browser's slower mode lacks an operation this copy of Kev uses. The page checks before downloading.
 - **It notices when the phone gave up.** Safari reloads a page that uses too much memory. A note in the browser from before loading shows that this happened.
