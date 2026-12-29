@@ -1,4 +1,4 @@
-import { PROMPT, names, question, describe, react, pick } from './dog.js';
+import { PROMPT, REACTIONS, names, question, describe, rank, pick } from './dog.js';
 import { MODEL_URL, makeDownloader } from './download.js';
 import { makePlayer } from './player.js';
 import { log, explain, startReport, runChecks, watchReport, watchGraphics, watchForCrash, report } from './report.js';
@@ -6,16 +6,17 @@ import { log, explain, startReport, runChecks, watchReport, watchGraphics, watch
 const $ = (id) => document.getElementById(id);
 const SAMPLES = ['I pet the dog', 'Sit!', 'I throw a stick', 'I put down a bowl of food', 'The doorbell rings', 'Bad dog!', 'I pick up my car keys', 'Who’s a good boy?'];
 const SHOWN = 5;
-const CHECK = ['sits down', 'lies down', 'wags his tail', 'barks loudly']; // Kev is almost certain about this one.
+const CHECK = { message: 'Sit!', reaction: 'sits down' }; // Kev is quite sure about this one.
 // Set while Kev loads. If it's still there on the next visit, the phone closed the page halfway.
 const LOADING = 'kev_dog.loading';
 
-// Ways to run Kev, from best to lightest. If the graphics chip gives up, the page reloads and tries the next one.
+// Ways to run Kev, from fastest to gentlest. A graphics chip can give up on work that takes too long in one go, so the
+// next one hands it over in more parts. If the chip gives up, the page reloads and tries that.
 const SETTINGS = [
-  { groups: 5, finalists: 2 },
-  { groups: 10, finalists: 1 },
+  { parts: 12 },
+  { parts: 60 },
 ];
-const SETTING = 'kev_dog.setting';
+const SETTING = 'kev_dog.parts';
 const AGAIN = 'kev_dog.again'; // Set just before a reload, to go on by itself afterwards.
 
 let jev, loadSeconds;
@@ -38,8 +39,8 @@ function warn(text) {
   $('warning').hidden = false;
 }
 
-// Remembers the next lighter setting, and says whether there is one.
-function goLighter() {
+// Remembers the next gentler setting, and says whether there is one.
+function goGentler() {
   const more = settingNumber + 1 < SETTINGS.length;
   localStorage.setItem(SETTING, more ? settingNumber + 1 : 0);
   return more;
@@ -80,7 +81,7 @@ async function wake(goOn = false) {
     const recording = await (await fetch(new URL(`recordings/${dtype}.json`, import.meta.url))).json();
     next('getting the graphics chip ready');
     used = true;
-    const player = await makePlayer({ recording, graph, adapter: chip, log });
+    const player = await makePlayer({ recording, graph, adapter: chip, parts: setting().parts, log });
     next('downloading Kev');
     await getWeights(`onnx/model_${dtype}.onnx_data`, player.load, (loaded, total) => {
       $('progress').value = loaded / total;
@@ -100,9 +101,9 @@ async function wake(goOn = false) {
       maxLength: recording.size, // A longer message is cut to fit.
     });
     next('checking Kev’s answers');
-    const answer = await askKev('Sit!', CHECK);
-    log(`  after "Sit!" he ${CHECK[0]}: ${percent(answer[CHECK[0]])}`);
-    if (!(answer[CHECK[0]] > 0.9)) throw new Error('Kev’s answers aren’t right on this graphics chip');
+    const answer = (await askKev(CHECK.message, PROMPT))[REACTIONS[CHECK.reaction]];
+    log(`  after "${CHECK.message}" he ${CHECK.reaction}: ${percent(answer)}`);
+    if (!(answer > 0.5)) throw new Error('Kev’s answers aren’t right on this graphics chip');
     next('ready');
     localStorage.setItem(SETTING, settingNumber);
     loadSeconds = (performance.now() - start) / 1000;
@@ -116,7 +117,7 @@ async function wake(goOn = false) {
     console.error(e);
     log(`FAIL while ${step}: ${explain(e)}`);
     await new Promise((done) => setTimeout(done, 300)); // Time for the reason to arrive.
-    if (used && step !== 'downloading Kev' && goLighter()) return restart('next');
+    if (used && step !== 'downloading Kev' && goGentler()) return restart('next');
     warn(`Jeff didn’t wake up. It went wrong while ${step}: ${e?.message ?? e}${step === 'downloading Kev' ? '. Tap the button to carry on where it stopped.' : ''}`);
     $('wake').disabled = false;
     $('progress').hidden = true;
@@ -138,10 +139,8 @@ async function check() {
   $('copy').textContent = 'Copy report';
 }
 
-async function askKev(message, options) {
-  const from = performance.now();
-  const [{ probabilities }] = await jev.decide(describe(message), [question($('prompt').value.trim() || PROMPT, options)]);
-  log(`  asked about ${options.length} reactions: ${Math.round(performance.now() - from)} ms`);
+async function askKev(message, prompt) {
+  const [{ probabilities }] = await jev.decide(describe(message), [question(prompt)]);
   return probabilities;
 }
 
@@ -174,7 +173,7 @@ async function send(message) {
   await new Promise((painted) => requestAnimationFrame(() => setTimeout(painted)));
   try {
     const start = performance.now();
-    const ranked = await react(askKev, message, setting());
+    const ranked = rank(await askKev(message, $('prompt').value.trim() || PROMPT));
     const ms = performance.now() - start;
     log(`reply in ${Math.round(ms)} ms`);
     const chosen = pick(ranked);
@@ -182,8 +181,9 @@ async function send(message) {
   } catch (e) {
     console.error(e);
     log(`FAIL while replying: ${explain(e)}`);
-    goLighter();
-    reply.replaceChildren(el('p', { textContent: 'Kev stopped working. Reload the page to wake Jeff up again.' }), el('p', { className: 'small', textContent: e?.message ?? String(e) }));
+    const tooLong = /token context/.test(e?.message); // From open-jev, before Kev is asked.
+    if (!tooLong) goGentler();
+    reply.replaceChildren(el('p', { textContent: tooLong ? 'What Kev is told is too long. Make it shorter and try again.' : 'Kev stopped working. Reload the page to wake Jeff up again.' }), el('p', { className: 'small', textContent: tooLong ? '' : e?.message ?? String(e) }));
   }
   scrollTo({ top: document.body.scrollHeight });
   localStorage.removeItem(LOADING);
@@ -237,7 +237,7 @@ if (unfinished) {
   log(`the page closed while ${unfinished}`);
   if (unfinished === 'downloading') {
     warn('Last time, the page closed during the download. What arrived is kept, so you can carry on.');
-  } else if (goLighter()) {
+  } else if (goGentler()) {
     settingNumber++;
     goOn = true;
   } else {
