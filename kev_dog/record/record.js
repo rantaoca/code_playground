@@ -2,10 +2,11 @@
    Usage: npm install, then node record.js <q4f16 or q4> <folder with Kev's onnx files> */
 
 import { readFileSync, writeFileSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
 import { create, globals } from 'webgpu';
 
 const [, , TYPE, FOLDER] = process.argv;
-const SIZE = 192;
+const SIZE = 384; // Enough for all of Jeff's reactions and a message.
 Object.assign(globalThis, globals);
 const { inputsFor, makePlayer, half } = await import('../player.js');
 const { MAP_READ, UNIFORM } = GPUBufferUsage;
@@ -168,17 +169,19 @@ for (const { kind, from, to, length } of loading) {
   if (at >= 0) small.push([numberOf(to), at, length]);
   else own.push([numberOf(to), bytes.toString('base64')]);
 }
-const recording = { type: TYPE, size: SIZE, buffers: sizes, weights, small, own, pipelines: programs.all, uniforms: uniforms.all, fixed: Buffer.concat(fixed).toString('base64'), steps, answer: [numberOf(last.from), last.length] };
+const recording = { type: TYPE, size: SIZE, buffers: sizes, weights, small, own, pipelines: programs.all, multiply: programs.all.findIndex(({ code }) => code.includes('kTileN')), uniforms: uniforms.all, fixed: gzipSync(Buffer.concat(fixed), { level: 9 }).toString('base64'), steps, answer: [numberOf(last.from), last.length] };
 
 /* ---------- Playing it back ---------- */
 
 listening = false;
-const player = await makePlayer({ recording, graph: new Uint8Array(graph), adapter: await gpu.requestAdapter() });
-await player.load(new Uint8Array(data), 0);
-const same = await player.ask(second.ids); // Not the one that was recorded.
 const right = TYPE === 'q4f16' ? Float32Array.from(new Uint16Array(second.answer.buffer, second.answer.byteOffset, SIZE), half) : new Float32Array(second.answer.buffer, second.answer.byteOffset, SIZE);
-const gap = Math.max(...second.ids.map((_, i) => Math.abs(same[i] - right[i])));
-console.log(`Biggest difference from the library: ${gap}`);
-if (!(gap < 0.01)) throw new Error('The recording doesn’t give the same answers.');
+for (const multiply of ['library', 'rows4', 'rows8']) {
+  const player = await makePlayer({ recording, graph: new Uint8Array(graph), adapter: await gpu.requestAdapter(), multiply });
+  await player.load(new Uint8Array(data), 0);
+  const same = await player.ask(second.ids); // Not the one that was recorded.
+  const gap = Math.max(...second.ids.map((_, i) => Math.abs(same[i] - right[i])));
+  console.log(`Biggest difference from the library, multiplying with ${multiply}: ${gap}`);
+  if (!(gap < 0.01)) throw new Error('The recording doesn’t give the same answers.');
+}
 writeFileSync(new URL(`../recordings/${TYPE}.json`, import.meta.url), JSON.stringify(recording));
 process.exit(0);
