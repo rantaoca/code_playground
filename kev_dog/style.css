@@ -39,7 +39,7 @@ button:hover { border-color: var(--ink); background: var(--wash); }
 button.primary { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
 button.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
 button:disabled { opacity: 0.5; cursor: default; }
-input, textarea {
+input {
   width: 100%; min-height: 44px; padding: 9px 12px;
   font: inherit; color: var(--ink); background: var(--bg);
   border: 1px solid var(--line-strong); border-radius: 8px;
@@ -66,9 +66,6 @@ summary { padding: 6px 0; font-size: 0.875rem; color: var(--ink-2); cursor: poin
 .chances .chosen .bar span { background: var(--accent); }
 
 #form { position: sticky; bottom: 0; display: flex; gap: 8px; padding: 8px 0; background: var(--bg); }
-#chat > details { padding-top: 4px; }
-#chat > details label { display: block; margin: 4px 0 6px; font-size: 0.875rem; color: var(--ink-2); }
-#stats { margin-top: 8px; }
 
 #report { margin: 16px 0; }
 #report pre { max-height: 40vh; overflow: auto; margin: 8px 0 0; padding: 12px; border: 1px solid var(--line); font-size: 0.75rem; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }

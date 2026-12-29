@@ -1,4 +1,4 @@
-import { PROMPT, REACTIONS, names, question, describe, rank, pick } from './dog.js';
+import { PROMPT, REACTIONS, question, describe, rank, pick } from './dog.js';
 import { MODEL_URL, makeDownloader } from './download.js';
 import { makePlayer } from './player.js';
 import { log, explain, startReport, runChecks, watchReport, watchGraphics, watchForCrash, report } from './report.js';
@@ -18,7 +18,7 @@ const SETTINGS = [
 const SETTING = 'kev_dog.parts';
 const AGAIN = 'kev_dog.again'; // Set just before a reload, to go on by itself afterwards.
 
-let jev, loadSeconds;
+let jev;
 let settingNumber = Number(localStorage.getItem(SETTING)) || 0;
 if (!SETTINGS[settingNumber]) settingNumber = 0;
 const setting = () => SETTINGS[settingNumber];
@@ -100,18 +100,14 @@ async function wake(goOn = false) {
       maxLength: recording.size, // A longer message is cut to fit.
     });
     next('checking Kev’s answers');
-    const answer = (await askKev(CHECK.message, PROMPT))[REACTIONS[CHECK.reaction]];
+    const answer = (await askKev(CHECK.message))[REACTIONS[CHECK.reaction]];
     log(`  after "${CHECK.message}" he ${CHECK.reaction}: ${percent(answer)}`);
     if (!(answer > 0.5)) throw new Error('Kev’s answers aren’t right on this graphics chip');
     next('ready');
     localStorage.setItem(SETTING, settingNumber);
-    loadSeconds = (performance.now() - start) / 1000;
-    showStats(jev.runtime);
-    log(`awake after ${loadSeconds.toFixed(1)}s`);
+    log(`awake after ${((performance.now() - start) / 1000).toFixed(1)}s`);
     $('intro').hidden = true;
     $('chat').hidden = false;
-    $('more').append($('report')); // Out of the way, unless something goes wrong.
-    $('report').hidden = false;
     $('message').focus();
   } catch (e) {
     console.error(e);
@@ -139,13 +135,9 @@ async function check() {
   $('copy').textContent = 'Copy report';
 }
 
-async function askKev(message, prompt) {
-  const [{ probabilities }] = await jev.decide(describe(message), [question(prompt)]);
+async function askKev(message) {
+  const [{ probabilities }] = await jev.decide(describe(message), [question(PROMPT)]);
   return probabilities;
-}
-
-function showStats({ dtype }) {
-  $('stats').textContent = `Kev 0.6B (${dtype}) took ${loadSeconds.toFixed(1)} seconds to load. It chooses between ${names.length} reactions.`;
 }
 
 /* ---------- Chat ---------- */
@@ -173,7 +165,7 @@ async function send(message) {
   await new Promise((painted) => requestAnimationFrame(() => setTimeout(painted)));
   try {
     const start = performance.now();
-    const ranked = rank(await askKev(message, $('prompt').value.trim() || PROMPT));
+    const ranked = rank(await askKev(message));
     const ms = performance.now() - start;
     log(`reply in ${Math.round(ms)} ms`);
     const chosen = pick(ranked);
@@ -181,9 +173,8 @@ async function send(message) {
   } catch (e) {
     console.error(e);
     log(`FAIL while replying: ${explain(e)}`);
-    const tooLong = /token context/.test(e?.message); // From open-jev, before Kev is asked.
-    if (!tooLong) goGentler();
-    reply.replaceChildren(el('p', { textContent: tooLong ? 'What Kev is told is too long. Make it shorter and try again.' : 'Kev stopped working. The report is under More, below. Reload the page to wake Momo up again.' }), el('p', { className: 'small', textContent: tooLong ? '' : e?.message ?? String(e) }));
+    goGentler();
+    reply.replaceChildren(el('p', { textContent: 'Kev stopped working. Reload the page to wake Momo up again.' }), el('p', { className: 'small', textContent: e?.message ?? String(e) }));
   }
   scrollTo({ top: document.body.scrollHeight });
   localStorage.removeItem(LOADING);
@@ -197,7 +188,6 @@ $('form').onsubmit = (e) => {
   $('message').value = '';
   send(message);
 };
-$('prompt').value = PROMPT;
 $('wake').onclick = () => wake();
 
 watchReport((text) => { $('report-text').textContent = text; });

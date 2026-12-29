@@ -37,6 +37,5 @@ The folder is still called `kev_dog`, so that the link stays the same.
 - **Kev's favorites are toned down.** It gives some reactions, such as wiggling with joy, to almost anything. `USUAL` in `dog.js` has its answers to three messages that say nothing. They're stored, so the phone doesn't have to ask again.
 - **No memory.** With earlier messages included, Kev repeated what the dog had just done: 1 of 12 choices made sense. The best of four other ways to write the history got 4 of 6.
 - **Momo picks by chance between close choices,** so he isn't the same every time. In the same tests, this made no more mistakes.
-- **The prompt can be changed on the page,** because trying things out is the point.
-- **The report is tucked away under "More" once Momo is awake.** It's only for when something goes wrong. If he doesn't wake up, it's on the first screen.
+- **The chat is only messages and a box to type in.** The report shows on the first screen when Momo doesn't wake up, or after "Test this device", which keeps the log of the last visit.
 - **Nothing is saved.** Reloading starts again, apart from the model.
