@@ -83,8 +83,8 @@ const fromSide = (right, down, { view, eyes = 'open' }) => [[view, right, down],
 const anyHead = (right, down, look) => (look.view === 'back' ? [['back', right, down], ['leftEar', right, down], ['rightEar', right, down]] : look.view ? fromSide(right, down, look) : head(right, down, look));
 
 // `body` lowers his body and `down` his head. `sway` moves his body sideways, and `turn` his head.
-const stand = ({ tail = 'tail0', legs = '', legsDown = 0, body = 0, down = body, sway = 0, turn = 0, between = [], ...look } = {}) => [
-  [tail, sway, body], [legs ? `${legs}Far` : 'farLegs', 0, legsDown], [legs ? `${legs}Near` : 'nearLegs', 0, legsDown], ['torso', sway, body], ['chest', turn, body], ...(look.view === 'low' || look.view === 'lower' ? [] : [['collar', turn, body]]), ...between, ...anyHead(turn, down, look),
+const stand = ({ tail = 'tail0', legs = '', body = 0, down = body, sway = 0, turn = 0, between = [], ...look } = {}) => [
+  [tail, sway, body], [legs ? `${legs}Far` : 'farLegs'], [legs ? `${legs}Near` : 'nearLegs'], ['torso', sway, body], ['chest', turn, body], ...(look.view === 'low' || look.view === 'lower' ? [] : [['collar', turn, body]]), ...between, ...anyHead(turn, down, look),
 ];
 const sit = ({ tail = 'floorTail0', body = 0, down = body, turn = 0, paw, ...look } = {}) => [
   [tail], ['sittingTorso'], ['haunch'], ...(paw === 'beggingPaws' ? [] : [['farFrontLeg']]), ...(paw ? [] : [['nearFrontLeg']]), ['chest', 0, body], ['collar', 0, body], ...(paw ? [[paw]] : []), ...anyHead(turn, down, look),
@@ -105,6 +105,11 @@ const times = (count, frame) => Array.from({ length: count }, () => frame);
 const shift = (layers, right, down = 0) => layers.map(([part, x = 0, y = 0, flip]) => [part, flip === 'x' ? x - right : x + right, flip === 'y' ? y - down : y + down, flip]);
 const flip = (layers) => layers.map(([part, x = 0, y = 0]) => [part, x, y, 'x']); // Facing left.
 const onBack = (layers) => layers.map(([part, x = 0, y = 0]) => [part, x, y, 'y']);
+// Drawn upside down, so up is down here. His back and the top of his head are both on the floor, and he paddles his paws.
+const lieOnBack = (step) => onBack([
+  [step % 2 ? 'tail3' : 'tail0', -4, step % 2 ? -21 : -14], ['farFrontLeg', -1, step % 2 ? -15 : -17], ['hindLegs', -4, step % 2 ? -21 : -22], ['torso', -4, -22], ['nearFrontLeg', -2, step % 2 ? -18 : -16],
+  ...head([4, 5, 4, 3][step], 0, { eyes: 'happy', mouth: 'pant' }),
+]);
 const wag = (step) => ['tail1', 'tail0', 'tail3', 'tail0'][step % 4];
 const steps = (count, frame) => Array.from({ length: count }, (_, i) => frame(i));
 const holding = (thing, view, right = 0, down = 0) => { // Something in his mouth, seen from the side.
@@ -141,7 +146,7 @@ export const ANIMATIONS = {
   lickHand: { loop: steps(6, (i) => [...shift(stand({ tail: wag(i), view: 'side', eyes: i % 2 ? 'closed' : 'open', body: i % 2 }), -5), ['yourHand', -4, -2], [i % 2 ? 'longTongue' : 'tongue', 52, 22 + (i % 2)]]), seconds: 5 },
   rollOver: {
     start: [...GET_DOWN, lie({ down: 9, eyes: 'closed' })], back: true, seconds: 5,
-    loop: steps(4, (i) => onBack(shift(stand({ legs: ['walk1', '', 'walk2', ''][i], tail: ['tail0', 'tail1'][i % 2], legsDown: -9, body: -9 + (i % 2), down: 0, eyes: 'happy', mouth: 'pant' }), [0, 1, 0, -1][i]))),
+    loop: steps(4, (i) => lieOnBack(i)),
   },
   jumpUp: { start: [crouch({}), stand({ body: 2 })].map((frame) => [['yourLeg', -5], ...shift(frame, -4)]), loop: steps(4, (i) => [['yourLeg', -5], ...shift(jumpUp({ body: [0, -1, 0, 1][i], eyes: i > 1 ? 'happy' : 'open', view: 'sideOpen' }), 12)]), seconds: 5 },
   circles: {
