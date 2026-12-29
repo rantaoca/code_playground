@@ -154,7 +154,7 @@ export const ANIMATIONS = {
   circles: {
     loop: [...steps(4, (i) => shift(run(i), -9 + i * 6)), shift(stand(happy), 10), ...steps(4, (i) => shift(flip(run(i)), 9 - i * 6)), shift(stand(happy), -10)], seconds: 6,
   },
-  lean: { start: [[['yourLeg'], ...stand()], [['yourLeg'], ...shift(stand(), 2)]], loop: steps(12, (i) => [['yourLeg'], ...shift(stand({ tail: i % 6 > 3 ? 'tail1' : 'tail0', body: +(i > 5), turn: 3, tilt: true, eyes: 'happy' }), 3), ...(i > 6 ? [['heart', 2, 8 - (i - 6)]] : [])]), seconds: 6 },
+  lean: { start: [[['yourShortLeg'], ...stand()], [['yourShortLeg'], ...shift(stand(), 2)]], loop: steps(12, (i) => [['yourShortLeg'], ...shift(stand({ tail: i % 6 > 3 ? 'tail1' : 'tail0', body: +(i > 5), turn: 3, tilt: true, eyes: 'happy' }), 3), ...(i > 6 ? [['heart', 2, 8 - (i - 6)]] : [])]), seconds: 6 },
   lap: { start: [[...stand(), ['yourLap', 6]]], loop: steps(12, (i) => stand({ tail: i % 6 > 3 ? 'tail1' : 'tail0', turn: 8, down: 1 + (i > 5), sway: 5, body: 1, eyes: 'closed', between: [['yourLap', 2, 2]] })), seconds: 6 },
 
   /* Playful */
