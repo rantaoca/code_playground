@@ -96,19 +96,37 @@ export function makeActor(animations, first, { still = false } = {}) {
 
 export async function showMomo(canvas, first) {
   const file = (name) => new URL(`momo/${name}`, import.meta.url);
-  const { width, height, columns, animations } = await (await fetch(file('animations.json'))).json();
+  const { width, height, columns, reach, moved, animations } = await (await fetch(file('animations.json'))).json();
   const pictures = new Image();
   pictures.src = file('momo.png');
   await pictures.decode();
   const actor = makeActor(animations, first, { still: matchMedia('(prefers-reduced-motion: reduce)').matches });
   const context = canvas.getContext('2d');
-  Object.assign(canvas, { width, height });
+  let picture = actor.next(), side = 0, above = 0; // How many pixels there are around the picture.
+  function paint() {
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(pictures, (picture % columns) * width, Math.floor(picture / columns) * height, width, height, side + (moved[picture] ?? 0), above, width, height);
+    // Your legs and the door go on to the edge of the screen.
+    const edges = reach[picture] ?? '';
+    const stretch = (...numbers) => context.drawImage(canvas, ...numbers);
+    if (edges.includes('top') && above) stretch(side, above, width, 1, side, 0, width, above);
+    if (edges.includes('right') && side) stretch(side + width - 1, 0, 1, canvas.height, side + width, 0, side, canvas.height);
+    if (edges.includes('left') && side) stretch(side, 0, 1, canvas.height, 0, 0, side, canvas.height);
+  }
+  // Fills the stage, at a whole number of times his size, so every pixel is a clean square.
+  new ResizeObserver(([{ contentRect: stage }]) => {
+    const scale = Math.max(1, Math.floor(Math.min(stage.width / width, stage.height / height)));
+    side = Math.max(0, Math.ceil((stage.width / scale - width) / 2));
+    above = Math.max(0, Math.ceil(stage.height / scale - height));
+    Object.assign(canvas, { width: width + 2 * side, height: height + above });
+    canvas.style.width = `${canvas.width * scale}px`;
+    context.imageSmoothingEnabled = false;
+    paint();
+  }).observe(canvas.parentElement);
   const draw = () => {
-    const picture = actor.next();
-    context.clearRect(0, 0, width, height);
-    context.drawImage(pictures, (picture % columns) * width, Math.floor(picture / columns) * height, width, height, 0, 0, width, height);
+    picture = actor.next();
+    paint();
   };
-  draw();
   setInterval(draw, 1000 / FRAMES_A_SECOND);
   return actor;
 }

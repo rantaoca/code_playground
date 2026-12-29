@@ -103,6 +103,8 @@ const walk = (step, look = {}) => stand({ legs: ['walk1', '', 'walk2', ''][step 
 
 const times = (count, frame) => Array.from({ length: count }, () => frame);
 const shift = (layers, right, down = 0) => layers.map(([part, x = 0, y = 0, flip]) => [part, flip === 'x' ? x - right : x + right, flip === 'y' ? y - down : y + down, flip]);
+// The page moves the whole picture, so he can come in from the edge of the screen.
+const from = (right, layers) => Object.assign(layers, { right });
 const flip = (layers) => layers.map(([part, x = 0, y = 0]) => [part, x, y, 'x']); // Facing left.
 const onBack = (layers) => layers.map(([part, x = 0, y = 0]) => [part, x, y, 'y']);
 // Drawn upside down, so up is down here. His back and the top of his head are both on the floor, and he paddles his paws.
@@ -157,9 +159,9 @@ export const ANIMATIONS = {
 
   /* Playful */
   playBow: { start: [stand({ body: 1, down: 3 })], loop: steps(8, (i) => bow({ tail: ['highTail', 'tail0'][i % 2], down: 10 + (i > 3), ...(i > 3 ? happy : { mouth: 'pant' }) })), back: true, seconds: 5 },
-  chase: { loop: steps(8, (i) => [['lines', -12 + ((i * 5) % 12), 20], ['lines', -8 - ((i * 3) % 8), 38], ...shift(run(i, { eyes: 'open' }), -8), ['ball', 65, [42, 34, 28, 26, 28, 34, 42, 45][i]]]), seconds: 5 },
+  chase: { loop: steps(8, (i) => [['lines', -12 + ((i * 5) % 12), 20], ['lines', -5 - ((i * 3) % 8), 38], ...shift(run(i, { eyes: 'open' }), -8), ['ball', 65, [42, 34, 28, 26, 28, 34, 42, 45][i]]]), seconds: 5 },
   bringBack: {
-    start: [...steps(5, (i) => [...shift(run(i), -58 + i * 12), holding('ball', i % 2 ? 'sideRunLow' : 'sideRun', -58 + i * 12, i % 2 ? 0 : -3)]), [...stand({ view: 'side' }), holding('ball', 'side')], [...stand({ view: 'low' }), BALL_DOWN]],
+    start: [...steps(6, (i) => from(-70 + i * 12, [...run(i), holding('ball', i % 2 ? 'sideRunLow' : 'sideRun', 0, i % 2 ? 0 : -3)])), [...stand({ view: 'side' }), holding('ball', 'side')], [...stand({ view: 'low' }), BALL_DOWN]],
     loop: steps(4, (i) => [...stand({ tail: wag(i), body: +(i > 1), ...happy }), BALL_DOWN]), seconds: 5,
   },
   stealToy: {
@@ -168,7 +170,7 @@ export const ANIMATIONS = {
       ...steps(4, (i) => { const right = -8 + i * 5; return shift([...run(i), holding('bone', i % 2 ? 'sideRunLow' : 'sideRun', 0, i % 2 ? 0 : -3)], right); }), ...steps(3, (i) => [...shift(stand({ tail: wag(i), eyes: 'aside' }), 7), shift([BONE], 7)[0]]),
     ], seconds: 7,
   },
-  bringToy: { start: steps(4, (i) => shift([...walk(i), holding('bone', 'side', 0, i % 2)], -40 + i * 11)), loop: steps(8, (i) => [...stand({ tail: wag(i), body: +(i % 4 > 1), eyes: i > 5 ? 'happy' : 'big' }), shift([BONE], 0, +(i % 4 > 1))[0]]), seconds: 5 },
+  bringToy: { start: steps(8, (i) => from(-72 + i * 9, [...walk(i), holding('bone', 'side', 0, i % 2)])), loop: steps(8, (i) => [...stand({ tail: wag(i), body: +(i % 4 > 1), eyes: i > 5 ? 'happy' : 'big' }), shift([BONE], 0, +(i % 4 > 1))[0]]), seconds: 5 },
   chaseTail: { loop: [stand({ view: 'side', legs: 'walk1', tail: 'highTail' }), stand({ legs: 'walk2', tail: 'highTail' }), flip(stand({ view: 'side', legs: 'walk1', tail: 'highTail' })), flip(stand({ view: 'back', legs: 'walk2', tail: 'highTail' }))].flatMap((frame, i) => [shift(frame, [0, 2, 0, -2][i], -(i % 2))]), seconds: 5 },
   dig: { loop: steps(4, (i) => [['hole', 1], ...stand({ view: ['low', 'lower'][i % 2], legs: ['walk1', 'walk2'][i % 2], tail: wag(i), body: 1 }), ['dirt', -4 - 2 * i, 34 - [0, 8, 12, 10][i]], ['dirt', -8 + 2 * i, 24 + 4 * i], ['dirt', 66, 40 - 3 * i]]), seconds: 5 },
 
@@ -188,7 +190,7 @@ export const ANIMATIONS = {
     ],
   },
   lie: { start: LIE_DOWN, back: true, loop: [...times(5, lie()), ...times(5, lie({ down: 12 })), ...times(3, lie({ tail: 'floorTail1' })), lie({ eyes: 'closed' }), ...times(5, lie({ down: 12 }))] },
-  come: { start: steps(6, (i) => shift(run(i), -60 + i * 12)), loop: steps(4, (i) => stand({ tail: wag(i), body: +(i > 1), mouth: 'pant', eyes: 'happy' })), seconds: 5 },
+  come: { start: steps(6, (i) => from(-70 + i * 12, run(i))), loop: steps(4, (i) => stand({ tail: wag(i), body: +(i > 1), mouth: 'pant', eyes: 'happy' })), seconds: 5 },
   stay: { loop: [...times(17, stand({ ears: 'Up' })), stand({ ears: 'Up', eyes: 'closed' })] },
   paw: { start: GET_DOWN, back: true, loop: steps(8, (i) => [...sit({ paw: i % 4 > 1 ? 'raisedPaw1' : 'raisedPaw0', mouth: 'pant', eyes: i > 5 ? 'happy' : 'open', tail: i % 4 > 1 ? 'floorTail1' : 'floorTail0' }), ['yourHand', -10, i % 4 > 1 ? 11 : 13]]), seconds: 5 },
   spin: { loop: [stand({ view: 'side' }), stand(), flip(stand({ view: 'side' })), flip(stand({ view: 'back' })), stand({ view: 'side' }), stand(), flip(stand({ view: 'side' })), flip(stand({ view: 'back' })), ...steps(4, (i) => stand({ tail: wag(i), ...happy }))], seconds: 6 },
@@ -200,13 +202,13 @@ export const ANIMATIONS = {
   perkEars: { start: [stand({ down: 1 })], loop: steps(8, (i) => [...stand({ down: i % 4 ? -1 : 0, ears: i === 6 ? 'Flick' : 'Up', left: i === 6 ? 'leftEarFlick' : 'leftEarUp', rightSide: 'rightEarUp', eyes: 'open' }), ['exclaim', 40, -8 - (i % 4 ? 1 : 0)]]), seconds: 5 },
   sniff: { loop: steps(8, (i) => [['flower', 66, 42], ...stand({ view: 'low', turn: i % 2 - (i > 3 ? 1 : 0), eyes: i > 5 ? 'closed' : 'open', tail: i > 3 ? 'tail1' : 'tail0' }), ...(i % 2 ? [['smallPuff', 60, 35]] : [])]), seconds: 5 },
   stare: { start: GET_DOWN, back: true, loop: steps(18, (i) => [...sit({ eyes: i === 13 ? 'closed' : 'open', tail: i % 9 > 6 ? 'floorTail1' : 'floorTail0' }), ...(i > 5 ? [['dots', 61, -3]] : [])]), seconds: 8 },
-  follow: { loop: steps(8, (i) => [['yourLeg', [5, 8, 11, 8][i % 4], i % 4 === 2 ? -2 : 0], ...shift(walk(i, { eyes: 'open' }), -10)]), seconds: 6 },
+  follow: { loop: steps(8, (i) => [['yourLeg', [-1, 1, 2, 1][i % 4], i % 4 === 2 ? -2 : 0], ...shift(walk(i), -10)]), seconds: 6 },
 
   /* On guard */
   bark: { loop: steps(6, (i) => [...stand({ mouth: i % 3 === 1 ? 'wide' : 'mouth', brows: 'angryBrows', body: +(i % 3 !== 1), down: i % 3 === 1 ? -1 : 1, tail: 'tail1' }), ...(i % 3 === 1 ? [['noise', 63, 18], ['noise', 63, 18, 'x']] : [])]), seconds: 5 },
   growl: { loop: steps(4, (i) => stand({ body: 2, down: 4, turn: i % 2, sway: i % 2, ears: 'Back', brows: 'angryBrows', eyes: 'angry', mouth: 'teeth', tail: 'tail3' })), seconds: 5 },
   howl: { start: [stand({ view: 'side' })], loop: steps(12, (i) => [...stand({ view: 'up', eyes: 'closed', body: +(i % 6 > 2) }), ['note', 62 - (i % 3), 6 - i], ...(i > 3 ? [['note', 68, 14 - i]] : [])]), seconds: 6 },
-  door: { start: steps(4, (i) => [['door'], ...shift(run(i), -44 + i * 11)]), loop: steps(6, (i) => [['door'], ...shift(stand({ view: i % 3 === 1 ? 'sideOpen' : 'side', body: +(i % 3 !== 1), tail: wag(i) }), -6), ...(i % 3 === 1 ? [['noise', 57, 5]] : [])]), seconds: 6 },
+  door: { start: steps(4, (i) => [['door'], ...shift(run(i), -7)]), loop: steps(6, (i) => [['door'], ...shift(stand({ view: i % 3 === 1 ? 'sideOpen' : 'side', body: +(i % 3 !== 1), tail: wag(i) }), -6), ...(i % 3 === 1 ? [['noise', 57, 5]] : [])]), seconds: 6 },
 
   /* Sad or scared */
   whimper: { start: GET_DOWN, back: true, loop: steps(12, (i) => [...sit({ ears: 'Back', eyes: i > 8 ? 'closed' : 'big', brows: 'sadBrows', mouth: 'frown', down: 2 + +(i % 6 > 3) }), ...(i > 2 && i < 9 ? [['drop', 29, 22 + 2 * (i - 3)]] : [])]), seconds: 6 },

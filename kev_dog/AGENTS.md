@@ -14,6 +14,7 @@ The folder is still called `kev_dog`, so that the link stays the same.
 - `report.js`: the log and the checks.
 - `dog.js`: Momo's reactions, the prompt, and how Kev's chances become a choice.
 - `momo.js`: shows Momo, and says which animation goes with which reaction.
+- `tour.js`: a hidden test mode that steps through all 49 animations without loading Kev. Open the page with `?test`, or `?pr=<number>&test`.
 - `momo/`: his pictures and their order. Don't edit these: `art/draw.mjs` makes them.
 - `art/`: how Momo is drawn. `shapes.mjs` has his parts, `animations.mjs` has the frames. After a change, run `node draw.mjs` there. It needs Playwright.
 
@@ -46,5 +47,5 @@ The folder is still called `kev_dog`, so that the link stays the same.
 - **6 frames a second,** which suits the style. Each animation is a start that plays once and a loop. Sitting, lying, staying, sleeping and cuddling last until the next message. The rest go back to idling after a few seconds. To get up, he plays the start backwards.
 - **Every reaction has its own animation.** They share about 20 poses and a few props, so most are a few lines in `art/animations.mjs`. A new reaction needs one there, and a line in `ANIMATION` in `momo.js`. You only show up as a hand or legs, and his toys and bowls are orange.
 - **All pictures are in one file,** `momo/momo.png` (about 260 KB), so the page loads one file. Pictures that are the same are kept once.
-- **He's shown at whole sizes only** (2, 3 or 4 times as big), so every pixel is a clean square. With less motion set on the device, he holds one picture.
+- **He's shown at whole sizes only** (2, 3 or 4 times as big), so every pixel is a clean square. Your legs, your hand and the door are stretched to the edge of the screen, so they aren't cut off in mid-air. With less motion set on the device, he holds one picture.
 - **Nothing is saved.** Reloading starts again, apart from the model.

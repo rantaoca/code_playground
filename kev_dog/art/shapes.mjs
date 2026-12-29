@@ -142,12 +142,12 @@ export const VIEWS = Object.keys(SIDE);
 /* ---------- You, and things ---------- */
 
 const shoe = (x) => shape(`M${x} 170 L${x + 30} 170 L${x + 30} 184 L${x - 12} 184 C${x - 14} 176 ${x - 6} 172 ${x} 170 Z`, c.ink, box(x - 14, 180, 50, 5, c.orange));
-const yourLeg = () => shape('M228 -60 L266 -60 L262 172 L230 172 Z', c.cream, box(252, -60, 20, 240, c.gray)) + shoe(230);
-const yourLap = () => shape('M182 112 L290 108 L290 142 L216 142 L214 172 L184 172 C180 150 172 118 182 112 Z', c.cream, box(170, 134, 130, 10, c.gray) + box(204, 140, 14, 40, c.gray)) + shoe(184);
-const yourLegsOnFloor = () => shape('M-60 150 L236 154 L236 182 L-60 184 Z', c.cream, box(-60, 174, 310, 12, c.gray)) + shape('M234 184 L234 138 C240 128 254 132 254 142 L256 184 Z', c.ink, box(250, 130, 8, 60, c.orange));
-const yourHand = () => shape('M290 84 L250 88 C236 86 222 92 212 98 C204 104 208 110 216 108 L230 106 C222 112 226 120 236 118 L256 116 L290 118 Z', c.copperLight, box(262, 70, 40, 60, c.white) + box(200, 112, 60, 10, c.copper));
+const yourLeg = () => shape('M228 -130 L266 -130 L262 172 L230 172 Z', c.cream, box(252, -130, 20, 310, c.gray)) + shoe(230);
+const yourLap = () => shape('M182 112 L360 108 L360 142 L216 142 L214 172 L184 172 C180 150 172 118 182 112 Z', c.cream, box(170, 134, 200, 10, c.gray) + box(204, 140, 14, 40, c.gray)) + shoe(184);
+const yourLegsOnFloor = () => shape('M-130 150 L236 154 L236 182 L-130 184 Z', c.cream, box(-130, 174, 380, 12, c.gray)) + shape('M234 184 L234 138 C240 128 254 132 254 142 L256 184 Z', c.ink, box(250, 130, 8, 60, c.orange));
+const yourHand = () => shape('M360 84 L250 88 C236 86 222 92 212 98 C204 104 208 110 216 108 L230 106 C222 112 226 120 236 118 L256 116 L360 118 Z', c.copperLight, box(262, 70, 100, 60, c.white) + box(200, 112, 60, 10, c.copper));
 const table = () => shape('M-22 40 L-6 40 L-8 184 L-20 184 Z', c.copperDark) + shape('M242 40 L258 40 L256 184 L244 184 Z', c.copperDark) + shape('M-36 24 L270 24 L270 42 L-36 42 Z', c.copper, box(-36, 34, 310, 10, c.copperDark));
-const door = () => shape('M232 -34 L290 -34 L290 184 L232 184 Z', c.copper, box(232, -34, 7, 220, c.copperDark) + box(248, -18, 50, 78, c.copperDark) + box(248, 92, 50, 74, c.copperDark)) + oval(244, 78, 6, 6, c.orange);
+const door = () => shape('M232 -130 L360 -130 L360 184 L232 184 Z', c.copper, box(232, -130, 7, 320, c.copperDark) + box(250, -130, 120, 190, c.copperDark) + box(250, 92, 120, 74, c.copperDark)) + oval(244, 78, 6, 6, c.orange);
 const bowl = (inside) => shape('M206 162 L268 162 L260 184 L214 184 Z', c.orange, box(200, 158, 80, 8, inside));
 const hole = () => shape('M176 184 C180 172 262 172 266 184 Z', c.copperDark, oval(222, 184, 28, 6, c.ink));
 

@@ -2,6 +2,7 @@ import { PROMPT, REACTIONS, question, describe, rank, pick } from './dog.js';
 import { MODEL_URL, makeDownloader } from './download.js';
 import { ANIMATION, showMomo } from './momo.js';
 import { makePlayer } from './player.js';
+import { startTour } from './tour.js';
 import { log, explain, startReport, runChecks, watchReport, watchGraphics, watchForCrash, report } from './report.js';
 
 const $ = (id) => document.getElementById(id);
@@ -101,9 +102,7 @@ async function wake(goOn = false) {
     next('ready');
     localStorage.setItem(SETTING, settingNumber);
     log(`awake after ${((performance.now() - start) / 1000).toFixed(1)}s`);
-    $('intro').hidden = true;
-    document.body.classList.add('awake');
-    $('chat').hidden = false;
+    showChat();
     act('idle');
     $('caption').textContent = 'Momo is awake.';
     $('message').focus();
@@ -140,6 +139,13 @@ async function askKev(message) {
 
 /* ---------- Momo ---------- */
 
+function showChat() {
+  $('intro').hidden = $('report').hidden = true;
+  document.body.classList.add('awake');
+  $('chat').hidden = false;
+}
+
+const testing = new URLSearchParams(location.search).has('test'); // See tour.js.
 let momo; // Stays empty if his pictures don't load. The captions still work then.
 const act = (animation) => momo?.play(animation);
 const percent = (chance) => (chance < 0.01 ? 'under 1%' : `${Math.round(chance * 100)}%`);
@@ -181,7 +187,10 @@ $('form').onsubmit = (e) => {
 $('wake').onclick = () => wake();
 showMomo($('momo'), 'asleep').then((shown) => {
   momo = shown;
-  if (jev) act('idle');
+  if (testing) {
+    showChat();
+    startTour(momo, { stage: $('stage'), caption: $('caption'), form: $('form') });
+  } else if (jev) act('idle');
 }, (e) => log(`Momo’s pictures didn’t load: ${explain(e)}`));
 
 // A phone's keyboard covers the bottom of the page. This fits Momo and the box to type in above it.
@@ -239,7 +248,9 @@ if (unfinished) {
 if (location.hostname.endsWith('.workers.dev')) {
   warn('Kev can’t download on a preview link, because Hugging Face refuses requests from its address. Use the live page with ?pr= and the pull request’s number.');
 }
-if (!(await chipReady())) {
+if (testing) {
+  // Kev isn't needed.
+} else if (!(await chipReady())) {
   log('no graphics chip offered');
   $('wake').disabled = true;
   $('report').hidden = false;
