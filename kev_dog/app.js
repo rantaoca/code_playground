@@ -1,10 +1,11 @@
 import { PROMPT, REACTIONS, question, describe, rank, pick } from './dog.js';
 import { MODEL_URL, makeDownloader } from './download.js';
+import { ANIMATION, showMomo } from './momo.js';
 import { makePlayer } from './player.js';
+import { startTour } from './tour.js';
 import { log, explain, startReport, runChecks, watchReport, watchGraphics, watchForCrash, report } from './report.js';
 
 const $ = (id) => document.getElementById(id);
-const SHOWN = 5;
 const CHECK = { message: 'Sit!', reaction: 'sits down' }; // Kev is quite sure about this one.
 // Set while Kev loads. If it's still there on the next visit, the phone closed the page halfway.
 const LOADING = 'kev_dog.loading';
@@ -25,11 +26,6 @@ const setting = () => SETTINGS[settingNumber];
 let used = false; // Whether Kev has gone to the graphics chip here. After a failure, he needs a fresh page.
 
 const MB = (bytes) => Math.round(bytes / 1e6);
-function el(tag, props, ...children) {
-  const node = Object.assign(document.createElement(tag), props);
-  node.append(...children);
-  return node;
-}
 
 /* ---------- Loading ---------- */
 
@@ -106,8 +102,9 @@ async function wake(goOn = false) {
     next('ready');
     localStorage.setItem(SETTING, settingNumber);
     log(`awake after ${((performance.now() - start) / 1000).toFixed(1)}s`);
-    $('intro').hidden = true;
-    $('chat').hidden = false;
+    showChat();
+    act('idle');
+    $('caption').textContent = 'Momo is awake.';
     $('message').focus();
   } catch (e) {
     console.error(e);
@@ -140,43 +137,42 @@ async function askKev(message) {
   return probabilities;
 }
 
-/* ---------- Chat ---------- */
+/* ---------- Momo ---------- */
 
-function chances(ranked, chosen, ms) {
-  return el('details', {},
-    el('summary', { textContent: `What else he considered (${Math.round(ms)} ms)` }),
-    el('ul', { className: 'chances' }, ...ranked.slice(0, SHOWN).map(({ reaction, chance }) => {
-      const fill = el('span');
-      fill.style.width = `${chance * 100}%`;
-      return el('li', { className: reaction === chosen.reaction ? 'chosen' : '' }, el('span', { textContent: reaction }), el('span', { textContent: percent(chance) }), el('div', { className: 'bar' }, fill));
-    })));
+function showChat() {
+  $('intro').hidden = $('report').hidden = true;
+  document.body.classList.add('awake');
+  $('chat').hidden = false;
 }
+
+const testing = new URLSearchParams(location.search).has('test'); // See tour.js.
+let momo; // Stays empty if his pictures don't load. The captions still work then.
+const act = (animation) => momo?.play(animation);
 const percent = (chance) => (chance < 0.01 ? 'under 1%' : `${Math.round(chance * 100)}%`);
 
 let busy = false;
 async function send(message) {
   if (busy || !message) return;
   busy = true;
-  const reply = el('div', { className: 'dog' }, el('p', { className: 'thinking', textContent: '…' }));
-  $('log').append(el('p', { className: 'you', textContent: message }), reply);
-  scrollTo({ top: document.body.scrollHeight });
+  act('listen');
+  $('caption').textContent = '…';
   log(`message of ${message.length} letters`); // Not the message itself: the report may be shared.
   localStorage.setItem(LOADING, 'replying');
   await new Promise((painted) => requestAnimationFrame(() => setTimeout(painted)));
   try {
     const start = performance.now();
-    const ranked = rank(await askKev(message));
-    const ms = performance.now() - start;
-    log(`reply in ${Math.round(ms)} ms`);
-    const chosen = pick(ranked);
-    reply.replaceChildren(el('p', { textContent: `Momo ${chosen.reaction}.` }), chances(ranked, chosen, ms));
+    const { reaction } = pick(rank(await askKev(message)));
+    log(`reply in ${Math.round(performance.now() - start)} ms`);
+    act(ANIMATION[reaction]);
+    $('caption').textContent = `Momo ${reaction}.`;
   } catch (e) {
     console.error(e);
     log(`FAIL while replying: ${explain(e)}`);
     goGentler();
-    reply.replaceChildren(el('p', { textContent: 'Kev stopped working. Reload the page to wake Momo up again.' }), el('p', { className: 'small', textContent: e?.message ?? String(e) }));
+    act('idle');
+    $('caption').textContent = 'Kev stopped working. Reload the page to wake Momo up again.';
+    $('problem').textContent = e?.message ?? String(e);
   }
-  scrollTo({ top: document.body.scrollHeight });
   localStorage.removeItem(LOADING);
   busy = false;
 }
@@ -189,6 +185,22 @@ $('form').onsubmit = (e) => {
   send(message);
 };
 $('wake').onclick = () => wake();
+showMomo($('momo'), 'asleep').then((shown) => {
+  momo = shown;
+  if (testing) {
+    showChat();
+    startTour(momo, { stage: $('stage'), caption: $('caption'), form: $('form') });
+  } else if (jev) act('idle');
+}, (e) => log(`Momo’s pictures didn’t load: ${explain(e)}`));
+
+// A phone's keyboard covers the bottom of the page. This fits Momo and the box to type in above it.
+function fit() {
+  document.documentElement.style.setProperty('--height', `${visualViewport.height}px`);
+  document.body.classList.toggle('short', visualViewport.height < 480);
+  if (!$('chat').hidden) scrollTo(0, 0);
+}
+visualViewport?.addEventListener('resize', fit);
+if (window.visualViewport) fit();
 
 watchReport((text) => { $('report-text').textContent = text; });
 $('copy').addEventListener('click', async () => {
@@ -236,7 +248,9 @@ if (unfinished) {
 if (location.hostname.endsWith('.workers.dev')) {
   warn('Kev can’t download on a preview link, because Hugging Face refuses requests from its address. Use the live page with ?pr= and the pull request’s number.');
 }
-if (!(await chipReady())) {
+if (testing) {
+  // Kev isn't needed.
+} else if (!(await chipReady())) {
   log('no graphics chip offered');
   $('wake').disabled = true;
   $('report').hidden = false;

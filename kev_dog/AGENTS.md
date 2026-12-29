@@ -13,6 +13,10 @@ The folder is still called `kev_dog`, so that the link stays the same.
 - `without-the-library.md`: how and why Kev runs from a recording, in detail. Keep it in step with `player.js` and `record/`.
 - `report.js`: the log and the checks.
 - `dog.js`: Momo's reactions, the prompt, and how Kev's chances become a choice.
+- `momo.js`: shows Momo, and says which animation goes with which reaction.
+- `tour.js`: a hidden test mode that steps through all 49 animations without loading Kev. Open the page with `?test`, or `?pr=<number>&test`.
+- `momo/`: his pictures and their order. Don't edit these: `art/draw.mjs` makes them.
+- `art/`: how Momo is drawn. `shapes.mjs` has his parts, `animations.mjs` has the frames. After a change, run `node draw.mjs` there. It needs Playwright.
 
 `open-jev` writes the questions and reads the answers. Kev 0.6B is an open copy of TypeSafe's Jev, built on Qwen3 0.6B. It can't write. It gives a chance to each option it's shown.
 
@@ -38,5 +42,10 @@ The folder is still called `kev_dog`, so that the link stays the same.
 - **Kev's favorites are toned down.** It gives some reactions, such as wiggling with joy, to almost anything. `USUAL` in `dog.js` has its answers to three messages that say nothing. They're stored, so the phone doesn't have to ask again.
 - **No memory.** With earlier messages included, Kev repeated what the dog had just done: 1 of 12 choices made sense. The best of four other ways to write the history got 4 of 6.
 - **Momo picks by chance between close choices,** so he isn't the same every time. In the same tests, this made no more mistakes.
-- **The chat is only messages and a box to type in.** The report shows on the first screen when Momo doesn't wake up, or after "Test this device", which keeps the log of the last visit.
+- **There's no chat log.** Momo is in the middle, with one line saying what he does and a box to type in. The report shows on the first screen when Momo doesn't wake up, or after "Test this device", which keeps the log of the last visit.
+- **Momo is a blue merle Australian shepherd in pixel art, drawn in code.** His parts are shapes, turned into pixels one by one and stacked. Between frames they only move by whole pixels, so nothing shimmers. Eyes, nose and mouth are placed pixel by pixel. He has a big head, short legs and faces you, so you can read his mood.
+- **6 frames a second,** which suits the style. Each animation is a start that plays once and a loop. Sitting, lying, staying, sleeping and cuddling last until the next message. The rest go back to idling after a few seconds. To get up, he plays the start backwards.
+- **Every reaction has its own animation.** They share about 20 poses and a few props, so most are a few lines in `art/animations.mjs`. A new reaction needs one there, and a line in `ANIMATION` in `momo.js`. You only show up as a hand or legs, and his toys and bowls are orange.
+- **All pictures are in one file,** `momo/momo.png` (about 260 KB), so the page loads one file. Pictures that are the same are kept once.
+- **He's shown at whole sizes only** (2, 3 or 4 times as big), so every pixel is a clean square. Your hand, your lap and the door are stretched to the edge of the screen, so they aren't cut off in mid-air. When you're standing, your legs end at about the height of his forehead when he jumps up, so they don't take over the picture. With less motion set on the device, he holds one picture.
 - **Nothing is saved.** Reloading starts again, apart from the model.
