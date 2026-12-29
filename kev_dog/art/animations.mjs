@@ -110,7 +110,7 @@ const onBack = (layers) => layers.map(([part, x = 0, y = 0]) => [part, x, y, 'y'
 // Drawn upside down, so up is down here. His back and the top of his head are both on the floor, and he paddles his paws.
 const lieOnBack = (step) => onBack([
   [step % 2 ? 'tail3' : 'tail0', -4, step % 2 ? -21 : -14], ['farFrontLeg', -1, step % 2 ? -15 : -17], ['hindLegs', -4, step % 2 ? -21 : -22], ['torso', -4, -22], ['nearFrontLeg', -2, step % 2 ? -18 : -16],
-  ...head([4, 5, 4, 3][step], 0, { eyes: 'happy', mouth: 'pant' }),
+  ...head([4, 5, 4, 3][step], -2, { eyes: 'happy', mouth: 'pant' }),
 ]);
 const wag = (step) => ['tail1', 'tail0', 'tail3', 'tail0'][step % 4];
 const steps = (count, frame) => Array.from({ length: count }, (_, i) => frame(i));
