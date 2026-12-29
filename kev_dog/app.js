@@ -157,7 +157,7 @@ async function send(message) {
     const start = performance.now();
     const { reaction } = pick(rank(await askKev(message)));
     log(`reply in ${Math.round(performance.now() - start)} ms`);
-    act(ANIMATION[reaction] ?? 'idle');
+    act(ANIMATION[reaction]);
     $('caption').textContent = `Momo ${reaction}.`;
   } catch (e) {
     console.error(e);

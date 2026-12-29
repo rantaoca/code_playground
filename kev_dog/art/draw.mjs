@@ -1,4 +1,4 @@
-/* Draws Momo's animations into ../momo/: one strip of frames for each, and animations.json with their order.
+/* Draws Momo's animations into ../momo/: momo.png with every picture, and animations.json with their order.
    Usage: node draw.mjs. It needs Playwright with Chromium, which turns the shapes into pixels. */
 
 import { createRequire } from 'node:module';
@@ -8,11 +8,12 @@ import { ANIMATIONS, STAMPS, WIDTH, HEIGHT, LEFT, TOP } from './animations.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const FINE = 6; // Each pixel is chosen by a vote among 6×6 smaller ones.
+const COLUMNS = 16; // Pictures in a row of momo.png.
 const INK_VOTE = 1.2; // Outlines count a bit more, so they don't break up.
 
 const browser = await chromium.launch();
 const page = await browser.newPage();
-const strips = await page.evaluate(async ({ PARTS, COLORS, UNIT, ANIMATIONS, STAMPS, WIDTH, HEIGHT, LEFT, TOP, FINE, INK_VOTE }) => {
+const { png, count, animations } = await page.evaluate(async ({ COLUMNS, PARTS, COLORS, UNIT, ANIMATIONS, STAMPS, WIDTH, HEIGHT, LEFT, TOP, FINE, INK_VOTE }) => {
   const palette = Object.values(COLORS).map((hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)));
   const canvas = (width, height) => Object.assign(document.createElement('canvas'), { width, height });
 
@@ -41,42 +42,41 @@ const strips = await page.evaluate(async ({ PARTS, COLORS, UNIT, ANIMATIONS, STA
   const parts = {};
   for (const [name, shapes] of Object.entries(PARTS)) parts[name] = await toPixels(shapes);
 
-  // A frame is a list of parts, from back to front, each moved by whole pixels.
+  // A frame is a list of parts, from back to front, each moved by whole pixels. `flip` mirrors it: 'x' to face
+  // the other way, or 'y' to lie on his back.
+  const ON_BACK = 2 * TOP + 53; // His ears then rest on the ground.
   function toFrame(layers) {
     const frame = new Array(WIDTH * HEIGHT).fill(-1);
     const set = (x, y, color) => { if (color >= 0 && x >= 0 && x < WIDTH && y >= 0 && y < HEIGHT) frame[y * WIDTH + x] = color; };
     const names = Object.keys(COLORS);
-    for (const [name, moveX = 0, moveY = 0] of layers) {
+    for (const [name, moveX = 0, moveY = 0, flip] of layers) {
+      const put = (x, y, color) => set(flip === 'x' ? WIDTH - 1 - x : x, flip === 'y' ? ON_BACK - y : y, color);
       if (STAMPS[name]) {
         const { at: [left, top], rows, colors } = STAMPS[name];
-        rows.forEach((row, y) => [...row].forEach((letter, x) => { if (letter !== '.') set(LEFT + left + x + moveX, TOP + top + y + moveY, names.indexOf(colors[letter])); }));
-      } else if (parts[name]) parts[name].forEach((color, i) => set((i % WIDTH) + moveX, Math.floor(i / WIDTH) + moveY, color));
+        rows.forEach((row, y) => [...row].forEach((letter, x) => { if (letter !== '.') put(LEFT + left + x + moveX, TOP + top + y + moveY, names.indexOf(colors[letter])); }));
+      } else if (parts[name]) parts[name].forEach((color, i) => put((i % WIDTH) + moveX, Math.floor(i / WIDTH) + moveY, color));
       else throw new Error(`No part called ${name}`);
     }
     return frame;
   }
-  return Object.entries(ANIMATIONS).map(([name, { start = [], loop, ...rest }]) => {
-    const frames = [], seen = new Map();
-    const number = (layers) => {
-      const key = JSON.stringify(layers);
-      if (!seen.has(key)) seen.set(key, frames.push(toFrame(layers)) - 1);
-      return seen.get(key);
-    };
-    const order = { start: start.map(number), loop: loop.map(number) };
-    const strip = canvas(WIDTH * frames.length, HEIGHT), context = strip.getContext('2d');
-    frames.forEach((frame, i) => {
-      const pixels = context.createImageData(WIDTH, HEIGHT);
-      frame.forEach((color, at) => { if (color >= 0) pixels.data.set([...palette[color], 255], at * 4); });
-      context.putImageData(pixels, i * WIDTH, 0);
-    });
-    return { name, order: { ...order, ...rest }, png: strip.toDataURL().split(',')[1], count: frames.length };
+  // Every different picture is kept once.
+  const frames = [], seen = new Map();
+  const number = (layers) => {
+    const frame = toFrame(layers), key = frame.join();
+    if (!seen.has(key)) seen.set(key, frames.push(frame) - 1);
+    return seen.get(key);
+  };
+  const animations = Object.fromEntries(Object.entries(ANIMATIONS).map(([name, { start = [], loop, ...rest }]) => [name, { start: start.map(number), loop: loop.map(number), ...rest }]));
+  const sheet = canvas(WIDTH * COLUMNS, HEIGHT * Math.ceil(frames.length / COLUMNS)), context = sheet.getContext('2d');
+  frames.forEach((frame, i) => {
+    const pixels = context.createImageData(WIDTH, HEIGHT);
+    frame.forEach((color, at) => { if (color >= 0) pixels.data.set([...palette[color], 255], at * 4); });
+    context.putImageData(pixels, (i % COLUMNS) * WIDTH, Math.floor(i / COLUMNS) * HEIGHT);
   });
-}, { PARTS, COLORS, UNIT, ANIMATIONS, STAMPS, WIDTH, HEIGHT, LEFT, TOP, FINE, INK_VOTE });
+  return { png: sheet.toDataURL().split(',')[1], count: frames.length, animations };
+}, { COLUMNS, PARTS, COLORS, UNIT, ANIMATIONS, STAMPS, WIDTH, HEIGHT, LEFT, TOP, FINE, INK_VOTE });
 await browser.close();
 
-for (const { name, png, count } of strips) {
-  writeFileSync(new URL(`../momo/${name}.png`, import.meta.url), Buffer.from(png, 'base64'));
-  console.log(`${name}: ${count} drawings, ${Math.round(png.length * 0.75)} bytes`);
-}
-const order = Object.fromEntries(strips.map(({ name, order }) => [name, order]));
-writeFileSync(new URL('../momo/animations.json', import.meta.url), `${JSON.stringify({ width: WIDTH, height: HEIGHT, animations: order })}\n`);
+writeFileSync(new URL('../momo/momo.png', import.meta.url), Buffer.from(png, 'base64'));
+writeFileSync(new URL('../momo/animations.json', import.meta.url), `${JSON.stringify({ width: WIDTH, height: HEIGHT, columns: COLUMNS, animations })}\n`);
+console.log(`${Object.keys(animations).length} animations, ${count} pictures, ${Math.round(png.length * 0.75 / 1024)} KB`);

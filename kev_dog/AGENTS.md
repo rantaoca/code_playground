@@ -43,7 +43,8 @@ The folder is still called `kev_dog`, so that the link stays the same.
 - **Momo picks by chance between close choices,** so he isn't the same every time. In the same tests, this made no more mistakes.
 - **There's no chat log.** Momo is in the middle, with one line saying what he does and a box to type in. The report shows on the first screen when Momo doesn't wake up, or after "Test this device", which keeps the log of the last visit.
 - **Momo is a blue merle Australian shepherd in pixel art, drawn in code.** His parts are shapes, turned into pixels one by one and stacked. Between frames they only move by whole pixels, so nothing shimmers. Eyes, nose and mouth are placed pixel by pixel. He has a big head, short legs and faces you, so you can read his mood.
-- **6 frames a second,** which suits the style. Each animation is a start that plays once and a loop. Sitting lasts until the next message, and he gets up by playing the start backwards. Others go back to idling after a few seconds.
-- **Not every reaction has an animation yet.** For the rest, Momo stands there and the line says what he does. To add one, draw it in `art/animations.mjs` and list it in `ANIMATION` in `momo.js`.
+- **6 frames a second,** which suits the style. Each animation is a start that plays once and a loop. Sitting, lying, staying, sleeping and cuddling last until the next message. The rest go back to idling after a few seconds. To get up, he plays the start backwards.
+- **Every reaction has its own animation.** They share about 20 poses and a few props, so most are a few lines in `art/animations.mjs`. A new reaction needs one there, and a line in `ANIMATION` in `momo.js`. You only show up as a hand or legs, and his toys and bowls are orange.
+- **All pictures are in one file,** `momo/momo.png` (about 260 KB), so the page loads one file. Pictures that are the same are kept once.
 - **He's shown at whole sizes only** (2, 3 or 4 times as big), so every pixel is a clean square. With less motion set on the device, he holds one picture.
 - **Nothing is saved.** Reloading starts again, apart from the model.
