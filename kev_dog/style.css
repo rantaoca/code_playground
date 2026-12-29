@@ -53,7 +53,7 @@ input {
 progress { width: 100%; height: 8px; accent-color: var(--accent); }
 
 #stage {
-  display: grid; place-items: end center; height: 208px; margin-top: 16px; container-type: size;
+  height: 208px; margin-top: 16px;
   background: linear-gradient(var(--wall) 82%, var(--floor) 82%); border-radius: 16px; overflow: hidden;
 }
 #momo { display: block; image-rendering: pixelated; }
