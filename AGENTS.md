@@ -8,6 +8,7 @@ A test environment for experimental projects.
 - The one shared folder is `account/`, the sign-in page and database access that any project can use.
 - Keep the root clean. It holds only the project folders, `account/`, the landing page that lists them (`index.html`), `README.md`, this file, and repo config such as `.gitignore`, `.github/`, and `.claude/`.
 - When you add a project, add a card for it to `index.html`.
+- Keep "Under the hood" in `README.md` current. When you add a project, or change what's technically unusual about one, update its entry in the same PR: one or two sentences, with the technologies in bold.
 - Keep each card's screenshot current. When you update a project, retake the screenshot of its first screen in the same PR, or add one if its card has none. Save it as `screenshot.png` in the project's folder: an 800×500 window at 2x, in dark mode to match the home page.
 
 ## Look and feel
