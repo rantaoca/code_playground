@@ -6,7 +6,7 @@ import { gzipSync } from 'node:zlib';
 import { create, globals } from 'webgpu';
 
 const [, , TYPE, FOLDER] = process.argv;
-const SIZE = 384; // Enough for all of Jeff's reactions and a message.
+const SIZE = 384; // Enough for all of Momo's reactions and a message.
 Object.assign(globalThis, globals);
 const { inputsFor, makePlayer, half } = await import('../player.js');
 const { MAP_READ, UNIFORM } = GPUBufferUsage;

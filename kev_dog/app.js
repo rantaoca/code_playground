@@ -4,7 +4,6 @@ import { makePlayer } from './player.js';
 import { log, explain, startReport, runChecks, watchReport, watchGraphics, watchForCrash, report } from './report.js';
 
 const $ = (id) => document.getElementById(id);
-const SAMPLES = ['I pet the dog', 'Sit!', 'I throw a stick', 'I put down a bowl of food', 'The doorbell rings', 'Bad dog!', 'I pick up my car keys', 'Who’s a good boy?'];
 const SHOWN = 5;
 const CHECK = { message: 'Sit!', reaction: 'sits down' }; // Kev is quite sure about this one.
 // Set while Kev loads. If it's still there on the next visit, the phone closed the page halfway.
@@ -85,7 +84,7 @@ async function wake(goOn = false) {
     next('downloading Kev');
     await getWeights(`onnx/model_${dtype}.onnx_data`, player.load, (loaded, total) => {
       $('progress').value = loaded / total;
-      $('loading').textContent = loaded < total ? `${MB(loaded)} of ${MB(total)} MB` : 'Almost there. Jeff is stretching…';
+      $('loading').textContent = loaded < total ? `${MB(loaded)} of ${MB(total)} MB` : 'Almost there. Momo is stretching…';
     });
     next('starting Kev');
     localStorage.setItem(LOADING, 'starting');
@@ -111,6 +110,7 @@ async function wake(goOn = false) {
     log(`awake after ${loadSeconds.toFixed(1)}s`);
     $('intro').hidden = true;
     $('chat').hidden = false;
+    $('more').append($('report')); // Out of the way, unless something goes wrong.
     $('report').hidden = false;
     $('message').focus();
   } catch (e) {
@@ -118,7 +118,7 @@ async function wake(goOn = false) {
     log(`FAIL while ${step}: ${explain(e)}`);
     await new Promise((done) => setTimeout(done, 300)); // Time for the reason to arrive.
     if (used && step !== 'downloading Kev' && goGentler()) return restart('next');
-    warn(`Jeff didn’t wake up. It went wrong while ${step}: ${e?.message ?? e}${step === 'downloading Kev' ? '. Tap the button to carry on where it stopped.' : ''}`);
+    warn(`Momo didn’t wake up. It went wrong while ${step}: ${e?.message ?? e}${step === 'downloading Kev' ? '. Tap the button to carry on where it stopped.' : ''}`);
     $('wake').disabled = false;
     $('progress').hidden = true;
     $('loading').textContent = '';
@@ -165,7 +165,7 @@ let busy = false;
 async function send(message) {
   if (busy || !message) return;
   busy = true;
-  const reply = el('div', { className: 'jeff' }, el('p', { className: 'thinking', textContent: '…' }));
+  const reply = el('div', { className: 'dog' }, el('p', { className: 'thinking', textContent: '…' }));
   $('log').append(el('p', { className: 'you', textContent: message }), reply);
   scrollTo({ top: document.body.scrollHeight });
   log(`message of ${message.length} letters`); // Not the message itself: the report may be shared.
@@ -177,13 +177,13 @@ async function send(message) {
     const ms = performance.now() - start;
     log(`reply in ${Math.round(ms)} ms`);
     const chosen = pick(ranked);
-    reply.replaceChildren(el('p', { textContent: `Jeff ${chosen.reaction}.` }), chances(ranked, chosen, ms));
+    reply.replaceChildren(el('p', { textContent: `Momo ${chosen.reaction}.` }), chances(ranked, chosen, ms));
   } catch (e) {
     console.error(e);
     log(`FAIL while replying: ${explain(e)}`);
     const tooLong = /token context/.test(e?.message); // From open-jev, before Kev is asked.
     if (!tooLong) goGentler();
-    reply.replaceChildren(el('p', { textContent: tooLong ? 'What Kev is told is too long. Make it shorter and try again.' : 'Kev stopped working. Reload the page to wake Jeff up again.' }), el('p', { className: 'small', textContent: tooLong ? '' : e?.message ?? String(e) }));
+    reply.replaceChildren(el('p', { textContent: tooLong ? 'What Kev is told is too long. Make it shorter and try again.' : 'Kev stopped working. The report is under More, below. Reload the page to wake Momo up again.' }), el('p', { className: 'small', textContent: tooLong ? '' : e?.message ?? String(e) }));
   }
   scrollTo({ top: document.body.scrollHeight });
   localStorage.removeItem(LOADING);
@@ -197,7 +197,6 @@ $('form').onsubmit = (e) => {
   $('message').value = '';
   send(message);
 };
-$('samples').append(...SAMPLES.map((text) => el('button', { type: 'button', textContent: text, onclick: () => send(text) })));
 $('prompt').value = PROMPT;
 $('wake').onclick = () => wake();
 

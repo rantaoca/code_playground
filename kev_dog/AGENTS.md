@@ -1,6 +1,8 @@
-# Jeff the Dog
+# Dog Sim
 
-A test of running Kev, a small decision model, in a phone's browser. You say or do something, and Kev picks how Jeff reacts. No build step.
+A test of running Kev, a small decision model, in a phone's browser. You say or do something, and Kev picks how Momo reacts. No build step.
+
+The folder is still called `kev_dog`, so that the link stays the same.
 
 - `index.html`, `style.css`, `app.js`: the page.
 - `start.js`: starts the page, or a pull request's version of it.
@@ -9,7 +11,7 @@ A test of running Kev, a small decision model, in a phone's browser. You say or 
 - `recordings/`: what the player plays, one file for chips with half precision (`q4f16`) and one without (`q4`).
 - `record/`: makes the recordings. Only needed when Kev or the library changes.
 - `report.js`: the log and the checks.
-- `dog.js`: Jeff's reactions, the prompt, and how Kev's chances become a choice.
+- `dog.js`: Momo's reactions, the prompt, and how Kev's chances become a choice.
 
 `open-jev` writes the questions and reads the answers. Kev 0.6B is an open copy of TypeSafe's Jev, built on Qwen3 0.6B. It can't write. It gives a chance to each option it's shown.
 
@@ -34,6 +36,7 @@ A test of running Kev, a small decision model, in a phone's browser. You say or 
 - **The page tries three programs for the multiplications, and keeps the fastest.** They take most of the time, and give the same numbers. The library's has 128 workers wait for each other, and ours (`multiply.js`) don't. Which is faster depends on the chip.
 - **Kev's favorites are toned down.** It gives some reactions, such as wiggling with joy, to almost anything. `USUAL` in `dog.js` has its answers to three messages that say nothing. They're stored, so the phone doesn't have to ask again.
 - **No memory.** With earlier messages included, Kev repeated what the dog had just done: 1 of 12 choices made sense. The best of four other ways to write the history got 4 of 6.
-- **Jeff picks by chance between close choices,** so he isn't the same every time. In the same tests, this made no more mistakes.
+- **Momo picks by chance between close choices,** so he isn't the same every time. In the same tests, this made no more mistakes.
 - **The prompt can be changed on the page,** because trying things out is the point.
+- **The report is tucked away under "More" once Momo is awake.** It's only for when something goes wrong. If he doesn't wake up, it's on the first screen.
 - **Nothing is saved.** Reloading starts again, apart from the model.
