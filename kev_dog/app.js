@@ -1,6 +1,6 @@
 import { PROMPT, names, question, describe, react, pick } from './dog.js';
 import { MODEL_URL, makeDownloader, free } from './download.js';
-import { counts, reuseBindGroups, sameSize, nudgeCleanup } from './graphics.js';
+import { counts, reuseGraphics, sameSize, nudgeCleanup } from './graphics.js';
 import { log, explain, startReport, runChecks, watchReport, watchGraphics, report } from './report.js';
 
 const $ = (id) => document.getElementById(id);
@@ -11,8 +11,8 @@ const LOADING = 'kev_dog.loading';
 
 // Ways to run Kev, from best to lightest. If the graphics chip gives up, the page reloads and tries the next one.
 const SETTINGS = [
-  { groups: 5, finalists: 2, memory: 'bucket' },
-  { groups: 10, finalists: 1, memory: 'simple', nudge: true },
+  { groups: 5, finalists: 2, memory: 'lazyRelease' },
+  { groups: 10, finalists: 1, memory: 'lazyRelease', nudge: true },
 ];
 const SETTING = 'kev_dog.setting';
 const AGAIN = 'kev_dog.again'; // Set just before a reload, to go on by itself afterwards.
@@ -214,7 +214,7 @@ $('check').addEventListener('click', () => {
   check();
 });
 watchGraphics();
-reuseBindGroups();
+reuseGraphics();
 
 // The chip can need a moment after a crash.
 async function chipReady() {

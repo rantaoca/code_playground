@@ -14,55 +14,80 @@ function idOf(thing) {
 
 // The same layout and the same memory make the same bind group.
 export function keyOf({ layout, entries }) {
-  let key = `${idOf(layout)}`;
-  for (const { binding, resource } of entries) {
-    if (!resource.buffer) return null;
-    key += `|${binding}:${idOf(resource.buffer)}:${resource.offset ?? 0}:${resource.size ?? ''}`;
-  }
-  return key;
+  return entries.reduce((key, { binding, resource: { buffer, offset = 0, size = '' } }) => `${key}|${binding}:${idOf(buffer)}:${offset}:${size}`, `${idOf(layout)}`);
 }
 
-export function reuseBindGroups(Device = globalThis.GPUDevice, Buffer = globalThis.GPUBuffer) {
-  if (!Device) return;
-  const kept = new Map(); // key -> bind group
-  const users = new Map(); // buffer id -> keys that use it
+const MAP_READ = 1, MAP_WRITE = 2, COPY_DST = 8, UNIFORM = 64; // From GPUBufferUsage.
 
-  const { createBindGroup, createBuffer } = Device.prototype;
+// The library asks for its memory in the same order for each question, so handing it out in a fixed order gives every
+// step the same memory as last time. Needs the library's memory setting `lazyRelease`, or it does its own shuffling.
+export function reuseGraphics(Device = globalThis.GPUDevice, Buffer = globalThis.GPUBuffer, Queue = globalThis.GPUQueue) {
+  if (!Device) return;
+  const { createBindGroup, createBuffer } = Device.prototype, { destroy } = Buffer.prototype, { writeBuffer } = Queue.prototype;
+
+  // Memory the library is done with waits here, to be used again.
+  const free = new Map(); // size and usage -> buffers, in the order they were first made
+  const kinds = new WeakMap();
+  Device.prototype.createBuffer = function (description) {
+    const { size, usage, mappedAtCreation } = description;
+    const kind = `${size}/${usage}`;
+    const waiting = !mappedAtCreation && free.get(kind);
+    if (waiting?.length) return waiting.shift();
+    counts.bufferMB += size / 1e6;
+    const buffer = createBuffer.call(this, description);
+    idOf(buffer);
+    if (!mappedAtCreation && !(usage & (MAP_READ | MAP_WRITE))) kinds.set(buffer, kind);
+    return buffer;
+  };
+  Buffer.prototype.destroy = function () {
+    const kind = kinds.get(this);
+    if (!kind) return destroy.call(this);
+    if (!free.has(kind)) free.set(kind, []);
+    const waiting = free.get(kind);
+    if (waiting.includes(this)) return;
+    const at = waiting.findIndex((other) => idOf(other) > idOf(this));
+    waiting.splice(at < 0 ? waiting.length : at, 0, this);
+  };
+
+  // Uniforms are small settings for a step. The same settings always get the same buffer, whichever one was written to.
+  const written = new WeakMap(); // buffer -> its bytes
+  const settings = new Map(); // bytes -> buffer
+  Queue.prototype.writeBuffer = function (buffer, offset, data, from = 0, count) {
+    if (!(buffer.usage & UNIFORM)) return writeBuffer.apply(this, arguments);
+    const step = ArrayBuffer.isView(data) ? data.BYTES_PER_ELEMENT ?? 1 : 1;
+    const start = (data.byteOffset ?? 0) + from * step;
+    const length = count === undefined ? data.byteLength - from * step : count * step;
+    if (!written.has(buffer)) written.set(buffer, new Uint8Array(buffer.size));
+    written.get(buffer).set(new Uint8Array(data.buffer ?? data, start, length), offset);
+  };
+  function settled(device, resource) {
+    const bytes = written.get(resource.buffer);
+    if (!bytes) return resource;
+    const key = String.fromCharCode(...bytes);
+    if (!settings.has(key)) {
+      const buffer = createBuffer.call(device, { size: bytes.length, usage: UNIFORM | COPY_DST });
+      writeBuffer.call(device.queue, buffer, 0, bytes);
+      settings.set(key, buffer);
+    }
+    return { ...resource, buffer: settings.get(key) };
+  }
+
+  const kept = new Map(); // key -> bind group
   Device.prototype.createBindGroup = function (description) {
-    const key = keyOf(description);
-    const found = key && kept.get(key);
-    if (found) {
+    const entries = description.entries.map((entry) => ({ ...entry, resource: settled(this, entry.resource) }));
+    const key = keyOf({ layout: description.layout, entries });
+    if (kept.has(key)) {
       counts.reused++;
-      return found;
+      return kept.get(key);
     }
     counts.made++;
-    const group = createBindGroup.call(this, description);
-    if (key) {
-      if (kept.size >= LIMIT) {
-        kept.clear();
-        users.clear();
-      }
-      kept.set(key, group);
-      for (const { resource } of description.entries) {
-        const id = idOf(resource.buffer);
-        if (!users.has(id)) users.set(id, new Set());
-        users.get(id).add(key);
-      }
+    if (kept.size >= LIMIT) {
+      kept.clear();
+      settings.clear();
     }
+    const group = createBindGroup.call(this, { ...description, entries });
+    kept.set(key, group);
     return group;
-  };
-  Device.prototype.createBuffer = function (description) {
-    counts.bufferMB += description.size / 1e6;
-    return createBuffer.call(this, description);
-  };
-
-  // A bind group whose memory is gone is no use to anyone.
-  const { destroy } = Buffer.prototype;
-  Buffer.prototype.destroy = function () {
-    const id = idOf(this);
-    for (const key of users.get(id) ?? []) kept.delete(key);
-    users.delete(id);
-    return destroy.call(this);
   };
 }
 
