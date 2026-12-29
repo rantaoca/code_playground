@@ -122,16 +122,21 @@ function back() {
 const SIDE = {
   side: {}, sideOpen: { open: true }, sideRun: { ear: 38 }, sideRunLow: { ear: 14, down: 4 },
   low: { turn: 40, right: 28, down: 40 }, lower: { turn: 46, right: 30, down: 48 }, up: { turn: -42, right: -8, down: -2, open: true, ear: -30 },
+  sideBall: { ball: true }, sideRunBall: { ear: 38, ball: true }, sideRunLowBall: { ear: 14, down: 4, ball: true }, lowBall: { turn: 40, right: 28, down: 40, ball: true },
 };
-function side({ turn = 0, right = 0, down = 0, open = false, ear = 0 }) {
+function side({ turn = 0, right = 0, down = 0, open = false, ball = false, ear = 0 }) {
   seed = 41;
   const farEar = shape(outline([[18, -42], [22, -56, 0, -4], [36, -52, 2, -6], [44, -34, 4, 0], [40, -20, 2, 2], [28, -26]]), c.darker);
   const nearEar = shape(outline([[-4, -42], [-18, -56, 0, -6], [-38, -46, -4, -6], [-48, -20, -5, 0], [-50, 10, -2, 3], [-40, 4, 0, 4], [-34, 16, 0, 4], [-24, 0, 3, 2], [-8, -20, 3, 2]]), c.darker, oval(-36, -22, 7, 15, c.dark) + oval(-36, -34, 4, 6, c.shadow));
   const head = shape('M-46 0 C-48 -34 -18 -48 8 -44 C30 -40 40 -26 44 -8 C54 -4 70 -4 74 4 C78 16 70 28 56 30 C44 40 14 44 -8 42 C-34 40 -46 24 -46 0 Z', c.coat, oval(-24, -8, 32, 36, c.dark) + patch(4, -40, 14, 7, c.light) + oval(-6, 30, 36, 17, c.copper) + oval(-12, 42, 32, 8, c.copperDark) + oval(4, 20, 14, 6, c.copperLight)
     + `<path d="M20 -50 C26 -30 34 -18 30 -4 C20 8 20 30 32 46 L84 46 L84 -10 L46 -10 C44 -30 36 -44 26 -50 Z" fill="${c.white}"/>` + oval(52, 34, 34, 8, c.cream));
   const nose = `<path d="M56 0 C62 -6 80 -5 80 6 C79 15 64 16 58 10 Z" fill="${c.ink}"/>` + oval(67, 1.5, 3.4, 1.8, c.light);
-  const mouth = open ? shape('M70 14 L36 16 C40 32 52 40 62 36 Z', c.pink) : line('M64 14 C62 24 46 26 36 20', c.ink, 3.6);
-  return move(146 + right, 66 + down, farEar + head + nose + mouth + oval(12, -25, 7, 3.6, c.copperLight) + oval(6, 14, 6, 3.6, c.pink) + move(0, 0, nearEar, `rotate(${ear} -8 -40)`), `rotate(${turn})`);
+  // The ball goes behind both lips, so it sits inside his mouth.
+  const upperLip = `<path d="M30 -6 L46 -8 C56 -4 70 -4 74 4 C77 11 74 17 66 18 L36 19 Z" fill="${c.white}"/>` + line('M46 -9 C56 -5 70 -5 74 4 C77 11 74 17 66 18 L38 20');
+  const lowerJaw = shape('M30 26 C38 34 46 37 60 38 C68 39 72 44 64 47 C48 51 28 48 16 40 Z', c.white, box(10, 43, 70, 8, c.cream));
+  const holding = `<path d="M34 16 L70 14 L68 42 L30 32 Z" fill="${c.ink}"/>` + shape('M47 28 A12.5 12.5 0 1 1 72 28 A12.5 12.5 0 1 1 47 28 Z', c.orange, oval(56, 24, 3.4, 3, c.copperLight)) + lowerJaw + upperLip;
+  const mouth = ball ? holding : open ? shape('M70 14 L36 16 C40 32 52 40 62 36 Z', c.pink) : line('M64 14 C62 24 46 26 36 20', c.ink, 3.6);
+  return move(146 + right, 66 + down, farEar + head + (ball ? mouth + nose : nose + mouth) + oval(12, -25, 7, 3.6, c.copperLight) + oval(6, 14, 6, 3.6, c.pink) + move(0, 0, nearEar, `rotate(${ear} -8 -40)`), `rotate(${turn})`);
 }
 // Where a point on his head ends up in pixels, for the eyes, and for things in his mouth.
 export function spot(view, x, y) {

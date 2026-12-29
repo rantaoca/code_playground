@@ -84,7 +84,7 @@ const anyHead = (right, down, look) => (look.view === 'back' ? [['back', right, 
 
 // `body` lowers his body and `down` his head. `sway` moves his body sideways, and `turn` his head.
 const stand = ({ tail = 'tail0', legs = '', body = 0, down = body, sway = 0, turn = 0, ...look } = {}) => [
-  [tail, sway, body], [legs ? `${legs}Far` : 'farLegs'], [legs ? `${legs}Near` : 'nearLegs'], ['torso', sway, body], ['chest', turn, body], ...(look.view === 'low' || look.view === 'lower' ? [] : [['collar', turn, body]]), ...anyHead(turn, down, look),
+  [tail, sway, body], [legs ? `${legs}Far` : 'farLegs'], [legs ? `${legs}Near` : 'nearLegs'], ['torso', sway, body], ['chest', turn, body], ...(look.view?.startsWith('low') ? [] : [['collar', turn, body]]), ...anyHead(turn, down, look),
 ];
 const sit = ({ tail = 'floorTail0', body = 0, down = body, turn = 0, paw, ...look } = {}) => [
   [tail], ['sittingTorso'], ['haunch'], ...(paw === 'beggingPaws' ? [] : [['farFrontLeg']]), ...(paw ? [] : [['nearFrontLeg']]), ['chest', 0, body], ['collar', 0, body], ...(paw ? [[paw]] : []), ...anyHead(turn, down, look),
@@ -96,7 +96,7 @@ const bow = ({ tail = 'highTail', down = 10, ...look } = {}) => [[tail, 0, -1], 
 const jumpUp = ({ tail = 'tiltedTail', body = 0, view = 'side', ...look } = {}) => [[tail, 2, -6], ['hindLegs'], ['upright', 0, body], ['reachingLegs', 0, body], ...fromSide(-9, -13 + body, { view, ...look })];
 // Low and frightened, with his tail between his legs.
 const cower = ({ body = 3, ...look } = {}) => stand({ tail: 'tuckedTail', body, down: body + 3, ears: 'Back', eyes: 'scared', brows: 'sadBrows', mouth: 'frown', ...look });
-const run = (step, { body = 0, view = 'sideRun', ...look } = {}) => shift(stand({ legs: ['runOut', 'runIn'][step % 2], tail: ['tail3', 'tail0'][step % 2], view: step % 2 ? 'sideRunLow' : view, body, ...look }), 0, step % 2 ? 0 : -3);
+const run = (step, { body = 0, view = 'sideRun', low = 'sideRunLow', ...look } = {}) => shift(stand({ legs: ['runOut', 'runIn'][step % 2], tail: ['tail3', 'tail0'][step % 2], view: step % 2 ? low : view, body, ...look }), 0, step % 2 ? 0 : -3);
 const walk = (step, look = {}) => stand({ legs: ['walk1', '', 'walk2', ''][step % 4], body: step % 2, tail: ['tail1', 'tail0', 'tail3', 'tail0'][step % 4], view: 'side', ...look });
 
 /* ---------- Putting frames together ---------- */
@@ -161,7 +161,7 @@ export const ANIMATIONS = {
   playBow: { start: [stand({ body: 1, down: 3 })], loop: steps(8, (i) => bow({ tail: ['highTail', 'tail0'][i % 2], down: 10 + (i > 3), ...(i > 3 ? happy : { mouth: 'pant' }) })), back: true, seconds: 5 },
   chase: { loop: steps(8, (i) => [['lines', -12 + ((i * 5) % 12), 20], ['lines', -5 - ((i * 3) % 8), 38], ...shift(run(i, { eyes: 'open' }), -8), ['ball', 65, [42, 34, 28, 26, 28, 34, 42, 45][i]]]), seconds: 5 },
   bringBack: {
-    start: [...steps(6, (i) => from(-70 + i * 12, [...run(i), holding('ball', i % 2 ? 'sideRunLow' : 'sideRun', 0, i % 2 ? 0 : -3)])), [...stand({ view: 'side' }), holding('ball', 'side')], [...stand({ view: 'low' }), BALL_DOWN]],
+    start: [...steps(6, (i) => from(-70 + i * 12, run(i, { view: 'sideRunBall', low: 'sideRunLowBall' }))), ...times(2, stand({ view: 'sideBall' })), stand({ view: 'lowBall' }), [...stand({ view: 'low', down: -3 }), BALL_DOWN]],
     loop: steps(4, (i) => [...stand({ tail: wag(i), body: +(i > 1), ...happy }), BALL_DOWN]), seconds: 5,
   },
   stealToy: {
