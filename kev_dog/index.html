@@ -33,13 +33,6 @@
       <p id="size" class="small">Downloads about 340 MB the first time, so use Wi‑Fi.</p>
       <progress id="progress" max="1" value="0" aria-label="Download" hidden></progress>
       <p id="loading" class="small" role="status"></p>
-      <div id="report" hidden>
-        <button id="copy">Copy report</button>
-        <details>
-          <summary>What’s in it</summary>
-          <pre id="report-text"></pre>
-        </details>
-      </div>
       <button id="check" class="quiet">Test this device</button>
     </section>
 
@@ -47,7 +40,7 @@
       <div id="log" role="log" aria-label="Chat with Jeff"></div>
       <div id="samples" aria-label="Things to try"></div>
       <form id="form">
-        <input id="message" aria-label="Say or do something" placeholder="I pet the dog" autocomplete="off" maxlength="300" enterkeyhint="send" required>
+        <input id="message" aria-label="Say or do something" placeholder="I pet the dog" autocomplete="off" maxlength="120" enterkeyhint="send" required>
         <button class="primary">Send</button>
       </form>
       <details>
@@ -57,6 +50,14 @@
         <p id="stats" class="small"></p>
       </details>
     </section>
+
+    <div id="report" hidden>
+      <button id="copy">Copy report</button>
+      <details>
+        <summary>What’s in it</summary>
+        <pre id="report-text"></pre>
+      </details>
+    </div>
   </main>
   <noscript>Jeff needs JavaScript.</noscript>
   <script type="module" src="start.js"></script>

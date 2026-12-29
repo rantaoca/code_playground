@@ -50,3 +50,4 @@ For what a static page can't do, such as using a paid service's key.
 - GitHub Pages serves the live site from `main`. Cloudflare Workers (project `code-playground`) builds a preview link for each pull request, so changes can be tried before merging.
 - Cloudflare's config is written by the build command in its dashboard, not kept in the repo, so the root stays clean. It publishes every file except hidden ones such as `.git` and `.claude/`.
 - The two sites have different addresses, so link between pages with relative paths.
+- **If a preview link can't test something,** such as a big saved download or a service that only accepts the live address, the live page can load a pull request's code itself, with `?pr=<number>`. See `kev_dog/start.js`. Only allow pull requests from this repo, never forks: the live address also holds the sign-in.

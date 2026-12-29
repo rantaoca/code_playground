@@ -21,13 +21,14 @@ export function log(line) {
   } catch { /* A full store shouldn't stop anything. */ }
   onChange(text);
 }
+// Earlier tries stay in the report, so testing again can't wipe out what went wrong.
 export function startReport() {
-  text = '';
+  if (text) log('----------');
   log(`${new Date().toISOString()} ${location.host}`);
 }
 export const explain = (e) => `${e?.name ?? 'Error'}: ${e?.message ?? e}${e?.cause ? ` (${e.cause})` : ''}`;
 
-// Writes down why the browser takes the graphics chip away, which the library doesn't say.
+// Writes down why the browser takes the graphics chip away.
 export function watchGraphics() {
   if (typeof GPUAdapter === 'undefined') return;
   const real = GPUAdapter.prototype.requestDevice;
@@ -36,6 +37,27 @@ export function watchGraphics() {
     device.lost.then(({ reason, message }) => reason !== 'destroyed' && log(`graphics chip lost: ${reason} ${message}`));
     device.addEventListener('uncapturederror', ({ error }) => log(`graphics error: ${explain(error).slice(0, 300)}`));
     return device;
+  };
+}
+
+// Notes that the page is still there, every second. A page that's closed the normal way takes the note away, so a note
+// left behind means the phone closed it. This also catches a crash while nothing was happening.
+const ALIVE = 'kev_dog.alive';
+export function watchForCrash() {
+  const left = localStorage.getItem(ALIVE);
+  if (left) log(`the phone closed the page ${left}`);
+  localStorage.removeItem(ALIVE);
+  const note = () => localStorage.setItem(ALIVE, `${((performance.now() - start) / 1000).toFixed(0)}s after opening it, while ${document.visibilityState}`);
+  let timer;
+  addEventListener('pagehide', () => {
+    clearInterval(timer);
+    localStorage.removeItem(ALIVE);
+  });
+  document.addEventListener('visibilitychange', () => log(`page ${document.visibilityState}`));
+  return () => {
+    clearInterval(timer);
+    note();
+    timer = setInterval(note, 1000);
   };
 }
 
