@@ -51,7 +51,7 @@ export const STAMPS = {
   ball: stamp(0, 0, '..KKK..', '.KOOOK.', 'KOWOOOK', 'KOOOOOK', 'KOOOOOK', '.KOOOK.', '..KKK..'),
   bone: stamp(0, 0, '.KK.......KK.', 'KOOK.....KOOK', 'KOOOKKKKKOOOK', '.KOOOOOOOOOK.', 'KOOOKKKKKOOOK', 'KOOK.....KOOK', '.KK.......KK.'),
   flower: stamp(0, 0, '..OO..', '.OCCO.', '.OCCO.', '..OO..', '..KK..', 'K.KK..', '.KKK.K', '..KKK.', '..KK..'),
-  tongue: stamp(0, 0, 'PPP', 'PPP', '.PP'), longTongue: stamp(0, 0, 'PP..', 'PPPP', '.PPP', '..PP'),
+  tongue: stamp(0, 0, 'PPP', 'PPP', '.PP'), longTongue: stamp(0, 0, 'PP..', 'PPPP', '.PPP', '..PP'), lappingTongue: stamp(0, 0, 'PPP', 'PPP', 'PPP', 'PPP', 'PPP'),
 };
 for (const [name, rows] of Object.entries(EYES)) {
   const [left, right, top] = name === 'big' ? [30, 44, 15] : [31, 44, 16];
@@ -168,8 +168,9 @@ export const ANIMATIONS = {
   dig: { loop: steps(4, (i) => [['hole', 1], ...stand({ view: ['low', 'lower'][i % 2], legs: ['walk1', 'walk2'][i % 2], tail: wag(i), body: 1 }), ['dirt', -4 - 2 * i, 34 - [0, 8, 12, 10][i]], ['dirt', -8 + 2 * i, 24 + 4 * i], ['dirt', 66, 40 - 3 * i]]), seconds: 5 },
 
   /* Hungry */
-  eat: { loop: steps(8, (i) => [...stand({ view: ['low', 'lower'][i % 2], eyes: i > 5 ? 'happy' : 'open', tail: wag(i) }), ['food', 0, 0], ...(i % 2 ? [['crumbs', 57, 38], ['crumbs', 67, 36]] : [['crumbs', 66, 41]])]), seconds: 6 },
-  drink: { loop: steps(8, (i) => [...stand({ view: 'low', down: i % 2, tail: i > 3 ? 'tail1' : 'tail0' }), ['longTongue', 59, 41 - (i % 2)], ['water', 0, 0], ...(i % 2 ? [['drop', 57, 39], ['drop', 70, 37]] : [['drop', 68, 40]])]), seconds: 6 },
+  eat: { loop: steps(8, (i) => [...stand({ view: ['low', 'lower'][i % 2], turn: -1, eyes: i > 5 ? 'happy' : 'open', tail: wag(i) }), ['food', -9], ...(i % 2 ? [['crumbs', 64, 37]] : [['crumbs', 65, 42]])]), seconds: 6 },
+  // His tongue reaches down to the water, then he takes it back in.
+  drink: { loop: steps(8, (i) => { const down = [-4, -2, 0, -2][i % 4]; return [...stand({ view: 'low', turn: -1, down, tail: i > 3 ? 'tail1' : 'tail0' }), ...(i % 4 ? [['lappingTongue', 54, 43 + down]] : []), ['water', -9], ...(i % 4 === 2 ? [['drop', 63, 40], ['drop', 66, 38]] : i % 4 === 3 ? [['drop', 65, 36], ['drop', 69, 38]] : [])]; }), seconds: 6 },
   beg: { start: GET_DOWN, back: true, loop: steps(12, (i) => sit({ paw: 'beggingPaws', tail: i % 4 > 1 ? 'floorTail1' : 'floorTail0', eyes: i === 9 ? 'closed' : 'big', brows: 'sadBrows', down: +(i % 6 > 2) })), seconds: 6 },
   drool: { loop: [1, 1, 2, 2, 3, 3, 3, 4, 4].map((i) => [...stand({ eyes: 'big', mouth: 'pant', tail: i % 2 ? 'tail0' : 'tail1' }), ...(i < 4 ? [[`drool${i}`]] : [['drop', 43, 40]]), ...(i !== 1 ? [['puddle', 2]] : [])]), seconds: 5 },
 
