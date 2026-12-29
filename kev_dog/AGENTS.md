@@ -48,4 +48,6 @@ The folder is still called `kev_dog`, so that the link stays the same.
 - **Every reaction has its own animation.** They share about 20 poses and a few props, so most are a few lines in `art/animations.mjs`. A new reaction needs one there, and a line in `ANIMATION` in `momo.js`. You only show up as a hand or legs, and his toys and bowls are orange.
 - **All pictures are in one file,** `momo/momo.png` (about 260 KB), so the page loads one file. Pictures that are the same are kept once.
 - **He's shown at whole sizes only** (2, 3 or 4 times as big), so every pixel is a clean square. Your hand, your lap and the door are stretched to the edge of the screen, so they aren't cut off in mid-air. When you're standing, your legs end at about the height of his forehead when he jumps up, so they don't take over the picture. With less motion set on the device, he holds one picture.
+- **Momo's picture lies on top of its frame** and can't stretch it, since the picture is sized to fit the frame. Just after an update, a phone mixed the new page with the old style file, which gave the frame no height, and they made each other grow without end.
+- **The style file's link has a number** (`style.css?v=2`). Browsers keep files for 10 minutes, so raise it when the page and its style change together.
 - **Nothing is saved.** Reloading starts again, apart from the model.

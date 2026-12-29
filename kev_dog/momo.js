@@ -113,6 +113,8 @@ export async function showMomo(canvas, first) {
     if (edges.includes('right') && side) stretch(side + width - 1, 0, 1, canvas.height, side + width, 0, side, canvas.height);
     if (edges.includes('left') && side) stretch(side, 0, 1, canvas.height, 0, 0, side, canvas.height);
   }
+  // Laid on top of the stage, so it can't make the stage bigger. Otherwise each would keep making the other grow.
+  Object.assign(canvas.style, { position: 'absolute', bottom: 0, left: '50%', translate: '-50%' });
   // Fills the stage, at a whole number of times his size, so every pixel is a clean square.
   new ResizeObserver(([{ contentRect: stage }]) => {
     const scale = Math.max(1, Math.floor(Math.min(stage.width / width, stage.height / height)));
