@@ -150,7 +150,7 @@ export const ANIMATIONS = {
     start: [...GET_DOWN, lie({ down: 9, eyes: 'closed' })], back: true, seconds: 5,
     loop: steps(4, (i) => lieOnBack(i)),
   },
-  jumpUp: { start: [crouch({}), stand({ body: 2 })].map((frame) => [['yourLeg', -5], ...shift(frame, -4)]), loop: steps(4, (i) => [['yourLeg', -5], ...shift(jumpUp({ body: [0, -1, 0, 1][i], eyes: i > 1 ? 'happy' : 'open', view: 'sideOpen' }), 12)]), seconds: 5 },
+  jumpUp: { start: [crouch({}), stand({ body: 2 })].map((frame) => [['yourShortLeg', -5], ...shift(frame, -4)]), loop: steps(4, (i) => [['yourShortLeg', -5], ...shift(jumpUp({ body: [0, -1, 0, 1][i], eyes: i > 1 ? 'happy' : 'open', view: 'sideOpen' }), 12)]), seconds: 5 },
   circles: {
     loop: [...steps(4, (i) => shift(run(i), -9 + i * 6)), shift(stand(happy), 10), ...steps(4, (i) => shift(flip(run(i)), 9 - i * 6)), shift(stand(happy), -10)], seconds: 6,
   },

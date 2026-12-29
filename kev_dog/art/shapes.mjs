@@ -143,6 +143,8 @@ export const VIEWS = Object.keys(SIDE);
 
 const shoe = (x) => shape(`M${x} 170 L${x + 30} 170 L${x + 30} 184 L${x - 12} 184 C${x - 14} 176 ${x - 6} 172 ${x} 170 Z`, c.ink, box(x - 14, 180, 50, 5, c.orange));
 const yourLeg = () => shape('M228 -130 L266 -130 L262 172 L230 172 Z', c.cream, box(252, -130, 20, 310, c.gray)) + shoe(230);
+// Cropped, so it doesn't cover his face when he jumps up.
+const yourShortLeg = () => shape('M228 62 L265 62 L262 172 L230 172 Z', c.cream, box(252, 60, 20, 120, c.gray)) + shoe(230);
 const yourLap = () => shape('M182 112 L360 108 L360 142 L216 142 L214 172 L184 172 C180 150 172 118 182 112 Z', c.cream, box(170, 134, 200, 10, c.gray) + box(204, 140, 14, 40, c.gray)) + shoe(184);
 const yourLegsOnFloor = () => shape('M-130 150 L236 154 L236 182 L-130 184 Z', c.cream, box(-130, 174, 380, 12, c.gray)) + shape('M234 184 L234 138 C240 128 254 132 254 142 L256 184 Z', c.ink, box(250, 130, 8, 60, c.orange));
 const yourHand = () => shape('M360 84 L250 88 C236 86 222 92 212 98 C204 104 208 110 216 108 L230 106 C222 112 226 120 236 118 L256 116 L360 118 Z', c.copperLight, box(262, 70, 100, 60, c.white) + box(200, 112, 60, 10, c.copper));
@@ -166,5 +168,5 @@ export const PARTS = {
   leftEar: leftEar(), rightEar: rightEar(), leftEarUp: leftEar(20), rightEarUp: rightEar(20), leftEarFlick: leftEar(11), leftEarFlap: leftEar(52), rightEarFlap: rightEar(52), leftEarBack: leftEar(-13), rightEarBack: rightEar(-13),
   tiltedFace: move(0, 0, face() + leftEar(-8) + rightEar(14), 'rotate(13 146 90)'),
   ...Object.fromEntries(Object.entries(SIDE).map(([name, view]) => [name, side(view)])),
-  yourLeg: yourLeg(), yourLap: yourLap(), yourLegsOnFloor: yourLegsOnFloor(), yourHand: yourHand(), table: table(), door: door(), food: bowl(c.copperDark), water: bowl(c.blue), hole: hole(),
+  yourLeg: yourLeg(), yourShortLeg: yourShortLeg(), yourLap: yourLap(), yourLegsOnFloor: yourLegsOnFloor(), yourHand: yourHand(), table: table(), door: door(), food: bowl(c.copperDark), water: bowl(c.blue), hole: hole(),
 };
