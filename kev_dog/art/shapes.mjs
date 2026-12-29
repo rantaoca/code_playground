@@ -134,7 +134,9 @@ function side({ turn = 0, right = 0, down = 0, open = false, ball = false, ear =
   // The ball goes behind both lips, so it sits inside his mouth.
   const upperLip = `<path d="M30 -6 L46 -8 C56 -4 70 -4 74 4 C77 11 74 17 66 18 L36 19 Z" fill="${c.white}"/>` + line('M46 -9 C56 -5 70 -5 74 4 C77 11 74 17 66 18 L38 20');
   const lowerJaw = shape('M30 26 C38 34 46 37 60 38 C68 39 72 44 64 47 C48 51 28 48 16 40 Z', c.white, box(10, 43, 70, 8, c.cream));
-  const holding = `<path d="M34 16 L70 14 L68 42 L30 32 Z" fill="${c.ink}"/>` + shape('M47 28 A12.5 12.5 0 1 1 72 28 A12.5 12.5 0 1 1 47 28 Z', c.orange, oval(56, 24, 3.4, 3, c.copperLight)) + lowerJaw + upperLip;
+  // Covers the outlines where the jaw meets his cheek, so they're one piece.
+  const hinge = `<path d="M22 12 L43 14 L45 38 L42 45 L24 44 L20 38 L28 30 Z" fill="${c.white}"/><path d="M22 39 L46 41 L46 46 L26 45 Z" fill="${c.cream}"/>`;
+  const holding = `<path d="M34 16 L70 14 L68 42 L30 32 Z" fill="${c.ink}"/>` + shape('M47 28 A12.5 12.5 0 1 1 72 28 A12.5 12.5 0 1 1 47 28 Z', c.orange, oval(56, 24, 3.4, 3, c.copperLight)) + lowerJaw + upperLip + hinge;
   const mouth = ball ? holding : open ? shape('M70 14 L36 16 C40 32 52 40 62 36 Z', c.pink) : line('M64 14 C62 24 46 26 36 20', c.ink, 3.6);
   return move(146 + right, 66 + down, farEar + head + (ball ? mouth + nose : nose + mouth) + oval(12, -25, 7, 3.6, c.copperLight) + oval(6, 14, 6, 3.6, c.pink) + move(0, 0, nearEar, `rotate(${ear} -8 -40)`), `rotate(${turn})`);
 }
@@ -148,9 +150,17 @@ export const VIEWS = Object.keys(SIDE);
 /* ---------- You, and things ---------- */
 
 const shoe = (x) => shape(`M${x} 170 L${x + 30} 170 L${x + 30} 184 L${x - 12} 184 C${x - 14} 176 ${x - 6} 172 ${x} 170 Z`, c.ink, box(x - 14, 180, 50, 5, c.orange));
-const yourLeg = () => shape('M228 -130 L266 -130 L262 172 L230 172 Z', c.cream, box(252, -130, 20, 310, c.gray)) + shoe(230);
 // Cropped at the height of his forehead when he jumps up.
 const yourShortLeg = () => shape('M228 -18 L265 -18 L262 172 L230 172 Z', c.cream, box(252, -20, 20, 200, c.gray)) + shoe(230);
+// Your legs walking to the right, next to him. Each foot is so far ahead of you, and so high.
+function yourStep([farAhead, farUp], [nearAhead, nearUp]) {
+  const one = (ahead, up, far) => {
+    const x = 218 + ahead, y = 172 - up;
+    return shape(`M204 -18 L232 -18 L${x + 13} ${y} L${x - 13} ${y} Z`, far ? c.gray : c.cream, far ? '' : line(`M206 -14 L${x - 11} ${y}`, c.gray, 8))
+      + shape(`M${x - 14} ${y - 2} L${x + 12} ${y - 2} C${x + 20} ${y} ${x + 25} ${y + 4} ${x + 24} ${y + 12} L${x - 14} ${y + 12} Z`, c.ink, box(x - 16, y + 8, 44, 5, c.orange));
+  };
+  return one(farAhead, farUp, true) + one(nearAhead, nearUp, false);
+}
 const yourLap = () => shape('M232 12 L360 8 L360 52 L262 54 L262 172 L230 172 L226 26 C226 16 228 12 232 12 Z', c.cream, box(262, 42, 110, 14, c.gray) + box(252, 50, 12, 130, c.gray)) + shoe(230);
 const yourLegsOnFloor = () => shape('M-130 150 L236 154 L236 182 L-130 184 Z', c.cream, box(-130, 174, 380, 12, c.gray)) + shape('M234 184 L234 138 C240 128 254 132 254 142 L256 184 Z', c.ink, box(250, 130, 8, 60, c.orange));
 const yourHand = () => shape('M360 84 L250 88 C236 86 222 92 212 98 C204 104 208 110 216 108 L230 106 C222 112 226 120 236 118 L256 116 L360 118 Z', c.copperLight, box(262, 70, 100, 60, c.white) + box(200, 112, 60, 10, c.copper));
@@ -174,5 +184,6 @@ export const PARTS = {
   leftEar: leftEar(), rightEar: rightEar(), leftEarUp: leftEar(20), rightEarUp: rightEar(20), leftEarFlick: leftEar(11), leftEarFlap: leftEar(52), rightEarFlap: rightEar(52), leftEarBack: leftEar(-13), rightEarBack: rightEar(-13),
   tiltedFace: move(0, 0, face() + leftEar(-8) + rightEar(14), 'rotate(13 146 90)'),
   ...Object.fromEntries(Object.entries(SIDE).map(([name, view]) => [name, side(view)])),
-  yourLeg: yourLeg(), yourShortLeg: yourShortLeg(), yourLap: yourLap(), yourLegsOnFloor: yourLegsOnFloor(), yourHand: yourHand(), table: table(), door: door(), food: bowl(c.copperDark), water: bowl(c.blue), hole: hole(),
+  yourStep0: yourStep([-26, 0], [26, 0]), yourStep1: yourStep([2, 7], [-2, 0]), yourStep2: yourStep([26, 0], [-26, 0]), yourStep3: yourStep([-2, 0], [2, 7]),
+  yourShortLeg: yourShortLeg(), yourLap: yourLap(), yourLegsOnFloor: yourLegsOnFloor(), yourHand: yourHand(), table: table(), door: door(), food: bowl(c.copperDark), water: bowl(c.blue), hole: hole(),
 };

@@ -10,7 +10,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const FINE = 6; // Each pixel is chosen by a vote among 6×6 smaller ones.
 const SPARE = 24; // Parts are drawn this much wider on each side, so nothing is cut off when they move.
 // These go on past the edge of the picture. The page stretches that edge as far as its screen goes.
-const REACH = { yourLeg: 'top', yourLap: 'right', yourHand: 'right', yourLegsOnFloor: 'left', door: 'top right' };
+const REACH = { yourLap: 'right', yourHand: 'right', yourLegsOnFloor: 'left', door: 'top right' };
 const COLUMNS = 16; // Pictures in a row of momo.png.
 const INK_VOTE = 1.2; // Outlines count a bit more, so they don't break up.
 

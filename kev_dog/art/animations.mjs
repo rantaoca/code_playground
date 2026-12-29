@@ -195,14 +195,14 @@ export const ANIMATIONS = {
   paw: { start: GET_DOWN, back: true, loop: steps(8, (i) => [...sit({ paw: i % 4 > 1 ? 'raisedPaw1' : 'raisedPaw0', mouth: 'pant', eyes: i > 5 ? 'happy' : 'open', tail: i % 4 > 1 ? 'floorTail1' : 'floorTail0' }), ['yourHand', -10, i % 4 > 1 ? 11 : 13]]), seconds: 5 },
   spin: { loop: [stand({ view: 'side' }), stand(), flip(stand({ view: 'side' })), flip(stand({ view: 'back' })), stand({ view: 'side' }), stand(), flip(stand({ view: 'side' })), flip(stand({ view: 'back' })), ...steps(4, (i) => stand({ tail: wag(i), ...happy }))], seconds: 6 },
   letGo: { start: [[...stand(), BONE], [...stand({ down: 2 }), shift([BONE], 0, 2)[0]], [...stand({ down: 1, mouth: 'pant' }), shift([BONE], 0, 12)[0]]], loop: steps(8, (i) => [...stand({ tail: wag(i), body: +(i % 4 > 1), mouth: 'pant', eyes: i === 5 ? 'closed' : 'open' }), BONE_DOWN]), seconds: 5 },
-  walkAlong: { loop: steps(8, (i) => [['yourLeg', [0, -2, -4, -2][i % 4], 0], ...shift(walk(i), -8)]), seconds: 6 },
+  walkAlong: { loop: steps(4, (i) => [[`yourStep${i}`], ...shift(walk(i), -9)]), seconds: 6 },
 
   /* Curious */
   tiltHead: { start: [stand({ ears: 'Up' })], loop: steps(12, (i) => [...stand({ tilt: i < 9, eyes: i === 4 ? 'closed' : 'open', body: +(i % 6 > 2) }), ...(i < 9 ? [['question', 63, 0 - (i % 4 > 1 ? 1 : 0)]] : [])]), seconds: 5 },
   perkEars: { start: [stand({ down: 1 })], loop: steps(8, (i) => [...stand({ down: i % 4 ? -1 : 0, ears: i === 6 ? 'Flick' : 'Up', left: i === 6 ? 'leftEarFlick' : 'leftEarUp', rightSide: 'rightEarUp', eyes: 'open' }), ['exclaim', 40, -8 - (i % 4 ? 1 : 0)]]), seconds: 5 },
   sniff: { loop: steps(8, (i) => [['flower', 66, 42], ...stand({ view: 'low', turn: i % 2 - (i > 3 ? 1 : 0), eyes: i > 5 ? 'closed' : 'open', tail: i > 3 ? 'tail1' : 'tail0' }), ...(i % 2 ? [['smallPuff', 60, 35]] : [])]), seconds: 5 },
   stare: { start: GET_DOWN, back: true, loop: steps(18, (i) => [...sit({ eyes: i === 13 ? 'closed' : 'open', tail: i % 9 > 6 ? 'floorTail1' : 'floorTail0' }), ...(i > 5 ? [['dots', 61, -3]] : [])]), seconds: 8 },
-  follow: { loop: steps(8, (i) => [['yourLeg', [-1, 1, 2, 1][i % 4], i % 4 === 2 ? -2 : 0], ...shift(walk(i), -10)]), seconds: 6 },
+  follow: { loop: steps(4, (i) => [[`yourStep${i}`, 1], ...shift(walk(i + 1, { view: 'side' }), -10)]), seconds: 6 },
 
   /* On guard */
   bark: { loop: steps(6, (i) => [...stand({ mouth: i % 3 === 1 ? 'wide' : 'mouth', brows: 'angryBrows', body: +(i % 3 !== 1), down: i % 3 === 1 ? -1 : 1, tail: 'tail1' }), ...(i % 3 === 1 ? [['noise', 63, 18], ['noise', 63, 18, 'x']] : [])]), seconds: 5 },
