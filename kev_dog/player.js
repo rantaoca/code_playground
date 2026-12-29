@@ -149,7 +149,7 @@ export async function makePlayer({ recording, graph, adapter, parts = 12, multip
   // Answers with one number for each word.
   async function ask(ids) {
     if (broken) throw broken;
-    if (ids.length > size) throw new Error(`that’s too long for Jeff: ${ids.length} pieces of text, and he can take ${size}`);
+    if (ids.length > size) throw new Error(`that’s too long for Momo: ${ids.length} pieces of text, and he can take ${size}`);
     inputsFor(ids, size).forEach((bytes, i) => queue.writeBuffer(inputs[i], 0, bytes));
     const perPart = Math.ceil(work.length / parts);
     for (let from = 0; from < work.length; from += perPart) {

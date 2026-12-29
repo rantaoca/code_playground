@@ -1,6 +1,8 @@
-# Jeff the Dog
+# Dog Sim
 
-A test of running Kev, a small decision model, in a phone's browser. You say or do something, and Kev picks how Jeff reacts. No build step.
+A test of running Kev, a small decision model, in a phone's browser. You say or do something, and Kev picks how Momo reacts. No build step.
+
+The folder is still called `kev_dog`, so that the link stays the same.
 
 - `index.html`, `style.css`, `app.js`: the page.
 - `start.js`: starts the page, or a pull request's version of it.
@@ -8,8 +10,9 @@ A test of running Kev, a small decision model, in a phone's browser. You say or 
 - `player.js`: runs Kev on the graphics chip. `multiply.js`: its own programs for multiplying.
 - `recordings/`: what the player plays, one file for chips with half precision (`q4f16`) and one without (`q4`).
 - `record/`: makes the recordings. Only needed when Kev or the library changes.
+- `without-the-library.md`: how and why Kev runs from a recording, in detail. Keep it in step with `player.js` and `record/`.
 - `report.js`: the log and the checks.
-- `dog.js`: Jeff's reactions, the prompt, and how Kev's chances become a choice.
+- `dog.js`: Momo's reactions, the prompt, and how Kev's chances become a choice.
 
 `open-jev` writes the questions and reads the answers. Kev 0.6B is an open copy of TypeSafe's Jev, built on Qwen3 0.6B. It can't write. It gives a chance to each option it's shown.
 
@@ -20,7 +23,7 @@ A test of running Kev, a small decision model, in a phone's browser. You say or 
 - **`?pr=` only runs pull requests from this repository, not from forks.** The live address also holds the sign-in the other projects use, so a stranger's code must never run there.
 - **It downloads in 8 MB pieces,** each kept and tried again up to 5 times, so an interruption doesn't lose everything. The screen stays on meanwhile, and the exact model version is fixed so pieces always match.
 - **The page hands memory back itself** (`free` in `download.js`), piece by piece. Left to the browser, it can stay in use for a long time.
-- **Kev runs from a recording, without the AI library** (`player.js`). The library (onnxruntime-web) made iPhones close the page about 25 seconds after Kev started, whatever was asked. The cause: Safari optimizes the library's code while it runs, and that takes gigabytes. In Safari's engine on Linux, with a pretend graphics chip, one question led to over 2 GB and constant questions to over 4 GB. With the optimizer off, it stayed at 370 MB. With the player it peaks at 272 MB. An iPhone allows 1.5 to 2 GB.
+- **Kev runs from a recording, without the AI library** (`player.js`, explained in `without-the-library.md`). The library (onnxruntime-web) made iPhones close the page about 25 seconds after Kev started, whatever was asked. The cause: Safari optimizes the library's code while it runs, and that takes gigabytes. In Safari's engine on Linux, with a pretend graphics chip, one question led to over 2 GB and constant questions to over 4 GB. With the optimizer off, it stayed at 370 MB. With the player it peaks at 272 MB. An iPhone allows 1.5 to 2 GB.
 - **This works because every question is filled up to the same size** (384 pieces of text). Then the library tells the graphics chip the same steps each time, and only six inputs differ, which `player.js` works out. The recorder stops if that's ever not true, and compares the player's answers with the library's.
 - **What didn't work against that:** freeing memory sooner, smaller questions, and reusing bind groups, since loading Kev is enough to set off the optimizer. Padding the library's busiest functions so Safari skips them was a chase without an end.
 - **Kev goes to the graphics chip piece by piece,** so the page never holds all 335 MB.
@@ -34,6 +37,6 @@ A test of running Kev, a small decision model, in a phone's browser. You say or 
 - **The page tries three programs for the multiplications, and keeps the fastest.** They take most of the time, and give the same numbers. The library's has 128 workers wait for each other, and ours (`multiply.js`) don't. Which is faster depends on the chip.
 - **Kev's favorites are toned down.** It gives some reactions, such as wiggling with joy, to almost anything. `USUAL` in `dog.js` has its answers to three messages that say nothing. They're stored, so the phone doesn't have to ask again.
 - **No memory.** With earlier messages included, Kev repeated what the dog had just done: 1 of 12 choices made sense. The best of four other ways to write the history got 4 of 6.
-- **Jeff picks by chance between close choices,** so he isn't the same every time. In the same tests, this made no more mistakes.
-- **The prompt can be changed on the page,** because trying things out is the point.
+- **Momo picks by chance between close choices,** so he isn't the same every time. In the same tests, this made no more mistakes.
+- **The chat is only messages and a box to type in.** The report shows on the first screen when Momo doesn't wake up, or after "Test this device", which keeps the log of the last visit.
 - **Nothing is saved.** Reloading starts again, apart from the model.

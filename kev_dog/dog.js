@@ -1,6 +1,6 @@
-/* What Kev is told, and everything Jeff can do. No page elements in here. */
+/* What Kev is told, and everything Momo can do. No page elements in here. */
 
-// Each reaction finishes a sentence that starts with "Jeff". Next to it is the short version Kev sees, often with when a
+// Each reaction finishes a sentence that starts with "Momo". Next to it is the short version Kev sees, often with when a
 // dog would do it. Shorter is faster, and helped Kev choose.
 export const REACTIONS = {
   // Happy
@@ -134,7 +134,7 @@ export function rank(probabilities) {
 
 const CLOSE = 0.4;
 
-// The best reaction, or by chance another that's nearly as likely, so Jeff isn't the same every time.
+// The best reaction, or by chance another that's nearly as likely, so Momo isn't the same every time.
 export function pick(ranked) {
   const close = ranked.filter((r) => r.chance >= CLOSE * ranked[0].chance);
   let left = Math.random() * close.reduce((sum, r) => sum + r.chance, 0);
